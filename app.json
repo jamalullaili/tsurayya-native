@@ -1,0 +1,43 @@
+{
+  "expo": {
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#0b2f5b",
+        "foregroundImage": "./assets/icon.png"
+      },
+      "package": "com.jamalullaili.atstsurayya"
+    },
+    "icon": "./assets/icon.png",
+    "ios": {
+      "supportsTablet": true
+    },
+    "name": "ATS-TSURAYYA",
+    "newArchEnabled": true,
+    "orientation": "portrait",
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-font",
+        {
+          "fonts": [
+            "./assets/fonts/ArefRuqaa-Regular.ttf",
+            "./assets/fonts/ArefRuqaa-Bold.ttf",
+            "./assets/fonts/PlayfairDisplay-Bold.ttf",
+            "./assets/fonts/PlayfairDisplay-ExtraBold.ttf",
+            "./assets/fonts/PlayfairDisplay-Black.ttf"
+          ]
+        }
+      ],
+      "expo-asset"
+    ],
+    "slug": "ats-tsurayya",
+    "splash": {
+      "backgroundColor": "#0b2f5b"
+    },
+    "userInterfaceStyle": "light",
+    "version": "1.0.0",
+    "web": {
+      "favicon": "./assets/icon.png"
+    }
+  }
+}
