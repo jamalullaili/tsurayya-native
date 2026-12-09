@@ -11,6 +11,7 @@ import {
 } from '../lib/hitung';
 import { AppHeader, BannerTanggal, Card, GlassCard, StateView, screenStyles } from '../components/common';
 import { PenjualanCrudModal, type CrudTarget } from '../components/CrudPenjualan';
+import { FotoCatatanModal } from '../components/FotoCatatan';
 import { useAuth } from '../context/AuthContext';
 import { pakaiTanggalBersama } from '../lib/tanggalBersama';
 import { theme } from '../theme';
@@ -215,6 +216,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
   // membuka popup form di CrudPenjualan.tsx dan menyimpan ke Supabase.
   // (Sebelumnya, 8 Des 01:21, tombol-tombol ini baru tampilan saja.)
   const [crud, setCrud] = useState<CrudTarget | null>(null);
+  const [fotoBuka, setFotoBuka] = useState(false);
   // Akun hanya-lihat: semua pintu tulis (tambah/edit/bayar) dikunci.
   const { bacaSaja } = useAuth();
   const bukaCrud = (t: CrudTarget) => { if (!bacaSaja) setCrud(t); };
@@ -357,6 +359,15 @@ export default function PenjualanScreen({ route, navigation }: any) {
 
       {/* Banner tanggal */}
       <BannerTanggal label="Tanggal Transaksi Penjualan:" tanggal={tanggal} onUbah={setTanggal} />
+
+      {/* Foto Catatan: isi penjualan hari ini dari foto buku catatan
+          (permintaan Jamalul 9 Des 23:30 WIB). Hanya akun admin. */}
+      {!bacaSaja ? (
+        <TouchableOpacity style={s.btnFoto} activeOpacity={0.85} onPress={() => setFotoBuka(true)}>
+          <Text style={s.btnFotoTeks}>Foto Catatan — Isi dari Foto Buku</Text>
+          <Text style={s.btnFotoSub}>Foto halaman buku, periksa hasilnya, langsung masuk semua</Text>
+        </TouchableOpacity>
+      ) : null}
 
       {vm ? (
         <>
@@ -630,6 +641,13 @@ export default function PenjualanScreen({ route, navigation }: any) {
           onBerubah={load}
         />
       ) : null}
+      {fotoBuka && !bacaSaja ? (
+        <FotoCatatanModal
+          tanggalAwal={tanggal}
+          onClose={() => setFotoBuka(false)}
+          onSaved={() => { setFotoBuka(false); load(); }}
+        />
+      ) : null}
     </View>
   );
 }
@@ -661,6 +679,9 @@ const s = StyleSheet.create({
   stripPanel: { borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.08)', marginTop: 12, paddingTop: 10, paddingHorizontal: 10 },
   stripPanelTitle: { fontSize: 11.5, fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 2 },
   stripRow: { flexDirection: 'row', alignItems: 'stretch' },
+  btnFoto: { backgroundColor: '#0b2f5b', borderRadius: 18, paddingVertical: 13, paddingHorizontal: 16, marginBottom: 14, alignItems: 'center' },
+  btnFotoTeks: { color: '#ffffff', fontSize: 15.5, fontWeight: '800' },
+  btnFotoSub: { color: '#bfdbfe', fontSize: 12, marginTop: 3 },
   stripCell: { flex: 1, alignItems: 'center', paddingHorizontal: 2 },
   stripDivider: { width: 1, backgroundColor: 'rgba(11,47,91,0.10)', marginVertical: 2 },
   stripLabel: { fontSize: 10.5, fontWeight: '600', color: '#64748b', marginTop: 5, textAlign: 'center', lineHeight: 13 },

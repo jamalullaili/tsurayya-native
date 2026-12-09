@@ -1,0 +1,404 @@
+import React, { useEffect, useState } from 'react';
+import {
+  ActivityIndicator, Alert, Image, Linking, Modal, ScrollView, StyleSheet,
+  Text, TextInput, TouchableOpacity, View,
+} from 'react-native';
+import * as ImagePicker from 'expo-image-picker';
+import { supabase, ambilTabel, invalidateCache } from '../lib/supabase';
+import { formatAngka } from '../lib/format';
+import { ambilKunciGemini, simpanKunciGemini, bacaFotoCatatan } from '../lib/bacaFoto';
+import { idBaru, idLamaBaru, keAngka, formatKetik, lemparBilaGagal, PemilihTanggal } from './CrudPenjualan';
+
+// FITUR FOTO CATATAN (permintaan Jamalul 9 Des 23:30 WIB): foto buku
+// catatan harian → dibaca AI (Gemini, kunci milik pengguna) → layar
+// PERIKSA yang semua barisnya bisa diedit/dihapus/ditambah → sekali
+// Simpan masuk semua sebagai data Penjualan biasa (pengirim hari itu,
+// barang masuk, transaksi pengecer/Lapak, Diluar) yang sesudahnya tetap
+// bisa diedit lewat popup CRUD seperti biasa.
+
+interface BarisE { nama: string; lapak: boolean; dus: string; qty: string; harga: string; totalTertulis: number | null; tanggalLain: string | null }
+interface BarangE { nama: string; dus: string; qtyTotal: string; pembeli: BarisE[] }
+interface PengirimE { nama: string; ongkos: string; barang: BarangE[] }
+interface DiluarE { nama: string; items: Array<{ nama: string; qty: string; harga: string }> }
+interface FotoPilih { uri: string; base64: string }
+
+const kunciNama = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const rp = (n: number) => 'Rp ' + formatAngka(n);
+const tglSingkat = (iso: string) => { const [, m, d] = iso.split('-'); return `${d}/${m}`; };
+
+export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
+  tanggalAwal: string; onClose: () => void; onSaved: () => void;
+}) {
+  const [langkah, setLangkah] = useState<'kunci' | 'pilih' | 'proses' | 'periksa'>('pilih');
+  const [kunci, setKunci] = useState('');
+  const [kunciIsi, setKunciIsi] = useState('');
+  const [foto, setFoto] = useState<FotoPilih[]>([]);
+  const [sibuk, setSibuk] = useState(false);
+  const [tanggal, setTanggal] = useState(tanggalAwal);
+  const [pengirim, setPengirim] = useState<PengirimE[]>([]);
+  const [diluar, setDiluar] = useState<DiluarE[]>([]);
+  const [dilewati, setDilewati] = useState<string[]>([]);
+
+  useEffect(() => { (async () => { const k = await ambilKunciGemini(); setKunci(k); if (!k) setLangkah('kunci'); })(); }, []);
+
+  const simpanKunci = async () => {
+    if (kunciIsi.trim().length < 20) { Alert.alert('Kunci belum benar', 'Tempel kunci API dari Google AI Studio dulu.'); return; }
+    await simpanKunciGemini(kunciIsi); setKunci(kunciIsi.trim()); setKunciIsi(''); setLangkah('pilih');
+  };
+
+  const tambahFoto = async (dari: 'kamera' | 'galeri') => {
+    try {
+      const izin = dari === 'kamera'
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!izin.granted) { Alert.alert('Izin ditolak', 'Aplikasi butuh izin kamera/galeri untuk memilih foto catatan.'); return; }
+      const hasil = dari === 'kamera'
+        ? await ImagePicker.launchCameraAsync({ quality: 0.75, base64: true })
+        : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.75, base64: true, allowsMultipleSelection: true, selectionLimit: 3 });
+      if (hasil.canceled) return;
+      const baru = hasil.assets.filter((a) => a.base64).map((a) => ({ uri: a.uri, base64: a.base64 as string }));
+      if (!baru.length) { Alert.alert('Foto tidak terbaca', 'Coba pilih foto lagi.'); return; }
+      setFoto((f) => [...f, ...baru].slice(0, 3));
+    } catch (e: any) { Alert.alert('Gagal membuka foto', e?.message ?? 'Terjadi kesalahan'); }
+  };
+
+  const baca = async () => {
+    if (!foto.length) return;
+    setLangkah('proses');
+    try {
+      const hasil = await bacaFotoCatatan(kunci, foto.map((f) => f.base64));
+      if (hasil.tanggal) setTanggal(hasil.tanggal);
+      setPengirim(hasil.pengirim.map((p) => ({
+        nama: p.nama, ongkos: p.ongkos ? formatAngka(p.ongkos) : '',
+        barang: p.barang.map((b) => ({
+          nama: b.nama, dus: b.dus ? String(b.dus) : '', qtyTotal: b.qtyTotal ? formatAngka(b.qtyTotal) : '',
+          pembeli: b.pembeli.map((x) => ({
+            nama: x.nama, lapak: x.lapak, dus: x.dus ? String(x.dus) : '',
+            qty: x.qty ? formatAngka(x.qty) : '', harga: x.harga ? formatAngka(x.harga) : '',
+            totalTertulis: x.totalTertulis, tanggalLain: x.tanggalLain,
+          })),
+        })),
+      })));
+      setDiluar(hasil.diluar.map((d) => ({
+        nama: d.nama,
+        items: d.items.map((it) => ({ nama: it.nama, qty: it.qty ? formatAngka(it.qty) : '', harga: it.harga ? formatAngka(it.harga) : '' })),
+      })));
+      setDilewati(hasil.dilewati);
+      setLangkah('periksa');
+    } catch (e: any) {
+      Alert.alert('Gagal membaca foto', e?.message ?? 'Terjadi kesalahan');
+      setLangkah('pilih');
+    }
+  };
+
+  // ---- penyuntingan layar periksa ----
+  const setP = (i: number, ubah: (p: PengirimE) => PengirimE) => setPengirim((arr) => arr.map((p, j) => (j === i ? ubah(p) : p)));
+  const setB = (i: number, k: number, ubah: (b: BarangE) => BarangE) => setP(i, (p) => ({ ...p, barang: p.barang.map((b, j) => (j === k ? ubah(b) : b)) }));
+  const setBaris = (i: number, k: number, l: number, ubah: (r: BarisE) => BarisE) =>
+    setB(i, k, (b) => ({ ...b, pembeli: b.pembeli.map((r, j) => (j === l ? ubah(r) : r)) }));
+  const setD = (i: number, ubah: (d: DiluarE) => DiluarE) => setDiluar((arr) => arr.map((d, j) => (j === i ? ubah(d) : d)));
+
+  const jumlahBaris = pengirim.reduce((a, p) => a + p.barang.reduce((x, b) => x + b.pembeli.length, 0), 0)
+    + diluar.reduce((a, d) => a + d.items.length, 0);
+
+  const simpanSemua = async () => {
+    // Validasi ringan; baris kosong total dibuang, sisanya wajib lengkap.
+    for (const p of pengirim) {
+      if (!p.nama.trim()) { Alert.alert('Belum lengkap', 'Ada nama pengirim yang masih kosong.'); return; }
+      for (const b of p.barang) {
+        if (!b.nama.trim()) { Alert.alert('Belum lengkap', `Ada nama barang kosong di ${p.nama}.`); return; }
+        for (const r of b.pembeli) {
+          if (keAngka(r.qty) <= 0) { Alert.alert('Belum lengkap', `Qty baris "${r.lapak ? 'Lapak' : r.nama || '?'}" di barang ${b.nama} masih kosong.`); return; }
+          if (!r.lapak && !r.nama.trim() && !r.tanggalLain) { Alert.alert('Belum lengkap', `Ada nama pembeli kosong di barang ${b.nama}.`); return; }
+        }
+      }
+    }
+    setSibuk(true);
+    try {
+      const semuaPengirim: any[] = await ambilTabel('pengirim');
+      let nBarang = 0, nTrx = 0, nDiluar = 0;
+      for (const p of pengirim) {
+        let barisP = semuaPengirim.find((x) => x.hari === tanggal && kunciNama(String(x.nama || '')) === kunciNama(p.nama));
+        if (!barisP) {
+          const contoh = semuaPengirim.find((x) => kunciNama(String(x.nama || '')) === kunciNama(p.nama));
+          barisP = {
+            id: idBaru(), id_lama: idLamaBaru(), hari: tanggal, nama: p.nama.trim(),
+            jenis: contoh?.jenis || 'Pengirim', ongkos: keAngka(p.ongkos), dihapus: false,
+          };
+          await lemparBilaGagal(supabase.from('pengirim').insert(barisP));
+          semuaPengirim.push(barisP);
+        } else if (!(Number(barisP.ongkos) > 0) && keAngka(p.ongkos) > 0) {
+          await lemparBilaGagal(supabase.from('pengirim').update({ ongkos: keAngka(p.ongkos) }).eq('id', barisP.id));
+        }
+        for (const b of p.barang) {
+          const jumlahPembeli = b.pembeli.reduce((a, r) => a + keAngka(r.qty), 0);
+          const qtyBarang = keAngka(b.qtyTotal) > 0 ? keAngka(b.qtyTotal) : jumlahPembeli;
+          if (qtyBarang <= 0 && b.pembeli.length === 0) continue;
+          const idB = idBaru();
+          await lemparBilaGagal(supabase.from('barang_masuk').insert({
+            id: idB, id_lama: idLamaBaru(), pengirim_id: barisP.id, hari: tanggal,
+            nama: b.nama.trim(), dus: keAngka(b.dus), qty: qtyBarang, modal: 0, dihapus: false,
+          }));
+          nBarang++;
+          for (const r of b.pembeli) {
+            const qty = keAngka(r.qty);
+            let harga = keAngka(r.harga);
+            let total = qty * harga;
+            if (r.lapak && r.totalTertulis && r.totalTertulis > 0) {
+              // Du = uang Lapak yang berlaku; harga menyesuaikan total.
+              total = r.totalTertulis;
+              if (qty > 0) harga = Math.round(total / qty);
+            }
+            await lemparBilaGagal(supabase.from('transaksi_pengecer').insert({
+              id: idBaru(), id_lama: idLamaBaru(), barang_masuk_id: idB, hari: r.tanggalLain || tanggal,
+              jenis: r.lapak ? 'Lapak' : 'Lain', pengecer: r.lapak ? '' : (r.nama.trim() || 'Ss'),
+              qty, harga, total, dihapus: false,
+            }));
+            nTrx++;
+          }
+        }
+      }
+      for (const d of diluar) {
+        const items = d.items.filter((it) => it.nama.trim() && keAngka(it.qty) > 0)
+          .map((it) => ({ nama: it.nama.trim(), berat: keAngka(it.qty), harga: keAngka(it.harga) }));
+        if (!d.nama.trim() || !items.length) continue;
+        await lemparBilaGagal(supabase.from('diluar').insert({
+          id: idBaru(), id_lama: idLamaBaru(), hari: tanggal, nama: d.nama.trim(),
+          mode: 'rincian', nominal: 0, items, dihapus: false,
+        }));
+        nDiluar++;
+      }
+      invalidateCache();
+      Alert.alert('Tersimpan', `${nBarang} barang masuk, ${nTrx} baris penjualan, ${nDiluar} Diluar untuk ${tanggal.split('-').reverse().join('/')} sudah masuk. Modal barang masih kosong — isi lewat menu Nota seperti biasa.`);
+      onSaved();
+    } catch (e: any) {
+      Alert.alert('Gagal menyimpan', e?.message ?? 'Terjadi kesalahan');
+    } finally { setSibuk(false); }
+  };
+
+  const judul = langkah === 'kunci' ? 'Kunci Pembaca Foto' : langkah === 'periksa' ? 'Periksa Hasil Bacaan' : 'Foto Catatan';
+
+  return (
+    <Modal transparent animationType="fade" onRequestClose={onClose}>
+      <View style={s.latar}>
+        <View style={s.kartu}>
+          <View style={s.kepala}>
+            <Text style={s.judul}>{judul}</Text>
+            <TouchableOpacity onPress={onClose} activeOpacity={0.7} style={s.tutup}><Text style={s.tutupTeks}>×</Text></TouchableOpacity>
+          </View>
+          <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled">
+            <View style={s.isi}>
+              {langkah === 'kunci' ? (
+                <>
+                  <Text style={s.teks}>Fitur ini membaca foto buku catatanmu memakai AI gambar Gemini. Masukkan <Text style={{ fontWeight: '800' }}>kunci API Gemini punyamu</Text> (gratis) — tersimpan hanya di HP ini, tidak dikirim ke mana-mana selain ke Google saat membaca foto.</Text>
+                  <Text style={s.label}>Kunci API Gemini</Text>
+                  <TextInput value={kunciIsi} onChangeText={setKunciIsi} placeholder="Tempel kunci (diawali AIza…)" placeholderTextColor="#94a3b8" style={s.input} autoCapitalize="none" autoCorrect={false} />
+                  <TouchableOpacity style={s.btnUtama} activeOpacity={0.85} onPress={() => Linking.openURL('https://aistudio.google.com/apikey')}>
+                    <Text style={s.btnUtamaTeks}>Ambil kunci gratis di Google AI Studio</Text>
+                  </TouchableOpacity>
+                  <Text style={s.teksKecil}>Di halaman itu: masuk dengan akun Googlemu → "Create API key" → salin kuncinya → tempel di sini.</Text>
+                </>
+              ) : null}
+
+              {langkah === 'pilih' ? (
+                <>
+                  <Text style={s.teks}>Foto halaman buku catatan hari yang mau dimasukkan (maksimal 3 foto, mis. dua halaman sekaligus). Hasil bacaan tampil dulu untuk diperiksa — belum langsung tersimpan.</Text>
+                  <View style={s.fotoBaris}>
+                    {foto.map((f, i) => (
+                      <View key={i} style={s.fotoBungkus}>
+                        <Image source={{ uri: f.uri }} style={s.foto} />
+                        <TouchableOpacity style={s.fotoHapus} onPress={() => setFoto((arr) => arr.filter((_, j) => j !== i))}>
+                          <Text style={s.fotoHapusTeks}>×</Text>
+                        </TouchableOpacity>
+                      </View>
+                    ))}
+                  </View>
+                  <View style={{ flexDirection: 'row', gap: 8 }}>
+                    <TouchableOpacity style={[s.btnPilih, { flex: 1 }]} activeOpacity={0.85} onPress={() => tambahFoto('kamera')}>
+                      <Text style={s.btnPilihTeks}>Ambil Foto</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={[s.btnPilih, { flex: 1 }]} activeOpacity={0.85} onPress={() => tambahFoto('galeri')}>
+                      <Text style={s.btnPilihTeks}>Dari Galeri</Text>
+                    </TouchableOpacity>
+                  </View>
+                  <TouchableOpacity onPress={() => setLangkah('kunci')} activeOpacity={0.7}>
+                    <Text style={s.tautan}>Ganti kunci API</Text>
+                  </TouchableOpacity>
+                </>
+              ) : null}
+
+              {langkah === 'proses' ? (
+                <View style={{ alignItems: 'center', paddingVertical: 34 }}>
+                  <ActivityIndicator size="large" color="#0b2f5b" />
+                  <Text style={[s.teks, { marginTop: 14, textAlign: 'center' }]}>Sedang membaca tulisan tanganmu…{'\n'}Biasanya 10–30 detik.</Text>
+                </View>
+              ) : null}
+
+              {langkah === 'periksa' ? (
+                <>
+                  <Text style={s.label}>Tanggal catatan</Text>
+                  <PemilihTanggal nilai={tanggal} onUbah={setTanggal} />
+                  {dilewati.length ? <Text style={s.teksKecil}>Dilewati (bukan penjualan): {dilewati.join(' · ')}</Text> : null}
+                  {pengirim.map((p, i) => (
+                    <View key={i} style={s.grup}>
+                      <View style={s.baris}>
+                        <TextInput value={p.nama} onChangeText={(v) => setP(i, (x) => ({ ...x, nama: v }))} style={[s.input, { flex: 1, fontWeight: '800' }]} placeholder="Nama pengirim" placeholderTextColor="#94a3b8" />
+                        <TextInput value={p.ongkos} onChangeText={(v) => setP(i, (x) => ({ ...x, ongkos: formatKetik(v) }))} style={[s.input, s.kolomUang]} placeholder="Ongkos" placeholderTextColor="#94a3b8" keyboardType="numeric" />
+                        <TouchableOpacity style={s.btnX} onPress={() => setPengirim((arr) => arr.filter((_, j) => j !== i))}><Text style={s.btnXTeks}>×</Text></TouchableOpacity>
+                      </View>
+                      {p.barang.map((b, k) => {
+                        const jumlah = b.pembeli.reduce((a, r) => a + keAngka(r.qty), 0);
+                        const totalBuku = keAngka(b.qtyTotal);
+                        const takKlop = totalBuku > 0 && jumlah !== totalBuku;
+                        return (
+                          <View key={k} style={s.barang}>
+                            <View style={s.baris}>
+                              <TextInput value={b.nama} onChangeText={(v) => setB(i, k, (x) => ({ ...x, nama: v }))} style={[s.input, { flex: 1, fontWeight: '700' }]} placeholder="Nama barang" placeholderTextColor="#94a3b8" />
+                              <TextInput value={b.dus} onChangeText={(v) => setB(i, k, (x) => ({ ...x, dus: formatKetik(v) }))} style={[s.input, s.kolomKecil]} placeholder="Dus" placeholderTextColor="#94a3b8" keyboardType="numeric" />
+                              <TextInput value={b.qtyTotal} onChangeText={(v) => setB(i, k, (x) => ({ ...x, qtyTotal: formatKetik(v) }))} style={[s.input, s.kolomKecil]} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="numeric" />
+                              <TouchableOpacity style={s.btnX} onPress={() => setP(i, (x) => ({ ...x, barang: x.barang.filter((_, j) => j !== k) }))}><Text style={s.btnXTeks}>×</Text></TouchableOpacity>
+                            </View>
+                            {takKlop ? <Text style={s.ingat}>Jumlah pembeli {formatAngka(jumlah)} ≠ total buku {formatAngka(totalBuku)} — periksa lagi</Text> : null}
+                            {b.pembeli.map((r, l) => {
+                              const total = r.lapak && r.totalTertulis ? r.totalTertulis : keAngka(r.qty) * keAngka(r.harga);
+                              const selisih = !r.lapak && r.totalTertulis && r.totalTertulis !== keAngka(r.qty) * keAngka(r.harga)
+                                ? keAngka(r.qty) * keAngka(r.harga) - r.totalTertulis : 0;
+                              return (
+                                <View key={l}>
+                                  <View style={s.baris}>
+                                    {r.lapak
+                                      ? <View style={[s.input, s.lapakKotak]}><Text style={s.lapakTeks}>Lapak</Text></View>
+                                      : <TextInput value={r.nama} onChangeText={(v) => setBaris(i, k, l, (x) => ({ ...x, nama: v }))} style={[s.input, { flex: 1 }]} placeholder="Pembeli" placeholderTextColor="#94a3b8" />}
+                                    <TextInput value={r.qty} onChangeText={(v) => setBaris(i, k, l, (x) => ({ ...x, qty: formatKetik(v) }))} style={[s.input, s.kolomKecil]} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="numeric" />
+                                    <TextInput value={r.harga} onChangeText={(v) => setBaris(i, k, l, (x) => ({ ...x, harga: formatKetik(v) }))} style={[s.input, s.kolomUang]} placeholder="Harga" placeholderTextColor="#94a3b8" keyboardType="numeric" />
+                                    <TouchableOpacity style={s.btnX} onPress={() => setB(i, k, (x) => ({ ...x, pembeli: x.pembeli.filter((_, j) => j !== l) }))}><Text style={s.btnXTeks}>×</Text></TouchableOpacity>
+                                  </View>
+                                  <Text style={s.barisInfo}>
+                                    = {rp(total)}
+                                    {r.lapak && r.totalTertulis ? ' · dari Du buku' : ''}
+                                    {r.dus ? ` · ${r.dus} dus` : ''}
+                                    {r.tanggalLain ? ` · terjual ${tglSingkat(r.tanggalLain)}` : ''}
+                                  </Text>
+                                  {selisih !== 0 ? <Text style={s.potonganInfo}>Di buku tertulis {rp(r.totalTertulis as number)} — selisih {rp(Math.abs(selisih))} = potongan saat bayar nanti</Text> : null}
+                                </View>
+                              );
+                            })}
+                            <View style={{ flexDirection: 'row', gap: 8 }}>
+                              <TouchableOpacity style={s.btnMini} onPress={() => setB(i, k, (x) => ({ ...x, pembeli: [...x.pembeli, { nama: '', lapak: false, dus: '', qty: '', harga: '', totalTertulis: null, tanggalLain: null }] }))}>
+                                <Text style={s.btnMiniTeks}>+ Pembeli</Text>
+                              </TouchableOpacity>
+                              <TouchableOpacity style={s.btnMini} onPress={() => setB(i, k, (x) => ({ ...x, pembeli: [...x.pembeli, { nama: '', lapak: true, dus: '', qty: '', harga: '', totalTertulis: null, tanggalLain: null }] }))}>
+                                <Text style={s.btnMiniTeks}>+ Lapak</Text>
+                              </TouchableOpacity>
+                            </View>
+                          </View>
+                        );
+                      })}
+                      <TouchableOpacity style={s.btnMini} onPress={() => setP(i, (x) => ({ ...x, barang: [...x.barang, { nama: '', dus: '', qtyTotal: '', pembeli: [] }] }))}>
+                        <Text style={s.btnMiniTeks}>+ Barang</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                  <TouchableOpacity style={s.btnMini} onPress={() => setPengirim((arr) => [...arr, { nama: '', ongkos: '', barang: [] }])}>
+                    <Text style={s.btnMiniTeks}>+ Pengirim</Text>
+                  </TouchableOpacity>
+
+                  {diluar.map((d, i) => (
+                    <View key={i} style={s.grup}>
+                      <View style={s.baris}>
+                        <Text style={s.grupLabel}>Diluar</Text>
+                        <TextInput value={d.nama} onChangeText={(v) => setD(i, (x) => ({ ...x, nama: v }))} style={[s.input, { flex: 1, fontWeight: '800' }]} placeholder="Nama pembeli Diluar" placeholderTextColor="#94a3b8" />
+                        <TouchableOpacity style={s.btnX} onPress={() => setDiluar((arr) => arr.filter((_, j) => j !== i))}><Text style={s.btnXTeks}>×</Text></TouchableOpacity>
+                      </View>
+                      {d.items.map((it, k) => (
+                        <View key={k} style={s.baris}>
+                          <TextInput value={it.nama} onChangeText={(v) => setD(i, (x) => ({ ...x, items: x.items.map((y, j) => (j === k ? { ...y, nama: v } : y)) }))} style={[s.input, { flex: 1 }]} placeholder="Barang" placeholderTextColor="#94a3b8" />
+                          <TextInput value={it.qty} onChangeText={(v) => setD(i, (x) => ({ ...x, items: x.items.map((y, j) => (j === k ? { ...y, qty: formatKetik(v) } : y)) }))} style={[s.input, s.kolomKecil]} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="numeric" />
+                          <TextInput value={it.harga} onChangeText={(v) => setD(i, (x) => ({ ...x, items: x.items.map((y, j) => (j === k ? { ...y, harga: formatKetik(v) } : y)) }))} style={[s.input, s.kolomUang]} placeholder="Harga" placeholderTextColor="#94a3b8" keyboardType="numeric" />
+                          <TouchableOpacity style={s.btnX} onPress={() => setD(i, (x) => ({ ...x, items: x.items.filter((_, j) => j !== k) }))}><Text style={s.btnXTeks}>×</Text></TouchableOpacity>
+                        </View>
+                      ))}
+                      <TouchableOpacity style={s.btnMini} onPress={() => setD(i, (x) => ({ ...x, items: [...x.items, { nama: '', qty: '', harga: '' }] }))}>
+                        <Text style={s.btnMiniTeks}>+ Barang Diluar</Text>
+                      </TouchableOpacity>
+                    </View>
+                  ))}
+                  <TouchableOpacity style={s.btnMini} onPress={() => setDiluar((arr) => [...arr, { nama: '', items: [{ nama: '', qty: '', harga: '' }] }])}>
+                    <Text style={s.btnMiniTeks}>+ Diluar</Text>
+                  </TouchableOpacity>
+                </>
+              ) : null}
+            </View>
+          </ScrollView>
+          <View style={s.kaki}>
+            <TouchableOpacity style={s.btnBatal} activeOpacity={0.8} onPress={onClose} disabled={sibuk}>
+              <Text style={s.btnBatalTeks}>Batal</Text>
+            </TouchableOpacity>
+            {langkah === 'kunci' ? (
+              <TouchableOpacity style={s.btnSimpan} activeOpacity={0.8} onPress={simpanKunci}>
+                <Text style={s.btnSimpanTeks}>Simpan Kunci</Text>
+              </TouchableOpacity>
+            ) : null}
+            {langkah === 'pilih' ? (
+              <TouchableOpacity style={[s.btnSimpan, !foto.length ? { opacity: 0.45 } : null]} activeOpacity={0.8} onPress={baca} disabled={!foto.length}>
+                <Text style={s.btnSimpanTeks}>Baca Foto</Text>
+              </TouchableOpacity>
+            ) : null}
+            {langkah === 'periksa' ? (
+              <TouchableOpacity style={[s.btnSimpan, !jumlahBaris || sibuk ? { opacity: 0.45 } : null]} activeOpacity={0.8} onPress={simpanSemua} disabled={!jumlahBaris || sibuk}>
+                <Text style={s.btnSimpanTeks}>{sibuk ? 'Menyimpan…' : `Simpan Semua (${jumlahBaris})`}</Text>
+              </TouchableOpacity>
+            ) : null}
+            {langkah === 'proses' ? (
+              <View style={[s.btnSimpan, { opacity: 0.45 }]}><Text style={s.btnSimpanTeks}>Membaca…</Text></View>
+            ) : null}
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const s = StyleSheet.create({
+  latar: { flex: 1, backgroundColor: 'rgba(15,23,42,0.35)', justifyContent: 'center', padding: 16 },
+  kartu: { backgroundColor: '#ffffff', borderRadius: 28, maxHeight: '94%', shadowColor: '#0f172a', shadowOpacity: 0.28, shadowRadius: 28, shadowOffset: { width: 0, height: 14 }, elevation: 12 },
+  kepala: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 22, paddingTop: 20, paddingBottom: 4 },
+  judul: { fontSize: 19, fontWeight: '800', color: '#0f172a', flex: 1 },
+  tutup: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  tutupTeks: { fontSize: 24, color: '#94a3b8', lineHeight: 26 },
+  isi: { paddingHorizontal: 22, paddingTop: 2, paddingBottom: 14 },
+  label: { fontSize: 11.5, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase', color: '#94a3b8', marginTop: 14, marginBottom: 7 },
+  teks: { fontSize: 14, lineHeight: 20, color: '#334155', marginTop: 8 },
+  teksKecil: { fontSize: 12, lineHeight: 17, color: '#64748b', marginTop: 8 },
+  input: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14.5, color: '#0f172a', backgroundColor: '#f1f5f9' },
+  kolomKecil: { width: 62, textAlign: 'center' },
+  kolomUang: { width: 104 },
+  btnUtama: { marginTop: 14, backgroundColor: '#0b2f5b', borderRadius: 14, paddingVertical: 13, alignItems: 'center' },
+  btnUtamaTeks: { color: '#ffffff', fontSize: 14.5, fontWeight: '800' },
+  btnPilih: { marginTop: 12, backgroundColor: '#eef4fb', borderRadius: 14, paddingVertical: 13, alignItems: 'center', borderWidth: 1, borderColor: '#c7dbf5' },
+  btnPilihTeks: { color: '#0b2f5b', fontSize: 14.5, fontWeight: '800' },
+  tautan: { marginTop: 14, fontSize: 13, fontWeight: '700', color: '#4338ca', textDecorationLine: 'underline' },
+  fotoBaris: { flexDirection: 'row', gap: 10, marginTop: 12, flexWrap: 'wrap' },
+  fotoBungkus: { position: 'relative' },
+  foto: { width: 92, height: 120, borderRadius: 12, backgroundColor: '#e2e8f0' },
+  fotoHapus: { position: 'absolute', top: -7, right: -7, width: 24, height: 24, borderRadius: 12, backgroundColor: '#dc2626', alignItems: 'center', justifyContent: 'center' },
+  fotoHapusTeks: { color: '#ffffff', fontSize: 15, fontWeight: '800', lineHeight: 17 },
+  kaki: { flexDirection: 'row', gap: 10, paddingHorizontal: 22, paddingTop: 10, paddingBottom: 18 },
+  btnBatal: { paddingHorizontal: 20, paddingVertical: 13, borderRadius: 999, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center' },
+  btnBatalTeks: { fontSize: 14.5, fontWeight: '700', color: '#475569' },
+  btnSimpan: { flex: 1, paddingVertical: 13, borderRadius: 999, backgroundColor: '#0b2f5b', alignItems: 'center', justifyContent: 'center' },
+  btnSimpanTeks: { fontSize: 14.5, fontWeight: '800', color: '#ffffff' },
+  grup: { backgroundColor: '#f8fafc', borderRadius: 18, padding: 12, marginTop: 14 },
+  grupLabel: { fontSize: 12, fontWeight: '800', color: '#64748b', alignSelf: 'center' },
+  barang: { backgroundColor: '#ffffff', borderRadius: 14, padding: 10, marginTop: 10 },
+  baris: { flexDirection: 'row', gap: 6, alignItems: 'center', marginBottom: 6 },
+  barisInfo: { fontSize: 12, color: '#64748b', marginLeft: 4, marginBottom: 7 },
+  ingat: { fontSize: 12, fontWeight: '700', color: '#dc2626', marginBottom: 7 },
+  potonganInfo: { fontSize: 12, fontWeight: '600', color: '#b45309', marginLeft: 4, marginTop: -5, marginBottom: 7 },
+  lapakKotak: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fdf2f8' },
+  lapakTeks: { fontSize: 13.5, fontWeight: '800', color: '#be185d' },
+  btnX: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#fee2e2', alignItems: 'center', justifyContent: 'center' },
+  btnXTeks: { color: '#dc2626', fontSize: 15, fontWeight: '800', lineHeight: 17 },
+  btnMini: { alignSelf: 'flex-start', marginTop: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: '#cbd5e1', backgroundColor: '#ffffff' },
+  btnMiniTeks: { fontSize: 12.5, fontWeight: '700', color: '#334155' },
+});

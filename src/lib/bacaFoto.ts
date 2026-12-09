@@ -1,0 +1,149 @@
+import * as SecureStore from 'expo-secure-store';
+
+// Pembaca foto buku catatan harian Jamalul memakai AI gambar Gemini
+// (kunci API milik pengguna sendiri, disimpan HANYA di SecureStore
+// perangkat ini — tidak pernah dikirim ke server ATS-TSURAYYA).
+// Aturan baca mengikuti pola buku yang dijelaskan Jamalul 9 Des 2026:
+// - Per hari per pengirim: kepala nama digarisbawahi + "Oks" = ongkos.
+// - Per barang: ringkasan dus + total qty, lalu daftar pembeli
+//   "nama qty @harga"; angka kecil di depan qty = jumlah dus/coli.
+// - "Lp" = Lapak; "Du" = UANG LAPAK: total uangnya yang berlaku,
+//   harga menyesuaikan total (bukan qty x harga).
+// - "Ss" bertanggal lain = sisa yang terjual belakangan di tanggal itu.
+// - Selisih total tertulis pembeli dari qty x harga = potongan bayar.
+// - Kelompok tanpa pengirim = Diluar.
+// - Catatan pembayaran (Bon, Jumlah akhir) dilewati.
+
+const K_KUNCI = 'ats_gemini_api_key';
+// Urutan model yang dicoba: akun baru Google (Des 2026) tidak lagi
+// diberi akses gemini-2.5-flash ("no longer available to new users,
+// use models/gemini-3.5...") — jadi mulai dari yang terbaru; 404
+// model → lanjut ke model berikutnya.
+const DAFTAR_MODEL = ['gemini-3.5-flash', 'gemini-3-flash', 'gemini-2.5-flash'];
+
+export async function ambilKunciGemini(): Promise<string> {
+  try { return (await SecureStore.getItemAsync(K_KUNCI)) || ''; } catch { return ''; }
+}
+export async function simpanKunciGemini(k: string): Promise<void> {
+  const v = k.trim();
+  if (v) await SecureStore.setItemAsync(K_KUNCI, v);
+  else await SecureStore.deleteItemAsync(K_KUNCI);
+}
+
+export interface PembeliFoto {
+  nama: string;          // '' bila Lapak
+  lapak: boolean;
+  dus: number;           // angka kecil di depan qty (0 bila tidak ada)
+  qty: number;
+  harga: number;         // rupiah penuh per kg
+  totalTertulis: number | null; // total yang tertulis di buku (rupiah penuh)
+  tanggalLain: string | null;   // ISO yyyy-mm-dd untuk baris "Ss" bertanggal lain
+}
+export interface BarangFoto {
+  nama: string;
+  dus: number;
+  qtyTotal: number;      // total qty barang menurut buku (0 bila tidak tertulis)
+  pembeli: PembeliFoto[];
+}
+export interface PengirimFoto {
+  nama: string;
+  ongkos: number;        // rupiah penuh
+  barang: BarangFoto[];
+}
+export interface DiluarFoto {
+  nama: string;
+  items: Array<{ nama: string; qty: number; harga: number }>;
+}
+export interface HasilBacaFoto {
+  tanggal: string;       // ISO yyyy-mm-dd
+  pengirim: PengirimFoto[];
+  diluar: DiluarFoto[];
+  dilewati: string[];    // catatan yang sengaja dilewati (pembayaran dsb)
+}
+
+const PROMPT = `Kamu membaca foto buku catatan penjualan harian tulisan tangan (bahasa Indonesia, usaha sayur/buah grosir). Ekstrak SEMUA isinya menjadi JSON. Aturan pola buku ini:
+
+1. Kepala halaman biasanya berisi hari & tanggal (mis. "Senin 7 Des 26") → keluarkan sebagai "tanggal" format yyyy-mm-dd.
+2. Catatan terkelompok per PENGIRIM: nama pengirim digarisbawahi (contoh: "P. Imam Kbm", "P. Kayun Tmgg", "P. Karmidi Blt") dan di dekatnya ada "Oks: <angka>" = ongkos pengirim itu.
+3. Di bawah pengirim ada kelompok per BARANG (contoh: Ori, Tv, Rm, Asm, Spa, Sp, Chk, Cenk, Tijo). Ringkasan barang kadang ditulis di margin: nama barang + jumlah dus + total qty dalam kurung, mis. "Ori 8d (320)" = barang Ori, 8 dus, total 320 kg.
+4. Di bawah barang ada daftar PEMBELI, satu baris per pembeli: "Nama qty @harga", mis. "H. SK 80 °70" = pembeli H. SK membeli 80 kg @ Rp70.000/kg. Angka kecil terangkat SEBELUM qty (superscript, mis. ²80 atau ⁵150) = jumlah dus/coli pembeli itu → field "dus".
+5. Baris "Lp = ..." adalah penjualan LAPAK: "lapak": true, "nama": "". Di dekatnya "Du: <angka>" = total uang lapak (yang berlaku). Untuk Lapak, "totalTertulis" = nilai Du dalam rupiah penuh, dan "harga" = harga per kg yang tertulis bila ada. WAJIB: SETIAP baris Lp pada foto HARUS muncul sebagai pembeli lapak pada barangnya — jangan pernah melewatkan baris Lp, termasuk Lp yang qty-nya ditulis sebagai pecahan/pembagi di bawah nama barang.
+6. Baris bertanda "Ss" dengan tanggal lain (mis. "8/12 Ss: 87 °68") = sisa barang yang terjual pada tanggal lain itu → pembeli dengan "tanggalLain" format yyyy-mm-dd (tahun mengikuti tanggal halaman). WAJIB: bila baris Ss tidak ada nama pembelinya, isi "nama" dengan "Ss" — JANGAN dikosongkan.
+7. UANG: buku memakai singkatan ribuan. Harga seperti "68" berarti Rp68.000; total seperti "7.684" berarti Rp7.684.000; tetapi "66.250" sebagai harga berarti Rp66.250 (bukan ribuan). Gunakan cek silang qty x harga ≈ total untuk memutuskan skala. KELUARKAN SEMUA UANG DALAM RUPIAH PENUH (bilangan bulat, tanpa titik).
+8. Bila total tertulis pembeli berbeda dari qty x harga, isi "totalTertulis" dengan total tertulisnya (rupiah penuh); bila sama atau tidak tertulis, isi null.
+9. Kelompok yang TIDAK berada di bawah pengirim mana pun (tidak ada kepala nama pengirim di atasnya) adalah DILUAR — contohnya kelompok di bagian bawah halaman yang berisi beberapa nama orang dengan rincian qty@harga masing-masing dan total kelompok di bawahnya, tanpa kepala pengirim. WAJIB keluarkan sebagai entri diluar {nama: nama pembeli, items: [{nama: nama barang/kelompoknya (boleh string kosong bila tidak jelas), qty, harga}]} — jangan menempelkan kelompok ini ke pengirim terakhir dan jangan membuangnya.
+10. Catatan pembayaran & total akhir halaman (mis. "Bon Hls ...", "Jumlah = ...", angka yang dilingkari) JANGAN dimasukkan sebagai penjualan; sebutkan ringkas di array "dilewati".
+11. Nama barang pakai ejaan persis seperti tertulis (Ori, Tv, Rm, Rm.P, Rp, Cmk, Tm, Spa, Sp, Chk, Chb, Asm, Cenk, Tijo, dst). Nama orang pakai ejaan persis seperti tertulis.
+12. Bila ragu membaca angka, pilih angka yang membuat qty x harga paling dekat dengan total tertulis.
+13. SEBELUM menjawab, telusuri ulang foto dari atas ke bawah dan periksa: (a) setiap baris "Lp" sudah menjadi pembeli lapak; (b) setiap baris "Ss" sudah menjadi pembeli (nama "Ss" bila tanpa nama); (c) kelompok tanpa kepala pengirim sudah masuk "diluar"; (d) jumlah qty pembeli tiap barang sama dengan total qty barang di margin bila tertulis. Perbaiki dulu bila ada yang kurang, baru keluarkan JSON.
+
+Keluarkan HANYA JSON valid dengan bentuk persis:
+{"tanggal":"yyyy-mm-dd","pengirim":[{"nama":"...","ongkos":0,"barang":[{"nama":"...","dus":0,"qtyTotal":0,"pembeli":[{"nama":"...","lapak":false,"dus":0,"qty":0,"harga":0,"totalTertulis":null,"tanggalLain":null}]}]}],"diluar":[{"nama":"...","items":[{"nama":"...","qty":0,"harga":0}]}],"dilewati":["..."]}`;
+
+export async function bacaFotoCatatan(kunci: string, gambarBase64: string[]): Promise<HasilBacaFoto> {
+  const parts: any[] = [{ text: PROMPT }];
+  for (const g of gambarBase64) parts.push({ inlineData: { mimeType: 'image/jpeg', data: g } });
+  let json: any = null;
+  let gagalModel = '';
+  for (const model of DAFTAR_MODEL) {
+    let res: Response;
+    try {
+      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': kunci.trim() },
+        body: JSON.stringify({
+          contents: [{ parts }],
+          generationConfig: { temperature: 0.1, responseMimeType: 'application/json' },
+        }),
+      });
+    } catch {
+      throw new Error('Tidak bisa menghubungi layanan pembaca foto. Periksa koneksi internet.');
+    }
+    json = await res.json().catch(() => null);
+    if (res.ok) break;
+    const pesan = String(json?.error?.message || '');
+    if (res.status === 404) { gagalModel = pesan; json = null; continue; }
+    if (res.status === 400 && /API key/i.test(pesan)) throw new Error('Kunci API tidak dikenal. Periksa lagi kunci yang dimasukkan.');
+    if (res.status === 403) throw new Error('Kunci API ditolak. Pastikan kunci dari Google AI Studio dan API Gemini aktif.');
+    if (res.status === 429) throw new Error('Kuota pembaca foto habis untuk saat ini. Coba lagi beberapa menit lagi.');
+    throw new Error(`Pembaca foto gagal (${res.status}). ${pesan.slice(0, 160)}`);
+  }
+  if (!json) throw new Error(`Model AI tidak tersedia untuk akun ini. ${gagalModel.slice(0, 160)}`);
+  const teks = String(json?.candidates?.[0]?.content?.parts?.map((p: any) => p?.text || '').join('') || '');
+  const bersih = teks.replace(/```json|```/g, '').trim();
+  let data: any;
+  try { data = JSON.parse(bersih); } catch { throw new Error('Hasil bacaan foto tidak bisa dipahami. Coba foto yang lebih jelas dan tegak.'); }
+  const angka = (v: any) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.round(n) : 0; };
+  const hasil: HasilBacaFoto = {
+    tanggal: /^\d{4}-\d{2}-\d{2}$/.test(String(data?.tanggal || '')) ? String(data.tanggal) : '',
+    pengirim: (Array.isArray(data?.pengirim) ? data.pengirim : []).map((p: any) => ({
+      nama: String(p?.nama || '').trim(),
+      ongkos: angka(p?.ongkos),
+      barang: (Array.isArray(p?.barang) ? p.barang : []).map((b: any) => ({
+        nama: String(b?.nama || '').trim(),
+        dus: angka(b?.dus),
+        qtyTotal: angka(b?.qtyTotal),
+        pembeli: (Array.isArray(b?.pembeli) ? b.pembeli : []).map((x: any) => ({
+          nama: String(x?.nama || '').trim(),
+          lapak: !!x?.lapak,
+          dus: angka(x?.dus),
+          qty: angka(x?.qty),
+          harga: angka(x?.harga),
+          totalTertulis: x?.totalTertulis == null ? null : angka(x.totalTertulis) || null,
+          tanggalLain: /^\d{4}-\d{2}-\d{2}$/.test(String(x?.tanggalLain || '')) ? String(x.tanggalLain) : null,
+        })),
+      })),
+    })),
+    diluar: (Array.isArray(data?.diluar) ? data.diluar : []).map((d: any) => ({
+      nama: String(d?.nama || '').trim(),
+      items: (Array.isArray(d?.items) ? d.items : []).map((it: any) => ({
+        nama: String(it?.nama || '').trim(),
+        qty: angka(it?.qty),
+        harga: angka(it?.harga),
+      })),
+    })),
+    dilewati: (Array.isArray(data?.dilewati) ? data.dilewati : []).map((s: any) => String(s)).filter(Boolean),
+  };
+  if (!hasil.pengirim.length && !hasil.diluar.length) throw new Error('Tidak ada catatan penjualan yang terbaca dari foto ini. Coba foto lebih dekat dan tegak.');
+  return hasil;
+}
