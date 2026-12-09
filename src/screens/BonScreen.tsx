@@ -1,11 +1,21 @@
-import React, { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { Alert, Image, Modal, NativeModules, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { captureRef } from 'react-native-view-shot';
+import { useFocusEffect } from '@react-navigation/native';
+import { PhIcon } from '../components/icons';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
-import type { BonItem } from '../lib/types';
-import { escapeHtml, formatAngka, formatRupiah, hariIniISO } from '../lib/format';
-import { ScreenHeader, screenStyles } from '../components/common';
+import { ambilTabel } from '../lib/supabase';
+import type { BarangMasuk, BonItem, Diluar, Pembayaran, TransaksiPengecer } from '../lib/types';
+import { escapeHtml, formatAngka, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
+import { buatAlokasi, isLapak, rincianDiluar, sisaDiluar, sisaTrx, totalDiluar, type HasilAlokasi } from '../lib/hitung';
+import { AppHeader, Card, StateView, TabKartuDua, screenStyles } from '../components/common';
 import { theme } from '../theme';
+import { setTanggalBersama } from '../lib/tanggalBersama';
+import { PemilihTanggal, formatKetik } from '../components/CrudPenjualan';
+
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const LOGO = require('../../assets/logo-trim.png');
 
 // Kop & kontak diambil persis dari konstanta USAHA + template #bon-cetak di index.html web.
 export const USAHA = {
@@ -19,12 +29,16 @@ export const USAHA = {
   kontak: ['081217931081', '089525786091', '087810254999'],
 };
 
-export function bonHtml(kepada: string, tanggal: string, items: BonItem[]): string {
-  const rows = items.map((r) => {
-    const total = r.qty * r.harga;
-    return `<tr><td>${escapeHtml(tanggal)}</td><td class="kiri">${escapeHtml(r.deskripsi)}</td><td>${formatAngka(r.qty)}</td><td class="kanan">${formatAngka(r.harga)}</td><td class="kanan">${formatAngka(total)}</td></tr>`;
+export interface BarisBonPdf { tgl: string; desk: string; qty: string; harga: string; total: string; }
+export interface EntriKaki { l: string; v: string; red?: boolean; kecil?: boolean; tebal?: boolean; }
+
+export function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[]): string {
+  const body = rows.map((r) => `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri">${escapeHtml(r.desk)}</td><td>${escapeHtml(r.qty)}</td><td class="kanan">${escapeHtml(r.harga)}</td><td class="kanan">${escapeHtml(r.total)}</td></tr>`).join('');
+  const foot = footer.map((f) => {
+    const gayaL = `text-align:right${f.red ? ';color:#b91c1c' : ''}${f.kecil ? ';font-size:7pt;font-weight:400' : ''}`;
+    const gayaV = `text-align:right${f.red ? ';color:#b91c1c' : ''}`;
+    return `<tr><td></td><td></td><td></td><td style="${gayaL}">${escapeHtml(f.l)}</td><td style="${gayaV}">${escapeHtml(f.v)}</td></tr>`;
   }).join('');
-  const grand = items.reduce((a, r) => a + r.qty * r.harga, 0);
   // Ukuran A6 105x148mm seperti @page di bon-cetak-css web.
   return `<!doctype html><html><head><meta charset="utf-8"><style>
     @page { size: 105mm 148mm; margin: 0; }
@@ -46,70 +60,1197 @@ export function bonHtml(kepada: string, tanggal: string, items: BonItem[]): stri
     <p class="c2">${USAHA.rekening}</p>
     <div class="garis"></div>
     <div class="yth">Kepada Yth : ${escapeHtml(kepada || '-')}</div>
-    <table><thead><tr><th>TGL</th><th>DESKRIPSI</th><th>QTY</th><th>HARGA</th><th>TOTAL HARGA</th></tr></thead>
-    <tbody>${rows}</tbody>
-    <tfoot><tr><td colspan="4" class="kanan">TOTAL</td><td class="kanan">${formatAngka(grand)}</td></tr></tfoot></table>
+    <table><thead><tr><th>TGL</th><th>Barang</th><th>QTY</th><th>HARGA</th><th>TOTAL HARGA</th></tr></thead>
+    <tbody>${body}</tbody>
+    <tfoot>${foot}</tfoot></table>
     <div class="foot"><div>☎ ${USAHA.kontak.join('<br>&nbsp;&nbsp; ')}</div><div style="text-align:center">Hormat Kami<br><br>Rudi</div></div>
   </div></body></html>`;
 }
 
-export default function BonScreen({ route }: any) {
-  // Tab "Cetak Bon" membuka layar ini dalam mode cetak (initialParams mode:'cetak' di App.tsx),
-  // sama seperti web yang memakai bon yang sama untuk view 'bon' dan 'cetak'.
-  const modeCetak = route?.params?.mode === 'cetak';
-  const [kepada, setKepada] = useState('');
-  const [tanggal, setTanggal] = useState(hariIniISO());
-  const [items, setItems] = useState<BonItem[]>([{ deskripsi: '', qty: 1, harga: 0 }]);
-  const [busy, setBusy] = useState(false);
-  const total = items.reduce((a, r) => a + (Number(r.qty) || 0) * (Number(r.harga) || 0), 0);
+// ============================================================================
+// Data bersama layar Bon & Cetak Bon
+// ============================================================================
+interface EntriTagihan {
+  id: string; // id transaksi/diluar — untuk memisahkan Kontanan per transaksi
+  nama: string; kat: 'Pengecer' | 'Diluar'; hari: string; sisa: number; tu: boolean;
+  rinci: string[];
+  // Untuk pratinjau bon cetak:
+  desk: string; qty: number | null; harga: number | null; total: number; bayar: number;
+}
+interface DataBon {
+  alok: HasilAlokasi;
+  entri: EntriTagihan[]; // hanya yang sisa > 0
+  pembayaranGrup: Array<{ key: string; nama: string; tgl: string; jumlah: number; metode: string; jenis: string; rinci: Array<{ tanggal: string; kat: string; detail: string[] }> }>;
+  namaDikenal: Set<string>;
+  // Bahan mentah untuk logika Cetak Bon (notaAktifData web):
+  trx: TransaksiPengecer[];
+  diluar: Diluar[];
+  pembayaran: Pembayaran[];
+  namaBarang: Map<string, string>; // id transaksi → nama barang
+}
 
-  const setItem = (i: number, patch: Partial<BonItem>) => setItems((prev) => prev.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
+async function muatDataBon(): Promise<DataBon> {
+  const [trx, diluar, pembayaran, barang] = await Promise.all([
+    ambilTabel<TransaksiPengecer>('transaksi_pengecer', 1500),
+    ambilTabel<Diluar>('diluar', 500),
+    ambilTabel<Pembayaran>('pembayaran', 1500),
+    ambilTabel<BarangMasuk>('barang_masuk', 800),
+  ]);
+  const alok = buatAlokasi(pembayaran, trx, diluar);
+  const barangById = new Map(barang.map((b) => [b.id, b]));
+  const namaBarang = (t: TransaksiPengecer) => barangById.get(t.barang_masuk_id ?? '')?.nama || t.jenis || 'Barang';
+  // Format rincian PERSIS web (_tagihanPerTanggalRaw & pembayaranBonList):
+  // Pengecer "Barang qty × Rp harga"; Diluar per item "Nama berat kg × Rp
+  // harga" — untuk tagihan digabung ", ", untuk rincian pembayaran per item.
+  const rinciTrxWeb = (t: TransaksiPengecer) => `${namaBarang(t)} ${formatAngka(t.qty)} × ${formatRupiah(t.harga)}`;
+  const detailDiluarWeb = (x: Diluar): string[] => {
+    if (x.mode === 'nominal' || !(x.items && x.items.length)) return ['Nominal langsung'];
+    return x.items.map((i) => `${i.nama ? i.nama + ' ' : ''}${formatAngka(Number(i.berat ?? i.qty) || 0)} kg × ${formatRupiah(i.harga)}`);
+  };
+  const entri: EntriTagihan[] = [];
+  const namaDikenal = new Set<string>();
+  for (const t of trx) {
+    if (t.pengecer) namaDikenal.add(t.pengecer.trim().toLowerCase());
+    if (isLapak(t)) continue;
+    const sisa = sisaTrx(t, alok);
+    if (sisa <= 0 || !t.pengecer) continue;
+    const a = alok.trx.get(t.id);
+    entri.push({
+      id: t.id,
+      nama: t.pengecer.trim(), kat: 'Pengecer', hari: t.hari || '', sisa, tu: a?.status === 'TU',
+      rinci: [rinciTrxWeb(t)],
+      desk: namaBarang(t), qty: Number(t.qty) || 0, harga: Number(t.harga) || 0,
+      total: Number(t.total) || 0, bayar: a?.jumlah ?? 0,
+    });
+  }
+  for (const x of diluar) {
+    if (x.nama) namaDikenal.add(x.nama.trim().toLowerCase());
+    const sisa = sisaDiluar(x, alok);
+    if (sisa <= 0 || !x.nama) continue;
+    const a = alok.diluar.get(x.id);
+    entri.push({
+      id: x.id,
+      nama: x.nama.trim(), kat: 'Diluar', hari: x.hari || '', sisa, tu: a?.status === 'TU',
+      rinci: [detailDiluarWeb(x).join(', ')],
+      desk: rincianDiluar(x), qty: null, harga: null, total: totalDiluar(x), bayar: a?.jumlah ?? 0,
+    });
+  }
+  // pembayaranBonList() web: pembayaran kind P/D digabung per nama + tanggal
+  // bayar; metode & jenis digabung " & " dari semua baris sumber; rincian
+  // dari target_ids pembayaran sumber, dikelompokkan per tanggal transaksi.
+  interface GrupMentah {
+    key: string; nama: string; tgl: string; jumlah: number;
+    metodeSet: Set<string>; jenisSet: Set<string>;
+    rinciMap: Map<string, { hari: string; kat: string; detail: string[] }>;
+  }
+  const grupMap = new Map<string, GrupMentah>();
+  const trxById = new Map(trx.map((t) => [t.id, t]));
+  const diluarById = new Map(diluar.map((x) => [x.id, x]));
+  for (const p of pembayaran) {
+    if (!p.tgl || (Number(p.jumlah) || 0) <= 0) continue;
+    if (!((p.kind || 'P') === 'P' || p.kind === 'D')) continue;
+    const nama = (p.nama || '-').trim();
+    const key = nama.toLowerCase() + '|' + p.tgl;
+    let g = grupMap.get(key);
+    if (!g) {
+      g = { key, nama, tgl: p.tgl, jumlah: 0, metodeSet: new Set(), jenisSet: new Set(), rinciMap: new Map() };
+      grupMap.set(key, g);
+    }
+    g.jumlah += Number(p.jumlah) || 0;
+    g.metodeSet.add(p.metode || 'Cash');
+    g.jenisSet.add(p.niat || 'TU');
+    const sisiDiluar = (p.kind || 'P') === 'D';
+    for (const idItem of p.target_ids ?? []) {
+      const hari = sisiDiluar ? diluarById.get(idItem)?.hari : trxById.get(idItem)?.hari;
+      if (!hari) continue;
+      let r = g.rinciMap.get(hari);
+      if (!r) { r = { hari, kat: sisiDiluar ? 'Diluar' : 'Pengecer', detail: [] }; g.rinciMap.set(hari, r); }
+      if (sisiDiluar) {
+        r.kat = 'Diluar';
+        r.detail.push(...detailDiluarWeb(diluarById.get(idItem)!));
+      } else {
+        r.detail.push(rinciTrxWeb(trxById.get(idItem)!));
+      }
+    }
+  }
+  const pembayaranGrup: DataBon['pembayaranGrup'] = [...grupMap.values()].map((g) => ({
+    key: g.key, nama: g.nama, tgl: g.tgl, jumlah: g.jumlah,
+    metode: [...g.metodeSet].join(' & '), jenis: [...g.jenisSet].join(' & '),
+    rinci: [...g.rinciMap.values()].sort((a, b) => a.hari.localeCompare(b.hari))
+      .map((r) => ({ tanggal: formatTanggal(r.hari), kat: r.kat, detail: r.detail })),
+  }));
+  const namaBarangByTrx = new Map(trx.map((t) => [t.id, namaBarang(t)]));
+  return { alok, entri, pembayaranGrup, namaDikenal, trx, diluar, pembayaran, namaBarang: namaBarangByTrx };
+}
 
-  const cetak = async () => {
-    if (!items.some((r) => r.deskripsi.trim())) { Alert.alert('Bon kosong', 'Isi minimal satu item dengan deskripsi.'); return; }
-    setBusy(true);
-    try {
-      const { uri } = await Print.printToFileAsync({ html: bonHtml(kepada, tanggal, items.filter((r) => r.deskripsi.trim())) });
-      if (await Sharing.isAvailableAsync()) await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: 'Bon ATS-TSURAYYA' });
-      else await Print.printAsync({ html: bonHtml(kepada, tanggal, items) });
-    } catch (e: any) { Alert.alert('Gagal membuat PDF', e?.message ?? 'Terjadi kesalahan'); }
-    finally { setBusy(false); }
+// ============================================================================
+// Layar BON (tagihan) — struktur web view 'bon'
+// ============================================================================
+function BonTagihan({ navigation }: any) {
+  const [tab, setTab] = useState('belum');
+  const [data, setData] = useState<DataBon | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [mode, setMode] = useState<'orang' | 'tanggal'>('tanggal');
+  const [urut, setUrut] = useState<'lama' | 'baru'>('lama');
+  const [cari, setCari] = useState('');
+  const [buka, setBuka] = useState<Record<string, boolean>>({});
+  const [semuaBuka, setSemuaBuka] = useState(false);
+  const [modeB, setModeB] = useState<'orang' | 'tanggal'>('orang');
+  // Urutan bawaan pembayaran di web 'baru' (bonBayarUrut), tagihan 'lama'.
+  const [urutB, setUrutB] = useState<'lama' | 'baru'>('baru');
+  const [cariB, setCariB] = useState('');
+  const [bukaB, setBukaB] = useState<Record<string, boolean>>({});
+  const [semuaBukaB, setSemuaBukaB] = useState(false);
+  const [bulanBayar, setBulanBayar] = useState('');
+  // Pilihan cepat rentang pembayaran (permintaan Jamalul 9 Des 13:58,
+  // dipindah KE DALAM popup pilihan bulan atas perintahnya 20:24):
+  // seminggu / 2 minggu terakhir, menggantikan saringan bulan selama aktif.
+  const [rentangB, setRentangB] = useState<null | '7H' | '14H'>(null);
+  const [bulanPopup, setBulanPopup] = useState(false);
+  const [tahunPopup, setTahunPopup] = useState(() => Number(hariIniISO().slice(0, 4)));
+
+  const load = useCallback(async () => {
+    setLoading(true); setError(null);
+    try { setData(await muatDataBon()); }
+    catch (e: any) { setError(e?.message ?? 'Gagal memuat'); }
+    finally { setLoading(false); }
+  }, []);
+  useFocusEffect(useCallback(() => { load(); }, [load]));
+
+  const vm = useMemo(() => {
+    if (!data) return null;
+    // Total & pihak dari SEMUA tagihan (tagihanTotal/tagihanList web tidak
+    // tersaring pencarian; pencarian hanya menyaring tampilan per grup).
+    const total = data.entri.reduce((a, e) => a + e.sisa, 0);
+    const kunciPihak = (e: EntriTagihan) => e.nama.toLowerCase() === 'kontanan' ? 'kontanan::' + e.id : e.nama.toLowerCase();
+    const pihak = new Set(data.entri.map(kunciPihak)).size;
+    const q = cari.trim().toLowerCase();
+    const entri = data.entri.filter((e) => !q || e.nama.toLowerCase().includes(q));
+    const arah = urut === 'lama' ? 1 : -1;
+    // Per tanggal — _tagihanPerTanggalRaw web: per tanggal dikelompokkan
+    // PER NAMA (Pengecer & Diluar nama sama jadi satu baris, kat digabung
+    // " & "), rincian dideduplikasi, baris diurutkan sisa terbesar dulu.
+    // Kontanan tetap per transaksi (keputusan Jamalul 8 Des 16:19).
+    interface ItemTgl { k: string; nama: string; kat: string; sisa: number; tu: boolean; rinci: string[]; entriId?: string }
+    const perTglMap = new Map<string, Map<string, ItemTgl & { kats: Set<string> }>>();
+    for (const e of entri) {
+      if (!perTglMap.has(e.hari)) perTglMap.set(e.hari, new Map());
+      const m = perTglMap.get(e.hari)!;
+      const k = kunciPihak(e);
+      const g = m.get(k) ?? { k, nama: e.nama, kat: '', kats: new Set<string>(), sisa: 0, tu: false, rinci: [], entriId: e.nama.toLowerCase() === 'kontanan' ? e.id : undefined };
+      g.sisa += e.sisa; g.tu = g.tu || e.tu; g.kats.add(e.kat);
+      for (const r of e.rinci) if (!g.rinci.includes(r)) g.rinci.push(r);
+      m.set(k, g);
+    }
+    const perTanggal = [...perTglMap.entries()]
+      .map(([hari, m]) => {
+        const items: ItemTgl[] = [...m.values()].map(({ kats, ...g }) => ({ ...g, kat: [...kats].join(' & ') }))
+          .sort((a, b) => b.sisa - a.sisa);
+        return { hari, items, total: items.reduce((a, x) => a + x.sisa, 0) };
+      })
+      .sort((a, b) => arah * a.hari.localeCompare(b.hari));
+    // Per orang — _tagihanPerOrangRaw web dibangun DARI daftar per tanggal;
+    // urutan orang mengikuti tanggal tagihan pertamanya (lama) / terakhirnya
+    // (baru), seri diurutkan nama.
+    const perOrangMap = new Map<string, { nama: string; perHari: Map<string, { sisa: number; rinci: string[]; entriId?: string }> }>();
+    for (const g of perTanggal) {
+      for (const it of g.items) {
+        if (!perOrangMap.has(it.k)) perOrangMap.set(it.k, { nama: it.nama, perHari: new Map() });
+        const o = perOrangMap.get(it.k)!;
+        const h = o.perHari.get(g.hari) ?? { sisa: 0, rinci: [], entriId: it.entriId };
+        h.sisa += it.sisa;
+        for (const r of it.rinci) if (!h.rinci.includes(r)) h.rinci.push(r);
+        o.perHari.set(g.hari, h);
+      }
+    }
+    const perOrang = [...perOrangMap.entries()].map(([key, o]) => {
+      const items = [...o.perHari.entries()].map(([hari, v]) => ({ hari, ...v })).sort((a, b) => arah * a.hari.localeCompare(b.hari));
+      return { key, nama: o.nama, items, total: items.reduce((a, v) => a + v.sisa, 0), kunci: (arah === 1 ? items[0]?.hari : items[items.length - 1]?.hari) || '' };
+    }).sort((a, b) => arah * a.kunci.localeCompare(b.kunci) || a.nama.localeCompare(b.nama));
+    // Pembayaran — total bulan TIDAK tersaring pencarian (web
+    // pembayaranBonTotalBulan); urutan grup mengikuti web: orang diurutkan
+    // dari tanggal bayar pertama/terakhirnya, seri nama.
+    const bulanList = [...new Set(data.pembayaranGrup.map((g) => g.tgl.slice(0, 7)))].sort();
+    const bulanAktif = bulanBayar && bulanList.includes(bulanBayar) ? bulanBayar : (bulanList[bulanList.length - 1] || '');
+    // Rentang cepat: 7H = hari ini + 6 hari ke belakang, 14H = +13 hari
+    // (pola mode rentang menu Laba). Selama aktif, saringan bulan diganti.
+    const batasRentang = rentangB ? (() => { const d = new Date(); d.setDate(d.getDate() - (rentangB === '7H' ? 6 : 13)); return d.toLocaleDateString('sv-SE'); })() : '';
+    const grupPeriode = rentangB
+      ? data.pembayaranGrup.filter((g) => g.tgl >= batasRentang)
+      : data.pembayaranGrup.filter((g) => g.tgl.startsWith(bulanAktif));
+    const totalBayar = grupPeriode.reduce((a, g) => a + g.jumlah, 0);
+    const qB = cariB.trim().toLowerCase();
+    const grupBulan = grupPeriode.filter((g) => !qB || g.nama.toLowerCase().includes(qB));
+    const arahB = urutB === 'lama' ? 1 : -1;
+    const perOrangBRaw = new Map<string, { nama: string; items: typeof grupBulan; total: number }>();
+    for (const g of grupBulan) {
+      const k = g.nama.toLowerCase();
+      if (!perOrangBRaw.has(k)) perOrangBRaw.set(k, { nama: g.nama, items: [], total: 0 });
+      perOrangBRaw.get(k)!.items.push(g); perOrangBRaw.get(k)!.total += g.jumlah;
+    }
+    const perOrangB = [...perOrangBRaw.entries()].map(([key, v]) => {
+      const items = [...v.items].sort((a, b) => arahB * a.tgl.localeCompare(b.tgl));
+      return { key, ...v, items, kunci: (arahB === 1 ? items[0]?.tgl : items[items.length - 1]?.tgl) || '' };
+    }).sort((a, b) => arahB * a.kunci.localeCompare(b.kunci) || a.nama.localeCompare(b.nama));
+    const perTglBRaw = new Map<string, { tgl: string; items: typeof grupBulan; total: number }>();
+    for (const g of grupBulan) {
+      if (!perTglBRaw.has(g.tgl)) perTglBRaw.set(g.tgl, { tgl: g.tgl, items: [], total: 0 });
+      perTglBRaw.get(g.tgl)!.items.push(g); perTglBRaw.get(g.tgl)!.total += g.jumlah;
+    }
+    const perTglB = [...perTglBRaw.values()]
+      .map((v) => ({ ...v, items: [...v.items].sort((a, b) => a.nama.localeCompare(b.nama)) }))
+      .sort((a, b) => arahB * a.tgl.localeCompare(b.tgl));
+    return {
+      pihak, total, perTanggal, perOrang,
+      bulanList, bulanAktif, totalBayar,
+      perOrangB, perTglB,
+      jumlahGrup: data.pembayaranGrup.length,
+      jumlahGrupBulan: grupPeriode.length,
+      // Saran nama untuk kolom pencarian (nama yang benar-benar ada).
+      namaTagihan: [...new Set(data.entri.map((e) => e.nama))].sort((a, b) => a.localeCompare(b)),
+      namaBayar: [...new Set(grupPeriode.map((g) => g.nama))].sort((a, b) => a.localeCompare(b)),
+    };
+  }, [data, cari, urut, cariB, urutB, bulanBayar, rentangB]);
+
+  const toggleSemua = () => {
+    const next = !semuaBuka;
+    setSemuaBuka(next);
+    if (!vm) return;
+    const st: Record<string, boolean> = {};
+    if (mode === 'tanggal') vm.perTanggal.forEach((g) => { st['t-' + g.hari] = next; });
+    else vm.perOrang.forEach((o) => { st['o-' + o.key] = next; });
+    setBuka(st);
+  };
+  const toggleSemuaB = () => {
+    const next = !semuaBukaB;
+    setSemuaBukaB(next);
+    if (!vm) return;
+    const st: Record<string, boolean> = {};
+    if (modeB === 'tanggal') vm.perTglB.forEach((g) => { st['bt-' + g.tgl] = next; });
+    else vm.perOrangB.forEach((o) => { st['bo-' + o.key] = next; });
+    setBukaB(st);
+  };
+
+  // bayarDariBon() web: lompat ke Penjualan pada tanggal transaksi belum
+  // lunas TERTUA milik nama itu (Pengecer didahulukan, lalu Diluar), agar
+  // tombol + Bayar di sana yang ditekan. Untuk entri Kontanan (per
+  // transaksi) tujuannya tanggal entri itu sendiri.
+  const bayarDariBon = (nama: string, entriId?: string) => {
+    if (!data) return;
+    let target: EntriTagihan | undefined;
+    if (entriId) target = data.entri.find((e) => e.id === entriId);
+    if (!target) {
+      const milik = data.entri
+        .filter((e) => e.nama.toLowerCase() === nama.trim().toLowerCase())
+        .sort((a, b) => a.hari.localeCompare(b.hari));
+      target = milik.find((e) => e.kat === 'Pengecer') ?? milik[0];
+    }
+    if (target) {
+      setTanggalBersama(target.hari);
+      // Auto-scroll + sorot baris tujuannya di Penjualan (permintaan
+      // Jamalul 9 Des 13:24, meniru lompat Rekap Nota).
+      navigation.navigate('Penjualan', { tanggal: target.hari, lompat: { kat: target.kat, id: target.id, nonce: Date.now() } });
+    } else {
+      navigation.navigate('Penjualan');
+    }
+  };
+
+  const bukaPopupBulan = () => {
+    if (vm?.bulanAktif) setTahunPopup(Number(vm.bulanAktif.slice(0, 4)));
+    setBulanPopup(true);
+  };
+
+  const toolbar = (
+    m: 'orang' | 'tanggal', setM: (v: 'orang' | 'tanggal') => void,
+    u: 'lama' | 'baru', setU: (v: 'lama' | 'baru') => void,
+    onSemua: () => void, semua: boolean,
+    nilaiCari: string, setNilaiCari: (v: string) => void,
+    namaSaran: string[] = [],
+  ) => {
+    // Saran nama hanya tampil saat mengetik (pola popup Pengecer): disaring
+    // dari ketikan, hilang bila sudah sama persis dengan nama yang ada.
+    const q = nilaiCari.trim().toLowerCase();
+    const saran = q ? namaSaran.filter((n) => n.toLowerCase().includes(q) && n.toLowerCase() !== q).slice(0, 8) : [];
+    return (
+      <View style={{ marginBottom: 12 }}>
+        <View style={s.toolbar}>
+          <View style={s.segMode}>
+            <TouchableOpacity style={[s.segModeBtn, m === 'orang' && s.segModeBtnOn]} onPress={() => setM('orang')} activeOpacity={0.75}>
+              <PhIcon name="user" size={21} color={m === 'orang' ? '#fff' : '#475569'} />
+            </TouchableOpacity>
+            <TouchableOpacity style={[s.segModeBtn, m === 'tanggal' && s.segModeBtnOn]} onPress={() => setM('tanggal')} activeOpacity={0.75}>
+              <PhIcon name="calendar-blank" size={21} color={m === 'tanggal' ? '#fff' : '#475569'} />
+            </TouchableOpacity>
+          </View>
+          <TouchableOpacity style={s.toolBtn} onPress={() => setU(u === 'lama' ? 'baru' : 'lama')} activeOpacity={0.75}>
+            <PhIcon name={u === 'lama' ? 'caret-double-down' : 'caret-double-up'} size={18} color="#334155" />
+          </TouchableOpacity>
+          <TouchableOpacity style={s.toolBtn} onPress={onSemua} activeOpacity={0.75}>
+            <PhIcon name={semua ? 'arrows-in-simple' : 'arrows-out-simple'} size={19} color="#334155" />
+          </TouchableOpacity>
+          <View style={s.cariBox}>
+            <Text style={{ fontSize: 10 }}>🔍</Text>
+            <TextInput style={s.cariInput} value={nilaiCari} onChangeText={setNilaiCari} placeholder="Cari nama..." placeholderTextColor="#94a3b8" />
+            {nilaiCari ? (
+              <TouchableOpacity onPress={() => setNilaiCari('')} activeOpacity={0.7} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
+                <Text style={s.cariX}>✕</Text>
+              </TouchableOpacity>
+            ) : null}
+          </View>
+        </View>
+        {saran.length ? (
+          <View style={s.saranRow}>
+            {saran.map((n) => (
+              <TouchableOpacity key={n} style={s.saranChip} activeOpacity={0.75} onPress={() => setNilaiCari(n)}>
+                <Text style={s.saranChipT}>{n}</Text>
+              </TouchableOpacity>
+            ))}
+          </View>
+        ) : null}
+      </View>
+    );
+  };
+
+  const grupHead = (id: string, judul: string, sub: string, total: number, warna: string, bukaMap: Record<string, boolean>, setBukaMap: (v: any) => void, paksaBuka = false) => {
+    // Saat pencarian aktif, grup yang cocok tampil terbuka (bukaCocokBon web).
+    const open = !!bukaMap[id] || paksaBuka;
+    return (
+      <TouchableOpacity style={s.grupHead} activeOpacity={0.75} onPress={() => setBukaMap((b: any) => ({ ...b, [id]: !open }))}>
+        <Text style={[s.panah, open && { transform: [{ rotate: '90deg' }] }]}>▶</Text>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={s.grupJudul} numberOfLines={1}>{judul}</Text>
+          <Text style={s.grupSub}>{sub}</Text>
+        </View>
+        <Text style={[s.grupTotal, { color: warna }]}>{formatRupiah(total)}</Text>
+      </TouchableOpacity>
+    );
   };
 
   return (
-    <ScrollView style={screenStyles.root} contentContainerStyle={screenStyles.list}>
-      <ScreenHeader title={modeCetak ? 'Cetak Bon' : 'Bon'} />
-      <Text style={screenStyles.title}>{modeCetak ? 'Cetak Bon' : 'Buat Bon'}</Text>
-      <Text style={screenStyles.subtitle}>Bon pembelian langsung — hanya untuk dicetak/dikirim, tidak membuat tagihan (sama seperti web).</Text>
-      <Text style={s.label}>Kepada Yth</Text>
-      <TextInput style={s.input} value={kepada} onChangeText={setKepada} placeholder="Nama pembeli" placeholderTextColor={theme.colors.muted} />
-      <Text style={s.label}>Tanggal (YYYY-MM-DD)</Text>
-      <TextInput style={s.input} value={tanggal} onChangeText={setTanggal} placeholder="2024-01-05" placeholderTextColor={theme.colors.muted} />
-      {items.map((r, i) => (
-        <View key={i} style={s.itemBox}>
-          <TextInput style={s.input} value={r.deskripsi} onChangeText={(t) => setItem(i, { deskripsi: t })} placeholder={`Deskripsi item ${i + 1}`} placeholderTextColor={theme.colors.muted} />
-          <View style={{ flexDirection: 'row', gap: 8 }}>
-            <TextInput style={[s.input, { flex: 1 }]} value={String(r.qty)} keyboardType="numeric" onChangeText={(t) => setItem(i, { qty: Number(t) || 0 })} placeholder="Qty" />
-            <TextInput style={[s.input, { flex: 2 }]} value={r.harga ? String(r.harga) : ''} keyboardType="numeric" onChangeText={(t) => setItem(i, { harga: Number(t) || 0 })} placeholder="Harga" placeholderTextColor={theme.colors.muted} />
+    <View style={screenStyles.root}>
+      <AppHeader sticky />
+      <ScrollView style={screenStyles.root} contentContainerStyle={screenStyles.list}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
+      <TabKartuDua
+        aktif={tab}
+        onPilih={setTab}
+        opsi={[
+          { id: 'belum', label: 'Belum Bayar', sub: `${vm?.pihak ?? 0} pihak`, icon: <PhIcon name="clock-countdown" size={17} color={tab === 'belum' ? '#fff' : '#475569'} /> },
+          { id: 'pembayaran', label: 'Pembayaran', sub: `${vm?.jumlahGrup ?? 0} pembayaran`, icon: <PhIcon name="wallet" size={17} color={tab === 'pembayaran' ? '#fff' : '#475569'} /> },
+        ]}
+      />
+      <StateView loading={loading && !data} error={error} onRetry={load} />
+
+      {vm && tab === 'belum' ? (
+        <>
+          <Card style={{ padding: 20 }}>
+            <Text style={s.totalLabel}>Total Belum Bayar (Pengecer &amp; Diluar)</Text>
+            <Text style={s.totalValRose}>{formatRupiah(vm.total)}</Text>
+            <Text style={s.totalSub}>{vm.pihak} pihak belum lunas</Text>
+          </Card>
+          {toolbar(mode, setMode, urut, setUrut, toggleSemua, semuaBuka, cari, setCari, vm.namaTagihan)}
+          {vm.perTanggal.length === 0 && vm.perOrang.length === 0 ? (
+            <Card><Text style={s.kosong}>Tidak ada catatan belum bayar.</Text></Card>
+          ) : mode === 'tanggal' ? vm.perTanggal.map((g) => {
+            const id = 't-' + g.hari;
+            const open = !!buka[id] || cari.trim() !== '';
+            return (
+              <View key={id} style={s.grupCard}>
+                {grupHead(id, formatTanggal(g.hari), `${g.items.length} pihak belum bayar`, g.total, '#be123c', buka, setBuka, cari.trim() !== '')}
+                {open ? g.items.map((it, i) => (
+                  <View key={i} style={s.itemRow}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <View style={s.itemNamaRow}>
+                        <Text style={s.itemNama}>{it.nama}</Text>
+                        <Text style={s.katBadge}>{it.kat}</Text>
+                        {it.tu ? <Text style={s.tuBadge}>TU</Text> : null}
+                      </View>
+                      {it.rinci.map((r, j) => <Text key={j} style={s.rinciText}>{r}</Text>)}
+                    </View>
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <Text style={s.itemValRose}>{formatRupiah(it.sisa)}</Text>
+                      <View style={s.btnBaris}>
+                        <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => bayarDariBon(it.nama, it.entriId)}>
+                          <Text style={s.cetakBtnText}>Bayar</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: it.nama })}>
+                          <Text style={s.cetakBtnText}>✉ Cetak Bon</Text>
+                        </TouchableOpacity>
+                      </View>
+                    </View>
+                  </View>
+                )) : null}
+              </View>
+            );
+          }) : vm.perOrang.map((o) => {
+            const id = 'o-' + o.key;
+            const open = !!buka[id] || cari.trim() !== '';
+            return (
+              <View key={id} style={s.grupCard}>
+                {grupHead(id, o.nama, `${o.items.length} transaksi belum lunas`, o.total, '#be123c', buka, setBuka, cari.trim() !== '')}
+                {open ? (<>
+                  {o.items.map((it, i) => (
+                    <View key={i} style={s.itemRow}>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={s.itemTgl}>{formatTanggal(it.hari)}</Text>
+                        {it.rinci.map((r, j) => <Text key={j} style={s.rinciText}>{r}</Text>)}
+                      </View>
+                      <View style={{ alignItems: 'flex-end' }}>
+                        <Text style={s.itemValRose}>{formatRupiah(it.sisa)}</Text>
+                        <View style={s.btnBaris}>
+                          <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => bayarDariBon(o.nama, it.entriId)}>
+                            <Text style={s.cetakBtnText}>Bayar</Text>
+                          </TouchableOpacity>
+                          <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: o.nama })}>
+                            <Text style={s.cetakBtnText}>✉ Cetak Bon</Text>
+                          </TouchableOpacity>
+                        </View>
+                      </View>
+                    </View>
+                  ))}
+                  <View style={s.grupFooter}>
+                    <Text style={s.grupFooterLabel}>Total belum bayar</Text>
+                    <Text style={[s.grupFooterVal, { color: '#be123c' }]}>{formatRupiah(o.total)}</Text>
+                  </View>
+                </>) : null}
+              </View>
+            );
+          })}
+        </>
+      ) : null}
+
+      {vm && tab === 'pembayaran' ? (
+        <>
+          <Card style={{ padding: 20 }}>
+            <Text style={s.totalLabel}>Total pembayaran bon</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+              {(() => {
+                const teksTotal = formatRupiah(vm.totalBayar);
+                // Ukuran pasti dari panjang teks (pola ukuranNilaiStrip Nota,
+                // tanpa auto-shrink): nominal panjang tidak menabrak kotak bulan.
+                const fs = teksTotal.length > 15 ? 27 : teksTotal.length > 13 ? 30 : 32;
+                return <Text style={[s.totalValEmerald, { flex: 1, fontSize: fs }]} numberOfLines={1}>{teksTotal}</Text>;
+              })()}
+              {vm.bulanList.length ? (
+                <TouchableOpacity style={s.bulanBox} activeOpacity={0.75} onPress={bukaPopupBulan}>
+                  <Text style={s.bulanTeks}>{rentangB ? (rentangB === '7H' ? '7 hari' : '14 hari') : vm.bulanAktif ? `${vm.bulanAktif.slice(5, 7)}/${vm.bulanAktif.slice(2, 4)}` : '-'}</Text>
+                  <Text style={s.bulanChevron}>▾</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+            <Text style={s.totalSub}>{rentangB ? `${vm.jumlahGrupBulan} pembayaran · ${rentangB === '7H' ? 'seminggu terakhir' : '2 minggu terakhir'}` : `${vm.jumlahGrupBulan} pembayaran di bulan ini`}</Text>
+          </Card>
+          {toolbar(modeB, setModeB, urutB, setUrutB, toggleSemuaB, semuaBukaB, cariB, setCariB, vm.namaBayar)}
+          {vm.perOrangB.length === 0 ? (
+            <Card><Text style={s.kosong}>{rentangB ? 'Tidak ada pembayaran pada rentang ini.' : 'Tidak ada pembayaran pada bulan ini.'}</Text></Card>
+          ) : modeB === 'orang' ? vm.perOrangB.map((o) => {
+            const id = 'bo-' + o.key;
+            const open = !!bukaB[id] || cariB.trim() !== '';
+            return (
+              <View key={id} style={s.grupCard}>
+                {grupHead(id, o.nama, `${o.items.length} pembayaran`, o.total, '#047857', bukaB, setBukaB, cariB.trim() !== '')}
+                {open ? o.items.map((g) => (
+                  <View key={g.key} style={s.itemRow}>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      {g.rinci.length ? g.rinci.map((r, j) => (
+                        <View key={j} style={s.rinciGrup}>
+                          <Text style={s.rinciTgl}>{r.tanggal}{r.kat === 'Diluar' ? ' · Diluar' : ''}</Text>
+                          {r.detail.map((d, k) => <Text key={k} style={s.rinciText}>{d}</Text>)}
+                        </View>
+                      )) : <Text style={s.rinciText}>{g.jenis === 'TU' ? 'Saldo TU, belum dipakai untuk tagihan' : 'Belum terhubung ke transaksi'}</Text>}
+                    </View>
+                    <View style={{ alignItems: 'flex-end' }}>
+                      <Text style={s.itemValEmerald}>{formatRupiah(g.jumlah)}</Text>
+                      <Text style={s.itemMeta}>{formatTanggal(g.tgl)}</Text>
+                      <Text style={s.itemMeta}>{g.metode} · {g.jenis}</Text>
+                    </View>
+                  </View>
+                )) : null}
+              </View>
+            );
+          }) : vm.perTglB.map((g) => {
+            const id = 'bt-' + g.tgl;
+            const open = !!bukaB[id] || cariB.trim() !== '';
+            return (
+              <View key={id} style={s.grupCard}>
+                {grupHead(id, formatTanggal(g.tgl), `${g.items.length} pembayaran`, g.total, '#047857', bukaB, setBukaB, cariB.trim() !== '')}
+                {open ? (<>
+                  {g.items.map((it) => (
+                    <View key={it.key} style={s.itemRow}>
+                      <View style={{ flex: 1, minWidth: 0 }}>
+                        <Text style={s.itemNama}>{it.nama}</Text>
+                        {it.rinci.map((r, j) => (
+                          <View key={j} style={s.rinciGrup}>
+                            <Text style={s.rinciTgl}>{r.tanggal}{r.kat === 'Diluar' ? ' · Diluar' : ''}</Text>
+                            {r.detail.map((d, k) => <Text key={k} style={s.rinciText}>{d}</Text>)}
+                          </View>
+                        ))}
+                      </View>
+                      <View style={{ alignItems: 'flex-end' }}>
+                        <Text style={s.itemValEmerald}>{formatRupiah(it.jumlah)}</Text>
+                        <Text style={s.itemMeta}>{it.metode} · {it.jenis}</Text>
+                      </View>
+                    </View>
+                  ))}
+                  <View style={s.grupFooter}>
+                    <Text style={s.grupFooterLabel}>Total tanggal ini</Text>
+                    <Text style={[s.grupFooterVal, { color: '#047857' }]}>{formatRupiah(g.total)}</Text>
+                  </View>
+                </>) : null}
+              </View>
+            );
+          })}
+        </>
+      ) : null}
+      </ScrollView>
+      <Modal visible={bulanPopup} transparent animationType="fade" onRequestClose={() => setBulanPopup(false)}>
+        <View style={s.popupLatar}>
+          <View style={s.popupPanel}>
+            <View style={s.popupHead}>
+              <Text style={s.popupJudul}>Pilih bulan</Text>
+              <TouchableOpacity onPress={() => setBulanPopup(false)} activeOpacity={0.7} style={s.popupX}><Text style={s.popupXT}>✕</Text></TouchableOpacity>
+            </View>
+            {/* Pilihan cepat rentang DI DALAM popup pilihan bulan
+                (perintah Jamalul 9 Des 20:24 — bukan kotak terpisah
+                di luar seperti sebelumnya). */}
+            {(['7H', '14H'] as const).map((k) => (
+              <TouchableOpacity key={k} activeOpacity={0.8}
+                style={[s.popRentang, rentangB === k ? s.popRentangOn : null]}
+                onPress={() => { setRentangB(rentangB === k ? null : k); setBukaB({}); setBulanPopup(false); }}>
+                <Text style={[s.popRentangT, rentangB === k ? s.popRentangTOn : null]}>{k === '7H' ? 'Seminggu terakhir' : '2 minggu terakhir'}</Text>
+                {rentangB === k ? <Text style={s.popRentangTOn}>✓</Text> : null}
+              </TouchableOpacity>
+            ))}
+            <View style={s.tahunRow}>
+              <TouchableOpacity style={s.tahunBtn} activeOpacity={0.7} onPress={() => setTahunPopup((t) => t - 1)}><Text style={s.tahunBtnT}>‹</Text></TouchableOpacity>
+              <Text style={s.tahunTeks}>{tahunPopup}</Text>
+              <TouchableOpacity style={s.tahunBtn} activeOpacity={0.7} onPress={() => setTahunPopup((t) => t + 1)}><Text style={s.tahunBtnT}>›</Text></TouchableOpacity>
+            </View>
+            <View style={s.blnGrid}>
+              {['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'].map((lb, i) => {
+                const b = `${tahunPopup}-${String(i + 1).padStart(2, '0')}`;
+                const ada = (vm?.bulanList ?? []).includes(b);
+                const aktif = !rentangB && vm?.bulanAktif === b;
+                return (
+                  <TouchableOpacity key={b} disabled={!ada} activeOpacity={0.75}
+                    style={[s.blnSel, aktif ? s.blnSelOn : !ada && s.blnSelOff]}
+                    onPress={() => { setBulanBayar(b); setRentangB(null); setBukaB({}); setBulanPopup(false); }}>
+                    <Text style={[s.blnSelT, aktif && s.blnSelTOn]}>{lb}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
           </View>
-          <Text style={s.subtotal}>Subtotal: {formatRupiah(r.qty * r.harga)}</Text>
         </View>
-      ))}
-      <TouchableOpacity style={s.add} onPress={() => setItems((p) => [...p, { deskripsi: '', qty: 1, harga: 0 }])}><Text style={s.addText}>+ Tambah item</Text></TouchableOpacity>
-      <Text style={s.total}>Total: {formatRupiah(total)}</Text>
-      <TouchableOpacity style={[s.cta, busy && { opacity: 0.6 }]} disabled={busy} onPress={cetak}><Text style={s.ctaText}>{busy ? 'Membuat PDF…' : 'Cetak / Share PDF Bon (A6)'}</Text></TouchableOpacity>
-    </ScrollView>
+      </Modal>
+    </View>
   );
 }
+
+// ============================================================================
+// Layar CETAK BON — layout web view 'cetak' (9 Des 13:51: disamakan ke web
+// dulu, gaya tetap senada menu lain): kartu Cetak Bon + panel Buat Bon,
+// editor Transaksi (ketuk untuk mengeluarkan baris dari bon), kertas bon
+// dengan kaki persis bpFooter() web, tombol WA melayang.
+// ============================================================================
+interface BarisNota { tgl: string; desk: string; qty: number | null; harga: number | null; nominal?: number; potongan: number }
+interface Cicilan { tgl: string; metode: string; jumlah: number }
+
+const totalBarisNota = (r: BarisNota) => (r.nominal !== undefined ? r.nominal : (r.qty ?? 0) * (r.harga ?? 0));
+
+// Port notaAktifData() web: baris bon = item yang belum lunas dari nama
+// itu PLUS item lain yang terhubung lewat pembayaran TU yang sama
+// (item Pengecer yang sudah lunas tetap tidak tampil; Diluar yang
+// terhubung tampil walau lunas). Cicilan = pembayaran aktif: semua
+// pembayaran Diluar + pembayaran Pengecer yang menyentuh item terbuka.
+function notaAktifBon(data: DataBon, nama: string): { hasHistory: boolean; allLunas: boolean; rows: BarisNota[]; cicilan: Cicilan[] } {
+  const kosong = { hasHistory: false, allLunas: false, rows: [] as BarisNota[], cicilan: [] as Cicilan[] };
+  const nm = nama.trim().toLowerCase();
+  if (!nm) return kosong;
+  const { alok } = data;
+  const allTrx = data.trx.filter((t) => !isLapak(t) && (t.pengecer || '').trim().toLowerCase() === nm);
+  const allDil = data.diluar.filter((x) => (x.nama || '').trim().toLowerCase() === nm);
+  const hasHistory = allTrx.length > 0 || allDil.length > 0;
+  if (!hasHistory) return kosong;
+  const hasUnpaid = allTrx.some((t) => sisaTrx(t, alok) > 0) || allDil.some((x) => sisaDiluar(x, alok) > 0);
+  if (!hasUnpaid) return { hasHistory: true, allLunas: true, rows: [], cicilan: [] };
+
+  type Item = { kind: 'P' | 'D'; id: string; hari: string; lunas: boolean };
+  const items: Item[] = [
+    ...allTrx.map((t) => ({ kind: 'P' as const, id: t.id, hari: t.hari || '', lunas: alok.trx.get(t.id)?.lunas ?? false })),
+    ...allDil.map((x) => ({ kind: 'D' as const, id: x.id, hari: x.hari || '', lunas: alok.diluar.get(x.id)?.lunas ?? false })),
+  ].sort((a, b) => a.hari.localeCompare(b.hari));
+  const allPays = data.pembayaran
+    .filter((p) => (p.nama || '').trim().toLowerCase() === nm)
+    .sort((a, b) => (a.tgl || '').localeCompare(b.tgl || ''));
+
+  const includedKeys = new Set<string>();
+  const includedPayIds = new Set<string>();
+  items.forEach((it) => { if (!it.lunas) includedKeys.add(it.kind + ':' + it.id); });
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const c of allPays) {
+      if (includedPayIds.has(c.id)) continue;
+      const k = (c.kind || 'P') === 'D' ? 'D' : 'P';
+      const cIds = c.target_ids ?? [];
+      const touches = cIds.length === 0 || cIds.some((id) => includedKeys.has(k + ':' + id));
+      if (touches) {
+        includedPayIds.add(c.id);
+        changed = true;
+        for (const id of cIds) includedKeys.add(k + ':' + id);
+      }
+    }
+  }
+  const activeItems = items.filter((it) => includedKeys.has(it.kind + ':' + it.id));
+  const activePayments = allPays.filter((c) => includedPayIds.has(c.id));
+
+  const trxById = new Map(data.trx.map((t) => [t.id, t]));
+  const dilById = new Map(data.diluar.map((x) => [x.id, x]));
+  const rows: BarisNota[] = [];
+  for (const it of activeItems) {
+    if (it.kind === 'P' && it.lunas) continue;
+    if (it.kind === 'P') {
+      const t = trxById.get(it.id);
+      if (!t) continue;
+      rows.push({ tgl: it.hari, desk: data.namaBarang.get(it.id) || '', qty: Number(t.qty) || 0, harga: Number(t.harga) || 0, potongan: alok.trx.get(it.id)?.potongan ?? 0 });
+    } else {
+      const x = dilById.get(it.id);
+      if (!x) continue;
+      const pot = alok.diluar.get(it.id)?.potongan ?? 0;
+      if (x.mode === 'nominal') {
+        rows.push({ tgl: it.hari, desk: '', qty: null, harga: null, nominal: Number(x.nominal) || 0, potongan: pot });
+      } else {
+        (x.items ?? []).forEach((sub, idx) => {
+          rows.push({ tgl: it.hari, desk: sub.nama || '', qty: Number(sub.berat ?? sub.qty) || 0, harga: Number(sub.harga) || 0, potongan: idx === 0 ? pot : 0 });
+        });
+      }
+    }
+  }
+  // Cicilan bon = pembayaran yang uangnya benar-benar masuk ke item
+  // yang TAMPIL sebagai baris bon, sebesar PORSI yang masuk ke baris
+  // itu — bukan jumlah penuh pembayaran (keluhan Jamalul 9 Des 15:29:
+  // TU yang tampil belum benar; aturan lama menampilkan jumlah penuh
+  // pembayaran / menyaring pakai target yang tak cocok untuk simpanan
+  // aplikasi yang target_ids TU-nya kosong).
+  const porsi = new Map<string, number>();
+  for (const it of activeItems) {
+    if (it.kind === 'P' && it.lunas) continue; // bukan baris bon
+    const a = it.kind === 'P' ? alok.trx.get(it.id) : alok.diluar.get(it.id);
+    for (const r of a?.rincian ?? []) if (r.jumlah > 0) porsi.set(r.payId, (porsi.get(r.payId) ?? 0) + r.jumlah);
+  }
+  const cicilan: Cicilan[] = activePayments
+    .filter((c) => (porsi.get(c.id) ?? 0) > 0)
+    .map((c) => ({ tgl: c.tgl || '', metode: c.metode || 'Cash', jumlah: porsi.get(c.id) ?? 0 }));
+  return { hasHistory: true, allLunas: false, rows, cicilan };
+}
+
+// Port bpFooter() web: JUMLAH (hanya bila baris tampil > 1), cicilan
+// dikelompokkan per jenis (TF bila metode Tf, selain itu TU) + tanggal
+// bayar dengan nilai "- Rp X" merah kecil, lalu SISA; baris data + baris
+// kaki diisi baris kosong sampai total 13.
+function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[]): EntriKaki[] {
+  const out: EntriKaki[] = [];
+  const total = rowsTampil.reduce((s, r) => s + totalBarisNota(r), 0);
+  // Nilai kaki TANPA awalan "Rp" (perintah Jamalul 9 Des 19:21) agar
+  // teks tidak perlu diperkecil demi muat kolom — ukuran font wajar.
+  if (rowsTampil.length > 1) out.push({ l: 'JUMLAH', v: formatAngka(total), tebal: true });
+  const cicilanValid = cicilan.filter((c) => c.jumlah > 0);
+  const grup = new Map<string, number>();
+  for (const c of cicilanValid) {
+    const jenis = (c.metode || '').toLowerCase() === 'tf' ? 'TF' : 'TU';
+    const k = jenis + '|' + c.tgl;
+    grup.set(k, (grup.get(k) ?? 0) + c.jumlah);
+  }
+  for (const [k, jml] of grup) {
+    const [jenis, tgl] = k.split('|');
+    // Tanggal label cicilan DD/MM/YY — pakai tahun lagi (perintah
+    // Jamalul 9 Des 20:39, membatalkan penyingkatan DD/MM 18:56;
+    // ukuran huruf label kecil menyesuaikan, lihat fsL).
+    const dm = tgl.length >= 10 ? `${tgl.slice(8, 10)}/${tgl.slice(5, 7)}/${tgl.slice(2, 4)}` : formatTanggal(tgl);
+    out.push({ l: `${jenis}-${dm}`, v: '- ' + formatAngka(jml), red: true, kecil: true });
+  }
+  if (cicilanValid.length > 0) {
+    const bayar = cicilan.reduce((s, c) => s + c.jumlah, 0);
+    const pot = rowsTampil.reduce((s, r) => s + r.potongan, 0);
+    out.push({ l: 'SISA', v: formatAngka(Math.max(0, total - bayar - pot)), tebal: true });
+  }
+  for (let i = rowsTampil.length + out.length; i < 13; i++) out.push({ l: '', v: '' });
+  return out;
+}
+
+function CetakBon({ route }: any) {
+  const kepadaParam: string | undefined = route?.params?.kepada;
+  const [kepada, setKepada] = useState('');
+  const [data, setData] = useState<DataBon | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [namaLangsung, setNamaLangsung] = useState('');
+  const [tanggal, setTanggal] = useState(hariIniISO());
+  const [items, setItems] = useState<Array<{ deskripsi: string; qty: string; harga: string }>>([{ deskripsi: '', qty: '', harga: '' }]);
+  // Mode 'langsung' web: baris hasil panel Buat Bon (menimpa baris tagihan).
+  const [manual, setManual] = useState<BarisNota[] | null>(null);
+  // Indeks baris yang dikeluarkan dari bon (editor Transaksi web).
+  const [keluar, setKeluar] = useState<number[]>([]);
+
+  const muat = useCallback(async () => {
+    try { setData(await muatDataBon()); setError(null); }
+    catch (e) { setError(e instanceof Error ? e.message : 'Gagal memuat data'); }
+  }, []);
+  useFocusEffect(useCallback(() => { void muat(); }, [muat]));
+  React.useEffect(() => {
+    if (kepadaParam) { setKepada(kepadaParam); setManual(null); setKeluar([]); }
+  }, [kepadaParam]);
+
+  const auto = useMemo(() => (data ? notaAktifBon(data, kepada) : null), [data, kepada]);
+  const rowsMentah: BarisNota[] = manual ?? (auto && !auto.allLunas ? auto.rows : []);
+  const rowsTampil = rowsMentah.filter((_, i) => !keluar.includes(i));
+  const footer = kakiBon(rowsTampil, manual ? [] : (auto?.cicilan ?? []));
+  // Baris kertas: tanggal hanya tampil pada baris pertama tanggal yang
+  // sama (tglTampil web).
+  const barisKertas = rowsTampil.map((r, i) => ({
+    // Tanggal kolom pertama DD/MM/YY — pakai tahun lagi (perintah
+    // Jamalul 9 Des 20:39, membatalkan penyingkatan DD/MM 18:58;
+    // kolom TGL diperlebar sedikit agar muat).
+    tgl: i === 0 || rowsTampil[i - 1].tgl !== r.tgl ? (r.tgl.length >= 10 ? `${r.tgl.slice(8, 10)}/${r.tgl.slice(5, 7)}/${r.tgl.slice(2, 4)}` : formatTanggal(r.tgl)) : '',
+    desk: r.desk,
+    qty: r.qty ? formatAngka(r.qty) : '',
+    harga: r.harga ? formatAngka(r.harga) : '',
+    total: totalBarisNota(r) ? formatAngka(totalBarisNota(r)) : '',
+  }));
+
+  // Saran nama dari daftar tagihan (datalist web): hanya nama yang masih
+  // punya tagihan, disaring dari ketikan, hilang bila sudah sama persis.
+  const saranNama = useMemo(() => {
+    if (!data || !kepada.trim()) return [];
+    const k = kepada.trim().toLowerCase();
+    const unik = [...new Set(data.entri.map((e) => e.nama))];
+    return unik.filter((n) => n.toLowerCase().includes(k) && n.toLowerCase() !== k).slice(0, 8);
+  }, [data, kepada]);
+
+  // Alur Enter panel Buat Bon (perintah Jamalul 9 Des 20:51, pola yang
+  // sama dengan popup CRUD): Enter pindah ke kolom berikutnya
+  // (Nama Pembeli → Nama Barang → Qty → Harga → baris berikutnya),
+  // Enter di kolom terakhir langsung membuat bon (validasi di
+  // buatBonLangsung).
+  const inputRefs = useRef(new Map<string, TextInput>());
+  const daftarRef = (kunci: string) => (el: TextInput | null) => {
+    if (el) inputRefs.current.set(kunci, el); else inputRefs.current.delete(kunci);
+  };
+  const urutanKolom = ['nama', ...items.flatMap((_, i) => [`desk-${i}`, `qty-${i}`, `harga-${i}`])];
+  const enterBerikut = (kunci: string) => {
+    const idx = urutanKolom.indexOf(kunci);
+    const berikut = urutanKolom[idx + 1];
+    if (berikut) inputRefs.current.get(berikut)?.focus();
+    else buatBonLangsung();
+  };
+
+  const buatBonLangsung = () => {
+    const nama = namaLangsung.trim();
+    const valid = items.filter((r) => r.deskripsi.trim() && ((Number(r.qty) || 0) > 0 || (Number(r.harga) || 0) > 0));
+    if (!nama || valid.length === 0) { Alert.alert('Buat Bon', 'Isi nama pembeli dan minimal satu barang.'); return; }
+    setManual(valid.map((r) => ({ tgl: tanggal, desk: r.deskripsi.trim(), qty: Number(r.qty) || 0, harga: Number(r.harga) || 0, potongan: 0 })));
+    setKepada(nama);
+    setKeluar([]);
+    setPanelOpen(false);
+  };
+
+  const buatPdf = async (): Promise<string | null> => {
+    if (!kepada.trim() || rowsTampil.length === 0) { Alert.alert('Cetak Bon', 'Isi nama pembeli dulu sampai baris bonnya muncul.'); return null; }
+    const html = bonHtml(kepada, barisKertas, footer);
+    const { uri } = await Print.printToFileAsync({ html, width: 298, height: 420 });
+    return uri;
+  };
+  // Tombol WA melayang persis web (kirimBonGambar): bon difoto jadi
+  // GAMBAR PNG lalu dibagikan (permintaan Jamalul 9 Des 14:51: harus
+  // berupa gambar, bukan PDF). Modul view-shot dideteksi dulu; bila
+  // tidak tersedia di perangkat, jatuh ke berbagi PDF agar tombolnya
+  // tetap berfungsi.
+  const kertasRef = useRef<View>(null);
+  const kirimWA = async () => {
+    try {
+      if (!(NativeModules as unknown as Record<string, unknown>).RNViewShot) throw new Error('view-shot tidak tersedia');
+      const uri = await captureRef(kertasRef, { format: 'png', quality: 1, result: 'tmpfile' });
+      await Sharing.shareAsync(uri, { mimeType: 'image/png', dialogTitle: 'Kirim bon ke WhatsApp' });
+    } catch {
+      const uri = await buatPdf();
+      if (uri) await Sharing.shareAsync(uri, { mimeType: 'application/pdf', dialogTitle: 'Kirim bon ke WhatsApp' });
+    }
+  };
+
+  const labelKolom = { fontSize: 11.5, fontWeight: '600' as const, color: '#475569' };
+
+  return (
+    <View style={screenStyles.root}>
+      <AppHeader sticky />
+      <ScrollView contentContainerStyle={[screenStyles.list, { paddingHorizontal: 10 }]} refreshControl={<RefreshControl refreshing={false} onRefresh={muat} />}>
+        {error ? <StateView error={error} onRetry={muat} /> : !data ? <StateView loading /> : (<>
+          <View style={s.cetakCard}>
+            <View style={s.cetakHead}>
+              <Text style={s.cetakTitle}>Cetak Bon</Text>
+              <TouchableOpacity style={s.buatBtn} activeOpacity={0.85} onPress={() => setPanelOpen((o) => !o)}>
+                <PhIcon name="file-plus" size={15} color="#fff" />
+                <Text style={s.buatBtnText}>Buat Bon</Text>
+              </TouchableOpacity>
+            </View>
+            <Text style={s.label}>Kepada Yth</Text>
+            <View style={s.kepadaWrap}>
+              <TextInput
+                style={s.kepadaInput}
+                value={kepada}
+                onChangeText={(t) => { setKepada(t); setManual(null); setKeluar([]); }}
+                placeholder="Ketik nama pembeli"
+                placeholderTextColor="#94a3b8"
+              />
+              {kepada ? (
+                <TouchableOpacity style={s.kepadaX} activeOpacity={0.7} onPress={() => { setKepada(''); setManual(null); setKeluar([]); }}>
+                  <Text style={s.kepadaXTeks}>×</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+            {saranNama.length > 0 ? (
+              <View style={s.saranRow}>
+                {saranNama.map((n) => (
+                  <TouchableOpacity key={n} style={s.saranChip} activeOpacity={0.8} onPress={() => { setKepada(n); setManual(null); setKeluar([]); }}>
+                    <Text style={s.saranChipT}>{n}</Text>
+                  </TouchableOpacity>
+                ))}
+              </View>
+            ) : null}
+            <Text style={s.noteTop}>Tagihan belum lunas muncul otomatis. Untuk pembelian langsung, gunakan tombol Buat Bon.</Text>
+            {auto?.hasHistory && auto?.allLunas ? (
+              <View style={s.lunasBox}><Text style={s.lunasText}>Semua transaksi sudah lunas.</Text></View>
+            ) : null}
+
+            {panelOpen ? (
+              <View style={s.panel}>
+                <View style={s.cetakHead}>
+                  <Text style={s.panelTitle}>Buat Bon Pembelian Langsung</Text>
+                  <TouchableOpacity onPress={() => setPanelOpen(false)} activeOpacity={0.7}><Text style={s.panelClose}>×</Text></TouchableOpacity>
+                </View>
+                <Text style={s.label}>Nama Pembeli</Text>
+                <TextInput ref={daftarRef('nama')} style={s.input} value={namaLangsung} onChangeText={setNamaLangsung} placeholder="Nama pembeli" placeholderTextColor="#94a3b8" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => enterBerikut('nama')} />
+                <Text style={s.label}>Tanggal</Text>
+                <PemilihTanggal nilai={tanggal} onUbah={setTanggal} />
+                <View style={{ flexDirection: 'row', gap: 6, marginTop: 12 }}>
+                  <View style={{ flex: 5 }}><Text style={labelKolom}>Nama Barang</Text></View>
+                  <View style={{ flex: 2 }}><Text style={labelKolom}>Qty</Text></View>
+                  <View style={{ flex: 4 }}><Text style={labelKolom}>Harga</Text></View>
+                  <View style={{ width: 30 }} />
+                </View>
+                {items.map((r, i) => (
+                  <View key={i} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 8 }}>
+                    <TextInput ref={daftarRef(`desk-${i}`)} style={[s.input, { flex: 5 }]} value={r.deskripsi} onChangeText={(t) => setItems((arr) => arr.map((x, j) => (j === i ? { ...x, deskripsi: t } : x)))} placeholder="Nama barang" placeholderTextColor="#94a3b8" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => enterBerikut(`desk-${i}`)} />
+                    <TextInput ref={daftarRef(`qty-${i}`)} style={[s.input, { flex: 2, textAlign: 'center' }]} value={r.qty} onChangeText={(t) => setItems((arr) => arr.map((x, j) => (j === i ? { ...x, qty: t.replace(/[^\d.,]/g, '') } : x)))} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => enterBerikut(`qty-${i}`)} />
+                    <TextInput ref={daftarRef(`harga-${i}`)} style={[s.input, { flex: 4 }]} value={r.harga ? formatKetik(r.harga) : ''} onChangeText={(t) => setItems((arr) => arr.map((x, j) => (j === i ? { ...x, harga: t.replace(/[^\d]/g, '') } : x)))} placeholder="Harga" placeholderTextColor="#94a3b8" keyboardType="numeric" returnKeyType={i === items.length - 1 ? 'done' : 'next'} blurOnSubmit={false} onSubmitEditing={() => enterBerikut(`harga-${i}`)} />
+                    {items.length > 1 ? (
+                      <TouchableOpacity style={s.hapusBtn} onPress={() => setItems((arr) => arr.filter((_, j) => j !== i))} activeOpacity={0.7}><Text style={s.hapusText}>×</Text></TouchableOpacity>
+                    ) : <View style={{ width: 30 }} />}
+                  </View>
+                ))}
+                <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+                  <TouchableOpacity style={s.addBtn} activeOpacity={0.85} onPress={() => setItems((arr) => [...arr, { deskripsi: '', qty: '', harga: '' }])}>
+                    <Text style={s.addText}>+ Tambah Barang</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity style={s.panelBuat} activeOpacity={0.85} onPress={buatBonLangsung}>
+                    <Text style={s.panelBuatText}>Buat Bon</Text>
+                  </TouchableOpacity>
+                </View>
+                <Text style={s.notePanel}>Bukti ini hanya untuk dicetak/dikirim. Tidak membuat tagihan atau mengubah status pembayaran.</Text>
+              </View>
+            ) : null}
+          </View>
+
+          {kepada.trim() && rowsMentah.length > 0 ? (
+            <View style={s.editorWrap}>
+              <View style={s.editorHead}>
+                <Text style={s.editorLabel}>Transaksi</Text>
+                <TouchableOpacity onPress={() => setKeluar([])} activeOpacity={0.7}><Text style={s.editorReset}>Reset</Text></TouchableOpacity>
+              </View>
+              <View style={s.editorGrid}>
+                {rowsMentah.map((r, i) => {
+                  const out = keluar.includes(i);
+                  return (
+                    <TouchableOpacity key={i} style={[s.editorChip, out ? s.editorChipOut : null]} activeOpacity={0.8}
+                      onPress={() => setKeluar((arr) => (out ? arr.filter((x) => x !== i) : [...arr, i]))}>
+                      <Text style={[s.editorChipTeks, out ? s.editorChipTeksOut : null]} numberOfLines={1}>
+                        {`${formatTanggal(r.tgl)} · ${r.desk || '-'} · ${formatRupiah(totalBarisNota(r))}`}
+                      </Text>
+                      <Text style={[s.editorChipMark, { color: out ? '#059669' : '#e11d48' }]}>{out ? '+' : '×'}</Text>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+          ) : null}
+
+          <View ref={kertasRef} collapsable={false} style={s.paper}>
+            <View style={s.kopRow}>
+              <Image source={LOGO} style={s.kopLogo} resizeMode="contain" />
+              <View style={{ flex: 1 }}>
+                <Text style={s.kopNama}>{USAHA.nama}</Text>
+                <Text style={s.kopLine}>{USAHA.tagline}</Text>
+                <Text style={[s.kopLine, { fontFamily: theme.font.sansBlack, fontSize: 13.5 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{USAHA.blok}</Text>
+                <Text style={s.kopLine2} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{USAHA.alamat1}</Text>
+                <Text style={s.kopLine2} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{USAHA.alamat2} | Tlp. {USAHA.telp}</Text>
+                <Text style={[s.kopLine2, { fontFamily: theme.font.sansBlack, fontSize: 12 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{USAHA.rekening}</Text>
+              </View>
+            </View>
+            <View style={s.kopRule} />
+            <View style={s.ythRow}>
+              <Text style={[s.ythLabel, { flex: 68.3, textAlign: 'right', paddingRight: 4 }]}>Kepada Yth :</Text>
+              <View style={{ flex: 31.7, borderBottomWidth: 1, borderBottomColor: theme.colors.navy, borderStyle: 'dotted', paddingBottom: 2 }}>
+                <Text style={[s.ythNama, { paddingLeft: 3 }]}>{kepada || ''}</Text>
+              </View>
+            </View>
+            <View style={s.tabel}>
+              <View style={[s.tr, s.trHead]}>
+                <Text style={[s.thCell, { flex: 16.5 }]}>TGL</Text>
+                <Text style={[s.thCell, { flex: 16.5 }]}>Barang</Text>
+                <Text style={[s.thCell, { flex: 15.8 }]}>QTY</Text>
+                <Text style={[s.thCell, { flex: 19.5 }]}>HARGA</Text>
+                <Text style={[s.thCell, { flex: 31.7 }]}>TOTAL HARGA</Text>
+                {[16.5, 33, 48.8, 68.3].map((p) => (
+                  <View key={'gh' + p} pointerEvents="none" style={[s.garisVHead, { left: `${p}%` as any }]} />
+                ))}
+                <View pointerEvents="none" style={[s.garisVHead, { right: 0 }]} />
+              </View>
+              {barisKertas.map((r, i) => (
+                <View key={i} style={s.tr}>
+                  <Text style={[s.tdCell, { flex: 16.5, textAlign: 'center', fontSize: 11.5 }]} numberOfLines={1}>{r.tgl}</Text>
+                  <Text style={[s.tdCell, { flex: 16.5, paddingLeft: 5 }]} numberOfLines={1}>{r.desk}</Text>
+                  <Text style={[s.tdCell, { flex: 15.8, textAlign: 'center' }]} numberOfLines={1}>{r.qty}</Text>
+                  <Text style={[s.tdCell, { flex: 19.5, textAlign: 'center' }]} numberOfLines={1}>{r.harga}</Text>
+                  <Text style={[s.tdCell, i === barisKertas.length - 1 && footer[0]?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { flex: 31.7, textAlign: 'right', paddingRight: 10 }]} numberOfLines={1}>{r.total}</Text>
+                </View>
+              ))}
+              {footer.map((f, i) => {
+                // Garis tebal JUMLAH/SISA: garis BAWAH sel nilai baris
+                // DI ATASnya yang ditebalkan (2.5 #333). SELURUH sel
+                // tabel (kepala/isi/kaki) kini Text polos dengan
+                // konstruksi yang sama persis — pelajaran dari
+                // screenshot Jamalul 9 Des 20:28: garis di atas JUMLAH
+                // (sel Text baris isi) tampil sempurna, sedangkan garis
+                // di atas SISA (sel View pembungkus baris kaki) tampil
+                // sebagai kotak bolong yang melebar keluar kolom.
+                // View pembungkus sel nilai kaki sudah dibuang.
+                // Ukuran teks kaki dihitung dari panjangnya: 
+                // adjustsFontSizeToFit membuat teks menyusut HILANG
+                // di Android (dilaporkan Jamalul 9 Des 18:49).
+                const next = footer[i + 1];
+                // Kalibrasi lebar Open Sans ExtraBold (lebih lebar dari
+                // Roboto): ambang lama membuat "Rp 29.625.0…" terpotong
+                // (screenshot Jamalul 9 Des 18:55).
+                // Tanpa "Rp" nilai kaki pendek (9–12 huruf) — satu
+                // ukuran wajar 15 untuk semua, pengaman 13 bila belasan.
+                const fsV = f.v.length <= 14 ? 15 : 13;
+                const fsL = f.kecil ? (f.l.length <= 9 ? 11.5 : f.l.length <= 11 ? 10 : 9.5) : (f.l.length <= 7 ? 14 : 12.5);
+                return (
+                <React.Fragment key={'f' + i}>
+                <View style={s.tr}>
+                  <Text style={[s.tdCell, { flex: 16.5 }]}>{''}</Text>
+                  <Text style={[s.tdCell, { flex: 16.5 }]}>{''}</Text>
+                  <Text style={[s.tdCell, { flex: 15.8 }]}>{''}</Text>
+                  <Text style={[s.tdCell, s.footLabel, f.red ? { color: '#be123c' } : null, f.kecil ? { fontFamily: theme.font.sansSemi } : null, { fontSize: fsL, flex: 19.5 }]} numberOfLines={1}>{f.l}</Text>
+                  <Text style={[s.tdCell, s.footVal, f.red ? { color: '#be123c' } : null, next?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { fontSize: fsV, flex: 31.7, textAlign: 'right', paddingRight: 10 }]} numberOfLines={1}>{f.v}</Text>
+                </View>
+                </React.Fragment>
+                );
+              })}
+              {[16.5, 33, 48.8, 68.3].map((p) => (
+                <View key={'gv' + p} pointerEvents="none" style={[s.garisV, { left: `${p}%` as any }]} />
+              ))}
+              <View pointerEvents="none" style={[s.garisV, { right: 0 }]} />
+            </View>
+            <View style={s.paperFoot}>
+              <View style={s.kontakRow}>
+                <View style={s.kontakIkon}><PhIcon name="phone" size={18} color="#fff" /></View>
+                <View>
+                  {USAHA.kontak.map((k) => <Text key={k} style={s.kontakText}>{k}</Text>)}
+                </View>
+              </View>
+              <Text style={s.hormat}>Hormat Kami{'\n\n'}Rudi</Text>
+            </View>
+          </View>
+
+        </>)}
+      </ScrollView>
+      {data && kepada.trim() && rowsTampil.length > 0 ? (
+        <TouchableOpacity style={s.waBtn} activeOpacity={0.85} onPress={kirimWA} accessibilityLabel="Kirim bon ke WhatsApp">
+          <PhIcon name="whatsapp-logo" size={29} color="#fff" />
+        </TouchableOpacity>
+      ) : null}
+    </View>
+  );
+}
+
+export default function BonScreen({ route, navigation }: any) {
+  // Tab "Bon" = daftar tagihan web (view 'bon'); tab "Cetak Bon" = view 'cetak'.
+  if (route?.params?.mode === 'cetak') return <CetakBon route={route} navigation={navigation} />;
+  return <BonTagihan navigation={navigation} />;
+}
+
 const s = StyleSheet.create({
-  label: { fontSize: 12, fontWeight: '700', color: theme.colors.muted, marginTop: 10, marginBottom: 5, textTransform: 'uppercase' },
-  // Input membulat + putih semi-transparan, konsisten gaya kaca semua menu.
-  input: { backgroundColor: 'rgba(255,255,255,0.92)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: theme.radius.pill, paddingHorizontal: 16, paddingVertical: 10, color: theme.colors.text, marginBottom: 8 },
-  itemBox: { backgroundColor: theme.colors.card, borderRadius: theme.radius.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', padding: 12, marginTop: 10, ...theme.shadow, shadowOpacity: 0.08 },
-  subtotal: { fontSize: 13, fontWeight: '700', color: theme.colors.text },
-  add: { marginTop: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', backgroundColor: 'rgba(255,255,255,0.75)', borderRadius: theme.radius.button, padding: 11, alignItems: 'center' },
-  addText: { color: theme.colors.navy, fontWeight: '700' },
-  total: { fontSize: 18, fontWeight: '800', color: theme.colors.text, marginVertical: 14 },
-  cta: { backgroundColor: theme.colors.navy, borderRadius: theme.radius.button, padding: 14, alignItems: 'center' },
-  ctaText: { color: '#fff', fontWeight: '800' },
+  totalLabel: { fontSize: 12, fontWeight: '600', color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.8 },
+  totalValRose: { fontFamily: theme.font.sansBlack, fontSize: 32, color: '#be123c', marginTop: 4, fontVariant: ['tabular-nums'] },
+  totalValEmerald: { fontFamily: theme.font.sansBlack, fontSize: 32, color: '#047857', marginTop: 4, fontVariant: ['tabular-nums'] },
+  totalSub: { fontSize: 13, color: '#64748b', marginTop: 3 },
+  kosong: { textAlign: 'center', color: '#94a3b8', fontStyle: 'italic', fontSize: 14, paddingVertical: 12 },
+  toolbar: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  cariX: { fontSize: 13, color: '#94a3b8', fontWeight: '700', paddingHorizontal: 2 },
+  saranRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
+  saranChip: { backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6, ...theme.shadowCard },
+  saranChipT: { fontSize: 12.5, fontWeight: '700', color: '#334155' },
+  segMode: { flexDirection: 'row', backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 12, padding: 2, ...theme.shadowCard },
+  segModeBtn: { width: 52, height: 38, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  segModeBtnOn: { backgroundColor: '#334155' },
+  toolBtn: { width: 42, height: 42, borderRadius: 12, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', alignItems: 'center', justifyContent: 'center', ...theme.shadowCard },
+  cariBox: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 12, height: 42, paddingHorizontal: 9, ...theme.shadowCard },
+  cariInput: { flex: 1, fontSize: 12.5, color: '#1e293b', paddingVertical: 0 },
+  btnBaris: { flexDirection: 'row', gap: 6, marginTop: 5 },
+  grupCard: { backgroundColor: theme.colors.card, borderRadius: theme.radius.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', marginBottom: 10, overflow: 'hidden', ...theme.shadowCard },
+  grupHead: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: 'rgba(248,250,252,0.85)', paddingHorizontal: 15, paddingVertical: 11 },
+  panah: { fontSize: 13, color: '#64748b' },
+  grupJudul: { fontSize: 16, fontWeight: '800', color: '#0b2f5b' },
+  grupSub: { fontSize: 13, color: '#64748b', marginTop: 1 },
+  grupTotal: { fontFamily: theme.font.sansBlack, fontSize: 17, fontVariant: ['tabular-nums'] },
+  grupFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'rgba(248,250,252,0.7)', paddingHorizontal: 15, paddingVertical: 9 },
+  grupFooterLabel: { fontSize: 13.5, fontWeight: '700', color: '#64748b' },
+  grupFooterVal: { fontFamily: theme.font.sansBlack, fontSize: 14.5, fontVariant: ['tabular-nums'] },
+  itemRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 15, paddingVertical: 10, borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.06)' },
+  itemNamaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
+  itemNama: { fontSize: 15.5, fontWeight: '700', color: '#0f172a' },
+  katBadge: { fontSize: 11.5, fontWeight: '700', backgroundColor: '#f5f5f4', color: '#44403c', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden' },
+  tuBadge: { fontSize: 11.5, fontWeight: '700', backgroundColor: '#ffedd5', color: '#9a3412', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden' },
+  rinciText: { fontSize: 12.5, color: '#64748b', lineHeight: 17, marginTop: 1 },
+  // Tanggal rincian pembayaran dibuat kepala kelompok yang jelas: navy
+  // tebal + blok bergaris aksen kiri, detail transaksinya lebih kecil
+  // abu menjorok di bawahnya — keluhan Jamalul 9 Des 13:53: tanggal dan
+  // transaksi tampak mirip karena warna & hurufnya sama persis.
+  rinciGrup: { borderLeftWidth: 2, borderLeftColor: '#cbd5e1', paddingLeft: 8, marginTop: 6 },
+  rinciTgl: { fontSize: 13.5, fontWeight: '800', color: theme.colors.navy, marginTop: 1 },
+  itemTgl: { fontSize: 13.5, color: '#64748b' },
+  itemValRose: { fontFamily: theme.font.sansBlack, fontSize: 16.5, color: '#be123c', fontVariant: ['tabular-nums'] },
+  itemValEmerald: { fontFamily: theme.font.sansBlack, fontSize: 16.5, color: '#047857', fontVariant: ['tabular-nums'] },
+  itemMeta: { fontSize: 12.5, color: '#64748b', marginTop: 2 },
+  cetakBtn: { backgroundColor: theme.colors.navy, borderRadius: 8, paddingHorizontal: 11, paddingVertical: 7 },
+  cetakBtnText: { color: '#fff', fontSize: 13, fontWeight: '700' },
+  bulanBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 7, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 12, height: 40, paddingHorizontal: 11, ...theme.shadowCard },
+  bulanTeks: { fontSize: 13, fontWeight: '600', color: '#334155' },
+  bulanChevron: { fontSize: 11, color: '#64748b' },
+  popupLatar: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', alignItems: 'center', justifyContent: 'center', padding: 22 },
+  popupPanel: { backgroundColor: '#ffffff', borderRadius: 28, padding: 20, width: '100%', maxWidth: 380 },
+  popupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+  popupJudul: { fontSize: 19, fontWeight: '800', color: '#0b2f5b' },
+  popupX: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  popupXT: { fontSize: 16, color: '#94a3b8', fontWeight: '700' },
+  tahunRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, paddingHorizontal: 2 },
+  tahunBtn: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center' },
+  tahunBtnT: { fontSize: 19, color: '#334155', fontWeight: '700' },
+  tahunTeks: { fontSize: 17, fontWeight: '800', color: '#0b2f5b' },
+  blnGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  blnSel: { width: '31.5%', backgroundColor: '#f1f5f9', borderRadius: 14, paddingTop: 11, paddingBottom: 8, alignItems: 'center', marginBottom: 8 },
+  blnSelOn: { backgroundColor: '#334155' },
+  blnSelOff: { opacity: 0.38 },
+  blnSelT: { fontSize: 14.5, fontWeight: '700', color: '#1e293b' },
+  blnSelTOn: { color: '#fff' },
+  // --- Cetak Bon ---
+  cetakCard: { backgroundColor: theme.colors.card, borderRadius: theme.radius.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', padding: 16, marginBottom: 16, ...theme.shadowCard },
+  cetakHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
+  cetakTitle: { fontSize: 15, fontWeight: '700', color: '#1e293b' },
+  buatBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#059669', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
+  buatBtnText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  label: { fontSize: 11.5, fontWeight: '600', color: '#475569', marginTop: 12, marginBottom: 5 },
+  input: { backgroundColor: 'rgba(255,255,255,0.95)', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: theme.radius.input, paddingHorizontal: 13, paddingVertical: 12, color: theme.colors.text, fontSize: 13.5 },
+  noteTop: { fontSize: 11, color: '#64748b', marginTop: 6, lineHeight: 15 },
+  lunasBox: { marginTop: 9, backgroundColor: '#ecfdf5', borderWidth: 1, borderColor: '#a7f3d0', borderRadius: 9, paddingHorizontal: 11, paddingVertical: 8 },
+  lunasText: { fontSize: 11.5, fontWeight: '600', color: '#047857' },
+  panel: { borderWidth: 1, borderColor: '#a7f3d0', backgroundColor: 'rgba(236,253,245,0.5)', borderRadius: 14, padding: 13, marginTop: 14 },
+  panelTitle: { fontSize: 13.5, fontWeight: '700', color: '#064e3b' },
+  panelClose: { fontSize: 20, color: '#94a3b8', lineHeight: 22, paddingHorizontal: 4 },
+  itemBox: { marginTop: 8 },
+  subtotal: { fontSize: 12, fontWeight: '600', color: theme.colors.text, marginTop: 2 },
+  hapusBtn: { width: 30, height: 38, alignItems: 'center', justifyContent: 'center' },
+  hapusText: { fontSize: 19, fontWeight: '700', color: '#e11d48' },
+  addBtn: { flex: 1, backgroundColor: 'rgba(255,255,255,0.85)', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 10, paddingVertical: 9, alignItems: 'center' },
+  addText: { color: theme.colors.navy, fontWeight: '700', fontSize: 12 },
+  panelBuat: { flex: 1, backgroundColor: theme.colors.navy, borderRadius: 10, paddingVertical: 9, alignItems: 'center' },
+  panelBuatText: { color: '#fff', fontWeight: '700', fontSize: 12 },
+  totalForm: { fontSize: 15, fontWeight: '800', color: theme.colors.text, marginTop: 12, fontVariant: ['tabular-nums'] },
+  notePanel: { fontSize: 11, color: '#065f46', marginTop: 8, lineHeight: 15 },
+  // Gaya baru Cetak Bon (penyamaan ke web 9 Des 13:51):
+  kepadaWrap: { flexDirection: 'row', alignItems: 'center', position: 'relative' },
+  kepadaInput: { flex: 1, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 12, height: 44, paddingHorizontal: 12, paddingRight: 34, fontSize: 14, color: '#0f172a', ...theme.shadowCard },
+  kepadaX: { position: 'absolute', right: 6, width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
+  kepadaXTeks: { fontSize: 20, fontWeight: '700', color: '#94a3b8', lineHeight: 22 },
+  // Bawah editor diberi jarak dari kertas bon (keluhan Jamalul 9 Des
+  // 14:52: bagian bawahnya mepet dengan bon).
+  editorWrap: { marginTop: 2, marginBottom: 14 },
+  editorHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
+  editorLabel: { fontSize: 12.5, fontWeight: '600', color: '#475569' },
+  editorReset: { fontSize: 11.5, fontWeight: '700', color: '#4338ca' },
+  editorGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  editorChip: { width: '49%', flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 9, paddingHorizontal: 8, paddingVertical: 6 },
+  editorChipOut: { borderStyle: 'dashed', borderColor: '#cbd5e1' },
+  editorChipTeks: { flex: 1, fontSize: 11, color: '#1e293b' },
+  editorChipTeksOut: { color: '#94a3b8', textDecorationLine: 'line-through' },
+  editorChipMark: { fontSize: 14, fontWeight: '800' },
+  // bottom 100: di atas tab bar melayang agar tidak tertutup (keluhan
+  // Jamalul 9 Des 14:47; web memakai bottom-24 di HP untuk alasan sama).
+  waBtn: { position: 'absolute', right: 16, bottom: 100, width: 60, height: 60, borderRadius: 30, backgroundColor: '#059669', alignItems: 'center', justifyContent: 'center', elevation: 6, shadowColor: '#0f172a', shadowOpacity: 0.25, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
+  // Dua kotak pilihan rentang pembayaran, satu baris (9 Des 13:58):
+  popRentang: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#f1f5f9', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11, marginBottom: 8 },
+  popRentangOn: { backgroundColor: '#334155' },
+  popRentangT: { fontSize: 14, fontWeight: '700', color: '#334155' },
+  popRentangTOn: { color: '#fff', fontSize: 14, fontWeight: '700' },
+  // Kertas dilebarkan (padding layar 10 + kertas 14) dan bawahnya
+  // diberi ruang lega agar teks kaki tidak mepet batas gambar
+  // (keluhan Jamalul 9 Des 15:05).
+  // Kertas & kop DISAMAKAN PERSIS ke gambar bon web (kirimBonGambar,
+  // W=460): padX 22 -> padding mendatar 18, logo kotak 90, teks kop
+  // 26/900 serif, 12.5/700, 11/700, rekening 11/800, langkah baris
+  // 30/16.5/15.5/14.5/14.5 (perintah Jamalul 9 Des 16:01: web sudah
+  // rapi, tinggal ikuti). Logo memakai aset terpangkas margin.
+  paper: { backgroundColor: '#ffffff', borderRadius: theme.radius.card, paddingHorizontal: 18, paddingTop: 20, paddingBottom: 20, marginBottom: 16, ...theme.shadowCard },
+  kopRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  kopLogo: { width: 92, height: 92, marginLeft: 22 },
+  kopNama: { fontFamily: theme.font.displayBlack, fontSize: 26, color: theme.colors.navy, textAlign: 'center', lineHeight: 30 },
+  kopLine: { fontFamily: theme.font.sansBold, fontSize: 12.5, color: theme.colors.navy, textAlign: 'center', lineHeight: 16 },
+  kopLine2: { fontFamily: theme.font.sansBold, fontSize: 11, color: theme.colors.navy, textAlign: 'center', lineHeight: 14.5 },
+  kopRule: { borderBottomWidth: 4, borderBottomColor: theme.colors.navy, marginTop: 10, marginBottom: 12 },
+  // Kepada Yth seperti gambar jadi web: nama besar tebal, garis titik
+  // memanjang sampai tepi kanan.
+  // Kepada Yth persis canvas web: label rata kanan berakhir 4px
+  // sebelum garis kanan kolom HARGA (flex 72,1), nama mulai 3px
+  // sesudahnya di kolom TOTAL (flex 27,9), garis titik di bawah nama
+  // selebar kolom TOTAL; tinggi baris 24.
+  ythRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
+  ythLabel: { fontFamily: theme.font.sansBlack, fontSize: 15.5, color: theme.colors.navy },
+  ythNama: { fontFamily: theme.font.sansBlack, fontSize: 15.5, color: theme.colors.navy },
+  tabel: { borderTopWidth: 1, borderLeftWidth: 1, borderColor: '#64748b' },
+  tr: { flexDirection: 'row' },
+  trHead: { backgroundColor: '#4a6a92' },
+  // Kepala 13; sel 13.5 SEMI-TEBAL gelap (keluhan 9 Des 15:05: font
+  // kurang tebal) dan baris diturunkan (tinggi minimal 28 — sebelumnya
+  // 34 dinilai terlalu tinggi).
+  thCell: { fontFamily: theme.font.sansBold, fontSize: 12, color: '#fff', textAlign: 'center', paddingVertical: 8, paddingHorizontal: 3, borderBottomWidth: 1, borderColor: '#475569' },
+  tdCell: { fontFamily: theme.font.sansSemi, fontSize: 13.5, color: '#1e293b', paddingVertical: 5, paddingHorizontal: 3, borderBottomWidth: 1, borderColor: '#94a3b8', minHeight: 26, fontVariant: ['tabular-nums'] },
+  // Garis vertikal tabel FIX (perintah Jamalul 9 Des 20:33): digambar
+  // sebagai garis absolut di posisi persen kolom yang tetap, BUKAN
+  // border per sel — border per sel terbukti bergeser di baris kaki
+  // (terukur dari screenshotnya: batas kolom baris JUMLAH/TU bergeser
+  // +3 s.d. +12px dari baris isi). Garis horizontal tetap border bawah
+  // sel, yang memang lurus.
+  garisV: { position: 'absolute', top: 0, bottom: 0, width: 1, backgroundColor: '#94a3b8', zIndex: 1 },
+  garisVHead: { position: 'absolute', top: 0, bottom: 0, width: 1, backgroundColor: '#475569', zIndex: 2 },
+  footLabel: { fontFamily: theme.font.sansBlack, textAlign: 'right', fontSize: 14 },
+  footVal: { fontFamily: theme.font.sansBlack, textAlign: 'right', fontSize: 15, fontVariant: ['tabular-nums'] },
+  paperFoot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 14, paddingHorizontal: 4 },
+  kontakRow: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingLeft: 10 },
+  kontakIkon: { width: 33, height: 33, borderRadius: 17, backgroundColor: theme.colors.navy, alignItems: 'center', justifyContent: 'center' },
+  kontakText: { fontFamily: theme.font.sansBlack, fontSize: 11.5, color: theme.colors.navy, lineHeight: 16 },
+  hormat: { fontFamily: theme.font.sansBlack, fontSize: 14.5, color: theme.colors.navy, textAlign: 'center' },
+  cta: { backgroundColor: theme.colors.navy, borderRadius: theme.radius.button, padding: 14, alignItems: 'center', marginBottom: 8 },
+  ctaText: { color: '#fff', fontWeight: '800', fontSize: 14 },
 });

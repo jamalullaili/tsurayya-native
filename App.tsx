@@ -2,11 +2,13 @@ import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
-import { MaterialIcons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
+import { PhIcon, RiIcon, type PhName, type RiName } from './src/components/icons';
 import LoginScreen from './src/screens/LoginScreen';
 import DashboardScreen from './src/screens/DashboardScreen';
 import PenjualanScreen from './src/screens/PenjualanScreen';
@@ -21,13 +23,14 @@ const Tab = createBottomTabNavigator();
 
 // Tab yang tampil di pill bawah — PERSIS screenshot HP web:
 // menu web tanpa 'uangmakan' (idxNav di index.html menyaring uangmakan dari navigasi).
-const TAB_META: Record<string, { label: string; icon: keyof typeof MaterialIcons.glyphMap }> = {
-  Dashboard: { label: 'Dashboard', icon: 'grid-view' },
-  Penjualan: { label: 'Penjualan', icon: 'shopping-cart' },
-  Nota: { label: 'Nota', icon: 'edit-note' },
-  Laba: { label: 'Laba', icon: 'show-chart' },
-  Bon: { label: 'Bon', icon: 'receipt' },
-  CetakBon: { label: 'Cetak Bon', icon: 'print' },
+// Ikon = ikon daftar `menu` web yang sama (remixicon & phosphor fill).
+const TAB_META: Record<string, { label: string; set: 'ri' | 'ph'; icon: RiName | PhName }> = {
+  Dashboard: { label: 'Dashboard', set: 'ri', icon: 'dashboard-fill' },
+  Penjualan: { label: 'Penjualan', set: 'ri', icon: 'shopping-cart-2-fill' },
+  Nota: { label: 'Nota', set: 'ri', icon: 'file-edit-fill' },
+  Laba: { label: 'Laba', set: 'ph', icon: 'chart-line-up' },
+  Bon: { label: 'Bon', set: 'ph', icon: 'receipt' },
+  CetakBon: { label: 'Cetak Bon', set: 'ri', icon: 'printer-fill' },
 };
 // Route yang ada di navigator tapi TIDAK tampil di tab bar.
 const HIDDEN_ROUTES = ['UangMakan'];
@@ -36,21 +39,24 @@ const HIDDEN_ROUTES = ['UangMakan'];
  *  BlurView di balik item meniru backdrop-blur web; backgroundColor semi-transparan
  *  pada BlurView = fallback bila blur native bermasalah. */
 function GlassTabBar({ state, navigation }: any) {
+  const insets = useSafeAreaInsets();
   return (
-    <View style={bar.wrap} pointerEvents="box-none">
+    <View style={[bar.wrap, { paddingBottom: Math.max(12, insets.bottom) }]} pointerEvents="box-none">
       <View style={bar.pill}>
         <BlurView
-          intensity={55}
+          intensity={92}
           tint="light"
           experimentalBlurMethod="dimezisBlurView"
           style={[StyleSheet.absoluteFill, bar.pillBlur]}
         />
+        {/* Kilau liquid glass di tepi atas pill tab bar. */}
+        <LinearGradient colors={['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']} style={bar.pillSheen} pointerEvents="none" />
         {state.routes
           .filter((r: any) => !HIDDEN_ROUTES.includes(r.name))
           .map((route: any) => {
             const idx = state.routes.findIndex((x: any) => x.key === route.key);
             const focused = state.index === idx;
-            const meta = TAB_META[route.name] ?? { label: route.name, icon: 'circle' as const };
+            const meta = TAB_META[route.name] ?? { label: route.name, set: 'ri' as const, icon: 'dashboard-fill' as const };
             const onPress = () => {
               const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
               if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
@@ -58,7 +64,9 @@ function GlassTabBar({ state, navigation }: any) {
             return (
               <TouchableOpacity key={route.key} onPress={onPress} activeOpacity={0.75}
                 style={[bar.item, focused && bar.itemActive]}>
-                <MaterialIcons name={meta.icon} size={22} color={focused ? theme.colors.navy : '#7c8aa0'} />
+                {meta.set === 'ri'
+                  ? <RiIcon name={meta.icon as RiName} size={20} color={focused ? theme.colors.navy : 'rgba(11,47,91,0.62)'} />
+                  : <PhIcon name={meta.icon as PhName} size={20} color={focused ? theme.colors.navy : 'rgba(11,47,91,0.62)'} />}
                 <Text style={[bar.label, focused && bar.labelActive]} numberOfLines={1}>{meta.label}</Text>
               </TouchableOpacity>
             );
@@ -70,17 +78,21 @@ function GlassTabBar({ state, navigation }: any) {
 
 const bar = StyleSheet.create({
   wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 10, paddingBottom: 12 },
+  // .navkaca web: radius 28px, bg rgba(255,255,255,.52), border rgba(255,255,255,.62),
+  // padding 6px; item nonaktif warna #0b2f5b opacity .6, label 10px;
+  // aktif opacity 1 font-weight 600 dengan pill geser terang di belakangnya.
   pill: {
-    flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.45)',
-    borderRadius: 32, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)',
-    paddingHorizontal: 6, paddingVertical: 8,
-    shadowColor: '#35507a', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.20, shadowRadius: 24, elevation: 10,
+    flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.55)',
+    borderRadius: 28, borderWidth: 1, borderColor: 'rgba(255,255,255,0.85)',
+    paddingHorizontal: 6, paddingVertical: 6,
+    shadowColor: '#35507a', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.16, shadowRadius: 28, elevation: 10,
   },
-  pillBlur: { borderRadius: 32, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.35)' },
+  pillBlur: { borderRadius: 28, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.42)' },
+  pillSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 30, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 6, borderRadius: 24 },
-  itemActive: { backgroundColor: '#ffffff', shadowColor: '#35507a', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.14, shadowRadius: 10, elevation: 3 },
-  label: { fontSize: 9.5, fontWeight: '600', color: '#7c8aa0' },
-  labelActive: { color: theme.colors.navy, fontWeight: '800' },
+  itemActive: { backgroundColor: 'rgba(255,255,255,0.92)', shadowColor: '#35507a', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.14, shadowRadius: 10, elevation: 3 },
+  label: { fontSize: 10, fontWeight: '500', color: 'rgba(11,47,91,0.62)', letterSpacing: 0.2 },
+  labelActive: { color: theme.colors.navy, fontWeight: '600' },
 });
 
 function MainTabs() {
@@ -101,18 +113,31 @@ function MainTabs() {
 
 function Root() {
   const { session, loading } = useAuth();
+  // Login TIDAK mengunci pemakaian harian (keputusan Jamalul 9 Des
+  // 22:10): sesi tersimpan dipakai diam-diam agar data bisa dibaca,
+  // aplikasi langsung terbuka ke Dashboard. Login hanya tampil bila
+  // belum ada sesi sama sekali, dan urusan akun (info + Keluar) hanya
+  // ada di kartu Penyimpanan & Cadangan Dashboard. Kunci sidik jari
+  // saat buka aplikasi sempat dipasang 21:47 lalu DICABUT di sini
+  // atas perintahnya ("ribet").
+  // Jarak aman atas: konten (termasuk header ATS-TSURAYYA di semua layar)
+  // selalu mulai di bawah bar notifikasi Android. Gradien tetap memenuhi
+  // seluruh layar termasuk di balik status bar (StatusBar translucent).
+  const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1 }}>
       <GradientBg />
-      {loading ? (
-        <View style={{ flex: 1, justifyContent: 'center' }}>
-          <ActivityIndicator color={theme.colors.navy} size="large" />
-        </View>
-      ) : session ? (
-        <NavigationContainer><MainTabs /></NavigationContainer>
-      ) : (
-        <LoginScreen />
-      )}
+      <View style={{ flex: 1, paddingTop: insets.top }}>
+        {loading ? (
+          <View style={{ flex: 1, justifyContent: 'center' }}>
+            <ActivityIndicator color={theme.colors.navy} size="large" />
+          </View>
+        ) : session ? (
+          <NavigationContainer><MainTabs /></NavigationContainer>
+        ) : (
+          <LoginScreen />
+        )}
+      </View>
     </View>
   );
 }
@@ -127,6 +152,14 @@ const FONT_FILES = {
   'PlayfairDisplay-Bold': require('./assets/fonts/PlayfairDisplay-Bold.ttf'),
   'PlayfairDisplay-ExtraBold': require('./assets/fonts/PlayfairDisplay-ExtraBold.ttf'),
   'PlayfairDisplay-Black': require('./assets/fonts/PlayfairDisplay-Black.ttf'),
+  'OpenSans-SemiBold': require('./assets/fonts/OpenSans-SemiBold.ttf'),
+  'OpenSans-Bold': require('./assets/fonts/OpenSans-Bold.ttf'),
+  'OpenSans-ExtraBold': require('./assets/fonts/OpenSans-ExtraBold.ttf'),
+  // Font ikon yang sama dengan web (@phosphor-icons/web fill, remixicon,
+  // Font Awesome 6 solid) — dipakai komponen di src/components/icons.tsx.
+  PhosphorFill: require('./assets/fonts/Phosphor-Fill.ttf'),
+  RemixIcon: require('./assets/fonts/RemixIcon.ttf'),
+  FontAwesomeSolid: require('./assets/fonts/FaSolid900.ttf'),
 };
 
 export default function App() {
@@ -136,20 +169,24 @@ export default function App() {
   // Bila font GAGAL dimuat, aplikasi tetap dibuka dengan font serif bawaan.
   if (!fontsLoaded && !fontError) {
     return (
-      <View style={{ flex: 1 }}>
-        <GradientBg />
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 14 }}>
-          <ActivityIndicator color={theme.colors.navy} size="large" />
-          <Text style={{ color: theme.colors.navy, fontWeight: '700' }}>ATS-TSURAYYA</Text>
+      <SafeAreaProvider>
+        <View style={{ flex: 1 }}>
+          <GradientBg />
+          <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 14 }}>
+            <ActivityIndicator color={theme.colors.navy} size="large" />
+            <Text style={{ color: theme.colors.navy, fontWeight: '700' }}>ATS-TSURAYYA</Text>
+          </View>
+          <StatusBar style="dark" translucent backgroundColor="transparent" />
         </View>
-        <StatusBar style="dark" />
-      </View>
+      </SafeAreaProvider>
     );
   }
   return (
-    <AuthProvider>
-      <StatusBar style="dark" />
-      <Root />
-    </AuthProvider>
+    <SafeAreaProvider>
+      <AuthProvider>
+        <StatusBar style="dark" translucent backgroundColor="transparent" />
+        <Root />
+      </AuthProvider>
+    </SafeAreaProvider>
   );
 }

@@ -1,18 +1,21 @@
-import React from 'react';
-import { ActivityIndicator, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import React, { useState } from 'react';
+import { ActivityIndicator, Image, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
-import { MaterialIcons } from '@expo/vector-icons';
 import { theme } from '../theme';
+import CariGlobal from './CariGlobal';
 
+// Logo versi transparan (latar putih logo.png dibuat alpha) agar menyatu
+// dengan kartu kaca/latar, tidak tampil sebagai kotak putih.
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const LOGO = require('../../assets/logo.png');
+const LOGO = require('../../assets/logo-transparent.png');
 
 /** Latar gradien kaca persis nuansa screenshot HP web (absolut, di belakang konten). */
 export function GradientBg() {
   return (
     <LinearGradient
       colors={theme.gradient as unknown as [string, string, ...string[]]}
+      locations={theme.gradientLocations as unknown as [number, number, ...number[]]}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
       style={StyleSheet.absoluteFill}
@@ -33,19 +36,50 @@ export function formatTanggalPill(d = new Date()): string {
  * pill tanggal hari ini, dan pill pencarian di kanan.
  * onSearchPress opsional (di Dashboard -> membuka Penjualan).
  */
-export function AppHeader({ onSearchPress }: { onSearchPress?: () => void }) {
-  return (
-    <View style={s.header}>
+export function AppHeader({ onSearchPress, sticky, tanggal }: { onSearchPress?: () => void; sticky?: boolean; tanggal?: string }) {
+  // Pill tanggal mengikuti tanggal terpilih layar (Penjualan/Nota) bila
+  // diberikan — permintaan Jamalul 8 Des 00:49 agar tanggal header selalu
+  // sama dengan tanggal penjualan/nota, bukan selalu hari ini.
+  const teksTanggal = tanggal ? formatTanggalPill(new Date(tanggal + 'T12:00:00')) : formatTanggalPill();
+  // Pencarian global header berfungsi penuh seperti web (9 Des 20:53):
+  // pill pencarian membuka CariGlobal dari menu mana pun. onSearchPress
+  // lama (Dashboard -> lompat ke Penjualan) tidak dipakai lagi.
+  const [cariBuka, setCariBuka] = useState(false);
+  void onSearchPress;
+  const isi = (
+    <>
       <Image source={LOGO} style={s.headerLogo} resizeMode="contain" />
       <Text style={s.headerBrand} numberOfLines={1}>ATS-TSURAYYA</Text>
       <View style={s.pill}>
-        <MaterialIcons name="calendar-month" size={15} color="#e05252" />
-        <Text style={s.pillText}>{formatTanggalPill()}</Text>
+        {/* Web memakai emoji persis: pill tanggal "📅" dan pencarian "🔍". */}
+        <Text style={s.pillIcon}>📅</Text>
+        <Text style={s.pillText}>{teksTanggal}</Text>
       </View>
-      <TouchableOpacity style={[s.pill, s.searchPill]} onPress={onSearchPress} activeOpacity={0.7}>
-        <MaterialIcons name="search" size={15} color={theme.colors.muted} />
-        <Text style={[s.pillText, { color: theme.colors.muted, fontWeight: '500' }]} numberOfLines={1}>Cari pengecer…</Text>
+      <TouchableOpacity style={[s.pill, s.searchPill]} onPress={() => setCariBuka(true)} activeOpacity={0.7}>
+        <Text style={s.pillIcon}>🔍</Text>
+        <Text style={s.searchText} numberOfLines={1}>Cari pengecer, centengan...</Text>
       </TouchableOpacity>
+      <CariGlobal buka={cariBuka} onTutup={() => setCariBuka(false)} />
+    </>
+  );
+  if (!sticky) return <View style={s.header}>{isi}</View>;
+  // Sticky: header tetap terlihat saat halaman di-scroll (seperti web).
+  // Latar kaca kuat: BlurView intensitas tinggi + putih tembus pandang +
+  // kilau gradien di atas + garis bawah tipis; konten yang lewat di bawahnya
+  // ter-blur. Padding horizontal 16 konsisten dengan isi screen.
+  return (
+    <View style={s.headerSticky}>
+      {/* BlurView dikembalikan untuk semua platform 8 Des 12:47 atas
+          permintaan Jamalul ("balikin lagi effect kacanya") — efek kaca
+          lebih penting baginya daripada penghematan performa 04:19. */}
+      <BlurView
+        intensity={95}
+        tint="light"
+        experimentalBlurMethod="dimezisBlurView"
+        style={[StyleSheet.absoluteFill, s.headerStickyBlur]}
+      />
+      <LinearGradient colors={['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']} style={s.headerSheen} pointerEvents="none" />
+      <View style={[s.header, { marginBottom: 0 }]}>{isi}</View>
     </View>
   );
 }
@@ -57,7 +91,7 @@ export function ScreenHeader({ title }: { title: string }) {
       <Image source={LOGO} style={s.headerLogo} resizeMode="contain" />
       <Text style={[s.headerBrand, { fontSize: 17 }]} numberOfLines={1}>{title}</Text>
       <View style={s.pill}>
-        <MaterialIcons name="calendar-month" size={15} color="#e05252" />
+        <Text style={s.pillIcon}>📅</Text>
         <Text style={s.pillText}>{formatTanggalPill()}</Text>
       </View>
     </View>
@@ -70,7 +104,7 @@ export function StateView({ loading, error, empty, onRetry }: {
   if (loading) return <View style={s.c}><ActivityIndicator color={theme.colors.navy} /><Text style={s.t}>Memuat data…</Text></View>;
   if (error) return (
     <View style={s.c}><Text style={[s.t, { color: theme.colors.danger }]}>{error}</Text>
-      {onRetry ? <TouchableOpacity style={s.b} onPress={onRetry}><Text style={s.bt}>Coba lagi</Text></TouchableOpacity> : null}
+      {onRetry ? <TouchableOpacity style={s.b} onPress={onRetry} activeOpacity={0.8}><Text style={s.bt}>Coba lagi</Text></TouchableOpacity> : null}
     </View>
   );
   if (empty) return <View style={s.c}><Text style={s.t}>{empty}</Text></View>;
@@ -91,44 +125,246 @@ export function GlassCard({ children, style }: { children: React.ReactNode; styl
   return (
     <View style={[s.glass, style]}>
       <BlurView
-        intensity={45}
+        intensity={88}
         tint="light"
         experimentalBlurMethod="dimezisBlurView"
         style={[StyleSheet.absoluteFill, s.glassBlur]}
       />
+      {/* Kilau liquid glass: gradien putih tipis memudar dari tepi atas kartu. */}
+      <LinearGradient colors={['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']} style={s.glassSheen} pointerEvents="none" />
       {children}
     </View>
   );
 }
 
+/**
+ * Dua kartu tab besar berdampingan persis web (menu Nota & Bon):
+ * aktif bg-stone-900 (#1c1917) teks putih + shadow, nonaktif putih/75 teks slate-600.
+ * Tiap kartu: ikon + judul, di bawahnya subjudul kecil opacity .75.
+ */
+export function TabKartuDua({ opsi, aktif, onPilih }: {
+  opsi: Array<{ id: string; label: string; sub: string; icon: React.ReactNode }>;
+  aktif: string;
+  onPilih: (id: string) => void;
+}) {
+  return (
+    <View style={s.tabRow}>
+      {opsi.map((o) => {
+        const on = o.id === aktif;
+        return (
+          <TouchableOpacity key={o.id} activeOpacity={0.8} onPress={() => onPilih(o.id)}
+            style={[s.tabKartu, on ? s.tabKartuAktif : s.tabKartuMati]}>
+            <View style={s.tabJudulRow}>
+              {o.icon}
+              <Text style={[s.tabJudul, { color: on ? '#ffffff' : '#475569' }]}>{o.label}</Text>
+            </View>
+            <Text style={[s.tabSub, { color: on ? 'rgba(255,255,255,0.75)' : 'rgba(71,85,105,0.75)' }]}>{o.sub}</Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+}
+
+/**
+ * Banner pemilih tanggal amber persis web (Penjualan & Nota):
+ * label uppercase amber-900, lalu "Ubah Tanggal:" dengan tombol geser hari
+ * ‹ › dan pill tanggal DD/MM/YYYY di tengahnya. Tanggal hanya tampil SATU
+ * kali — yang di tengah panah; tanggal besar di kanan label DIHAPUS karena
+ * tampil dobel (koreksi Jamalul 8 Des 00:55: yang dibuang harusnya yang
+ * atas, bukan yang di tengah panah).
+ */
+const NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const NAMA_HARI = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
+// Pill tanggal TANPA nama hari (koreksi Jamalul 8 Des 16:26: nama hari
+// yang panjang membuat pill melebar dan tombol panah terdorong turun;
+// pill cukup DD/MM/YYYY agar barisnya tetap diam di tempat).
+
+/**
+ * Popup kalender bulanan pemilih tanggal — dipakai BannerTanggal dan
+ * pemilih tanggal di popup CRUD (permintaan Jamalul 8 Des 18:06: tanggal
+ * di popup Bayar bisa diklik & dipilih seperti tanggal Penjualan).
+ * Ubin rounded 14, hari ini ring navy, terpilih slate, tombol
+ * Hari Ini/Tutup.
+ */
+export function PopupKalender({ tanggal, onPilih, onTutup }: {
+  tanggal: string; onPilih: (iso: string) => void; onTutup: () => void;
+}) {
+  const awal0 = new Date(tanggal + 'T12:00:00');
+  const [viewY, setViewY] = useState(awal0.getFullYear());
+  const [viewM, setViewM] = useState(awal0.getMonth());
+  const geserBulan = (n: number) => {
+    let mm = viewM + n; let yy = viewY;
+    if (mm < 0) { mm = 11; yy -= 1; }
+    if (mm > 11) { mm = 0; yy += 1; }
+    setViewM(mm); setViewY(yy);
+  };
+  const awal = (new Date(viewY, viewM, 1).getDay() + 6) % 7; // Senin kolom pertama
+  const jmlHari = new Date(viewY, viewM + 1, 0).getDate();
+  const sel: Array<number | null> = [...Array(awal).fill(null), ...Array.from({ length: jmlHari }, (_, i) => i + 1)];
+  const hariIniIso = new Date().toLocaleDateString('sv-SE');
+  const isoSel = (d: number) => `${viewY}-${String(viewM + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  return (
+    <Modal visible transparent animationType="fade" onRequestClose={onTutup}>
+      <View style={s.kalLatar}>
+        <View style={s.kalKartu}>
+          <View style={s.kalHead}>
+            <Text style={s.kalJudul}>{NAMA_BULAN[viewM]} {viewY}</Text>
+            <View style={s.kalNav}>
+              <TouchableOpacity style={s.bannerBtn} onPress={() => geserBulan(-1)} activeOpacity={0.7}><Text style={s.bannerBtnTeks}>‹</Text></TouchableOpacity>
+              <TouchableOpacity style={s.bannerBtn} onPress={() => geserBulan(1)} activeOpacity={0.7}><Text style={s.bannerBtnTeks}>›</Text></TouchableOpacity>
+            </View>
+          </View>
+          <View style={s.kalGrid}>
+            {NAMA_HARI.map((h) => (
+              <View key={h} style={s.kalSel}><Text style={s.kalDow}>{h}</Text></View>
+            ))}
+            {sel.map((d, i) => {
+              const terpilih = d !== null && isoSel(d) === tanggal;
+              const hariIni = d !== null && isoSel(d) === hariIniIso;
+              return (
+                <View key={i} style={s.kalSel}>
+                  {d !== null ? (
+                    <TouchableOpacity
+                      style={[s.kalUbin, terpilih ? s.kalUbinPilih : null, hariIni && !terpilih ? s.kalUbinHariIni : null]}
+                      onPress={() => onPilih(isoSel(d))} activeOpacity={0.7}
+                    >
+                      <Text style={[s.kalTgl, terpilih ? s.kalTglPilih : null]}>{d}</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              );
+            })}
+          </View>
+          <View style={s.kalKaki}>
+            <TouchableOpacity onPress={() => onPilih(hariIniIso)} activeOpacity={0.7}><Text style={s.kalKakiBtn}>Hari Ini</Text></TouchableOpacity>
+            <TouchableOpacity onPress={onTutup} activeOpacity={0.7}><Text style={s.kalKakiBtn}>Tutup</Text></TouchableOpacity>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+export function BannerTanggal({ label, tanggal, onUbah }: {
+  label: string; tanggal: string; onUbah: (iso: string) => void;
+}) {
+  const geser = (n: number) => {
+    const d = new Date(tanggal + 'T12:00:00');
+    d.setDate(d.getDate() + n);
+    onUbah(d.toLocaleDateString('sv-SE'));
+  };
+  const [y, m, dd] = tanggal.split('-');
+  // Pill tanggal BISA DIKETUK untuk memilih tanggal dari kalender popup,
+  // seperti pemilih tanggal di web — permintaan Jamalul 8 Des 03:28.
+  const [buka, setBuka] = useState(false);
+  return (
+    <View style={s.banner}>
+      <View style={s.bannerBaris}>
+        <Text style={s.bannerLabel}>{label}</Text>
+      </View>
+      <View style={s.bannerBaris}>
+        <Text style={s.bannerUbah}>Ubah Tanggal:</Text>
+        <View style={s.bannerKontrol}>
+          <TouchableOpacity style={s.bannerBtn} onPress={() => geser(-1)} activeOpacity={0.7}><Text style={s.bannerBtnTeks}>‹</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => setBuka(true)} activeOpacity={0.7}><Text style={s.bannerPill}>{`${dd}/${m}/${y}`}</Text></TouchableOpacity>
+          <TouchableOpacity style={s.bannerBtn} onPress={() => geser(1)} activeOpacity={0.7}><Text style={s.bannerBtnTeks}>›</Text></TouchableOpacity>
+        </View>
+      </View>
+      {buka ? <PopupKalender tanggal={tanggal} onPilih={(iso) => { onUbah(iso); setBuka(false); }} onTutup={() => setBuka(false)} /> : null}
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
+  tabRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
+  tabKartu: {
+    flex: 1, borderRadius: theme.radius.card, borderWidth: 1, paddingVertical: 14, paddingHorizontal: 12,
+    alignItems: 'center', justifyContent: 'center', gap: 5,
+  },
+  tabKartuAktif: { backgroundColor: '#334155', borderColor: '#334155', ...theme.shadowCard },
+  tabKartuMati: { backgroundColor: theme.colors.card, borderColor: 'rgba(255,255,255,0.95)', ...theme.shadowCard },
+  tabJudulRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  tabJudul: { fontSize: 15.5, fontWeight: '800' },
+  tabSub: { fontSize: 11.5, fontWeight: '500' },
+  // Banner tanggal dirapikan minimalis-modern tetap senada (permintaan
+  // Jamalul 8 Des 15:46): padding lebih lega, tombol panah & pill
+  // tanggal jadi bulat penuh. Berlaku di Penjualan & Nota sekaligus.
+  // Kotak tanggal DIPERBESAR (permintaan Jamalul 8 Des 16:17: "kurang
+  // besar"): padding, label, pill, dan tombol panah semuanya naik.
+  banner: {
+    backgroundColor: 'rgba(255,251,235,0.45)', borderWidth: 1, borderColor: 'rgba(253,230,138,0.65)',
+    borderRadius: theme.radius.card, padding: 20, marginBottom: 16, gap: 14, ...theme.shadowCard,
+  },
+  bannerBaris: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' },
+  bannerLabel: { fontSize: 14, fontWeight: '700', color: '#78350f', textTransform: 'uppercase', letterSpacing: 0.6, flexShrink: 1 },
+  bannerTgl: { fontSize: 16, fontWeight: '800', color: '#1c1917' },
+  bannerUbah: { fontSize: 14.5, fontWeight: '600', color: '#44403c' },
+  bannerKontrol: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  bannerBtn: { width: 38, height: 38, borderRadius: 999, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#e7e5e4' },
+  bannerBtnTeks: { fontSize: 19, fontWeight: '700', color: '#1c1917', lineHeight: 21 },
+  bannerPill: { fontSize: 15.5, fontWeight: '700', color: '#1c1917', backgroundColor: '#ffffff', borderRadius: 999, borderWidth: 1, borderColor: '#e7e5e4', paddingHorizontal: 16, paddingVertical: 8, overflow: 'hidden' },
+  kalLatar: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', alignItems: 'center', justifyContent: 'center', padding: 24 },
+  kalKartu: { backgroundColor: '#ffffff', borderRadius: 20, padding: 16, width: '100%', maxWidth: 360 },
+  kalHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
+  kalJudul: { fontSize: 16.5, fontWeight: '800', color: '#0f172a' },
+  kalNav: { flexDirection: 'row', gap: 6 },
+  kalGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  kalSel: { width: '14.28%', padding: 1, alignItems: 'center' },
+  kalDow: { fontSize: 11, fontWeight: '700', color: '#94a3b8', paddingVertical: 4 },
+  kalUbin: { width: '100%', aspectRatio: 1, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  kalUbinPilih: { backgroundColor: '#334155' },
+  kalUbinHariIni: { borderWidth: 2.5, borderColor: '#0b2f5b' },
+  kalTgl: { fontSize: 14, fontWeight: '600', color: '#1c1917' },
+  kalTglPilih: { color: '#ffffff', fontWeight: '800' },
+  kalKaki: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 },
+  kalKakiBtn: { fontSize: 13.5, fontWeight: '700', color: '#0b2f5b', paddingVertical: 6, paddingHorizontal: 8 },
   c: { padding: 24, alignItems: 'center', gap: 10 },
-  t: { color: theme.colors.muted, fontSize: 14, textAlign: 'center' },
-  b: { backgroundColor: theme.colors.navy, borderRadius: theme.radius.button, paddingHorizontal: 16, paddingVertical: 9 },
+  t: { color: theme.colors.muted, fontSize: 14, textAlign: 'center', lineHeight: 20 },
+  b: { backgroundColor: theme.colors.navy, borderRadius: theme.radius.button, paddingHorizontal: 16, paddingVertical: 10 },
   bt: { color: '#fff', fontWeight: '700' },
   card: {
     backgroundColor: theme.colors.card, borderRadius: theme.radius.card,
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.9)',
-    padding: 14, marginBottom: 10, ...theme.shadow, shadowOpacity: 0.08,
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)',
+    padding: 14, marginBottom: 16, ...theme.shadowCard,
   },
   glass: {
-    backgroundColor: 'rgba(255,255,255,0.45)', borderRadius: theme.radius.glass,
+    backgroundColor: 'rgba(255,255,255,0.5)', borderRadius: theme.radius.glass,
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)',
     padding: 20, marginBottom: 16, ...theme.shadow,
   },
-  glassBlur: { borderRadius: theme.radius.glass, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.35)' },
-  header: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 6 },
+  glassBlur: { borderRadius: theme.radius.glass, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.4)' },
+  glassSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 88, borderTopLeftRadius: theme.radius.glass, borderTopRightRadius: theme.radius.glass },
+  headerSticky: {
+    paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, overflow: 'hidden',
+    backgroundColor: 'rgba(255,255,255,0.38)',
+    borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.75)', zIndex: 10,
+  },
+  headerStickyBlur: { backgroundColor: 'rgba(255,255,255,0.32)' },
+  headerSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 30 },
+  header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
   headerLogo: { width: 36, height: 36 },
   // Judul header memakai Playfair Display Black tertanam (pendekatan Georgia webfont);
   // fontWeight normal karena bobot sudah dari file font static-nya.
-  headerBrand: { fontFamily: theme.font.displayBlack, fontSize: 16, color: theme.colors.navy, flexShrink: 1, letterSpacing: 0.3 },
+  headerBrand: { fontFamily: theme.font.displayBlack, fontSize: 16, color: theme.colors.navy, flexShrink: 1, minWidth: 0, letterSpacing: 0.3 },
+  // Kedua pill (tanggal & pencarian) memakai TINGGI TETAP yang sama (34) dan
+  // konten terpusat vertikal, jadi garis dasarnya sejajar. Ikon emoji & teks
+  // memakai lineHeight rapat + includeFontPadding:false agar di Android
+  // emoji tidak tampak naik/turun terhadap teks di sebelahnya.
   pill: {
-    flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: 'rgba(255,255,255,0.92)',
-    borderRadius: theme.radius.pill, paddingHorizontal: 10, paddingVertical: 7,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, height: 34,
+    backgroundColor: 'rgba(255,255,255,0.92)',
+    borderRadius: theme.radius.pill, paddingHorizontal: 11,
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)',
     shadowColor: '#35507a', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.10, shadowRadius: 8, elevation: 2,
   },
-  pillText: { fontSize: 12, fontWeight: '700', color: theme.colors.ink },
-  searchPill: { flex: 1, minWidth: 0 },
+  pillIcon: { fontSize: 12, lineHeight: 15, includeFontPadding: false },
+  pillText: { fontSize: 12, fontWeight: '700', color: theme.colors.ink, lineHeight: 15, includeFontPadding: false },
+  searchPill: { flex: 1, minWidth: 0, justifyContent: 'flex-start' },
+  // Placeholder pencarian sedikit lebih kecil (11.5) + flexShrink agar tampil
+  // maksimal di ruang fleksibelnya dan terpotong rapi (ellipsis) bila sempit,
+  // segaris tengah dengan ikon 🔍.
+  searchText: { fontSize: 11.5, fontWeight: '500', color: theme.colors.muted, lineHeight: 15, includeFontPadding: false, flexShrink: 1 },
 });
 
 export const screenStyles = StyleSheet.create({
@@ -139,7 +375,7 @@ export const screenStyles = StyleSheet.create({
   title: { fontSize: 20, fontWeight: '800', color: theme.colors.text, marginBottom: 4 },
   subtitle: { fontSize: 13, color: theme.colors.muted, marginBottom: 14 },
   rowTitle: { fontSize: 15, fontWeight: '700', color: theme.colors.text },
-  rowSub: { fontSize: 12, color: theme.colors.muted, marginTop: 2 },
-  rowAmount: { fontSize: 15, fontWeight: '800', color: theme.colors.text },
+  rowSub: { fontSize: 12, color: theme.colors.muted, marginTop: 2, lineHeight: 16 },
+  rowAmount: { fontSize: 15, fontWeight: '800', color: theme.colors.text, fontVariant: ['tabular-nums'] },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
 });

@@ -5,12 +5,17 @@ export function formatRupiah(value: number | null | undefined): string {
 export function formatAngka(value: number | null | undefined): string {
   return (Number(value) || 0).toLocaleString('id-ID');
 }
-/** '2024-01-05' -> '5 Jan 2024' (id-ID). String lain dikembalikan apa adanya. */
+/** Format tanggal web: tgl()/tglDMY() = DD/MM/YY (mis. '07/12/26').
+ *  String non-ISO dikembalikan apa adanya. */
 export function formatTanggal(value: string | null | undefined): string {
   if (!value) return '-';
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  if (m) return `${m[3]}/${m[2]}/${m[1].slice(-2)}`;
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return value;
-  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+  const dd = String(d.getDate()).padStart(2, '0');
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  return `${dd}/${mm}/${String(d.getFullYear()).slice(-2)}`;
 }
 export function hariIniISO(): string {
   // sv-SE menghasilkan format YYYY-MM-DD lokal, sama seperti web (currentDay).
@@ -19,3 +24,4 @@ export function hariIniISO(): string {
 export function escapeHtml(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
+

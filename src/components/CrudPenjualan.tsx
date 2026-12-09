@@ -1,0 +1,1339 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Alert, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import * as Crypto from 'expo-crypto';
+import { invalidateCache, supabase } from '../lib/supabase';
+import { useAuth } from '../context/AuthContext';
+import type { BarangMasuk, Diluar, Pembayaran, Pengirim, TransaksiPengecer } from '../lib/types';
+import { buatAlokasi, isLapak, kunciNama, sisaDiluar, sisaTrx, totalDiluar, type Alokasi } from '../lib/hitung';
+import { formatAngka, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
+import { PopupKalender } from './common';
+
+/**
+ * Popup CRUD Penjualan — AKTIF sejak 8 Des 04:04 atas permintaan Jamalul.
+ * Isi & perilaku popup DISAMAKAN DENGAN WEB 8 Des 04:19 (permintaan
+ * Jamalul "popup bayar, pengirim, edit bayar samakan dg website
+ * semuanya"), mengikuti modal-modal index.html web:
+ *  - Pengirim (type 'nota' web): jenis Pengirim (pemasok) / Centengan
+ *    (sesama pedagang), nama dengan TIGA PENGIRIM TETAP web sebagai
+ *    chip pilihan cepat — P. Imam Kbm, P. Karmidi Blt, P. Kayun Tmgg —
+ *    plus saran nama agar ejaan selalu benar (nama adalah kunci
+ *    penghubung pembayaran/bon/setoran), ongkos (sembunyi untuk
+ *    Centengan).
+ *  - Barang (type 'barang'): chip nama cepat Ori/Cmk/Rm/Tm/Spa persis
+ *    web, Dus & Qty, Modal per kg.
+ *  - Pengecer (type 'trx'): jenis Pengecer lain ('Lain' seperti web) /
+ *    Lapak / Lapak II, saran nama pengecer dari nama yang pernah
+ *    dipakai, Qty dengan keterangan SISA QTY barang (permintaan Jamalul
+ *    8 Des 04:21), Harga satuan, Total (bisa diketik langsung untuk
+ *    Lapak seperti web).
+ *  - Barang, Pengecer & Diluar punya tombol "Simpan & tambah lagi"
+ *    persis web (saveModalLanjut) pada mode tambah.
+ *  - Bayar (type 'bayar', kind 'orang'): popup "Pembayaran - {nama}"
+ *    web — kotak ringkasan Sisa dipilih/Jumlah bayar/Status, daftar
+ *    centang transaksi yang dilunasi lintas tanggal, status & potongan
+ *    mengikuti bayarStatus() web, dan Riwayat pembayaran dengan
+ *    Edit/Hapus per grup pembayaran.
+ * Penyimpanan menulis langsung ke Supabase dengan bentuk baris
+ * supabase-write.js (insert id uuid + id_lama angka besar, update per
+ * id, hapus lunak dihapus=true dari dalam popup edit).
+ */
+export type CrudTarget =
+  | { jenis: 'pengirim'; data?: Pengirim }
+  | { jenis: 'barang'; pengirim: Pengirim; data?: BarangMasuk }
+  | { jenis: 'pengecer'; barang: BarangMasuk; data?: TransaksiPengecer }
+  | { jenis: 'diluar'; data?: Diluar }
+  | { jenis: 'bayar'; nama: string; editGrup?: string; fokus?: { side: 'P' | 'D'; id: string } };
+
+export interface DataSemua {
+  trx: TransaksiPengecer[];
+  diluar: Diluar[];
+  pembayaran: Pembayaran[];
+  barang: BarangMasuk[];
+}
+
+/** Tiga pengirim tetap web (datalist daftar-pengirim di index.html). */
+export const PENGIRIM_TETAP = ['P. Imam Kbm', 'P. Karmidi Blt', 'P. Kayun Tmgg'];
+/** Chip nama barang cepat web (modal barang). */
+// Chip nama barang cepat: urutan & daftar FINAL dari Jamalul
+// 8 Des 13:31 (web hanya punya Ori, Cmk, Rm, Tm, Spa).
+const BARANG_CEPAT = ['Ori', 'Tv', 'Rm', 'Rm.P', 'Rp', 'Cmk', 'Tm', 'Spa', 'Sp', 'Chk', 'Chb'];
+
+export const idBaru = () => Crypto.randomUUID();
+export const idLamaBaru = () => String(Date.now()) + String(Math.floor(Math.random() * 900) + 100);
+export const keAngka = (s: string) => Number(String(s).replace(/[^\d]/g, '')) || 0;
+export const formatKetik = (s: string) => { const d = String(s).replace(/[^\d]/g, ''); return d ? formatAngka(Number(d)) : ''; };
+
+export async function lemparBilaGagal(p: PromiseLike<{ error: { message: string } | null }>) {
+  const { error } = await p;
+  if (error) throw new Error(error.message);
+}
+
+// ---------- Komponen isian ----------
+
+export function Label({ teks }: { teks: string }) {
+  return <Text style={s.label}>{teks}</Text>;
+}
+
+// Alur tombol Enter keyboard (permintaan Jamalul 8 Des 14:14): Enter di
+// satu kolom pindah ke kolom berikutnya tanpa menyentuh layar; Enter di
+// kolom terakhir langsung Simpan. refInput = ref kolom ini, onEnter =
+// aksi Enter-nya, enterTerakhir = tombol Enter berubah "selesai".
+type IsiProps = {
+  value: string; onChangeText: (v: string) => void; placeholder?: string;
+  refInput?: React.Ref<TextInput>;
+  onEnter?: () => void; enterTerakhir?: boolean;
+};
+
+function InputTeks({ value, onChangeText, placeholder, refInput, onEnter, enterTerakhir }: IsiProps) {
+  return (
+    <TextInput
+      ref={refInput} style={s.input} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#94a3b8"
+      returnKeyType={onEnter ? (enterTerakhir ? 'done' : 'next') : undefined}
+      onSubmitEditing={onEnter} blurOnSubmit={enterTerakhir ?? true}
+    />
+  );
+}
+
+function InputAngka({ value, onChangeText, placeholder, refInput, onEnter, enterTerakhir }: IsiProps) {
+  return (
+    <TextInput
+      ref={refInput}
+      style={s.input} value={value} placeholder={placeholder} placeholderTextColor="#94a3b8"
+      keyboardType="number-pad" onChangeText={(v) => onChangeText(formatKetik(v))}
+      returnKeyType={onEnter ? (enterTerakhir ? 'done' : 'next') : undefined}
+      onSubmitEditing={onEnter} blurOnSubmit={enterTerakhir ?? true}
+    />
+  );
+}
+
+export function Pilihan({ opsi, nilai, onPilih }: { opsi: Array<{ nilai: string; label: string }>; nilai: string; onPilih: (v: string) => void }) {
+  // Segmented control minimalis (konsep opsi 4): rel abu lembut, segmen
+  // terpilih pil putih berbayang dengan teks navy tebal.
+  return (
+    <View style={s.pilihanBaris}>
+      {opsi.map((o) => {
+        const aktif = o.nilai === nilai;
+        return (
+          <TouchableOpacity key={o.nilai} style={[s.pilihan, aktif ? s.pilihanAktif : null]} activeOpacity={0.8} onPress={() => onPilih(o.nilai)}>
+            <Text style={[s.pilihanTeks, aktif ? s.pilihanTeksAktif : null]} numberOfLines={1}>{o.label}</Text>
+          </TouchableOpacity>
+        );
+      })}
+    </View>
+  );
+}
+
+/** Chip saran nama — mengetuk mengisi kolom nama (ejaan selalu benar). */
+function SaranNama({ daftar, nilai, onPilih, rata, atas, grid, kolom }: { daftar: string[]; nilai: string; onPilih: (v: string) => void; rata?: boolean; atas?: boolean; grid?: boolean; kolom?: number }) {
+  if (!daftar.length) return null;
+  const chip = (nm: string, gaya?: object) => {
+    const aktif = nilai === nm;
+    return (
+      <TouchableOpacity key={nm} style={[s.saranChip, gaya, aktif ? s.saranChipAktif : null]} activeOpacity={0.8} onPress={() => onPilih(nm)}>
+        <Text style={[s.saranTeks, aktif ? s.saranTeksAktif : null]} numberOfLines={1}>{nm}</Text>
+      </TouchableOpacity>
+    );
+  };
+  // Mode grid (permintaan Jamalul 8 Des 13:31 "buat rapih tampilannya",
+  // lalu 13:33 "jadi 2 baris saja"): chip nama barang disusun 6 per
+  // baris (11 nama = 2 baris), lebar sama semua, teks di tengah; baris
+  // terakhir dilengkapi ruang kosong tak terlihat agar lebar chip tetap
+  // sama persis dengan baris di atasnya.
+  if (grid) {
+    const per = kolom ?? 6;
+    const baris: string[][] = [];
+    for (let i = 0; i < daftar.length; i += per) baris.push(daftar.slice(i, i + per));
+    return (
+      <View style={[s.saranGrid, atas ? s.saranBarisAtas : null]}>
+        {baris.map((b, bi) => (
+          <View key={bi} style={s.saranGridBaris}>
+            {b.map((nm) => chip(nm, s.saranChipGrid))}
+            {Array.from({ length: per - b.length }).map((_, i) => <View key={'kosong' + i} style={{ flex: 1 }} />)}
+          </View>
+        ))}
+      </View>
+    );
+  }
+  return (
+    <View style={[s.saranBaris, atas ? s.saranBarisAtas : null]}>
+      {daftar.map((nm) => chip(nm, rata ? s.saranChipRata : undefined))}
+    </View>
+  );
+}
+
+export function PemilihTanggal({ nilai, onUbah, kecil }: { nilai: string; onUbah: (iso: string) => void; kecil?: boolean }) {
+  const geser = (n: number) => {
+    const d = new Date(nilai + 'T12:00:00');
+    d.setDate(d.getDate() + n);
+    onUbah(d.toLocaleDateString('sv-SE'));
+  };
+  // Pill tanggal BISA DIKETUK membuka kalender popup, sama seperti
+  // tanggal Penjualan (permintaan Jamalul 8 Des 18:06).
+  const [buka, setBuka] = useState(false);
+  return (
+    <View style={s.tglBaris}>
+      <TouchableOpacity style={[s.tglBtn, kecil ? { width: 29, height: 34 } : null]} onPress={() => geser(-1)} activeOpacity={0.7}><Text style={s.tglBtnTeks}>‹</Text></TouchableOpacity>
+      <TouchableOpacity onPress={() => setBuka(true)} activeOpacity={0.7}>
+        <Text style={[s.tglPill, kecil ? { fontSize: 13, paddingHorizontal: 7 } : null]}>{formatTanggal(nilai)}</Text>
+      </TouchableOpacity>
+      <TouchableOpacity style={[s.tglBtn, kecil ? { width: 29, height: 34 } : null]} onPress={() => geser(1)} activeOpacity={0.7}><Text style={s.tglBtnTeks}>›</Text></TouchableOpacity>
+      {buka ? <PopupKalender tanggal={nilai} onPilih={(iso) => { onUbah(iso); setBuka(false); }} onTutup={() => setBuka(false)} /> : null}
+    </View>
+  );
+}
+
+// ---------- Kerangka popup ----------
+
+export function Kerangka({ judul, onClose, onSimpan, onSimpanLagi, onHapus, onBatalEdit, simpanDisabled, sibuk, children }: {
+  judul: string; onClose: () => void; onSimpan: () => void; onSimpanLagi?: () => void; onHapus?: () => void;
+  onBatalEdit?: () => void; simpanDisabled?: boolean; sibuk: boolean; children: React.ReactNode;
+}) {
+  // Kerangka popup GAYA MINIMALIS MODERN (8 Des 13:10, pilihan Jamalul
+  // dari gambar konsep opsi 4): panel putih bersih sudut besar, banyak
+  // ruang lega. Kaki (koreksi 13:18): "Simpan & tambah lagi" pil garis
+  // selebar panel bila ada, lalu SATU baris Hapus — Batal — Simpan
+  // dengan Simpan (pil navy berbayang) memenuhi sisa lebar agar paling
+  // menonjol; "Batal edit" teks kecil di atas baris itu. Pola ini satu
+  // untuk SEMUA popup CRUD agar seragam.
+  return (
+    <Modal transparent animationType="fade" onRequestClose={onClose}>
+      <View style={s.latar}>
+        <View style={s.kartu}>
+          <View style={s.kepala}>
+            <Text style={s.judul}>{judul}</Text>
+            <TouchableOpacity onPress={onClose} activeOpacity={0.7} style={s.tutup}><Text style={s.tutupTeks}>×</Text></TouchableOpacity>
+          </View>
+          <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled">
+            <View style={s.isi}>{children}</View>
+          </ScrollView>
+          <View style={s.kaki}>
+            {onBatalEdit ? (
+              <View style={{ alignItems: 'flex-end' }}>
+                <TouchableOpacity style={s.btnBatalPil} activeOpacity={0.8} onPress={onBatalEdit} disabled={sibuk}>
+                  <Text style={s.btnBatalTeks}>Batal edit</Text>
+                </TouchableOpacity>
+              </View>
+            ) : null}
+            {onSimpanLagi ? (
+              <TouchableOpacity style={s.btnLagi} activeOpacity={0.8} onPress={onSimpanLagi} disabled={sibuk}>
+                <Text style={s.btnLagiTeks}>Simpan & tambah lagi</Text>
+              </TouchableOpacity>
+            ) : null}
+            {/* Satu baris: Hapus — Batal — Simpan, dengan Simpan paling
+                menonjol (pil navy memenuhi sisa lebar). Perintah Jamalul
+                8 Des 13:18. */}
+            <View style={s.kakiBaris}>
+              {onHapus ? (
+                <TouchableOpacity style={s.btnHapusPil} activeOpacity={0.8} onPress={onHapus} disabled={sibuk}>
+                  <Text style={s.btnHapusTeks}>Hapus</Text>
+                </TouchableOpacity>
+              ) : null}
+              <TouchableOpacity style={s.btnBatalBaris} activeOpacity={0.8} onPress={onClose} disabled={sibuk}>
+                <Text style={s.btnBatalBarisTeks}>Batal</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[s.btnSimpan, simpanDisabled ? { opacity: 0.45 } : null]}
+                activeOpacity={0.8} onPress={onSimpan} disabled={sibuk || simpanDisabled}
+              >
+                <Text style={s.btnSimpanTeks}>{sibuk ? 'Menyimpan…' : 'Simpan'}</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+export function pakaiSimpan(onSaved: () => void, onBerubah: () => void) {
+  const [sibuk, setSibuk] = useState(false);
+  const jalankan = (fn: () => Promise<void>) => async () => {
+    if (sibuk) return;
+    setSibuk(true);
+    try { await fn(); invalidateCache(); onSaved(); }
+    catch (e: any) { Alert.alert('Gagal menyimpan', e?.message ?? 'Terjadi kesalahan'); }
+    finally { setSibuk(false); }
+  };
+  /** Simpan tanpa menutup popup (untuk "Simpan & tambah lagi"). */
+  const lanjut = (fn: () => Promise<void>) => async () => {
+    if (sibuk) return;
+    setSibuk(true);
+    try { await fn(); invalidateCache(); onBerubah(); }
+    catch (e: any) { Alert.alert('Gagal menyimpan', e?.message ?? 'Terjadi kesalahan'); }
+    finally { setSibuk(false); }
+  };
+  const konfirmasiHapus = (pesan: string, fn: () => Promise<void>) => {
+    Alert.alert('Hapus data', pesan, [
+      { text: 'Batal', style: 'cancel' },
+      { text: 'Hapus', style: 'destructive', onPress: jalankan(fn) },
+    ]);
+  };
+  return { sibuk, jalankan, lanjut, konfirmasiHapus };
+}
+
+// ---------- Form Pengirim (web type 'nota') ----------
+
+function FormPengirim({ target, tanggal, onClose, onSaved, onBerubah }: {
+  target: Extract<CrudTarget, { jenis: 'pengirim' }>; tanggal: string;
+  onClose: () => void; onSaved: () => void; onBerubah: () => void;
+}) {
+  const d = target.data;
+  const [nama, setNama] = useState(d?.nama ?? '');
+  const [jenis, setJenis] = useState(d?.jenis === 'Centengan' ? 'Centengan' : 'Pengirim');
+  const [ongkos, setOngkos] = useState(d ? formatAngka(Number(d.ongkos) || 0) : '');
+  const namaRef = useRef<TextInput>(null);
+  const ongkosRef = useRef<TextInput>(null);
+  const { sibuk, jalankan, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah);
+
+  const simpan = jalankan(async () => {
+    if (!nama.trim()) throw new Error('Nama pengirim belum diisi.');
+    const nilai = { nama: nama.trim(), jenis, ongkos: jenis === 'Centengan' ? 0 : keAngka(ongkos) };
+    if (d) await lemparBilaGagal(supabase.from('pengirim').update(nilai).eq('id', d.id));
+    else await lemparBilaGagal(supabase.from('pengirim').insert({ id: idBaru(), id_lama: idLamaBaru(), hari: tanggal, ...nilai, dihapus: false }));
+  });
+
+  const hapus = d ? () => konfirmasiHapus(`Hapus pengirim "${d.nama}" beserta barang & transaksinya di hari ini?`, async () => {
+    const { data: bs } = await supabase.from('barang_masuk').select('id').eq('pengirim_id', d.id).eq('hari', d.hari ?? tanggal);
+    const bids = (bs ?? []).map((b: any) => b.id);
+    if (bids.length) {
+      await lemparBilaGagal(supabase.from('transaksi_pengecer').update({ dihapus: true }).in('barang_masuk_id', bids));
+      await lemparBilaGagal(supabase.from('barang_masuk').update({ dihapus: true }).in('id', bids));
+    }
+    await lemparBilaGagal(supabase.from('pengirim').update({ dihapus: true }).eq('id', d.id));
+  }) : undefined;
+
+  return (
+    <Kerangka judul={d ? 'Edit pengirim / centengan' : 'Tambah pengirim / centengan'} onClose={onClose} onSimpan={simpan} onHapus={hapus} sibuk={sibuk}>
+      <Label teks="Jenis" />
+      <Pilihan
+        opsi={[{ nilai: 'Pengirim', label: 'Pengirim' }, { nilai: 'Centengan', label: 'Centengan' }]}
+        nilai={jenis} onPilih={setJenis}
+      />
+      <Label teks="Nama" />
+      <InputTeks value={nama} onChangeText={setNama} placeholder="Contoh: P. Imam Kbm" refInput={namaRef} enterTerakhir={jenis === 'Centengan'} onEnter={() => { if (jenis === 'Centengan') simpan(); else ongkosRef.current?.focus(); }} />
+      {jenis !== 'Centengan' ? <SaranNama daftar={PENGIRIM_TETAP} nilai={nama} onPilih={setNama} rata /> : null}
+      {jenis !== 'Centengan' ? (<>
+        <Label teks="Ongkos (Rp)" />
+        <InputAngka value={ongkos} onChangeText={setOngkos} placeholder="0" refInput={ongkosRef} enterTerakhir onEnter={simpan} />
+      </>) : null}
+    </Kerangka>
+  );
+}
+
+// ---------- Form Barang Masuk (web type 'barang') ----------
+
+function FormBarang({ target, onClose, onSaved, onBerubah }: {
+  target: Extract<CrudTarget, { jenis: 'barang' }>;
+  onClose: () => void; onSaved: () => void; onBerubah: () => void;
+}) {
+  const d = target.data;
+  const [nama, setNama] = useState(d?.nama ?? '');
+  const [dus, setDus] = useState(d ? String(Number(d.dus) || 0) : '');
+  const [qty, setQty] = useState(d ? formatAngka(Number(d.qty) || 0) : '');
+  const [modal, setModal] = useState(d ? formatAngka(Number(d.modal) || 0) : '');
+  const namaRef = useRef<TextInput>(null);
+  const dusRef = useRef<TextInput>(null);
+  const qtyRef = useRef<TextInput>(null);
+  const modalRef = useRef<TextInput>(null);
+  const { sibuk, jalankan, lanjut, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah);
+
+  const simpanInti = async () => {
+    if (!nama.trim()) throw new Error('Nama barang belum diisi.');
+    const nilai = { nama: nama.trim(), dus: keAngka(dus), qty: keAngka(qty), modal: keAngka(modal) };
+    if (d) await lemparBilaGagal(supabase.from('barang_masuk').update(nilai).eq('id', d.id));
+    else await lemparBilaGagal(supabase.from('barang_masuk').insert({ id: idBaru(), id_lama: idLamaBaru(), pengirim_id: target.pengirim.id, hari: target.pengirim.hari ?? undefined, ...nilai, dihapus: false }));
+  };
+  const simpan = jalankan(simpanInti);
+  const simpanLagi = !d ? lanjut(async () => { await simpanInti(); setNama(''); setDus(''); setQty(''); setModal(''); }) : undefined;
+
+  const hapus = d ? () => konfirmasiHapus(`Hapus barang "${d.nama}" beserta semua pengecernya?`, async () => {
+    await lemparBilaGagal(supabase.from('transaksi_pengecer').update({ dihapus: true }).eq('barang_masuk_id', d.id));
+    await lemparBilaGagal(supabase.from('barang_masuk').update({ dihapus: true }).eq('id', d.id));
+  }) : undefined;
+
+  return (
+    <Kerangka judul={d ? 'Edit Barang' : 'Tambah Barang'} onClose={onClose} onSimpan={simpan} onSimpanLagi={simpanLagi} onHapus={hapus} sibuk={sibuk}>
+      <Text style={s.konteks}>Pengirim: {target.pengirim.nama}</Text>
+      <Label teks="Nama barang" />
+      <SaranNama daftar={BARANG_CEPAT} nilai={nama} onPilih={setNama} atas grid />
+      <InputTeks value={nama} onChangeText={setNama} placeholder="Nama barang" refInput={namaRef} onEnter={() => dusRef.current?.focus()} />
+      <View style={s.duaKolom}>
+        <View style={{ flex: 1 }}>
+          <Label teks="Dus/Coli" />
+          <InputAngka value={dus} onChangeText={setDus} placeholder="0" refInput={dusRef} onEnter={() => qtyRef.current?.focus()} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Label teks="Qty" />
+          <InputAngka value={qty} onChangeText={setQty} placeholder="200" refInput={qtyRef} onEnter={() => modalRef.current?.focus()} />
+        </View>
+      </View>
+      <Label teks="Modal per kg (Rp)" />
+      <InputAngka value={modal} onChangeText={setModal} placeholder="0" refInput={modalRef} enterTerakhir onEnter={simpan} />
+    </Kerangka>
+  );
+}
+
+// ---------- Form Pengecer (web type 'trx') ----------
+
+function FormPengecer({ target, semua, onClose, onSaved, onBerubah }: {
+  target: Extract<CrudTarget, { jenis: 'pengecer' }>; semua: DataSemua;
+  onClose: () => void; onSaved: () => void; onBerubah: () => void;
+}) {
+  const d = target.data;
+  const b = target.barang;
+  const jenisAwal = String(d?.jenis ?? '').startsWith('Lapak II') ? 'Lapak II' : String(d?.jenis ?? '').startsWith('Lapak') ? 'Lapak' : 'Pengecer';
+  const [jenisTrx, setJenisTrx] = useState(jenisAwal);
+  const [nama, setNama] = useState(d?.pengecer ?? '');
+  const [qty, setQty] = useState(d ? formatAngka(Number(d.qty) || 0) : '');
+  const [harga, setHarga] = useState(d ? formatAngka(Number(d.harga) || 0) : '');
+  const [total, setTotal] = useState(d ? formatAngka(Number(d.total) || 0) : '');
+  const namaRef = useRef<TextInput>(null);
+  const qtyRef = useRef<TextInput>(null);
+  const hargaRef = useRef<TextInput>(null);
+  const totalRef = useRef<TextInput>(null);
+  const { sibuk, jalankan, lanjut, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah);
+  const lapak = jenisTrx.startsWith('Lapak');
+
+  // Sisa qty barang: total qty barang dikurangi yang sudah diambil
+  // pengecer lain di barang ini (baris yang sedang diedit tidak dihitung).
+  const terambil = semua.trx
+    .filter((t) => t.barang_masuk_id === b.id && t.id !== d?.id)
+    .reduce((a, t) => a + (Number(t.qty) || 0), 0);
+  const sisaQty = (Number(b.qty) || 0) - terambil;
+  const qtyIsi = keAngka(qty);
+  const lewatSisa = qtyIsi > sisaQty;
+
+  // Saran nama DISAMAKAN dengan popup Diluar (permintaan Jamalul
+  // 8 Des 14:29): gabungan nama pengecer + nama Diluar yang pernah
+  // dipakai, agar ejaan konsisten (web memakai datalist nama unik).
+  const saranNama = useMemo(() => {
+    const set = new Map<string, string>();
+    for (const t of semua.trx) {
+      if (isLapak(t)) continue;
+      const nm = (t.pengecer || '').trim();
+      if (nm && !set.has(kunciNama(nm))) set.set(kunciNama(nm), nm);
+    }
+    for (const x of semua.diluar) {
+      const nm = (x.nama || '').trim();
+      if (nm && !set.has(kunciNama(nm))) set.set(kunciNama(nm), nm);
+    }
+    return [...set.values()].sort((a, c) => a.localeCompare(c));
+  }, [semua]);
+
+  // Saran nama DISARING dari ketikan, seperti datalist web (penjelasan
+  // Jamalul 8 Des 14:10): saat mengetik, hanya nama lama yang cocok yang
+  // tampil di atas keyboard — tidak bertumpuk, dan ejaannya terjaga
+  // tetap SATU nama untuk orang yang sama karena nama adalah kunci
+  // penghubung pembayaran, bon, dan setoran.
+  const saranTampil = useMemo(() => {
+    const q = kunciNama(nama);
+    if (!q) return [];
+    return saranNama.filter((nm) => kunciNama(nm).includes(q) && kunciNama(nm) !== q);
+  }, [saranNama, nama]);
+
+  const ubahQty = (v: string) => { setQty(v); setTotal(formatKetik(String(keAngka(v) * keAngka(harga)))); };
+  const ubahHarga = (v: string) => { setHarga(v); setTotal(formatKetik(String(keAngka(qty) * keAngka(v)))); };
+  const ubahTotal = (v: string) => {
+    setTotal(v);
+    const q = keAngka(qty);
+    if (q > 0) setHarga(formatKetik(String(Math.round(keAngka(v) / q))));
+  };
+
+  const simpanInti = async () => {
+    if (!lapak && !nama.trim()) throw new Error('Nama pengecer belum diisi.');
+    const nilai = {
+      jenis: lapak ? jenisTrx : 'Lain', pengecer: lapak ? '' : nama.trim(),
+      qty: keAngka(qty), harga: keAngka(harga), total: keAngka(total),
+    };
+    if (d) await lemparBilaGagal(supabase.from('transaksi_pengecer').update(nilai).eq('id', d.id));
+    else await lemparBilaGagal(supabase.from('transaksi_pengecer').insert({ id: idBaru(), id_lama: idLamaBaru(), barang_masuk_id: b.id, hari: b.hari ?? undefined, ...nilai, dihapus: false }));
+  };
+  const simpan = jalankan(simpanInti);
+  const simpanLagi = !d ? lanjut(async () => { await simpanInti(); setNama(''); setQty(''); setHarga(''); setTotal(''); }) : undefined;
+
+  const hapus = d ? () => konfirmasiHapus(`Hapus baris ${jenisAwal === 'Pengecer' ? (d.pengecer || '') : d.jenis} ini?`, async () => {
+    await lemparBilaGagal(supabase.from('transaksi_pengecer').update({ dihapus: true }).eq('id', d.id));
+  }) : undefined;
+
+  return (
+    <Kerangka judul={`${d ? 'Edit Pengecer' : 'Tambah Pengecer'} · ${b.nama}`} onClose={onClose} onSimpan={simpan} onSimpanLagi={simpanLagi} onHapus={hapus} sibuk={sibuk}>
+      {/* Tanpa label "Jenis" — langsung pilihan (permintaan Jamalul
+          8 Des 14:20, biar enak). */}
+      <View style={{ marginTop: 8 }}>
+        <Pilihan
+          opsi={[{ nilai: 'Pengecer', label: 'Pengecer' }, { nilai: 'Lapak', label: 'Lapak' }, { nilai: 'Lapak II', label: 'Lapak II' }]}
+          nilai={jenisTrx} onPilih={setJenisTrx}
+        />
+      </View>
+      {!lapak ? (<>
+        <Label teks="Nama pengecer" />
+        <InputTeks value={nama} onChangeText={setNama} placeholder="Nama pengecer" refInput={namaRef} onEnter={() => qtyRef.current?.focus()} />
+        {saranTampil.length > 0 ? (
+          <ScrollView style={{ maxHeight: 96 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+            <SaranNama daftar={saranTampil} nilai={nama} onPilih={setNama} grid kolom={3} />
+          </ScrollView>
+        ) : null}
+      </>) : null}
+      <View style={s.duaKolom}>
+        <View style={{ flex: 1 }}>
+          <Label teks="Qty" />
+          <InputAngka value={qty} onChangeText={ubahQty} placeholder="0" refInput={qtyRef} onEnter={() => hargaRef.current?.focus()} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Label teks="Harga satuan (Rp)" />
+          <InputAngka value={harga} onChangeText={ubahHarga} placeholder="0" refInput={hargaRef} enterTerakhir={!lapak} onEnter={() => { if (lapak) totalRef.current?.focus(); else simpan(); }} />
+        </View>
+      </View>
+      <TouchableOpacity activeOpacity={0.7} onPress={() => ubahQty(formatKetik(String(Math.max(0, sisaQty))))}>
+        <Text style={[s.sisaQty, lewatSisa ? { color: '#e11d48' } : null]} numberOfLines={1}>
+          Sisa qty: {formatAngka(Math.max(0, sisaQty))} kg — ketuk untuk isi{lewatSisa ? ` · Melebihi ${formatAngka(qtyIsi - sisaQty)} kg!` : ''}
+        </Text>
+      </TouchableOpacity>
+      <Label teks="Total (Rp)" />
+      {lapak
+        ? <InputAngka value={total} onChangeText={ubahTotal} placeholder="0" refInput={totalRef} enterTerakhir onEnter={simpan} />
+        : <Text style={s.totalTampil}>{formatRupiah(keAngka(total))}</Text>}
+      {lapak ? <Text style={s.catatanKecil} numberOfLines={1}>Isi salah satu (harga/total) — sisanya otomatis.</Text> : null}
+    </Kerangka>
+  );
+}
+
+// ---------- Form Diluar (web type 'diluar') ----------
+
+type ItemForm = { nama: string; berat: string; harga: string };
+
+function FormDiluar({ target, tanggal, semua, onClose, onSaved, onBerubah }: {
+  target: Extract<CrudTarget, { jenis: 'diluar' }>; tanggal: string; semua: DataSemua;
+  onClose: () => void; onSaved: () => void; onBerubah: () => void;
+}) {
+  const d = target.data;
+  const [nama, setNama] = useState(d?.nama ?? '');
+  const [mode, setMode] = useState(d?.mode === 'nominal' ? 'Nominal' : 'Rincian');
+  const [nominal, setNominal] = useState(d ? formatAngka(Number(d.nominal) || 0) : '');
+  const [items, setItems] = useState<ItemForm[]>(
+    d?.items?.length
+      ? d.items.map((it) => ({ nama: it.nama ?? '', berat: String(it.berat ?? it.qty ?? ''), harga: formatAngka(Number(it.harga) || 0) }))
+      // Tambah baru: langsung muncul 2 baris item (permintaan Jamalul
+      // 8 Des 14:29); baris kosong tidak ikut tersimpan (disaring di
+      // simpanInti), jadi aman.
+      : [{ nama: '', berat: '', harga: '' }, { nama: '', berat: '', harga: '' }],
+  );
+  const { sibuk, jalankan, lanjut, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah);
+  const namaRef = useRef<TextInput>(null);
+  const nominalRef = useRef<TextInput>(null);
+  const itemRef = useRef<Record<string, TextInput | null>>({});
+  const fokusItem = (i: number, k: 'nama' | 'berat' | 'harga') => itemRef.current[`${k}${i}`]?.focus();
+
+  const saranNama = useMemo(() => {
+    const set = new Map<string, string>();
+    for (const x of semua.diluar) {
+      const nm = (x.nama || '').trim();
+      if (nm && !set.has(kunciNama(nm))) set.set(kunciNama(nm), nm);
+    }
+    for (const t of semua.trx) {
+      if (isLapak(t)) continue;
+      const nm = (t.pengecer || '').trim();
+      if (nm && !set.has(kunciNama(nm))) set.set(kunciNama(nm), nm);
+    }
+    return [...set.values()].sort((a, c) => a.localeCompare(c));
+  }, [semua]);
+
+  // Sama seperti popup Pengecer: saran disaring dari ketikan (datalist web).
+  const saranTampil = useMemo(() => {
+    const q = kunciNama(nama);
+    if (!q) return [];
+    return saranNama.filter((nm) => kunciNama(nm).includes(q) && kunciNama(nm) !== q);
+  }, [saranNama, nama]);
+
+  const ubahItem = (i: number, k: keyof ItemForm, v: string) =>
+    setItems((arr) => arr.map((it, j) => (j === i ? { ...it, [k]: k === 'nama' ? v : formatKetik(v) } : it)));
+  const totalRincian = items.reduce((a, it) => a + (keAngka(it.berat) * keAngka(it.harga)), 0);
+
+  const simpanInti = async () => {
+    if (!nama.trim()) throw new Error('Nama belum diisi.');
+    const nilai = mode === 'Nominal'
+      ? { nama: nama.trim(), mode: 'nominal', nominal: keAngka(nominal), items: [] as any[] }
+      : {
+          nama: nama.trim(), mode: 'rincian', nominal: 0,
+          items: items.filter((it) => it.nama.trim()).map((it) => ({ nama: it.nama.trim(), berat: keAngka(it.berat), harga: keAngka(it.harga) })),
+        };
+    if (nilai.mode === 'rincian' && !nilai.items.length) throw new Error('Isi minimal satu barang rincian.');
+    if (d) await lemparBilaGagal(supabase.from('diluar').update(nilai).eq('id', d.id));
+    else await lemparBilaGagal(supabase.from('diluar').insert({ id: idBaru(), id_lama: idLamaBaru(), hari: tanggal, ...nilai, dihapus: false }));
+  };
+  const simpan = jalankan(simpanInti);
+  const simpanLagi = !d ? lanjut(async () => { await simpanInti(); setNama(''); setNominal(''); setItems([{ nama: '', berat: '', harga: '' }, { nama: '', berat: '', harga: '' }]); }) : undefined;
+
+  const hapus = d ? () => konfirmasiHapus(`Hapus entri Diluar "${d.nama}" ini?`, async () => {
+    await lemparBilaGagal(supabase.from('diluar').update({ dihapus: true }).eq('id', d.id));
+  }) : undefined;
+
+  return (
+    <Kerangka judul={d ? 'Edit Diluar' : 'Tambah Diluar'} onClose={onClose} onSimpan={simpan} onSimpanLagi={simpanLagi} onHapus={hapus} sibuk={sibuk}>
+      <Label teks="Nama" />
+      <InputTeks value={nama} onChangeText={setNama} placeholder="Ketik nama" refInput={namaRef} onEnter={() => { if (mode === 'Nominal') nominalRef.current?.focus(); else if (items.length) fokusItem(0, 'nama'); else simpan(); }} />
+      {saranTampil.length > 0 ? (
+        <ScrollView style={{ maxHeight: 96 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
+          <SaranNama daftar={saranTampil} nilai={nama} onPilih={setNama} grid kolom={3} />
+        </ScrollView>
+      ) : null}
+      <Label teks="Mode" />
+      <Pilihan opsi={[{ nilai: 'Rincian', label: 'Rincian' }, { nilai: 'Nominal', label: 'Nominal' }]} nilai={mode} onPilih={setMode} />
+      {mode === 'Nominal' ? (<>
+        <Label teks="Nominal (Rp)" />
+        <InputAngka value={nominal} onChangeText={setNominal} placeholder="0" refInput={nominalRef} enterTerakhir onEnter={simpan} />
+      </>) : (<>
+        {/* Item rincian TANPA kotak per item (permintaan Jamalul
+            8 Des 14:37 — kotak antar item membuat popup tinggi):
+            satu tabel simpel, label kolom sekali di atas, tiap item
+            satu baris isian dengan tombol × di ujung, antar item
+            hanya garis rambut. Tetap seragam: gaya tabel sama seperti
+            tabel-tabel lain di aplikasi. */}
+        <View style={s.itemTabel}>
+          <View style={s.tigaKolom}>
+            <View style={{ flex: 1.5 }}><Text style={s.itemKolomLabel}>Barang</Text></View>
+            <View style={{ flex: 0.8 }}><Text style={s.itemKolomLabel}>Qty</Text></View>
+            <View style={{ flex: 1.1 }}><Text style={s.itemKolomLabel}>Harga</Text></View>
+            <View style={{ width: 30 }} />
+          </View>
+          {items.map((it, i) => (
+            <View key={i} style={[s.itemBaris, i > 0 ? s.itemBarisPisah : null]}>
+              <View style={{ flex: 1.5 }}>
+                <InputTeks value={it.nama} onChangeText={(v) => ubahItem(i, 'nama', v)} placeholder="Nama" refInput={(el) => { itemRef.current[`nama${i}`] = el; }} onEnter={() => fokusItem(i, 'berat')} />
+              </View>
+              <View style={{ flex: 0.8 }}>
+                <InputAngka value={it.berat} onChangeText={(v) => ubahItem(i, 'berat', v)} placeholder="0" refInput={(el) => { itemRef.current[`berat${i}`] = el; }} onEnter={() => fokusItem(i, 'harga')} />
+              </View>
+              <View style={{ flex: 1.1 }}>
+                <InputAngka value={it.harga} onChangeText={(v) => ubahItem(i, 'harga', v)} placeholder="0" refInput={(el) => { itemRef.current[`harga${i}`] = el; }} enterTerakhir={i === items.length - 1} onEnter={() => { if (i < items.length - 1) fokusItem(i + 1, 'nama'); else simpan(); }} />
+              </View>
+              <TouchableOpacity style={s.itemSilang} onPress={() => setItems((arr) => arr.filter((_, j) => j !== i))} activeOpacity={0.7}>
+                <Text style={s.itemSilangTeks}>×</Text>
+              </TouchableOpacity>
+            </View>
+          ))}
+        </View>
+        <TouchableOpacity style={s.btnItem} activeOpacity={0.8} onPress={() => setItems((arr) => [...arr, { nama: '', berat: '', harga: '' }])}>
+          <Text style={s.btnItemTeks}>+ Tambah item</Text>
+        </TouchableOpacity>
+        <Text style={s.totalBaris}>Total: {formatRupiah(totalRincian)}</Text>
+      </>)}
+    </Kerangka>
+  );
+}
+
+// ---------- Form Bayar (web type 'bayar', kind 'orang') ----------
+
+interface ItemBayar {
+  key: string; side: 'P' | 'D'; rid: string; hari: string;
+  sisa: number; total: number; status: string; label: string;
+}
+
+/** Port bayarStatus() web. */
+function statusBayar(jenis: string, j: number, target: number, adaPilihan: boolean, potongan: boolean) {
+  if (jenis !== 'Lunas') {
+    if (j <= 0) return { teks: '-', ok: false, bisaPotongan: false, selisih: 0 };
+    if (target <= 0) return { teks: 'Tidak ada tagihan', ok: false, bisaPotongan: false, selisih: 0 };
+    if (j > target) return { teks: 'Melebihi sisa', ok: false, bisaPotongan: false, selisih: 0 };
+    return { teks: 'TU', ok: true, bisaPotongan: false, selisih: 0 };
+  }
+  const selisih = target - j;
+  if (!adaPilihan) return { teks: 'Pilih transaksi', ok: false, bisaPotongan: false, selisih: 0 };
+  if (target === 0 && j === 0) return { teks: 'Lunas', ok: true, bisaPotongan: false, selisih: 0 };
+  // Jumlah 0 pun boleh bila seluruh sisa mau dipotong habis (kasus
+  // transaksi yang sudah tertutup TU sebagian — dilaporkan Jamalul
+  // 8 Des 19:26): kotak disc tetap muncul, Lunas lewat discPas.
+  if (j <= 0) return { teks: target > 0 ? `Kurang ${formatRupiah(target)}` : '-', ok: false, bisaPotongan: target > 0, selisih: target };
+  if (j > target) return { teks: 'Melebihi sisa', ok: false, bisaPotongan: false, selisih: 0 };
+  if (selisih === 0) return { teks: 'Lunas', ok: true, bisaPotongan: false, selisih: 0 };
+  // Batas potongan < Rp50.000 web dilepas di aplikasi (keputusan
+  // Jamalul 8 Des 18:50): selisih berapa pun bisa jadi potongan.
+  return { teks: potongan ? 'Lunas' : `Kurang ${formatRupiah(selisih)}`, ok: potongan, bisaPotongan: true, selisih };
+}
+
+function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
+  target: Extract<CrudTarget, { jenis: 'bayar' }>; semua: DataSemua;
+  onClose: () => void; onSaved: () => void; onBerubah: () => void;
+}) {
+  const nama = target.nama;
+  const k = kunciNama(nama);
+  const { sibuk, jalankan, lanjut } = pakaiSimpan(onSaved, onBerubah);
+
+  const [editIds, setEditIds] = useState<string[] | null>(null);
+  const [tgl, setTgl] = useState(hariIniISO());
+  const [jumlah, setJumlah] = useState('');
+  const [metode, setMetode] = useState('Cash');
+  const [jenis, setJenis] = useState('Lunas');
+  const [potongan, setPotongan] = useState(false);
+  const [pilih, setPilih] = useState<Set<string>>(new Set());
+  // Potongan per transaksi yang diisi sendiri oleh Jamalul (keputusan
+  // 8 Des 18:42): kunci item -> teks nominal potongan untuk item itu.
+  const [disc, setDisc] = useState<Record<string, string>>({});
+
+  // Semua grup pembayaran orang ini (satu pembayaran bisa dua baris
+  // P & D dengan grup_id sama) — dipakai mencari grup yang diedit.
+  const grups = useMemo(() => {
+    const map = new Map<string, Pembayaran[]>();
+    for (const p of semua.pembayaran) {
+      if (kunciNama(p.nama) !== k) continue;
+      if (p.kind !== 'P' && p.kind !== 'D') continue;
+      const gk = p.grup_id ?? p.id;
+      if (!map.has(gk)) map.set(gk, []);
+      map.get(gk)!.push(p);
+    }
+    return [...map.entries()]
+      .map(([gk, rows]) => ({ gk, rows, tgl: rows[0].tgl ?? '', total: rows.reduce((a, r) => a + (Number(r.jumlah) || 0), 0) }))
+      .sort((a, b) => (b.tgl || '').localeCompare(a.tgl || ''));
+  }, [semua.pembayaran, k]);
+
+  // Riwayat pembayaran yang DITAMPILKAN dibatasi SATU SIKLUS tagihan,
+  // persis riwayatBayarModal() web (koreksi Jamalul 8 Des 12:47 —
+  // sebelumnya seluruh riwayat orang itu muncul): siklus dari baris
+  // yang diklik (fokus), atau siklus yang masih terbuka, atau siklus
+  // terakhir bila semua sudah lunas. Alokasi penuh (termasuk grup yang
+  // sedang diedit) dipakai untuk nomor siklusnya.
+  const alokPenuh = useMemo(
+    () => buatAlokasi(semua.pembayaran, semua.trx, semua.diluar),
+    [semua],
+  );
+  // Total grup yang DITAMPILKAN harus uang sebenarnya, sama seperti
+  // isian Jumlah saat grup itu diedit. Baris pecahan pelunasan item
+  // tertutup TU menyimpan jumlah = total - disc (pembukuan konversi
+  // TU), jadi jumlah mentah baris-barisnya terlihat lebih besar dari
+  // uang yang dibayar — membingungkan Jamalul 9 Des 00:45 (riwayat
+  // Rp 3.574.000 padahal Jumlah Rp 1.950.000). Kurangi bagian
+  // konversi itu: baris Lunas penutup item tertutup TU hanya
+  // terhitung sebesar uang yang benar-benar teralokasi darinya.
+  const grupsTampil = useMemo(() => grups.map((g) => {
+    let total = g.total;
+    for (const r of g.rows) {
+      if (r.niat !== 'Lunas' || (r.target_ids ?? []).length !== 1) continue;
+      const a = (r.kind === 'D' ? alokPenuh.diluar : alokPenuh.trx).get((r.target_ids ?? [])[0]);
+      if (!a || a.lunasPayId !== r.id || !a.rincian.some((x) => x.jenis === 'TU')) continue;
+      const teralokasi = a.rincian.filter((x) => x.payId === r.id && x.jenis === 'Lunas').reduce((s2, x) => s2 + x.jumlah, 0);
+      const j = Number(r.jumlah) || 0;
+      if (teralokasi < j) total -= j - teralokasi;
+    }
+    return { ...g, total };
+  }), [grups, alokPenuh]);
+  const riwayat = useMemo(() => {
+    type Entri = { side: 'P' | 'D'; id: string; no: number | null; lunas: boolean };
+    const entri: Entri[] = [];
+    for (const t of semua.trx) {
+      if (kunciNama(t.pengecer) !== k || isLapak(t)) continue;
+      const a = alokPenuh.trx.get(t.id);
+      if (a) entri.push({ side: 'P', id: t.id, no: a.siklusNo, lunas: a.lunas });
+    }
+    for (const x of semua.diluar) {
+      if (kunciNama(x.nama) !== k) continue;
+      const a = alokPenuh.diluar.get(x.id);
+      if (a) entri.push({ side: 'D', id: x.id, no: a.siklusNo, lunas: a.lunas });
+    }
+    let side: 'P' | 'D' | null = null;
+    let no: number | null = null;
+    if (target.fokus) {
+      const f = entri.find((e) => e.side === target.fokus!.side && e.id === target.fokus!.id);
+      if (f && f.no != null) { side = f.side; no = f.no; }
+    }
+    if (no == null) {
+      const terbuka = entri.find((e) => e.no != null && !e.lunas);
+      const pilihE = terbuka ?? entri.filter((e) => e.no != null).sort((a, b) => (b.no ?? 0) - (a.no ?? 0))[0];
+      if (pilihE) { side = pilihE.side; no = pilihE.no; }
+    }
+    if (side == null || no == null) return [];
+    const idSiklus = new Set(entri.filter((e) => e.side === side && e.no === no).map((e) => e.id));
+    const inti = new Set<string>();
+    for (const p of semua.pembayaran) {
+      if (kunciNama(p.nama) !== k || p.kind !== side) continue;
+      const nos = alokPenuh.siklusBayar.get(p.id) ?? [];
+      const ids = alokPenuh.perBayar.get(p.id) ?? [];
+      if (nos.includes(no) || ids.some((id) => idSiklus.has(id))) inti.add(p.grup_id ?? p.id);
+    }
+    // Perluasan satu lompatan (kasus Haryanto 9 Des 00:59): simpan
+    // pecah per transaksi membuat baris pertama menutup sebagian
+    // siklus dan mesin memecah sisa item ke siklus berikutnya,
+    // sehingga pembayaran TU yang mengalokasikan ke item yang
+    // terpecah itu tidak lagi terhitung "satu siklus" oleh saringan
+    // di atas — riwayat hanya menampilkan satu dari dua TU siklus
+    // itu. Pembayaran lain yang mengalokasikan ke transaksi yang
+    // sama dengan pembayaran inti, dalam rentang tanggal yang sama,
+    // adalah rangkaian pelunasan yang sama dan ikut ditampilkan.
+    const intiPays = semua.pembayaran.filter((p) => kunciNama(p.nama) === k && p.kind === side && inti.has(p.grup_id ?? p.id));
+    if (intiPays.length) {
+      const tglMax = intiPays.reduce((a, p) => ((p.tgl ?? '') > a ? (p.tgl ?? '') : a), '');
+      const itemSentuh = new Set<string>();
+      for (const p of intiPays) for (const id of alokPenuh.perBayar.get(p.id) ?? []) itemSentuh.add(id);
+      const hariItem = (id: string) => semua.trx.find((t) => t.id === id)?.hari ?? semua.diluar.find((x) => x.id === id)?.hari ?? '';
+      for (const p of semua.pembayaran) {
+        if (kunciNama(p.nama) !== k || p.kind !== side) continue;
+        const gk = p.grup_id ?? p.id;
+        if (inti.has(gk)) continue;
+        if (tglMax && (p.tgl ?? '') > tglMax) continue;
+        const ids = alokPenuh.perBayar.get(p.id) ?? [];
+        if (ids.some((id) => itemSentuh.has(id) && (!tglMax || hariItem(id) <= tglMax))) inti.add(gk);
+      }
+    }
+    return grupsTampil.filter((g) => inti.has(g.gk));
+  }, [semua, alokPenuh, grupsTampil, k, target.fokus]);
+
+  // Alokasi dihitung TANPA grup yang sedang diedit (port editBayarOrang
+  // web) agar sisa tagihannya benar.
+  const alok = useMemo(
+    () => buatAlokasi(editIds ? semua.pembayaran.filter((p) => !editIds.includes(p.id)) : semua.pembayaran, semua.trx, semua.diluar),
+    [semua, editIds],
+  );
+
+  const items = useMemo<ItemBayar[]>(() => {
+    const out: ItemBayar[] = [];
+    for (const t of semua.trx) {
+      if (kunciNama(t.pengecer) !== k || isLapak(t)) continue;
+      const a = alok.trx.get(t.id);
+      if (!a || a.lunas) continue;
+      const sisa = sisaTrx(t, alok);
+      if (sisa <= 0 && a.status !== 'TU') continue;
+      const bNama = semua.barang.find((b) => b.id === t.barang_masuk_id)?.nama ?? '-';
+      out.push({ key: 'P' + t.id, side: 'P', rid: t.id, hari: t.hari ?? '', sisa, total: Number(t.total) || 0, status: a.status, label: `${formatTanggal(t.hari)} · ${bNama}` });
+    }
+    for (const x of semua.diluar) {
+      if (kunciNama(x.nama) !== k) continue;
+      const a = alok.diluar.get(x.id);
+      if (!a || a.lunas) continue;
+      const sisa = sisaDiluar(x, alok);
+      if (sisa <= 0 && a.status !== 'TU') continue;
+      const labelBarang = (x.items ?? []).map((i) => i.nama).filter(Boolean).join(', ') || 'Diluar';
+      out.push({ key: 'D' + x.id, side: 'D', rid: x.id, hari: x.hari ?? '', sisa, total: totalDiluar(x), status: a.status, label: `${formatTanggal(x.hari)} · ${labelBarang}` });
+    }
+    const hasil = out.sort((a, b) => (a.hari || '').localeCompare(b.hari || ''));
+    // Kontanan berdiri sendiri per transaksi (keputusan Jamalul
+    // 8 Des 16:19): popup Bayar Kontanan hanya mengurus transaksi yang
+    // diketuk, bukan seluruh tagihan bernama Kontanan.
+    if (k === 'kontanan' && target.fokus) {
+      return hasil.filter((i) => i.side === target.fokus!.side && i.rid === target.fokus!.id);
+    }
+    // Mode edit: daftar centang WAJIB memuat transaksi milik grup
+    // yang diedit itu sendiri (dari target_ids, rincian alokasi, dan
+    // pembayaran penutup item) — transaksi itulah subjek editnya
+    // (keluhan Jamalul 9 Des 00:14: yang muncul malah transaksi
+    // belum lunas lain, transaksi pembayaran ini tidak muncul).
+    // Tambahannya hanya transaksi terbuka dari siklus yang sama;
+    // transaksi siklus lain tidak ikut tercampur.
+    if (editIds) {
+      const idSet = new Set(editIds);
+      const grupRows = semua.pembayaran.filter((p) => idSet.has(p.id));
+      const kunciGrup = new Set<string>();
+      for (const r of grupRows) for (const tId of r.target_ids ?? []) kunciGrup.add((r.kind === 'D' ? 'D' : 'P') + tId);
+      const pindai = (peta: Map<string, Alokasi>, side: 'P' | 'D') => peta.forEach((a, id) => {
+        if (a.lunasPayId && idSet.has(a.lunasPayId)) kunciGrup.add(side + id);
+        if (a.rincian.some((x) => idSet.has(x.payId))) kunciGrup.add(side + id);
+      });
+      pindai(alokPenuh.trx, 'P'); pindai(alokPenuh.diluar, 'D');
+      const adaKunci = new Set(hasil.map((i) => i.key));
+      const milik: ItemBayar[] = [];
+      for (const key of kunciGrup) {
+        if (adaKunci.has(key)) continue;
+        const side = key.slice(0, 1) as 'P' | 'D';
+        const rid = key.slice(1);
+        if (side === 'P') {
+          const t = semua.trx.find((x) => x.id === rid);
+          const a = alok.trx.get(rid);
+          if (!t || !a) continue;
+          const bNama = semua.barang.find((b) => b.id === t.barang_masuk_id)?.nama ?? '-';
+          milik.push({ key, side, rid, hari: t.hari ?? '', sisa: sisaTrx(t, alok), total: Number(t.total) || 0, status: a.lunas ? (a.rincian.some((r) => r.jenis === 'TU') ? 'TU' : 'Belum') : a.status, label: `${formatTanggal(t.hari)} · ${bNama}` });
+        } else {
+          const x = semua.diluar.find((xx) => xx.id === rid);
+          const a = alok.diluar.get(rid);
+          if (!x || !a) continue;
+          const labelBarang = (x.items ?? []).map((i) => i.nama).filter(Boolean).join(', ') || 'Diluar';
+          milik.push({ key, side, rid, hari: x.hari ?? '', sisa: sisaDiluar(x, alok), total: totalDiluar(x), status: a.lunas ? (a.rincian.some((r) => r.jenis === 'TU') ? 'TU' : 'Belum') : a.status, label: `${formatTanggal(x.hari)} · ${labelBarang}` });
+        }
+      }
+      // Siklus grup HANYA dari pembayaran grup itu sendiri
+      // (siklusBayar). Nomor siklus item dari alokasi penuh TIDAK
+      // dipakai: item yang tidak tertutup penuh oleh grup ini
+      // terpecah ke siklus berikutnya bersama transaksi baru, dan
+      // siklus itemnya akan menyeret transaksi siklus lain masuk
+      // daftar edit (terbukti di uji simulasi pola Haryanto).
+      const siklusGrup = new Set<number>();
+      for (const id of editIds) for (const no of alokPenuh.siklusBayar.get(id) ?? []) siklusGrup.add(no);
+      const sesiklus = siklusGrup.size ? hasil.filter((i) => {
+        const a = (i.side === 'P' ? alokPenuh.trx : alokPenuh.diluar).get(i.rid);
+        return !!a && a.siklusNo != null && siklusGrup.has(a.siklusNo);
+      }) : [];
+      const gabung = [...milik, ...hasil.filter((i) => kunciGrup.has(i.key))];
+      const tambahan = sesiklus.length ? sesiklus.filter((i) => !kunciGrup.has(i.key)) : (gabung.length ? [] : hasil);
+      return [...gabung, ...tambahan].sort((a, b) => (a.hari || '').localeCompare(b.hari || ''));
+    }
+    return hasil;
+  }, [semua, alok, alokPenuh, k, target.fokus, editIds]);
+
+  const resetForm = () => {
+    setEditIds(null); setTgl(hariIniISO()); setJumlah(''); setMetode('Cash');
+    setJenis('Lunas'); setPotongan(false); setDisc({});
+    // Seperti membuka popup baru: semua tagihan tercentang.
+    setPilih(new Set(items.map((i) => i.key)));
+  };
+
+  const masukEdit = (rows: Pembayaran[]) => {
+    const first = rows[0];
+    setEditIds(rows.map((r) => r.id));
+    setTgl(first.tgl ?? hariIniISO());
+    const idsRows = new Set(rows.map((r) => r.id));
+    // Kolom Jumlah harus KEISI uang sebenarnya grup ini saat Edit
+    // Bayar dibuka (permintaan Jamalul 9 Des 00:49). Yang tidak
+    // dihitung hanya baris konversi TU: penutup item yang pada
+    // alokasi-tanpa-grup sudah tertutup TU penuh (sisa 0) — baris
+    // itu pembukuan, bukan uang. Baris uang untuk item tertutup TU
+    // SEBAGIAN tetap dihitung penuh; saringan lama berbasis "item
+    // punya rincian TU" keliru melewatkan baris uang seperti itu
+    // sehingga isian Jumlah bisa kurang/kosong.
+    const alokEdit = buatAlokasi(semua.pembayaran.filter((p) => !idsRows.has(p.id)), semua.trx, semua.diluar);
+    const barisKonversi = (r: Pembayaran) => {
+      const tIds = r.target_ids ?? [];
+      if (r.niat === 'TU' || tIds.length !== 1) return false;
+      const side = r.kind === 'D' ? 'D' : 'P';
+      const a = (side === 'P' ? alokEdit.trx : alokEdit.diluar).get(tIds[0]);
+      if (!a || a.status !== 'TU') return false;
+      const sisa = side === 'P'
+        ? (() => { const t = semua.trx.find((x) => x.id === tIds[0]); return t ? sisaTrx(t, alokEdit) : 1; })()
+        : (() => { const x = semua.diluar.find((xx) => xx.id === tIds[0]); return x ? sisaDiluar(x, alokEdit) : 1; })();
+      return sisa <= 0;
+    };
+    setJumlah(formatAngka(rows.reduce((a, r) => (barisKonversi(r) ? a : a + (Number(r.jumlah) || 0)), 0)));
+    setMetode(first.metode === 'Tf' ? 'Tf' : 'Cash');
+    setJenis(first.niat === 'TU' ? 'TU' : 'Lunas');
+    setPotongan(!!first.potongan);
+    setPilih(new Set(rows.flatMap((r) => (r.target_ids ?? []).map((id) => (r.kind || 'P') + id))));
+    // Isi ulang potongan per transaksi dari hasil alokasi grup ini
+    // (atribusi: potongan item yang pembayaran pelunasnya grup ini).
+    const idsGrup = new Set(rows.map((r) => r.id));
+    const d0: Record<string, string> = {};
+    const ditargetGrup = new Set(rows.flatMap((r) => (r.target_ids ?? []).map((id) => (r.kind === 'D' ? 'D' : 'P') + id)));
+    const petik = (peta: Map<string, Alokasi>, side: 'P' | 'D') => peta.forEach((a, id) => {
+      if ((a.potongan || 0) <= 0) return;
+      if (a.rincian.some((r) => idsGrup.has(r.payId)) || (a.lunas && ditargetGrup.has(side + id))) d0[side + id] = formatAngka(a.potongan);
+    });
+    petik(alokPenuh.trx, 'P'); petik(alokPenuh.diluar, 'D');
+    setDisc(d0);
+  };
+
+  // Dibuka dari tombol Edit Bayar: langsung masuk mode edit grup itu.
+  useEffect(() => {
+    if (!target.editGrup) return;
+    const g = grups.find((x) => x.gk === target.editGrup);
+    if (g) masukEdit(g.rows);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const j = keAngka(jumlah);
+  const terpilih = items.filter((i) => pilih.has(i.key));
+  // Target pelunasan = SISA SEBENARNYA, TU sudah terhitung (total
+  // tagihan dikurangi pembayaran TU yang sudah masuk) — keluhan
+  // Jamalul 8 Des 21:04: "Isi sisa kok semua transaksi, TU-nya ga
+  // keitung". Item tertutup TU penuh menyumbang 0; totalnya hanya
+  // jadi batas disc pelunasannya.
+  const targetJumlah = jenis === 'Lunas' ? terpilih.reduce((a, i) => a + i.sisa, 0) : items.reduce((a, i) => a + i.sisa, 0);
+  const st = statusBayar(jenis, j, targetJumlah, terpilih.length > 0, potongan);
+  // Potongan per transaksi: total disc yang diisi harus PAS menutup
+  // selisih agar status Lunas; disc per item tak boleh melebihi sisanya.
+  // Model Jamalul (ditegaskan 8 Des 21:16): sisa sebenarnya (TU
+  // terhitung) 9.625.000, Jumlah diisi 9.600.000 -> selisih 25.000
+  // itulah potongannya, tinggal dibagi ke transaksi mana pun yang
+  // dicentang (bersisa maupun tertutup TU). Jadi disc SATU keranjang:
+  // total disc harus pas = selisih; batas per item = sisa (item
+  // bersisa) atau total (item tertutup TU). Selama selisih belum
+  // tertutup disc, Simpan TIDAK aktif.
+  const discDi = (i: ItemBayar) => keAngka(disc[i.key] ?? '');
+  const adaTuPenuh = terpilih.some((i) => i.sisa <= 0 && i.status === 'TU');
+  const totalDisc = terpilih.reduce((a, i) => a + discDi(i), 0);
+  const discSisa = terpilih.filter((i) => i.sisa > 0).reduce((a, i) => a + discDi(i), 0);
+  const discValid = terpilih.every((i) => discDi(i) <= (i.sisa > 0 ? i.sisa : i.total));
+  const bisaDisc = jenis === 'Lunas' && terpilih.length > 0 && (st.bisaPotongan || adaTuPenuh);
+  // Pas bila total disc semua item = selisih, ATAU disc item bersisa
+  // saja = selisih (kasus edit pelunasan: disc item tertutup TU sudah
+  // terbayar dari uang TU, tidak ikut menutup selisih Jumlah).
+  const discPas = discValid && st.selisih > 0 && (totalDisc === st.selisih || discSisa === st.selisih);
+  const stEfektif = discPas
+    ? { ...st, teks: 'Lunas', ok: true }
+    : st.selisih > 0 && jenis === 'Lunas' && terpilih.length > 0
+      ? { ...st, teks: discSisa > st.selisih || totalDisc > st.selisih ? 'Potongan melebihi selisih' : `Kurang ${formatRupiah(st.selisih - Math.max(discSisa, totalDisc))}`, ok: false }
+      : st;
+  // Pelunasan yang menyertakan item tertutup TU penuh selalu memakai
+  // jalur pecah per transaksi (termasuk konversi tanpa potongan,
+  // agar pembayaran penandanya benar-benar tersimpan).
+  const pakaiSplit = (totalDisc > 0 && stEfektif.ok) || (jenis === 'Lunas' && adaTuPenuh && stEfektif.ok);
+  const taruhTerakhir = () => {
+    if (!terpilih.length || st.selisih <= 0) return;
+    const terakhir = terpilih[terpilih.length - 1];
+    const d1: Record<string, string> = {};
+    d1[terakhir.key] = formatAngka(st.selisih);
+    setDisc(d1);
+  };
+
+  const hapusGrup = (rows: Pembayaran[], total: number) => {
+    Alert.alert('Hapus pembayaran', `Hapus pembayaran ${formatRupiah(total)} untuk "${nama}" ini?`, [
+      { text: 'Batal', style: 'cancel' },
+      {
+        text: 'Hapus', style: 'destructive',
+        onPress: lanjut(async () => {
+          const ids = rows.map((r) => r.id);
+          await lemparBilaGagal(supabase.from('pembayaran_rincian').update({ dihapus: true }).in('pembayaran_id', ids));
+          await lemparBilaGagal(supabase.from('pembayaran').update({ dihapus: true }).in('id', ids));
+          if (editIds && ids.some((id) => editIds.includes(id))) resetForm();
+        }),
+      },
+    ]);
+  };
+
+  const simpan = jalankan(async () => {
+    if (!stEfektif.ok) throw new Error(`Belum bisa disimpan — status: ${stEfektif.teks}.`);
+    // Grup lama yang diedit dihapus SETELAH baris baru berhasil ditulis
+    // (pelajaran 8 Des 19:36: insert rincian gagal di tengah membuat
+    // grup lama hilang & grup baru nyangkut sebagian).
+    const hapusLama = async () => {
+      if (!editIds) return;
+      await lemparBilaGagal(supabase.from('pembayaran_rincian').update({ dihapus: true }).in('pembayaran_id', editIds));
+      await lemparBilaGagal(supabase.from('pembayaran').update({ dihapus: true }).in('id', editIds));
+    };
+    if (pakaiSplit) {
+      // Potongan diatur sendiri per transaksi: simpan sebagai
+      // pembayaran terpisah per transaksi dalam SATU grup (tiap baris
+      // target_ids=[item itu], jumlah = sisa - disc item, flag
+      // potongan bila disc > 0) — web membaca hasilnya sama persis.
+      // Item tertutup TU penuh: jumlah = total - disc (mesin
+      // mereklasifikasi selisihnya dari TU menjadi potongan); tanpa
+      // disc, jumlah 0 sebagai penanda konversi TU -> Lunas.
+      const grupId = idBaru();
+      for (const it of terpilih) {
+        const d = keAngka(disc[it.key] ?? '');
+        const tuPenuh = it.sisa <= 0 && it.status === 'TU';
+        const bayarItem = tuPenuh ? it.total - d : it.sisa - d;
+        if (!tuPenuh && bayarItem <= 0 && d <= 0) continue;
+        const jumlahTulis = tuPenuh && d <= 0 ? 0 : bayarItem;
+        const payId = idBaru();
+        await lemparBilaGagal(supabase.from('pembayaran').insert({
+          id: payId, id_lama: idLamaBaru(), grup_id: grupId, kind: it.side, nama,
+          tgl, jumlah: jumlahTulis, metode, niat: 'Lunas', potongan: d > 0,
+          target_ids: [it.rid], dihapus: false,
+        }));
+        if (jumlahTulis > 0) {
+          // Tabel pembayaran_rincian TIDAK punya kolom id_lama/id
+          // buatan — bentuk insert persis supabase-write.js web.
+          await lemparBilaGagal(supabase.from('pembayaran_rincian').insert({
+            pembayaran_id: payId, transaksi_id: it.rid, jenis_transaksi: it.side, jumlah: jumlahTulis,
+          }));
+        }
+      }
+      await hapusLama();
+      return;
+    }
+    const pakai = (jenis === 'Lunas' ? terpilih : items).slice();
+    let sisaUang = j;
+    const bagian = new Map<string, number>();
+    for (const it of pakai) {
+      const bgn = Math.min(sisaUang, it.sisa);
+      if (bgn > 0) { bagian.set(it.key, bgn); sisaUang -= bgn; }
+    }
+    const grupId = idBaru();
+    for (const side of ['P', 'D'] as const) {
+      const sub = pakai.filter((i) => i.side === side);
+      const jumlahSide = sub.reduce((a, i) => a + (bagian.get(i.key) || 0), 0);
+      if (!sub.length || jumlahSide <= 0) continue;
+      const payId = idBaru();
+      await lemparBilaGagal(supabase.from('pembayaran').insert({
+        id: payId, id_lama: idLamaBaru(), grup_id: grupId, kind: side, nama,
+        tgl, jumlah: jumlahSide, metode, niat: jenis,
+        potongan: jenis === 'Lunas' ? potongan : false,
+        // Untuk Kontanan, TU pun diikat ke transaksinya lewat target_ids
+        // agar tidak menyebar ke Kontanan lain (orangnya beda-beda).
+        target_ids: jenis === 'Lunas' || k === 'kontanan' ? sub.map((i) => i.rid) : [],
+        dihapus: false,
+      }));
+      if (jenis === 'Lunas') {
+        for (const it of sub) {
+          const bgn = bagian.get(it.key) || 0;
+          if (bgn <= 0) continue;
+          await lemparBilaGagal(supabase.from('pembayaran_rincian').insert({
+            pembayaran_id: payId, transaksi_id: it.rid, jenis_transaksi: side, jumlah: bgn,
+          }));
+        }
+      }
+    }
+    await hapusLama();
+  });
+
+  const hapusSedangEdit = editIds ? () => {
+    const g = grupsTampil.find((x) => x.rows.some((r) => editIds.includes(r.id)));
+    if (g) hapusGrup(g.rows, g.total);
+  } : undefined;
+
+  const togglePilih = (key: string) => setPilih((prev) => {
+    const n = new Set(prev);
+    if (n.has(key)) n.delete(key); else n.add(key);
+    return n;
+  });
+
+  return (
+    <Kerangka
+      judul={`${editIds ? 'Edit pembayaran' : 'Pembayaran'} - ${nama}`}
+      onClose={onClose} onSimpan={simpan} onHapus={hapusSedangEdit}
+      onBatalEdit={editIds ? (target.editGrup ? onClose : resetForm) : undefined} simpanDisabled={!stEfektif.ok} sibuk={sibuk}
+    >
+      <View style={s.ringkasanBox}>
+        <View style={s.ringkasanSel}>
+          <Text style={s.ringkasanLabel}>{jenis === 'TU' ? 'Total belum bayar' : 'Sisa dipilih'}</Text>
+          <Text style={s.ringkasanVal}>{formatRupiah(targetJumlah)}</Text>
+        </View>
+        <View style={[s.ringkasanSel, s.ringkasanSelGaris]}>
+          <Text style={s.ringkasanLabel}>Jumlah bayar</Text>
+          <Text style={[s.ringkasanVal, { color: '#047857' }]}>{formatRupiah(j)}</Text>
+        </View>
+        <View style={[s.ringkasanSel, s.ringkasanSelGaris]}>
+          <Text style={s.ringkasanLabel}>Status</Text>
+          <Text style={s.ringkasanVal}>{stEfektif.teks}</Text>
+        </View>
+      </View>
+
+      {jenis === 'Lunas' ? (
+        <View style={s.cekKartu}>
+          <View style={s.cekKepala}>
+            <Text style={s.cekJudul}>Pilih transaksi yang dilunasi</Text>
+            <View style={{ flexDirection: 'row', gap: 12 }}>
+              <TouchableOpacity onPress={() => setPilih(new Set(items.map((i) => i.key)))} activeOpacity={0.7}><Text style={s.cekLink}>Semua</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => setPilih(new Set())} activeOpacity={0.7}><Text style={s.cekLink}>Reset</Text></TouchableOpacity>
+            </View>
+          </View>
+          {items.length === 0 ? <Text style={s.cekKosong}>Tidak ada yang belum dibayar.</Text> : items.map((it, idx) => {
+            const on = pilih.has(it.key);
+            return (
+              <View key={it.key} style={idx > 0 ? s.cekBarisGaris : null}>
+                <TouchableOpacity style={s.cekBaris} activeOpacity={0.7} onPress={() => togglePilih(it.key)}>
+                  <View style={[s.cekKotak, on ? s.cekKotakOn : null]}>{on ? <Text style={s.cekCentang}>✓</Text> : null}</View>
+                  <Text style={s.cekLabel}>{it.label}</Text>
+                  <View style={[s.lencana, it.status === 'TU' ? s.lencanaTU : s.lencanaBelum]}>
+                    <Text style={[s.lencanaTeks, it.status === 'TU' ? { color: '#9a3412' } : { color: '#9f1239' }]}>{it.status}</Text>
+                  </View>
+                  {/* Angka utama SELALU total transaksi itu, agar daftar
+                      terbaca sebagai daftar tagihan sebenarnya dan
+                      totalnya klop (keluhan Jamalul 9 Des 01:33: dua
+                      transaksi 580rb + TU 1jt tampil 580rb + 160rb
+                      membingungkan). Yang sudah tertutup TU diberi
+                      keterangan di bawahnya: penuh "tertutup TU",
+                      sebagian "sisa Rp X". */}
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <Text style={s.cekTotal}>{formatRupiah(it.total)}</Text>
+                    {it.sisa <= 0 && it.status === 'TU' ? (
+                      <Text style={s.cekTertutup}>tertutup TU</Text>
+                    ) : it.status === 'TU' && it.sisa < it.total ? (
+                      <Text style={s.cekTertutup}>sisa {formatRupiah(it.sisa)}</Text>
+                    ) : null}
+                  </View>
+                </TouchableOpacity>
+                {on && bisaDisc ? (
+                  <View style={s.discBaris}>
+                    <Text style={s.discLabel}>Potongan transaksi ini</Text>
+                    <TextInput value={disc[it.key] ?? ''} onChangeText={(t) => setDisc((p) => ({ ...p, [it.key]: formatKetik(t) }))}
+                      placeholder="Rp 0" placeholderTextColor="#a8a29e" keyboardType="numeric" style={s.discInput} />
+                  </View>
+                ) : null}
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+
+      <View style={s.duaKolom}>
+        <View style={{ flex: 1 }}>
+          <Label teks="Tanggal bayar" />
+          <PemilihTanggal nilai={tgl} onUbah={setTgl} kecil />
+        </View>
+        <View style={{ flex: 1 }}>
+          <View style={s.labelBaris}>
+            <Label teks="Jumlah (Rp)" />
+            <TouchableOpacity onPress={() => setJumlah(formatAngka(Math.max(0, targetJumlah - totalDisc)))} activeOpacity={0.7}>
+              <Text style={s.isiSisa}>Isi sisa</Text>
+            </TouchableOpacity>
+          </View>
+          <InputAngka value={jumlah} onChangeText={setJumlah} placeholder="Rp 0" enterTerakhir onEnter={() => { if (stEfektif.ok) simpan(); }} />
+        </View>
+      </View>
+      <View style={s.duaKolom}>
+        <View style={{ flex: 1 }}>
+          <Label teks="Metode" />
+          <Pilihan opsi={[{ nilai: 'Cash', label: 'Cash' }, { nilai: 'Tf', label: 'Tf' }]} nilai={metode} onPilih={setMetode} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Label teks="Status" />
+          <Pilihan opsi={[{ nilai: 'TU', label: 'TU' }, { nilai: 'Lunas', label: 'Lunas' }]} nilai={jenis} onPilih={setJenis} />
+        </View>
+      </View>
+
+      {bisaDisc ? (
+        <View style={s.discInfo}>
+          <Text style={s.discInfoTeks}>
+            Potongan: <Text style={{ fontWeight: '800', color: discPas && totalDisc > 0 ? '#047857' : '#92400e' }}>{formatRupiah(totalDisc)}</Text>
+            {st.selisih > 0 ? (discPas ? ' — pas' : ` — kurang ${formatRupiah(Math.max(0, st.selisih - Math.max(discSisa, totalDisc)))} lagi`) : ''}
+          </Text>
+          {st.selisih > 0 ? (
+            <TouchableOpacity onPress={taruhTerakhir} activeOpacity={0.7}>
+              <Text style={s.discInfoLink}>Taruh semua di transaksi terakhir</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      ) : null}
+
+      {riwayat.length > 0 ? (
+        <View style={s.riwayatKartu}>
+          <Text style={s.cekJudul}>Riwayat pembayaran</Text>
+          {riwayat.map((g) => {
+            const sedang = editIds ? g.rows.some((r) => editIds.includes(r.id)) : false;
+            const first = g.rows[0];
+            return (
+              <View key={g.gk} style={[s.riwayatBaris, sedang ? { backgroundColor: '#eef2ff' } : null]}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={s.riwayatJumlah}>{formatRupiah(g.total)}{sedang ? ' · sedang diedit' : ''}</Text>
+                  <Text style={s.riwayatSub}>{formatTanggal(first.tgl)} · {first.metode === 'Tf' ? 'Tf' : 'Cash'}</Text>
+                </View>
+                <View style={[s.lencana, first.niat === 'TU' ? s.lencanaTU : s.lencanaLunas]}>
+                  <Text style={[s.lencanaTeks, first.niat === 'TU' ? { color: '#9a3412' } : { color: '#065f46' }]}>{first.niat === 'TU' ? 'TU' : 'Lunas'}</Text>
+                </View>
+                <TouchableOpacity style={s.riwayatBtn} onPress={() => masukEdit(g.rows)} activeOpacity={0.7}><Text style={s.riwayatAksi}>Edit</Text></TouchableOpacity>
+                <TouchableOpacity style={s.riwayatBtnHapus} onPress={() => hapusGrup(g.rows, g.total)} activeOpacity={0.7}><Text style={[s.riwayatAksi, { color: '#e11d48' }]}>Hapus</Text></TouchableOpacity>
+              </View>
+            );
+          })}
+        </View>
+      ) : null}
+    </Kerangka>
+  );
+}
+
+// ---------- Komponen utama ----------
+
+export function PenjualanCrudModal({ target, tanggal, semua, onClose, onSaved, onBerubah }: {
+  target: CrudTarget; tanggal: string; semua: DataSemua;
+  onClose: () => void; onSaved: () => void; onBerubah: () => void;
+}) {
+  // Kunci keras akun hanya-lihat: popup tulis tidak pernah tampil.
+  const { bacaSaja } = useAuth();
+  if (bacaSaja) return null;
+  switch (target.jenis) {
+    case 'pengirim': return <FormPengirim target={target} tanggal={tanggal} onClose={onClose} onSaved={onSaved} onBerubah={onBerubah} />;
+    case 'barang': return <FormBarang target={target} onClose={onClose} onSaved={onSaved} onBerubah={onBerubah} />;
+    case 'pengecer': return <FormPengecer target={target} semua={semua} onClose={onClose} onSaved={onSaved} onBerubah={onBerubah} />;
+    case 'diluar': return <FormDiluar target={target} tanggal={tanggal} semua={semua} onClose={onClose} onSaved={onSaved} onBerubah={onBerubah} />;
+    case 'bayar': return <FormBayar target={target} semua={semua} onClose={onClose} onSaved={onSaved} onBerubah={onBerubah} />;
+  }
+}
+
+const s = StyleSheet.create({
+  latar: { flex: 1, backgroundColor: 'rgba(15,23,42,0.35)', justifyContent: 'center', padding: 16 },
+  kartu: {
+    backgroundColor: '#ffffff', borderRadius: 28,
+    maxHeight: '92%', shadowColor: '#0f172a', shadowOpacity: 0.28, shadowRadius: 28, shadowOffset: { width: 0, height: 14 }, elevation: 12,
+  },
+  kepala: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 22, paddingTop: 20, paddingBottom: 4 },
+  judul: { fontSize: 19, fontWeight: '800', color: '#0f172a', flex: 1 },
+  tutup: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  tutupTeks: { fontSize: 24, color: '#94a3b8', fontWeight: '400', lineHeight: 26 },
+  isi: { paddingHorizontal: 22, paddingTop: 2, paddingBottom: 14 },
+  konteks: { fontSize: 13, color: '#64748b', marginBottom: 4 },
+  label: { fontSize: 11.5, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase', color: '#94a3b8', marginTop: 14, marginBottom: 7 },
+  labelBaris: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
+  isiSisa: { fontSize: 11.5, fontWeight: '800', color: '#4338ca', textDecorationLine: 'underline', marginBottom: 6 },
+  input: { borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15.5, color: '#0f172a', backgroundColor: '#f1f5f9' },
+  pilihanBaris: { flexDirection: 'row', gap: 4, backgroundColor: '#f1f5f9', borderRadius: 999, padding: 4 },
+  pilihan: { flex: 1, alignItems: 'center', paddingHorizontal: 8, paddingVertical: 9, borderRadius: 999, backgroundColor: 'transparent' },
+  pilihanAktif: { backgroundColor: '#ffffff', shadowColor: '#0f172a', shadowOpacity: 0.14, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
+  pilihanTeks: { fontSize: 13.5, fontWeight: '600', color: '#64748b' },
+  pilihanTeksAktif: { color: '#0b2f5b', fontWeight: '800' },
+  saranBaris: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
+  saranBarisAtas: { marginTop: 2, marginBottom: 10 },
+  saranGrid: { gap: 6, marginTop: 8 },
+  saranGridBaris: { flexDirection: 'row', gap: 6 },
+  saranChipGrid: { flex: 1, alignItems: 'center', paddingHorizontal: 4, paddingVertical: 7 },
+  saranChip: { paddingHorizontal: 11, paddingVertical: 6, borderRadius: 999, borderWidth: 1, borderColor: '#e2e8f0', backgroundColor: '#ffffff' },
+  saranChipAktif: { borderColor: '#0b2f5b', backgroundColor: '#eef4fb' },
+  saranChipRata: { flex: 1, alignItems: 'center' },
+  saranTeks: { fontSize: 12.5, fontWeight: '600', color: '#334155' },
+  saranTeksAktif: { color: '#0b2f5b', fontWeight: '800' },
+  duaKolom: { flexDirection: 'row', gap: 10 },
+  tigaKolom: { flexDirection: 'row', gap: 8 },
+  itemTabel: { marginTop: 14 },
+  itemKolomLabel: { fontSize: 11.5, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase', color: '#94a3b8', marginBottom: 7 },
+  itemBaris: { flexDirection: 'row', gap: 8, alignItems: 'center', paddingVertical: 8 },
+  itemBarisPisah: { borderTopWidth: 1, borderTopColor: '#f1f5f9' },
+  itemSilang: { width: 30, height: 30, borderRadius: 999, backgroundColor: '#fff1f2', alignItems: 'center', justifyContent: 'center' },
+  itemSilangTeks: { color: '#e11d48', fontSize: 16, fontWeight: '800', lineHeight: 18 },
+  totalBaris: { fontSize: 14.5, fontWeight: '800', color: '#0b2f5b', marginTop: 14 },
+  totalTampil: { fontSize: 16, fontWeight: '800', color: '#0b2f5b', backgroundColor: '#f1f5f9', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12 },
+  // Samakan dengan gaya keterangan sisa qty (sisaQty): ukuran, tebal,
+  // dan jarak yang sama agar seragam (permintaan Jamalul 8 Des 14:23);
+  // warnanya abu slate karena ini petunjuk, bukan status.
+  catatanKecil: { fontSize: 12.5, fontWeight: '600', color: '#64748b', marginTop: 10, lineHeight: 17 },
+  sisaQty: { fontSize: 12.5, fontWeight: '600', color: '#047857', marginTop: 10, lineHeight: 17 },
+  tglBaris: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  tglBtn: { width: 34, height: 40, borderRadius: 12, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center' },
+  tglBtnTeks: { fontSize: 19, fontWeight: '700', color: '#0b2f5b' },
+  tglPill: { fontSize: 14, fontWeight: '700', color: '#0f172a', backgroundColor: '#f1f5f9', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10 },
+  itemKartu: { borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 16, padding: 12, marginTop: 12, backgroundColor: '#ffffff' },
+  itemKepala: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
+  itemJudul: { fontSize: 13, fontWeight: '800', color: '#0b2f5b' },
+  itemHapus: { fontSize: 13.5, fontWeight: '800', color: '#e11d48' },
+  btnItem: { marginTop: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: '#cbd5e1', borderRadius: 12, paddingVertical: 10, alignItems: 'center' },
+  btnItemTeks: { fontSize: 13.5, fontWeight: '700', color: '#0369a1' },
+  ringkasanBox: { flexDirection: 'row', backgroundColor: '#f8fafc', borderRadius: 16, paddingVertical: 12, marginTop: 6 },
+  ringkasanSel: { flex: 1, alignItems: 'center', paddingHorizontal: 4 },
+  // Perapihan popup Bayar (render konsep disetujui Jamalul 8 Des 18:06):
+  // garis pemisah antar kolom ringkasan seperti strip, nilai lebih besar.
+  ringkasanSelGaris: { borderLeftWidth: 1, borderLeftColor: 'rgba(11,47,91,0.10)' },
+  ringkasanLabel: { fontSize: 9.5, fontWeight: '700', letterSpacing: 0.5, textTransform: 'uppercase', color: '#78716c', textAlign: 'center' },
+  ringkasanVal: { fontSize: 16, fontWeight: '800', color: '#0f172a', marginTop: 4, textAlign: 'center' },
+  cekKartu: { borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 16, padding: 14, marginTop: 14 },
+  cekKepala: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
+  cekJudul: { fontSize: 12.5, fontWeight: '700', color: '#334155' },
+  cekLink: { fontSize: 12.5, fontWeight: '700', color: '#4338ca', textDecorationLine: 'underline' },
+  cekKosong: { fontSize: 12.5, color: '#a8a29e', fontStyle: 'italic', textAlign: 'center', paddingVertical: 8 },
+  cekBaris: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 9 },
+  cekBarisGaris: { borderTopWidth: 1, borderTopColor: '#f5f5f4' },
+  cekKotak: { width: 21, height: 21, borderRadius: 6, borderWidth: 1.5, borderColor: '#cbd5e1', backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
+  cekKotakOn: { backgroundColor: '#0b2f5b', borderColor: '#0b2f5b' },
+  cekCentang: { color: '#ffffff', fontSize: 12, fontWeight: '900' },
+  cekLabel: { flex: 1, fontSize: 13.5, color: '#1c1917' },
+  cekSisa: { fontSize: 13.5, fontWeight: '800', color: '#be123c' },
+  lencana: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999 },
+  lencanaTU: { backgroundColor: '#ffedd5' },
+  lencanaBelum: { backgroundColor: '#ffe4e6' },
+  lencanaLunas: { backgroundColor: '#d1fae5' },
+  lencanaTeks: { fontSize: 10.5, fontWeight: '800' },
+  potonganBox: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: '#fffbeb', borderWidth: 1, borderColor: '#fde68a', borderRadius: 14, padding: 11, marginTop: 12 },
+  potonganBoxTeks: { flex: 1, fontSize: 12.5, color: '#92400e' },
+  cekTotal: { fontSize: 13.5, fontWeight: '800', color: '#334155' },
+  cekTertutup: { fontSize: 10, fontWeight: '700', color: '#9a3412', marginTop: 1 },
+  discBaris: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 30, paddingBottom: 9 },
+  discLabel: { flex: 1, fontSize: 12, fontWeight: '700', color: '#047857' },
+  discInput: { width: 110, backgroundColor: '#f0fdf4', borderWidth: 1, borderColor: '#bbf7d0', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7, fontSize: 13.5, fontWeight: '700', color: '#065f46', textAlign: 'right' },
+  discInfo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 12 },
+  discInfoTeks: { flex: 1, fontSize: 12.5, color: '#78716c' },
+  discInfoLink: { fontSize: 12.5, fontWeight: '800', color: '#4338ca', textDecorationLine: 'underline' },
+  riwayatKartu: { borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 16, padding: 14, marginTop: 14 },
+  riwayatBaris: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 9, borderTopWidth: 1, borderTopColor: '#f5f5f4', borderRadius: 8, paddingHorizontal: 4 },
+  riwayatJumlah: { fontSize: 13.5, fontWeight: '800', color: '#1c1917' },
+  riwayatSub: { fontSize: 11, color: '#78716c', marginTop: 1 },
+  riwayatAksi: { fontSize: 13.5, fontWeight: '800', color: '#0b2f5b' },
+  // Tombol Edit/Hapus dibuat pil besar yang gampang diketuk (koreksi
+  // Jamalul 8 Des 13:16 — sebelumnya hanya teks kecil 12.5px).
+  riwayatBtn: { backgroundColor: '#eef4fb', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
+  riwayatBtnHapus: { backgroundColor: '#fff1f2', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
+  kaki: { paddingHorizontal: 22, paddingTop: 12, paddingBottom: 18, gap: 10 },
+  kakiBaris: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  btnHapusPil: { backgroundColor: '#fff1f2', borderRadius: 999, paddingHorizontal: 18, paddingVertical: 12 },
+  btnHapusTeks: { fontSize: 15, fontWeight: '800', color: '#e11d48' },
+  btnLagi: { borderWidth: 1.5, borderColor: '#0b2f5b', borderRadius: 999, paddingVertical: 12, alignItems: 'center', backgroundColor: '#ffffff' },
+  btnLagiTeks: { fontSize: 15, fontWeight: '800', color: '#0b2f5b' },
+  btnBatalPil: { paddingVertical: 7, paddingHorizontal: 6 },
+  btnBatalTeks: { fontSize: 14.5, fontWeight: '600', color: '#64748b' },
+  btnBatalBaris: { backgroundColor: '#f1f5f9', borderRadius: 999, paddingHorizontal: 20, paddingVertical: 12, alignItems: 'center' },
+  btnBatalBarisTeks: { fontSize: 15, fontWeight: '700', color: '#475569' },
+  btnSimpan: { flex: 1, borderRadius: 999, paddingVertical: 13, alignItems: 'center', backgroundColor: '#0b2f5b', shadowColor: '#0b2f5b', shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 4 }, elevation: 4 },
+  btnSimpanTeks: { fontSize: 16, fontWeight: '800', color: '#ffffff' },
+});

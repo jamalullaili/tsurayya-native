@@ -1,64 +1,367 @@
-import React, { useCallback, useState } from 'react';
-import { RefreshControl, ScrollView, Text } from 'react-native';
-import { useFocusEffect } from '@react-navigation/native';
+import React, { useCallback, useMemo, useState } from 'react';
+import { Modal, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { ambilTabel } from '../lib/supabase';
-import type { BarangMasuk, Pembayaran, TransaksiPengecer } from '../lib/types';
-import { formatRupiah } from '../lib/format';
-import { Card, ScreenHeader, StateView, screenStyles } from '../components/common';
+import type { BarangMasuk, Diluar, Pembayaran, PembayaranRincian, Pengirim, TransaksiPengecer, UangMakanAbsen, UangMakanBayar } from '../lib/types';
+import { formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
+import { bayarTrx, buatAlokasi, buatLapakBayar, sisaTrx, type HasilAlokasi, makanHarianMap } from '../lib/hitung';
+import { AppHeader, GlassCard, StateView, TabKartuDua, screenStyles } from '../components/common';
+import { PhIcon, RiIcon } from '../components/icons';
+import { UangMakanIsi } from './UangMakanScreen';
+import { theme } from '../theme';
+
+// Ukuran pasti nilai strip dari panjang teks (pola Dashboard & Penjualan).
+const ukuranStrip = (n: number) => {
+  const t = formatRupiah(n).length;
+  return t <= 10 ? 19 : t <= 12 ? 17.5 : t <= 14 ? 15.5 : 14.5;
+};
+
+const NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+const bulanLabel = (key: string) => `${NAMA_BULAN[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`;
+
+interface HariRow { key: string; jual: number; modal: number; ongkos: number; bayar: number; kurang: number; untung: number; }
+interface BulanRow { key: string; label: string; hari: number; untung: number; }
+interface Data {
+  trx: TransaksiPengecer[]; barang: BarangMasuk[]; pengirim: Pengirim[]; diluar: Diluar[];
+  makan: UangMakanBayar[]; absen: UangMakanAbsen[]; alok: HasilAlokasi;
+  lapakBayar: Map<string, number>;
+}
 
 /**
- * Laba sederhana & jujur soal asumsi:
- * Web menghitung laba dari rincian modal per barang (termasuk pecahan_nota).
- * Di sini modal diperkirakan dari barang_masuk: untuk tiap transaksi, modal
- * per unit = barang.modal / barang.qty, laba unit = harga - modal per unit.
- * Transaksi yang barangnya tidak ditemukan dilewati dan dihitung jumlahnya.
- * TODO: port penuh perhitungan laba web (pecahan nota, ongkos pengirim, Lapak/TU).
+ * Laba mengikuti web persis (view 'laba'):
+ *  - "Laba per bulan": Bulan | Hari | Laba; baris bulan bisa diketuk untuk memilih bulan.
+ *  - "Rincian per hari": Tanggal | Hasil penjualan | Modal | Ongkos | Sudah dibayar |
+ *    Belum Dibayar | Laba + footer Total, dengan pemilih bulan di kepala kartu.
+ * Rumus hariDetail() web: modal = Σ barang.modal × qty hari itu; ongkos = Σ ongkos
+ * pengirim non-Centengan; untung = (semua lunas ? bayar : jual) − modal − ongkos − makan.
+ * Uang makan per hari disebar dari periode pemberian persis web
+ * (makanHarianMap di hitung.ts).
+ *
+ * Tampilan diseragamkan dengan Penjualan & Nota (perintah Jamalul 9 Des 11:26),
+ * lalu disederhanakan atas koreksinya 11:31–11:37; seluruh kolom tabel
+ * Rincian RATA KIRI persis web (sebelumnya rata kanan).
+ * Perintah Jamalul 9 Des 19:58 mengubah dua hal: (1) layar ini kini punya
+ * DUA TAB seragam Nota/Bon (TabKartuDua) — "Laba" dan "Uang Makan" (menu
+ * Uang Makan pindah ke sini; ubin Dashboard membuka tab itu langsung);
+ * (2) kotak atas "Laba per bulan" menjadi STRIP 3 KOTAK seperti Penjualan
+ * (Penjualan | Modal + Ongkos | Laba periode terpilih) dengan baris
+ * periode yang membuka pemilih bulan-tahun yang sama.
+ * Pemilih yang sama juga memuat pilihan cepat "Seminggu terakhir" dan
+ * "2 minggu terakhir" (perintah Jamalul 9 Des 11:38): rincian & kartu
+ * atas menampilkan rentang hari itu dengan rumus per hari yang sama.
+ * Logika & angka tidak berubah.
  */
 export default function LabaScreen() {
-  const [hasil, setHasil] = useState<{ penjualan: number; pembayaran: number; modalEst: number; labaEst: number; terlewat: number } | null>(null);
+  const route = useRoute<any>();
+  const navigation = useNavigation<any>();
+  // Dua tab seragam Nota & Bon (perintah Jamalul 9 Des 19:58): Laba dan
+  // Uang Makan — menu Uang Makan kini tinggal di sini.
+  const [tab, setTab] = useState<'laba' | 'um'>('laba');
+  useFocusEffect(useCallback(() => {
+    if (route.params?.tab === 'um') {
+      setTab('um');
+      navigation.setParams({ tab: undefined });
+    }
+  }, [route.params?.tab, navigation]));
+  const [data, setData] = useState<Data | null>(null);
+  const [bulanPilih, setBulanPilih] = useState('');
+  const [bulanPopup, setBulanPopup] = useState(false);
+  const [tahunPopup, setTahunPopup] = useState(() => new Date().getFullYear());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true); setError(null);
     try {
-      const [trx, barang, bayar] = await Promise.all([
-        ambilTabel<TransaksiPengecer>('transaksi_pengecer', 1000),
-        ambilTabel<BarangMasuk>('barang_masuk', 1000),
-        ambilTabel<Pembayaran>('pembayaran', 1000),
+      const [trx, barang, pengirim, diluar, pembayaran, makan, absen, rincian] = await Promise.all([
+        ambilTabel<TransaksiPengecer>('transaksi_pengecer', 1500),
+        ambilTabel<BarangMasuk>('barang_masuk', 800),
+        ambilTabel<Pengirim>('pengirim', 400),
+        ambilTabel<Diluar>('diluar', 400),
+        ambilTabel<Pembayaran>('pembayaran', 1500),
+        ambilTabel<UangMakanBayar>('uang_makan_bayar', 300),
+        ambilTabel<UangMakanAbsen>('uang_makan_absen', 600),
+        ambilTabel<PembayaranRincian>('pembayaran_rincian', 2000),
       ]);
-      const byId = new Map(barang.map((b) => [b.id, b]));
-      let modalEst = 0; let terlewat = 0;
-      for (const t of trx) {
-        const b = t.barang_masuk_id ? byId.get(t.barang_masuk_id) : undefined;
-        if (!b || !b.qty) { terlewat++; continue; }
-        modalEst += ((Number(b.modal) || 0) / Number(b.qty)) * (Number(t.qty) || 0);
-      }
-      const penjualan = trx.reduce((a, r) => a + (Number(r.total) || 0), 0);
-      setHasil({
-        penjualan,
-        pembayaran: bayar.reduce((a, r) => a + (Number(r.jumlah) || 0), 0),
-        modalEst, labaEst: penjualan - modalEst, terlewat,
-      });
+      setData({ trx, barang, pengirim, diluar, makan, absen, alok: buatAlokasi(pembayaran, trx, diluar), lapakBayar: buatLapakBayar(rincian) });
     } catch (e: any) { setError(e?.message ?? 'Gagal memuat'); }
     finally { setLoading(false); }
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
+  const { bulanRows, hariRows, bulanAktif, modeRange, ringkas } = useMemo(() => {
+    const kosong = { bulanRows: [] as BulanRow[], hariRows: [] as HariRow[], bulanAktif: '', modeRange: 0, ringkas: null as null | { label: string; hari: number; untung: number } };
+    if (!data) return kosong;
+    const today = hariIniISO();
+    const makanMap = makanHarianMap(data.makan, data.absen, today);
+    // Satu baris rincian per tanggal — rumus hariDetail() web, dipakai untuk
+    // mode bulan maupun mode rentang (seminggu / 2 minggu terakhir).
+    const barisHari = (d: string): HariRow => {
+      const t = data.trx.filter((x) => x.hari === d);
+      const jual = t.reduce((a, x) => a + (Number(x.total) || 0), 0);
+      const bayar = t.reduce((a, x) => a + bayarTrx(x, data.alok, data.lapakBayar), 0);
+      const modal = data.barang.filter((b) => b.hari === d).reduce((a, b) => a + (Number(b.modal) || 0) * (Number(b.qty) || 0), 0);
+      const ongkos = data.pengirim.filter((p) => p.hari === d && p.jenis !== 'Centengan').reduce((a, p) => a + (Number(p.ongkos) || 0), 0);
+      const kurang = t.reduce((a, x) => a + sisaTrx(x, data.alok), 0);
+      const makan = makanMap.get(d) ?? 0;
+      const semuaLunas = t.length > 0 && t.every((x) => sisaTrx(x, data.alok) <= 0);
+      return { key: d, jual, modal, ongkos, bayar, kurang, untung: (semuaLunas ? bayar : jual) - modal - ongkos - makan };
+    };
+    const hariDetail = (m: string): HariRow[] => {
+      const days = new Set<string>();
+      for (const t of data.trx) if (t.hari && t.hari <= today && t.hari.startsWith(m)) days.add(t.hari);
+      for (const b of data.barang) if (b.hari && b.hari <= today && b.hari.startsWith(m)) days.add(b.hari);
+      for (const p of data.pengirim) if (p.hari && p.hari <= today && p.hari.startsWith(m)) days.add(p.hari);
+      for (const x of data.diluar) if (x.hari && x.hari <= today && x.hari.startsWith(m)) days.add(x.hari);
+      for (const d of makanMap.keys()) if (d.startsWith(m)) days.add(d);
+      return [...days].sort().map(barisHari);
+    };
+    const bulanSet = new Set<string>();
+    for (const t of data.trx) if (t.hari && t.hari <= today) bulanSet.add(t.hari.slice(0, 7));
+    for (const b of data.barang) if (b.hari && b.hari <= today) bulanSet.add(b.hari.slice(0, 7));
+    for (const p of data.pengirim) if (p.hari && p.hari <= today) bulanSet.add(p.hari.slice(0, 7));
+    for (const x of data.diluar) if (x.hari && x.hari <= today) bulanSet.add(x.hari.slice(0, 7));
+    for (const u of data.makan) if (u.tanggal && u.tanggal <= today) bulanSet.add(u.tanggal.slice(0, 7));
+    const keys = [...bulanSet].sort();
+    const rows: BulanRow[] = keys.map((m) => {
+      const hd = hariDetail(m);
+      const hariCatatan = new Set<string>();
+      for (const t of data.trx) if (t.hari && t.hari <= today && t.hari.startsWith(m)) hariCatatan.add(t.hari);
+      for (const b of data.barang) if (b.hari && b.hari <= today && b.hari.startsWith(m)) hariCatatan.add(b.hari);
+      for (const pp of data.pengirim) if (pp.hari && pp.hari <= today && pp.hari.startsWith(m)) hariCatatan.add(pp.hari);
+      for (const x of data.diluar) if (x.hari && x.hari <= today && x.hari.startsWith(m)) hariCatatan.add(x.hari);
+      return { key: m, label: bulanLabel(m), hari: hariCatatan.size, untung: hd.reduce((a, h) => a + h.untung, 0) };
+    });
+    const aktif = bulanPilih && keys.includes(bulanPilih) ? bulanPilih : (keys.length ? keys[keys.length - 1] : '');
+    // Mode rentang (perintah Jamalul 9 Des 11:38): pilihan "Seminggu
+    // terakhir" ('7H') / "2 minggu terakhir" ('14H') di pemilih — rincian
+    // menampilkan hari-hari rentang itu (bisa lintas bulan), rumusnya sama.
+    const range = bulanPilih === '7H' ? 7 : bulanPilih === '14H' ? 14 : 0;
+    let rincian: HariRow[];
+    let ring: { label: string; hari: number; untung: number } | null;
+    if (range) {
+      const dt = new Date(today + 'T12:00:00');
+      dt.setDate(dt.getDate() - (range - 1));
+      const dari = dt.toLocaleDateString('sv-SE');
+      const days = new Set<string>();
+      for (const t of data.trx) if (t.hari && t.hari >= dari && t.hari <= today) days.add(t.hari);
+      for (const b of data.barang) if (b.hari && b.hari >= dari && b.hari <= today) days.add(b.hari);
+      for (const p of data.pengirim) if (p.hari && p.hari >= dari && p.hari <= today) days.add(p.hari);
+      for (const x of data.diluar) if (x.hari && x.hari >= dari && x.hari <= today) days.add(x.hari);
+      for (const d of makanMap.keys()) if (d >= dari && d <= today) days.add(d);
+      rincian = [...days].sort().map(barisHari);
+      ring = { label: range === 7 ? 'Seminggu terakhir' : '2 minggu terakhir', hari: rincian.length, untung: rincian.reduce((a, h) => a + h.untung, 0) };
+    } else {
+      rincian = aktif ? hariDetail(aktif) : [];
+      const br = rows.find((r) => r.key === aktif);
+      ring = br ? { label: br.label, hari: br.hari, untung: br.untung } : null;
+    }
+    return { bulanRows: [...rows].reverse(), hariRows: rincian, bulanAktif: aktif, modeRange: range, ringkas: ring };
+  }, [data, bulanPilih]);
+
+  const tot = hariRows.reduce((a, h) => ({
+    jual: a.jual + h.jual, modal: a.modal + h.modal, ongkos: a.ongkos + h.ongkos,
+    bayar: a.bayar + h.bayar, kurang: a.kurang + h.kurang, untung: a.untung + h.untung,
+  }), { jual: 0, modal: 0, ongkos: 0, bayar: 0, kurang: 0, untung: 0 });
+  const labaColor = (n: number) => (n >= 0 ? '#047857' : '#dc2626');
+  // Kartu atas hanya menampilkan periode terpilih saja (perintah Jamalul
+  // 9 Des 11:37) — satu baris, tidak memanjang seiring bulan bertambah.
+  const bulanIni = ringkas;
+  const daftarBulan = useMemo(() => bulanRows.map((b) => b.key), [bulanRows]);
+  const bukaPilihBulan = () => {
+    if (bulanAktif) setTahunPopup(Number(bulanAktif.slice(0, 4)));
+    setBulanPopup(true);
+  };
+
   return (
-    <ScrollView style={screenStyles.root} contentContainerStyle={screenStyles.list}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
-      <ScreenHeader title="Laba" />
-      <Text style={screenStyles.title}>Laba</Text>
-      <Text style={screenStyles.subtitle}>Ringkasan dari data Supabase (maks 1000 baris per tabel)</Text>
-      <StateView loading={loading && !hasil} error={error} onRetry={load} />
-      {hasil ? <>
-        <Card><Text style={screenStyles.rowSub}>Total penjualan</Text><Text style={screenStyles.rowAmount}>{formatRupiah(hasil.penjualan)}</Text></Card>
-        <Card><Text style={screenStyles.rowSub}>Total pembayaran diterima</Text><Text style={screenStyles.rowAmount}>{formatRupiah(hasil.pembayaran)}</Text></Card>
-        <Card><Text style={screenStyles.rowSub}>Estimasi modal (dari barang_masuk)</Text><Text style={screenStyles.rowAmount}>{formatRupiah(hasil.modalEst)}</Text></Card>
-        <Card><Text style={screenStyles.rowSub}>Estimasi laba kotor (penjualan − modal)</Text><Text style={screenStyles.rowAmount}>{formatRupiah(hasil.labaEst)}</Text>
-          <Text style={screenStyles.rowSub}>Catatan: {hasil.terlewat} transaksi dilewati karena barang/modalnya tidak ditemukan. Ini BUKAN angka laba final versi web — perhitungan web memakai pecahan nota & ongkos. Lihat TODO di kode.</Text></Card>
-      </> : null}
-    </ScrollView>
+    <View style={screenStyles.root}>
+      <AppHeader sticky />
+      <View style={s.tabWrap}>
+        <TabKartuDua
+          aktif={tab}
+          onPilih={(id) => setTab(id as 'laba' | 'um')}
+          opsi={[
+            { id: 'laba', label: 'Laba', sub: 'Per bulan & rincian harian', icon: <PhIcon name="chart-line-up" size={17} color={tab === 'laba' ? '#fff' : '#475569'} /> },
+            { id: 'um', label: 'Uang Makan', sub: 'Anak buah & rekap kehadiran', icon: <RiIcon name="hand-coin-fill" size={17} color={tab === 'um' ? '#fff' : '#475569'} /> },
+          ]}
+        />
+      </View>
+      {tab === 'um' ? <UangMakanIsi /> : (
+      <ScrollView style={screenStyles.root} contentContainerStyle={screenStyles.list}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
+      <StateView loading={loading && !data} error={error} onRetry={load} />
+
+      {/* Laba per bulan — strip 3 kotak seperti Penjualan (perintah
+          Jamalul 9 Des 19:58): Penjualan | Modal + Ongkos | Laba untuk
+          periode terpilih; baris periode di atasnya membuka pemilih. */}
+      <GlassCard style={{ paddingVertical: 14, paddingHorizontal: 4, marginBottom: 16 }}>
+        <TouchableOpacity activeOpacity={0.7} onPress={bukaPilihBulan} style={s.periodeRow}>
+          <Text style={s.periodeLabel}>{bulanIni ? bulanIni.label : 'Pilih periode'}</Text>
+          {bulanIni ? <Text style={s.periodeHari}>{bulanIni.hari} hari</Text> : null}
+          <Text style={s.bulanCaret}>▾</Text>
+        </TouchableOpacity>
+        <View style={s.stripRow}>
+          <View style={s.stripCell}>
+            <PhIcon name="chart-bar" size={19} color="#0f172a" />
+            <Text style={s.stripLabel}>Penjualan</Text>
+            <Text style={[s.stripVal, { color: '#0f172a', fontSize: ukuranStrip(tot.jual) }]} numberOfLines={1}>{formatRupiah(tot.jual)}</Text>
+          </View>
+          <View style={s.stripDivider} />
+          <View style={s.stripCell}>
+            <PhIcon name="wallet" size={19} color="#b45309" />
+            <Text style={s.stripLabel}>Modal + Ongkos</Text>
+            <Text style={[s.stripVal, { color: '#b45309', fontSize: ukuranStrip(tot.modal + tot.ongkos) }]} numberOfLines={1}>{formatRupiah(tot.modal + tot.ongkos)}</Text>
+          </View>
+          <View style={s.stripDivider} />
+          <View style={s.stripCell}>
+            <PhIcon name="chart-line-up" size={19} color={labaColor(tot.untung)} />
+            <Text style={s.stripLabel}>Laba</Text>
+            <Text style={[s.stripVal, { color: labaColor(tot.untung), fontSize: ukuranStrip(tot.untung) }]} numberOfLines={1}>{formatRupiah(tot.untung)}</Text>
+          </View>
+        </View>
+      </GlassCard>
+
+      {/* Rincian per hari — persis tabel web, termasuk kolom Ongkos */}
+      <GlassCard style={{ padding: 0, overflow: 'hidden' }}>
+        <View style={s.rinciHead}>
+          <Text style={s.cardTitle2}>Rincian per hari</Text>
+          {bulanAktif ? (
+            <TouchableOpacity style={s.bulanBox} activeOpacity={0.7} onPress={bukaPilihBulan}>
+              <Text style={s.bulanTeks}>{modeRange && ringkas ? ringkas.label : bulanLabel(bulanAktif)}</Text>
+              <Text style={s.bulanCaret}>▾</Text>
+            </TouchableOpacity>
+          ) : null}
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+          <View>
+            <View style={[s.thRow, { paddingHorizontal: 20 }]}>
+              <Text style={[s.th, s.cTgl]}>Tanggal</Text>
+              <Text style={[s.th, s.cNum]}>Hasil penjualan</Text>
+              <Text style={[s.th, s.cNum]}>Modal</Text>
+              <Text style={[s.th, s.cOngkos]}>Ongkos</Text>
+              <Text style={[s.th, s.cNum]}>Sudah dibayar</Text>
+              <Text style={[s.th, s.cNum]}>Belum Dibayar</Text>
+              <Text style={[s.th, s.cNum]}>Laba</Text>
+            </View>
+            {hariRows.length === 0 ? <Text style={[s.emptyData, { paddingHorizontal: 20, textAlign: 'left' }]}>Belum ada data di periode ini.</Text> : hariRows.map((h) => (
+              <View key={h.key} style={[s.tdRow, { paddingHorizontal: 20 }]}>
+                <Text style={[s.td, s.cTgl, { fontWeight: '600' }]}>{formatTanggal(h.key)}</Text>
+                <Text style={[s.td, s.cNum]}>{formatRupiah(h.jual)}</Text>
+                <Text style={[s.td, s.cNum]}>{formatRupiah(h.modal)}</Text>
+                <Text style={[s.td, s.cOngkos]}>{formatRupiah(h.ongkos)}</Text>
+                <Text style={[s.td, s.cNum, { color: '#047857' }]}>{formatRupiah(h.bayar)}</Text>
+                <Text style={[s.td, s.cNum, { color: '#be123c' }]}>{formatRupiah(h.kurang)}</Text>
+                <Text style={[s.tdLaba, s.cNum, { color: labaColor(h.untung) }]}>{formatRupiah(h.untung)}</Text>
+              </View>
+            ))}
+            {bulanAktif ? (
+              <View style={[s.tdRow, s.totalRow, { paddingHorizontal: 20 }]}>
+                <Text style={[s.tfLabel, s.cTgl]}>Total</Text>
+                <Text style={[s.tdBulan, s.cNum]}>{formatRupiah(tot.jual)}</Text>
+                <Text style={[s.tdBulan, s.cNum]}>{formatRupiah(tot.modal)}</Text>
+                <Text style={[s.tdBulan, s.cOngkos]}>{formatRupiah(tot.ongkos)}</Text>
+                <Text style={[s.tdBulan, s.cNum]}>{formatRupiah(tot.bayar)}</Text>
+                <Text style={[s.tdBulan, s.cNum]}>{formatRupiah(tot.kurang)}</Text>
+                <Text style={[s.tdBulan, s.cNum]}>{formatRupiah(tot.untung)}</Text>
+              </View>
+            ) : null}
+          </View>
+        </ScrollView>
+      </GlassCard>
+      </ScrollView>
+      )}
+
+      {/* Pemilih bulan-tahun ringkas — sama dengan Rekap Nota: panah tahun +
+          kisi 12 bulan; bulan tanpa data pudar & tidak bisa diketuk. */}
+      <Modal visible={bulanPopup} transparent animationType="fade" onRequestClose={() => setBulanPopup(false)}>
+        <View style={s.popupLatar}>
+          <View style={s.popupPanel}>
+            <View style={s.popupHead}>
+              <Text style={s.popupJudul}>Pilih bulan</Text>
+              <TouchableOpacity onPress={() => setBulanPopup(false)} activeOpacity={0.7} style={s.popupX}><Text style={s.popupXT}>✕</Text></TouchableOpacity>
+            </View>
+            {([['7H', 'Seminggu terakhir'], ['14H', '2 minggu terakhir']] as const).map(([k, lb]) => {
+              const on = bulanPilih === k;
+              return (
+                <TouchableOpacity key={k} activeOpacity={0.75} style={[s.bulanOpsi, on && s.bulanOpsiOn]}
+                  onPress={() => { setBulanPilih(k); setBulanPopup(false); }}>
+                  <Text style={[s.bulanOpsiT, on && { color: '#fff' }]}>{lb}</Text>
+                  {on ? <Text style={{ color: '#fff', fontWeight: '800', fontSize: 14 }}>✓</Text> : null}
+                </TouchableOpacity>
+              );
+            })}
+            <View style={s.tahunRow}>
+              <TouchableOpacity style={s.tahunBtn} activeOpacity={0.7} onPress={() => setTahunPopup((t) => t - 1)}><Text style={s.tahunBtnT}>‹</Text></TouchableOpacity>
+              <Text style={s.tahunTeks}>{tahunPopup}</Text>
+              <TouchableOpacity style={s.tahunBtn} activeOpacity={0.7} onPress={() => setTahunPopup((t) => t + 1)}><Text style={s.tahunBtnT}>›</Text></TouchableOpacity>
+            </View>
+            <View style={s.blnGrid}>
+              {['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'].map((lb, i) => {
+                const b = `${tahunPopup}-${String(i + 1).padStart(2, '0')}`;
+                const ada = daftarBulan.includes(b);
+                const on = !modeRange && bulanAktif === b;
+                return (
+                  <TouchableOpacity key={lb} activeOpacity={0.75} disabled={!ada}
+                    style={[s.blnSel, on && s.blnSelOn]}
+                    onPress={() => { setBulanPilih(b); setBulanPopup(false); }}>
+                    <Text style={[s.blnSelT, !ada && { color: '#c3ccd8' }, on && { color: '#fff' }]}>{lb}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+          </View>
+        </View>
+      </Modal>
+    </View>
   );
 }
+
+const s = StyleSheet.create({
+  tabWrap: { paddingHorizontal: 16, paddingTop: 16 },
+  periodeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingBottom: 10 },
+  periodeLabel: { fontSize: 15, fontWeight: '800', color: theme.colors.navy },
+  periodeHari: { fontSize: 12.5, color: '#64748b', fontWeight: '600' },
+  stripRow: { flexDirection: 'row', alignItems: 'stretch' },
+  stripCell: { flex: 1, alignItems: 'center', paddingHorizontal: 2 },
+  stripDivider: { width: 1, backgroundColor: 'rgba(11,47,91,0.10)', marginVertical: 2 },
+  stripLabel: { fontSize: 10.5, fontWeight: '600', color: '#64748b', marginTop: 5, textAlign: 'center', lineHeight: 13 },
+  stripVal: { fontFamily: theme.font.sansBlack, marginTop: 3, fontVariant: ['tabular-nums'], textAlign: 'center', letterSpacing: -0.3 },
+  cardTitle: { fontSize: 15.5, fontWeight: '800', color: '#0f172a', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10 },
+  cardTitle2: { fontSize: 15.5, fontWeight: '800', color: '#0f172a' },
+  rinciHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10 },
+  bulanBox: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 12, height: 38, paddingHorizontal: 12, ...theme.shadowCard },
+  bulanTeks: { fontSize: 13, fontWeight: '700', color: '#1e293b' },
+  bulanCaret: { fontSize: 12, fontWeight: '700', color: '#64748b' },
+  thRow: { flexDirection: 'row', paddingHorizontal: 20, paddingVertical: 8, backgroundColor: 'rgba(255,255,255,0.42)' },
+  th: { fontSize: 11, fontWeight: '700', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 },
+  tdRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 10, borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.05)' },
+  tdRowAktif: { backgroundColor: 'rgba(51,65,85,0.08)' },
+  totalRow: { borderTopWidth: 2, borderTopColor: 'rgba(11,47,91,0.15)', backgroundColor: 'rgba(255,255,255,0.5)' },
+  td: { fontSize: 13, color: '#334155', fontVariant: ['tabular-nums'] },
+  tdBulan: { fontSize: 13.5, fontWeight: '600', color: theme.colors.ink, fontVariant: ['tabular-nums'] },
+  tdLaba: { fontFamily: theme.font.sansBlack, fontSize: 14, fontVariant: ['tabular-nums'] },
+  tfLabel: { fontSize: 11, fontWeight: '700', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 },
+  cTgl: { width: 64 },
+  // Semua kolom rincian RATA KIRI persis web (perintah Jamalul 9 Des 11:33).
+  cNum: { width: 102, textAlign: 'left' },
+  cOngkos: { width: 84, textAlign: 'left' },
+  emptyData: { textAlign: 'center', fontStyle: 'italic', color: '#94a3b8', fontSize: 13, paddingVertical: 14 },
+  // Popup pemilih bulan-tahun — sama dengan popup Rekap Nota.
+  popupLatar: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', alignItems: 'center', justifyContent: 'center', padding: 22 },
+  popupPanel: { backgroundColor: '#ffffff', borderRadius: 28, padding: 20, width: '100%', maxWidth: 380 },
+  popupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+  popupJudul: { fontSize: 19, fontWeight: '800', color: '#0b2f5b' },
+  popupX: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  popupXT: { fontSize: 16, color: '#94a3b8', fontWeight: '700' },
+  bulanOpsi: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#f1f5f9', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 8 },
+  bulanOpsiOn: { backgroundColor: '#334155' },
+  bulanOpsiT: { fontSize: 15, fontWeight: '700', color: '#1e293b' },
+  tahunRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, paddingHorizontal: 2 },
+  tahunBtn: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center' },
+  tahunBtnT: { fontSize: 19, color: '#334155', fontWeight: '700' },
+  tahunTeks: { fontSize: 17, fontWeight: '800', color: '#0b2f5b' },
+  blnGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
+  blnSel: { width: '31.5%', backgroundColor: '#f1f5f9', borderRadius: 14, paddingVertical: 12, alignItems: 'center', marginBottom: 8 },
+  blnSelOn: { backgroundColor: '#334155' },
+  blnSelT: { fontSize: 14.5, fontWeight: '700', color: '#1e293b' },
+});

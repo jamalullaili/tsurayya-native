@@ -1,56 +1,130 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { useAuth } from '../context/AuthContext';
+import { ambilKredensial, hapusKredensial, mintaSidikJari, sidikJariSiap, simpanKredensial } from '../lib/biometrik';
 import { theme } from '../theme';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
-const LOGO = require('../../assets/logo.png');
+const LOGO = require('../../assets/logo-transparent.png');
 
 export default function LoginScreen() {
   const { signIn } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [lihatSandi, setLihatSandi] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Sidik jari: siap di perangkat ini? kredensial tersimpan? opt-in aktif?
+  const [bioSiap, setBioSiap] = useState(false);
+  const [adaKred, setAdaKred] = useState(false);
+  const [pakaiBio, setPakaiBio] = useState(true);
+  useEffect(() => {
+    (async () => {
+      const siap = await sidikJariSiap();
+      setBioSiap(siap);
+      if (siap) setAdaKred(!!(await ambilKredensial()));
+    })();
+  }, []);
 
+  const bisaMasuk = email.trim().length > 3 && password.length > 0 && !busy;
+  const pesanSalah = (e: any) => {
+    const m = String(e?.message ?? '');
+    setError(/invalid login credentials/i.test(m)
+      ? 'Email atau password salah. Periksa lagi, atau minta akun dibuatkan oleh admin.'
+      : (m || 'Login gagal'));
+  };
   const submit = async () => {
+    if (!bisaMasuk) return;
     setError(null); setBusy(true);
-    try { await signIn(email, password); }
-    catch (e: any) { setError(e?.message ?? 'Login gagal'); }
+    try {
+      await signIn(email, password);
+      // Login password berhasil: tawarkan kecepatan sidik jari untuk
+      // masuk berikutnya (kredensial hanya di keystore perangkat).
+      if (bioSiap && pakaiBio) { try { await simpanKredensial(email.trim(), password); } catch { /* abaikan */ } }
+    }
+    catch (e: any) { pesanSalah(e); }
     finally { setBusy(false); }
   };
+  const masukSidikJari = async () => {
+    setError(null);
+    const ok = await mintaSidikJari('Masuk ke ATS-TSURAYYA');
+    if (!ok) return;
+    const kred = await ambilKredensial();
+    if (!kred) { setAdaKred(false); return; }
+    setBusy(true);
+    try { await signIn(kred.email, kred.sandi); }
+    catch (e: any) {
+      // Password sudah diganti di tempat lain: kredensial lama dibuang.
+      await hapusKredensial(); setAdaKred(false); pesanSalah(e);
+    }
+    finally { setBusy(false); }
+  };
+  const lupakanSidikJari = async () => { await hapusKredensial(); setAdaKred(false); };
 
   return (
     <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <View style={s.card}>
-        <BlurView intensity={50} tint="light" experimentalBlurMethod="dimezisBlurView" style={[StyleSheet.absoluteFill, s.cardBlur]} />
+        <BlurView intensity={60} tint="light" experimentalBlurMethod="dimezisBlurView" style={[StyleSheet.absoluteFill, s.cardBlur]} />
         <Image source={LOGO} style={s.logoImg} resizeMode="contain" />
         <Text style={s.logo}>ATS-TSURAYYA</Text>
         <Text style={s.sub}>Supplier dan Distributor Hasil Bumi</Text>
         <Text style={s.sub}>Pasar Induk Sayur Mayur Kramat Jati, Jakarta Timur</Text>
-        <TextInput style={s.input} autoCapitalize="none" keyboardType="email-address" placeholder="Email" value={email} onChangeText={setEmail} placeholderTextColor={theme.colors.muted} />
-        <TextInput style={s.input} secureTextEntry placeholder="Password" value={password} onChangeText={setPassword} placeholderTextColor={theme.colors.muted} />
+        <TextInput style={s.input} autoCapitalize="none" autoComplete="email" keyboardType="email-address" placeholder="Email" value={email} onChangeText={setEmail} placeholderTextColor={theme.colors.muted} returnKeyType="next" />
+        <View style={s.sandiWrap}>
+          <TextInput style={[s.input, { flex: 1, marginTop: 0 }]} secureTextEntry={!lihatSandi} autoComplete="password" placeholder="Password" value={password} onChangeText={setPassword} placeholderTextColor={theme.colors.muted} returnKeyType="done" onSubmitEditing={submit} />
+          <TouchableOpacity style={s.sandiBtn} activeOpacity={0.7} onPress={() => setLihatSandi((v) => !v)}>
+            <Text style={s.sandiTxt}>{lihatSandi ? 'Sembunyikan' : 'Lihat'}</Text>
+          </TouchableOpacity>
+        </View>
         {error ? <Text style={s.err}>{error}</Text> : null}
-        <TouchableOpacity style={[s.btn, busy && { opacity: 0.6 }]} disabled={busy} onPress={submit}>
+        {bioSiap && !adaKred ? (
+          <TouchableOpacity style={s.bioBaris} activeOpacity={0.7} onPress={() => setPakaiBio((v) => !v)}>
+            <View style={[s.bioKotak, pakaiBio && s.bioKotakAktif]}>{pakaiBio ? <Text style={s.bioCentang}>✓</Text> : null}</View>
+            <Text style={s.bioTxt}>Aktifkan masuk dengan sidik jari di perangkat ini</Text>
+          </TouchableOpacity>
+        ) : null}
+        <TouchableOpacity style={[s.btn, !bisaMasuk && { opacity: 0.55 }]} disabled={!bisaMasuk} onPress={submit} activeOpacity={0.85}>
           {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.btnText}>Masuk</Text>}
         </TouchableOpacity>
-        <Text style={s.note}>Pakai akun Supabase yang sama dengan versi web.</Text>
+        {bioSiap && adaKred ? (
+          <>
+            <TouchableOpacity style={s.btnBio} disabled={busy} onPress={masukSidikJari} activeOpacity={0.85}>
+              <Text style={s.btnBioTxt}>Masuk dengan sidik jari</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={s.lupaBtn} activeOpacity={0.7} onPress={lupakanSidikJari}>
+              <Text style={s.lupaTxt}>Lupakan sidik jari di perangkat ini</Text>
+            </TouchableOpacity>
+          </>
+        ) : null}
+        <Text style={s.note}>Masuk dengan akun Supabase. Akun admin bisa mengendalikan semuanya; akun lain hanya bisa melihat data.</Text>
       </View>
     </KeyboardAvoidingView>
   );
 }
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: 'transparent', justifyContent: 'center', padding: 20 },
-  card: { backgroundColor: 'rgba(255,255,255,0.45)', borderRadius: theme.radius.glass, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', padding: 24, ...theme.shadow },
-  cardBlur: { borderRadius: theme.radius.glass, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.35)' },
+  card: { backgroundColor: 'rgba(255,255,255,0.5)', borderRadius: theme.radius.glass, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', padding: 24, ...theme.shadow },
+  cardBlur: { borderRadius: theme.radius.glass, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.4)' },
   logoImg: { width: 84, height: 84, alignSelf: 'center', marginBottom: 6 },
   // Judul login: Playfair Display Black tertanam, sama seperti kop/header lain.
   logo: { fontFamily: theme.font.displayBlack, fontSize: 24, color: theme.colors.navy, textAlign: 'center', letterSpacing: 0.3 },
   sub: { textAlign: 'center', color: theme.colors.muted, fontSize: 12, marginTop: 3 },
-  input: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.pill, paddingHorizontal: 16, paddingVertical: 11, marginTop: 14, color: theme.colors.text, backgroundColor: 'rgba(255,255,255,0.95)' },
-  err: { color: theme.colors.danger, marginTop: 10, fontSize: 13 },
-  btn: { backgroundColor: theme.colors.navy, borderRadius: theme.radius.button, padding: 13, alignItems: 'center', marginTop: 16 },
+  input: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.input, paddingHorizontal: 16, paddingVertical: 12, marginTop: 14, fontSize: 14, color: theme.colors.text, backgroundColor: 'rgba(255,255,255,0.95)' },
+  sandiWrap: { flexDirection: 'row', alignItems: 'center', marginTop: 14 },
+  sandiBtn: { paddingHorizontal: 10, paddingVertical: 12 },
+  sandiTxt: { fontSize: 12.5, fontWeight: '700', color: theme.colors.navy },
+  bioBaris: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 14 },
+  bioKotak: { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: '#94a3b8', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.9)' },
+  bioKotakAktif: { backgroundColor: theme.colors.navy, borderColor: theme.colors.navy },
+  bioCentang: { color: '#fff', fontSize: 12, fontWeight: '800', lineHeight: 14 },
+  bioTxt: { flex: 1, fontSize: 12.5, color: theme.colors.text, lineHeight: 17 },
+  btnBio: { borderWidth: 1.5, borderColor: theme.colors.navy, borderRadius: theme.radius.button, padding: 13, alignItems: 'center', marginTop: 10, backgroundColor: 'rgba(255,255,255,0.65)' },
+  btnBioTxt: { color: theme.colors.navy, fontWeight: '800', fontSize: 14.5 },
+  lupaBtn: { padding: 9, alignItems: 'center' },
+  lupaTxt: { color: theme.colors.muted, fontSize: 12, fontWeight: '600' },
+  err: { color: theme.colors.danger, marginTop: 10, fontSize: 13, lineHeight: 18 },
+  btn: { backgroundColor: theme.colors.navy, borderRadius: theme.radius.button, padding: 14, alignItems: 'center', marginTop: 16 },
   btnText: { color: '#fff', fontWeight: '800', fontSize: 15 },
   note: { textAlign: 'center', color: theme.colors.muted, fontSize: 12, marginTop: 12 },
 });

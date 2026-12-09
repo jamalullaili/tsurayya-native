@@ -1,82 +1,762 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { FlatList, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
+import { FaIcon, PhIcon } from '../components/icons';
 import { ambilTabel } from '../lib/supabase';
-import type { Diluar, TransaksiPengecer } from '../lib/types';
-import { formatRupiah, formatTanggal } from '../lib/format';
-import { Card, ScreenHeader, StateView, screenStyles } from '../components/common';
+import type { BarangMasuk, Diluar, Pembayaran, PembayaranRincian, Pengirim, TransaksiPengecer } from '../lib/types';
+import { formatAngka, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
+import {
+  bayarTrx, buatAlokasi, buatLapakBayar, isLapak, rincianDiluar, sisaDiluar, sisaTrx, statusDiluar, statusTrx,
+  totalDiluar, warnaPengirim, type Alokasi, type HasilAlokasi,
+} from '../lib/hitung';
+import { AppHeader, BannerTanggal, Card, GlassCard, StateView, screenStyles } from '../components/common';
+import { PenjualanCrudModal, type CrudTarget } from '../components/CrudPenjualan';
+import { useAuth } from '../context/AuthContext';
+import { pakaiTanggalBersama } from '../lib/tanggalBersama';
 import { theme } from '../theme';
 
-type Row = { key: string; judul: string; sub: string; total: number; hari?: string | null };
+interface Data {
+  pengirim: Pengirim[]; barang: BarangMasuk[]; trx: TransaksiPengecer[];
+  diluar: Diluar[]; alok: HasilAlokasi;
+  // id pembayaran -> metode ternormalisasi ('TF' | 'Cash'), untuk label
+  // metode di kolom Jumlah Bayar (bisa campuran TF + Cash).
+  metodeByPay: Map<string, string>;
+  // Nilai bayar transaksi Lapak dari pembayaran_rincian jenis 'L'
+  // (buatLapakBayar web): Jumlah Bayar Lapak = totalnya, supaya bisa
+  // dipakai menghitung laba — permintaan Jamalul 8 Des 03:35.
+  lapakBayar: Map<string, number>;
+  // Baris pembayaran mentah — untuk mencari pembayaran yang diedit
+  // tombol Edit Bayar (popup CRUD).
+  pembayaran: Pembayaran[];
+}
 
-export default function PenjualanScreen({ route }: any) {
-  // Tanggal dari kalender Dashboard ("Buka catatan" di web: setDay() lalu go('penjualan')).
+/** Normalisasi metode pembayaran web: 'Tf'/'TF' -> 'TF', selain itu 'Cash'. */
+const normMetode = (m?: string | null) => (/^tf$/i.test(String(m || '').trim()) ? 'TF' : 'Cash');
+
+/**
+ * Label metode untuk satu baris dari rincian pembayaran yang benar-benar
+ * mengalokasinya: satu metode -> 'TF' / 'Cash'; campuran -> 'TF + Cash'
+ * (saran untuk Jamalul 8 Des 03:15 — dua-duanya ditampilkan, TF dulu).
+ */
+function labelMetode(a: Alokasi | undefined, byPay: Map<string, string>): string | null {
+  if (!a || a.jumlah <= 0) return null;
+  const set = new Set<string>();
+  for (const r of a.rincian) { const m = byPay.get(r.payId); if (m) set.add(m); }
+  if (!set.size && a.metode) set.add(normMetode(a.metode));
+  if (!set.size) return null;
+  return [...set].sort((x, y) => (x === 'TF' ? 0 : 1) - (y === 'TF' ? 0 : 1)).join('+');
+}
+
+/**
+ * Penjualan mengikuti struktur web (view 'penjualan'):
+ *  1. Kartu "Belum Bayar & TU" (bisa dibuka -> chip nama yang masih punya sisa hari itu)
+ *  2. Banner amber "TANGGAL TRANSAKSI PENJUALAN:" + "Ubah Tanggal:"
+ *  3. Kartu "NAVIGASI CEPAT" (chip pengirim hari itu + chip Diluar, ketuk = gulir ke kartu)
+ *  4. Kartu per pengirim: header berwarna, tabel Barang Masuk, tabel Pengecer per barang
+ *  5. Kartu Diluar (header amber-800) dengan tabelnya
+ * Tombol tulis web tampil semua; sejak 8 Des 04:04 semuanya AKTIF
+ * membuka popup CRUD (lihat CrudPenjualan.tsx).
+ *
+ * CAMPURAN OPSI (pilihan Jamalul 8 Des 00:42): struktur tetap setia web di
+ * atas, DITAMBAH unsur Opsi 2 (saran modern): strip ringkasan 3 angka hari
+ * terpilih di bawah banner tanggal. Kotak/banner tanggal TIDAK diubah
+ * bentuknya — Jamalul menyukai versi aplikasi sekarang (8 Des 00:32).
+ * KOREKSI 8 Des 00:49: kotak pengirim dikembalikan persis web (total besar
+ * di header dan kartu mini pengecer DICABUT — tabel web dinilai lebih
+ * rapi); Navigasi Cepat diperbagus (chip pil + inisial berwarna); tanggal
+ * di banner tidak lagi dobel dan tanggal header mengikuti tanggal layar.
+ * KOREKSI 8 Des 00:51: strip 3 angka dipindah ke PALING ATAS layar dan
+ * kartu "Belum Bayar & TU" terpisah dihapus — daftar nama belum bayar
+ * kini dibuka dengan mengetuk kotak "Belum Bayar" pada strip.
+ * 8 Des 01:21: tombol CRUD (+ Pengirim, + Tambah barang, + Pengecer,
+ * + Tambah Diluar, Edit per baris) DITAMPILKAN seperti web atas
+ * permintaan Jamalul — saat itu baru tampilan (alert penjelasan).
+ * 8 Des 04:04: tombol CRUD DIAKTIFKAN — membuka popup form
+ * (CrudPenjualan.tsx) dan menyimpan ke Supabase; Hapus ada di dalam
+ * popup edit persis web.
+ * Koreksi 8 Des 01:58: tambah tombol + Bayar di kolom Jumlah Bayar
+ * (Pengecer & Diluar), tombol Edit di header kartu pengirim, dan baris
+ * Diluar TANPA tombol Hapus (sesuai web menurut Jamalul).
+ * Koreksi 8 Des 02:01: tombol Hapus juga TIDAK ada di baris Barang
+ * Masuk & Pengecer — di web tombol Hapus ada DI DALAM popup Edit.
+ * Jadi semua baris tabel hanya punya tombol Edit; Hapus akan dibuat di
+ * dalam popup edit saat CRUD diaktifkan nanti.
+ * Koreksi 8 Des 02:41 (saran Jamalul): tombol + Bayar PINDAH ke kolom
+ * terakhir pembayaran — kolom "Status" diganti nama jadi kolom "Bayar":
+ * isinya lencana status + tombol "+ Bayar"; bila sudah Lunas tombolnya
+ * berubah jadi "Edit Bayar"; baris Lapak hanya menampilkan lencana
+ * "Lunas" TANPA tombol. Berlaku juga di Diluar. Font isi tabel
+ * diperbesar (td 15.5) tanpa patah (numberOfLines di sel uang), dan
+ * lebar kolom diatur ulang (No 26, Nama 90, Qty 46, Harga 84, Total
+ * 104) supaya No+Nama+Qty+Harga+Total muat satu layar sebelum geser.
+ * Koreksi 8 Des 03:15: lencana "Lunas" DIHAPUS (status lunas sudah
+ * terwakili warna baris hijau; lencana TU dipertahankan) — baris Lunas
+ * tinggal tombol Edit Bayar, baris Lapak kolom Bayar kosong. Kolom
+ * Jumlah Bayar: setelah tanggal tampil metode pembayaran dari rincian
+ * pembayaran asli (labelMetode): 'TF' / 'Cash' / campuran 'TF + Cash'.
+ * Baris tabel kini alignItems flex-start supaya nominal Jumlah Bayar
+ * sejajar satu garis dengan nominal Total, dan kolom Modal Barang
+ * Masuk rata kiri (permintaan 03:15, menggantikan rata tengah 02:27).
+ * Koreksi 8 Des 04:00: baris tabel kembali alignItems 'center' seperti
+ * awal (teks rata tengah vertikal walau baris tinggi — permintaan
+ * Jamalul, menggantikan flex-start 03:15), dan keterangan potongan
+ * PINDAH dari kolom Jumlah Bayar ke kolom Bayar, tepat di bawah tombol
+ * Edit Bayar, agar kolom Jumlah Bayar cukup dua baris dan baris tidak
+ * tinggi (sesuai gambar konsep yang disetujui Jamalul).
+ * Koreksi 8 Des 03:25: lencana "TU" juga dihapus (cukup warna baris),
+ * teks "sisa" di bawah Jumlah Bayar untuk baris TU dihilangkan (garis
+ * bawah nominal kini hanya tanggal + metode), keterangan "Potongan
+ * Rp X" hijau ditampilkan di kolom Jumlah Bayar bila ada potongan
+ * (persis web), tombol Edit baris dibuat rata tengah vertikal
+ * (cAksi alignSelf center), dan kolom Modal diberi padding kiri agar
+ * tidak mepet kolom Qty.
+ */
+export default function PenjualanScreen({ route, navigation }: any) {
   const tanggalParam: string | undefined = route?.params?.tanggal;
-  const [rows, setRows] = useState<Row[]>([]);
+  const [tanggal, setTanggal] = pakaiTanggalBersama();
+  useEffect(() => { if (tanggalParam) setTanggal(tanggalParam); }, [tanggalParam]);
+
+  // Lompat dari tombol Bayar di menu Bon (permintaan Jamalul 9 Des 13:24):
+  // gulir otomatis ke baris transaksi tujuan dan sorot ±2,8 detik, pola
+  // yang sama seperti lompat Rekap Nota. Param dibersihkan setelah
+  // diterima agar tidak terpicu ulang saat layar difokuskan lagi.
+  const lompatParam = route?.params?.lompat as { kat: 'Pengecer' | 'Diluar'; id: string; nonce?: number } | undefined;
+  const [sorot, setSorot] = useState<string | null>(null);
+  // Penjaga rantai lompat: kunci param yang sedang/sudah ditangani, dan
+  // peta baris → kartu induknya untuk cadangan gulir bila ukur baris gagal.
+  const lompatAktif = useRef('');
+  const lompatFallback = useRef<Record<string, string>>({});
+
+  const [data, setData] = useState<Data | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [q, setQ] = useState('');
+  const [belumOpen, setBelumOpen] = useState(false);
+  const [navAktif, setNavAktif] = useState<string>('');
+
+  const scrollRef = useRef<ScrollView>(null);
+  const posisi = useRef<Record<string, number>>({});
+  const catatPosisi = (id: string) => (e: any) => { posisi.current[id] = e.nativeEvent.layout.y; };
+  // Navigasi cepat diperhalus (keluhan Jamalul 8 Des 00:55: klik chip
+  // terasa kurang mulus): posisi kartu DIUKUR ULANG tepat saat chip diketuk
+  // (measureLayout terhadap wadah isi), bukan mengandalkan catatan onLayout
+  // lama yang bisa bergeser setelah strip/panel berubah. Panel Belum Bayar
+  // ditutup dulu agar layout final sebelum mengukur.
+  const cardRefs = useRef<Record<string, View | null>>({});
+  const isiRef = useRef<View>(null);
+  const isiY = useRef(0);
+  const pilihNavigasi = (id: string) => {
+    setNavAktif(id);
+    const loncat = () => {
+      const node = cardRefs.current[id];
+      if (node && isiRef.current) {
+        node.measureLayout(isiRef.current as any, (_x: number, y: number) => {
+          scrollRef.current?.scrollTo({ y: Math.max(0, isiY.current + y - 10), animated: true });
+        }, () => {
+          const y = posisi.current[id];
+          if (y !== undefined) scrollRef.current?.scrollTo({ y: Math.max(0, y - 10), animated: true });
+        });
+      } else {
+        const y = posisi.current[id];
+        if (y !== undefined) scrollRef.current?.scrollTo({ y: Math.max(0, y - 10), animated: true });
+      }
+    };
+    if (belumOpen) { setBelumOpen(false); setTimeout(loncat, 80); } else loncat();
+  };
+
+  useEffect(() => {
+    if (!lompatParam || !data) return;
+    const key = (lompatParam.kat === 'Diluar' ? 'diluar-' : 'trx-') + lompatParam.id;
+    const kunci = key + '|' + (lompatParam.nonce ?? '');
+    if (lompatAktif.current === kunci) return;
+    lompatAktif.current = kunci;
+    let batal = false;
+    let sukses = false;
+    let tries = 0;
+    const berhasil = (y: number) => {
+      sukses = true;
+      scrollRef.current?.scrollTo({ y: Math.max(0, isiY.current + y - 10), animated: true });
+      setSorot(key);
+      setTimeout(() => setSorot((cur) => (cur === key ? null : cur)), 2800);
+      // Param dibersihkan SETELAH gulir jalan — membersihkannya di awal
+      // effect membatalkan rantai ini lewat cleanup (bug 9 Des 13:36:
+      // auto-scroll dari Bon tidak pernah menyala).
+      navigation.setParams({ lompat: undefined });
+    };
+    const coba = () => {
+      if (batal || sukses) return;
+      const node = cardRefs.current[key];
+      if (node && isiRef.current) {
+        node.measureLayout(isiRef.current as any, (_x: number, y: number) => { if (!batal) berhasil(y); },
+          () => { if (!batal && tries++ < 10) setTimeout(coba, 250); });
+      } else if (tries++ < 10) {
+        setTimeout(coba, 250);
+      } else {
+        // Cadangan: gulir ke kartu induk baris itu (pola pilihNavigasi).
+        const induk = lompatFallback.current[key];
+        const nodeInduk = induk ? cardRefs.current[induk] : null;
+        if (nodeInduk && isiRef.current) {
+          nodeInduk.measureLayout(isiRef.current as any, (_x: number, y: number) => { if (!batal) berhasil(y); }, () => undefined);
+        }
+      }
+    };
+    const t0 = setTimeout(coba, 350);
+    return () => {
+      batal = true;
+      clearTimeout(t0);
+      // Bila rantai mati sebelum berhasil (mis. data dimuat ulang saat
+      // layar difokuskan), buka kuncinya agar run effect berikutnya
+      // mengulang dari awal.
+      if (!sukses) lompatAktif.current = '';
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lompatParam, data]);
+
+  // Tombol CRUD AKTIF sejak 8 Des 04:04 (permintaan Jamalul): diketuk
+  // membuka popup form di CrudPenjualan.tsx dan menyimpan ke Supabase.
+  // (Sebelumnya, 8 Des 01:21, tombol-tombol ini baru tampilan saja.)
+  const [crud, setCrud] = useState<CrudTarget | null>(null);
+  // Akun hanya-lihat: semua pintu tulis (tambah/edit/bayar) dikunci.
+  const { bacaSaja } = useAuth();
+  const bukaCrud = (t: CrudTarget) => { if (!bacaSaja) setCrud(t); };
+  // Pembayaran terakhir yang menyentuh satu item — yang diedit tombol
+  // Edit Bayar (rincian alokasi menyimpan urutan pembayaran per item).
+  const bayarTerakhir = (rincian: Array<{ payId: string }> | undefined): Pembayaran | undefined => {
+    if (!data || !rincian) return undefined;
+    for (let i = rincian.length - 1; i >= 0; i--) {
+      const p = data.pembayaran.find((pp) => pp.id === rincian[i].payId);
+      if (p) return p;
+    }
+    return undefined;
+  };
+
+  // Pembayaran yang MENUTUP (melunasi) item — untuk tombol Edit Bayar.
+  // Memakai lunasPayId dari mesin: pencarian dari rincian saja salah
+  // untuk item tertutup TU di dalam pool pelunasan, karena rincian
+  // item seperti itu hanya berisi pembayaran TU (kasus Haryanto).
+  const bayarPenutup = (a: Alokasi | undefined): Pembayaran | undefined => {
+    if (!data || !a) return undefined;
+    if (a.lunasPayId) return data.pembayaran.find((pp) => pp.id === a.lunasPayId);
+    return bayarTerakhir(a.rincian);
+  };
 
   const load = useCallback(async () => {
     setLoading(true); setError(null);
     try {
-      const [trx, diluar] = await Promise.all([
-        ambilTabel<TransaksiPengecer>('transaksi_pengecer', 200),
-        ambilTabel<Diluar>('diluar', 100),
+      const [pengirim, barang, trx, diluar, pembayaran, rincian] = await Promise.all([
+        ambilTabel<Pengirim>('pengirim', 300),
+        ambilTabel<BarangMasuk>('barang_masuk', 600),
+        ambilTabel<TransaksiPengecer>('transaksi_pengecer', 1200),
+        ambilTabel<Diluar>('diluar', 400),
+        ambilTabel<Pembayaran>('pembayaran', 1200),
+        ambilTabel<PembayaranRincian>('pembayaran_rincian', 2000),
       ]);
-      const a: Row[] = trx.map((r) => ({
-        key: 't-' + r.id,
-        judul: r.pengecer || r.jenis || 'Transaksi pengecer',
-        sub: `${formatTanggal(r.hari)} • ${r.jenis ?? '-'} • Qty ${r.qty ?? 0} × ${formatRupiah(r.harga)}`,
-        total: Number(r.total) || 0, hari: r.hari,
-      }));
-      const b: Row[] = diluar.map((r) => ({
-        key: 'd-' + r.id,
-        judul: r.nama || 'Penjualan di luar',
-        sub: `${formatTanggal(r.hari)} • Di luar • ${r.mode ?? ''}`,
-        total: Number(r.nominal) || 0, hari: r.hari,
-      }));
-      setRows([...a, ...b]);
+      setData({
+        pengirim, barang, trx, diluar, alok: buatAlokasi(pembayaran, trx, diluar),
+        metodeByPay: new Map(pembayaran.map((p) => [p.id, normMetode(p.metode)])),
+        lapakBayar: buatLapakBayar(rincian),
+        pembayaran,
+      });
     } catch (e: any) { setError(e?.message ?? 'Gagal memuat'); }
     finally { setLoading(false); }
   }, []);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
-  const [filterTanggal, setFilterTanggal] = useState<string | null>(null);
-  useEffect(() => { setFilterTanggal(null); }, [tanggalParam]);
-  const tanggalAktif = filterTanggal ?? tanggalParam ?? null;
-  const filtered = useMemo(() => rows
-    .filter((r) => !tanggalAktif || r.hari === tanggalAktif)
-    .filter((r) => (r.judul + r.sub).toLowerCase().includes(q.toLowerCase())), [rows, q, tanggalAktif]);
-  const state = loading ? <StateView loading /> : error ? <StateView error={error} onRetry={load} /> : filtered.length === 0 ? <StateView empty="Belum ada transaksi." /> : null;
+  const vm = useMemo(() => {
+    if (!data) return null;
+    const dayPengirim = data.pengirim
+      .filter((p) => p.hari === tanggal)
+      .sort((a, b) => Number(a.jenis === 'Centengan') - Number(b.jenis === 'Centengan'));
+    const dayBarang = (p: Pengirim) => data.barang.filter((b) => b.hari === tanggal && b.pengirim_id === p.id);
+    const dayTrx = (b: BarangMasuk) => data.trx.filter((t) => t.hari === tanggal && t.barang_masuk_id === b.id);
+    const dayDiluar = data.diluar.filter((x) => x.hari === tanggal);
+    // tagihanListHari() web: nama dengan sisa > 0 pada tanggal terpilih.
+    // Tiap nama membawa target loncat (kartu pengirim pemiliknya, atau
+    // Diluar) karena chip nama Belum Bayar bisa diketuk untuk loncat ke
+    // kartunya — permintaan Jamalul 8 Des 01:06.
+    const chipMap = new Map<string, { nama: string; target: string }>();
+    for (const t of data.trx) {
+      if (t.hari !== tanggal || isLapak(t)) continue;
+      if (sisaTrx(t, data.alok) > 0 && t.pengecer) {
+        const key = t.pengecer.trim().toLowerCase();
+        if (!chipMap.has(key)) {
+          const b = data.barang.find((bb) => bb.id === t.barang_masuk_id);
+          chipMap.set(key, { nama: t.pengecer.trim(), target: b ? 'pengirim-' + b.pengirim_id : 'section-diluar' });
+        }
+      }
+    }
+    for (const x of dayDiluar) {
+      if (sisaDiluar(x, data.alok) > 0 && x.nama) {
+        const key = x.nama.trim().toLowerCase();
+        if (!chipMap.has(key)) chipMap.set(key, { nama: x.nama.trim(), target: 'section-diluar' });
+      }
+    }
+    // Ringkasan hari terpilih untuk strip 3 angka (unsur Opsi 2).
+    let jual = 0, bayar = 0, sisa = 0;
+    for (const t of data.trx) {
+      if (t.hari !== tanggal) continue;
+      jual += Number(t.total) || 0;
+      bayar += bayarTrx(t, data.alok, data.lapakBayar);
+      sisa += Math.max(0, sisaTrx(t, data.alok));
+    }
+    for (const x of dayDiluar) {
+      jual += totalDiluar(x);
+      bayar += data.alok.diluar.get(x.id)?.jumlah ?? 0;
+      sisa += Math.max(0, sisaDiluar(x, data.alok));
+    }
+    return { dayPengirim, dayBarang, dayTrx, dayDiluar, chips: [...chipMap.values()], ringkasan: { jual, bayar, sisa } };
+  }, [data, tanggal]);
 
   return (
     <View style={screenStyles.root}>
-      <FlatList data={filtered} keyExtractor={(r) => r.key} refreshing={loading} onRefresh={load}
-        contentContainerStyle={screenStyles.list} ListEmptyComponent={state}
-        ListHeaderComponent={<>
-          <ScreenHeader title="Penjualan" />
-          <Text style={screenStyles.subtitle}>Transaksi pengecer + penjualan di luar (data Supabase)</Text>
-          {tanggalAktif ? (
-            <View style={s.banner}>
-              <Text style={s.bannerText}>Catatan tanggal {formatTanggal(tanggalAktif)}</Text>
-              <TouchableOpacity onPress={() => setFilterTanggal('')}><Text style={s.bannerBtn}>Lihat semua</Text></TouchableOpacity>
+      <AppHeader sticky tanggal={tanggal} />
+      <ScrollView ref={scrollRef} style={screenStyles.root} contentContainerStyle={screenStyles.list}
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
+      <View ref={isiRef} onLayout={(e) => { isiY.current = e.nativeEvent.layout.y; }}>
+      <StateView loading={loading && !data} error={error} onRetry={load} />
+
+      {/* Strip ringkasan 3 angka — PALING ATAS (permintaan Jamalul 8 Des
+          00:51). Kotak "Belum Bayar" di strip bisa diketuk untuk membuka
+          daftar nama Belum Bayar & TU di tanggal ini, menggantikan kartu
+          "Belum Bayar & TU" terpisah yang sebelumnya ada di atas. */}
+      {vm ? (
+        <GlassCard style={{ paddingVertical: 14, paddingHorizontal: 4, marginBottom: 16 }}>
+          <View style={s.stripRow}>
+            <View style={s.stripCell}>
+              <PhIcon name="chart-bar" size={19} color="#0f172a" />
+              <Text style={s.stripLabel}>Penjualan Hari Ini</Text>
+              <Text style={[s.stripVal, { color: '#0f172a', fontSize: ukuranNilaiStrip(vm.ringkasan.jual) }]} numberOfLines={1}>{formatRupiah(vm.ringkasan.jual)}</Text>
+            </View>
+            <View style={s.stripDivider} />
+            <View style={s.stripCell}>
+              <PhIcon name="wallet" size={19} color="#047857" />
+              <Text style={s.stripLabel}>Sudah Bayar</Text>
+              <Text style={[s.stripVal, { color: '#047857', fontSize: ukuranNilaiStrip(vm.ringkasan.bayar) }]} numberOfLines={1}>{formatRupiah(vm.ringkasan.bayar)}</Text>
+            </View>
+            <View style={s.stripDivider} />
+            <TouchableOpacity style={s.stripCell} activeOpacity={0.7} onPress={() => setBelumOpen((o) => !o)}>
+              <PhIcon name="clock-countdown" size={19} color="#be123c" />
+              <Text style={s.stripLabel}>Belum Bayar</Text>
+              <Text style={[s.stripVal, { color: '#be123c', fontSize: ukuranNilaiStrip(vm.ringkasan.sisa) }]} numberOfLines={1}>{formatRupiah(vm.ringkasan.sisa)}</Text>
+              <FaIcon name="chevron-down" size={11} color="#be123c" style={{ marginTop: 3, transform: [{ rotate: belumOpen ? '180deg' : '0deg' }] }} />
+            </TouchableOpacity>
+          </View>
+          {belumOpen ? (
+            <View style={s.stripPanel}>
+              <Text style={s.stripPanelTitle}>Belum Bayar &amp; TU — {formatTanggal(tanggal)}</Text>
+              <View style={s.chipWrap}>
+                {vm.chips.length ? vm.chips.map((c) => (
+                  <TouchableOpacity key={c.nama} style={s.chipNama} activeOpacity={0.7} onPress={() => pilihNavigasi(c.target)}>
+                    <Text style={s.chipNamaText}>{c.nama}</Text>
+                  </TouchableOpacity>
+                )) : <Text style={s.kosong}>Tidak ada yang belum bayar di tanggal ini.</Text>}
+              </View>
             </View>
           ) : null}
-          <TextInput style={s.search} placeholder="Cari pengecer / jenis…" value={q} onChangeText={setQ} placeholderTextColor={theme.colors.muted} />
-        </>}
-        renderItem={({ item }) => (
-          <Card><View style={screenStyles.row}>
-            <View style={{ flex: 1 }}><Text style={screenStyles.rowTitle}>{item.judul}</Text><Text style={screenStyles.rowSub}>{item.sub}</Text></View>
-            <Text style={screenStyles.rowAmount}>{formatRupiah(item.total)}</Text>
-          </View></Card>
-        )} />
+        </GlassCard>
+      ) : null}
+
+      {/* Banner tanggal */}
+      <BannerTanggal label="Tanggal Transaksi Penjualan:" tanggal={tanggal} onUbah={setTanggal} />
+
+      {vm ? (
+        <>
+          {/* 3) Navigasi cepat — diperbagus atas permintaan Jamalul 8 Des
+              00:49: chip pil dengan lingkaran inisial berwarna sesuai warna
+              pengirimnya; chip aktif terisi penuh warna pengirim. */}
+          <Card style={s.navCard}>
+            <View style={s.navHeadRow}>
+              {/* Teks keterangan "Ketuk untuk loncat ke kartu" DIHAPUS
+                  atas permintaan Jamalul 8 Des 16:04 — judul saja,
+                  tampilan chip tetap seperti yang ada. */}
+              <Text style={s.navTitle}>Navigasi cepat</Text>
+              <TouchableOpacity style={s.btnTambah} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'pengirim' })}>
+                <Text style={s.btnTambahText}>+ Pengirim</Text>
+              </TouchableOpacity>
+            </View>
+            <View style={s.chipWrap2}>
+              {vm.dayPengirim.map((p) => {
+                const id = 'pengirim-' + p.id;
+                const on = navAktif === id;
+                const warna = warnaPengirim(p, data!.pengirim);
+                return (
+                  <TouchableOpacity key={p.id} onPress={() => pilihNavigasi(id)} activeOpacity={0.75}
+                    style={[s.navChip, on ? { backgroundColor: warna, borderColor: warna } : null]}>
+                    <Text style={[s.navChipText, { color: on ? '#fff' : '#1e293b' }]} numberOfLines={1}>{p.nama}</Text>
+                  </TouchableOpacity>
+                );
+              })}
+              <TouchableOpacity onPress={() => pilihNavigasi('section-diluar')} activeOpacity={0.75}
+                style={[s.navChip, navAktif === 'section-diluar' ? { backgroundColor: '#b45309', borderColor: '#b45309' } : null]}>
+                <Text style={[s.navChipText, { color: navAktif === 'section-diluar' ? '#fff' : '#1e293b' }]} numberOfLines={1}>Diluar</Text>
+              </TouchableOpacity>
+            </View>
+          </Card>
+
+          {/* 4) Kartu per pengirim */}
+          {vm.dayPengirim.map((p) => {
+            const barang = vm.dayBarang(p);
+            const warna = warnaPengirim(p, data!.pengirim);
+            const totalQty = barang.reduce((a, b) => a + (Number(b.qty) || 0), 0);
+            const ongkosKg = totalQty > 0 ? (Number(p.ongkos) || 0) / totalQty : 0;
+            return (
+              <View key={p.id} ref={(r) => { cardRefs.current['pengirim-' + p.id] = r; }} onLayout={catatPosisi('pengirim-' + p.id)} style={s.pengirimCard}>
+                <View style={[s.pengirimHead, { backgroundColor: warna }]}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={s.pengirimNama} numberOfLines={1}>{p.nama}</Text>
+                    {p.jenis === 'Centengan'
+                      ? <Text style={s.centenganBadge}>CENTENGAN</Text>
+                      : (<>
+                        <Text style={s.ongkosLine}>Ongkos : <Text style={s.ongkosVal}>{formatRupiah(p.ongkos)}</Text></Text>
+                        <Text style={s.ongkosLine}><Text style={s.ongkosVal}>{formatRupiah(Math.round(ongkosKg))}</Text> /kg</Text>
+                      </>)}
+                  </View>
+                  <TouchableOpacity style={s.btnHeader} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'pengirim', data: p })}>
+                    <Text style={s.btnHeaderText}>Edit</Text>
+                  </TouchableOpacity>
+                </View>
+
+                <View style={s.subHeadRow}>
+                  <Text style={s.subHeadText}>Barang masuk</Text>
+                  <TouchableOpacity style={s.btnTambahKecil} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'barang', pengirim: p })}>
+                    <Text style={s.btnTambahKecilText}>+ Tambah barang</Text>
+                  </TouchableOpacity>
+                </View>
+                {/* Tabel Barang Masuk full satu baris TANPA geser (permintaan
+                    Jamalul 8 Des 01:10): kolom lentur bNo/bNama/bDus/bQty/
+                    bModal. Tabel Pengecer & Diluar tetap boleh digeser. */}
+                <View>
+                  <View style={s.thRow}>
+                    <Text numberOfLines={1} style={[s.th, s.bNo]}>No</Text><Text numberOfLines={1} style={[s.th, s.bNama]}>Barang</Text>
+                    <Text numberOfLines={1} style={[s.th, s.bDus]}>d/c</Text><Text numberOfLines={1} style={[s.th, s.bQty]}>Qty</Text>
+                    <Text numberOfLines={1} style={[s.th, s.bModal]}>Modal / kg</Text><Text numberOfLines={1} style={[s.th, s.bAksi]}>Aksi</Text>
+                  </View>
+                  {barang.length === 0 ? <Text style={s.emptyCell}>Belum ada barang masuk.</Text> : barang.map((b, i) => (
+                    <View key={b.id} style={s.tdRow}>
+                      <Text style={[s.td, s.bNo, s.tdNo]}>{i + 1}</Text>
+                      {/* Nama barang BISA DIKETUK: loncat ke bagian pengecer
+                          barang itu di bawah (permintaan Jamalul 8 Des
+                          16:07 — sebelumnya belum berjalan). */}
+                      <TouchableOpacity style={s.bNama} activeOpacity={0.6} onPress={() => pilihNavigasi('barang-' + b.id)}>
+                        <Text style={[s.td, { fontWeight: '700', color: '#0b2f5b' }]} numberOfLines={1}>{b.nama}</Text>
+                      </TouchableOpacity>
+                      <Text style={[s.td, s.bDus]}>{formatAngka(b.dus)}</Text>
+                      <Text style={[s.td, s.bQty]}>{formatAngka(b.qty)}</Text>
+                      <Text style={[s.td, s.bModal]}>{formatRupiah(b.modal)}</Text>
+                      <View style={[s.bAksi, s.aksiRow]}>
+                        <TouchableOpacity style={s.aksiEdit} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'barang', pengirim: p, data: b })}><Text style={s.aksiEditText}>Edit</Text></TouchableOpacity>
+                      </View>
+                    </View>
+                  ))}
+                  {barang.length > 0 ? (
+                    <View style={[s.tdRow, s.tfRow]}>
+                      <Text style={[s.tfLabel, { flex: 1 }]}>Total</Text>
+                      <Text style={[s.td, s.bDus, s.tfVal]}>{formatAngka(barang.reduce((a, b) => a + (Number(b.dus) || 0), 0))}</Text>
+                      <Text style={[s.td, s.bQty, s.tfVal]}>{formatAngka(totalQty)}</Text>
+                      <Text style={[s.td, s.bModal]}>{''}</Text>
+                      <Text style={[s.td, s.bAksi]}>{''}</Text>
+                    </View>
+                  ) : null}
+                </View>
+
+                {barang.map((b) => {
+                  const trxs = vm.dayTrx(b);
+                  const qtyAmbil = trxs.reduce((a, t) => a + (Number(t.qty) || 0), 0);
+                  return (
+                    <View key={b.id} ref={(r) => { cardRefs.current['barang-' + b.id] = r; }} onLayout={catatPosisi('barang-' + b.id)} style={{ marginTop: 10 }}>
+                      <View style={s.barangHead}>
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Text style={s.barangNama}>{b.nama}</Text>
+                          <Text style={s.barangSub}>{[b.dus ? `${formatAngka(b.dus)} dus` : '', b.qty ? `${formatAngka(b.qty)}kg` : ''].filter(Boolean).join(' • ')}</Text>
+                        </View>
+                        <TouchableOpacity style={s.btnTambahKecil} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'pengecer', barang: b })}>
+                          <Text style={s.btnTambahKecilText}>+ Pengecer</Text>
+                        </TouchableOpacity>
+                      </View>
+                      <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+                        <View>
+                          <View style={s.thRow}>
+                            <Text numberOfLines={1} style={[s.th, s.cNo]}>No</Text><Text numberOfLines={1} style={[s.th, s.cNama]}>Nama</Text>
+                            <Text numberOfLines={1} style={[s.th, s.cQty]}>Qty</Text><Text numberOfLines={1} style={[s.th, s.cHarga]}>Harga</Text>
+                            <Text numberOfLines={1} style={[s.th, s.cTotal]}>Total</Text><Text numberOfLines={1} style={[s.th, s.cBayar]}>Jumlah bayar</Text>
+                            <Text numberOfLines={1} style={[s.th, s.cStatus]}>Bayar</Text><Text numberOfLines={1} style={[s.th, s.cAksi]}>Aksi</Text>
+                          </View>
+                          {trxs.length === 0 ? <Text style={s.emptyCell}>Belum diambil siapa-siapa.</Text> : trxs.map((t, i) => {
+                            const a = data!.alok.trx.get(t.id);
+                            // Lapak & Lapak II: Jumlah Bayar = totalnya
+                            // (bayarTrx web) agar terhitung di laba.
+                            const bayar = bayarTrx(t, data!.alok, data!.lapakBayar);
+                            const st = statusTrx(t, data!.alok);
+                            const met = labelMetode(a, data!.metodeByPay);
+                            // Warna baris persis web (rowClass): Lunas hijau
+                            // muda #f0fdf4, TU oranye muda #fff7ed, Lapak
+                            // pink muda #fdf2f8 — permintaan Jamalul 8 Des 02:27.
+                            const warnaBaris = isLapak(t) ? '#fdf2f8' : st === 'Lunas' ? '#f0fdf4' : st === 'TU' ? '#fff7ed' : undefined;
+                            const disorot = sorot === 'trx-' + t.id;
+                            return (
+                              <View key={t.id} ref={(r) => { cardRefs.current['trx-' + t.id] = r; lompatFallback.current['trx-' + t.id] = 'barang-' + b.id; }} style={[s.tdRow, warnaBaris ? { backgroundColor: warnaBaris } : null, disorot ? { backgroundColor: '#fef9c3', borderTopWidth: 1.5, borderBottomWidth: 1.5, borderColor: '#f59e0b' } : null]}>
+                                <Text style={[s.td, s.cNo, s.tdNo]}>{i + 1}</Text>
+                                <Text style={[s.td, s.cNama, { fontWeight: '600' }]}>{isLapak(t) ? t.jenis : (t.pengecer || '-')}</Text>
+                                <Text style={[s.td, s.cQty]}>{formatAngka(t.qty)}</Text>
+                                <Text style={[s.td, s.cHarga]} numberOfLines={1}>{formatRupiah(t.harga)}</Text>
+                                <Text style={[s.td, s.cTotal, { fontWeight: '600' }]} numberOfLines={1}>{formatRupiah(t.total)}</Text>
+                                <View style={s.cBayar}>
+                                  {bayar > 0 ? (<>
+                                    <Text style={s.bayarVal} numberOfLines={1}>{formatRupiah(bayar)}</Text>
+                                    {a && a.potongan > 0 ? <Text style={s.potonganText} numberOfLines={1}>Disc• {formatRingkas(a.potongan)}</Text> : null}
+                                  </>) : null}
+                                </View>
+                                <View style={s.cStatus}>
+                                  {isLapak(t) ? null : (<>
+                                    <TouchableOpacity style={st === 'Lunas' ? s.btnEditBayar : s.btnBayar} activeOpacity={0.8} onPress={() => { const pb = st === 'Lunas' ? bayarPenutup(a) : undefined; bukaCrud({ jenis: 'bayar', nama: t.pengecer || '', editGrup: pb ? (pb.grup_id ?? pb.id) : undefined, fokus: { side: 'P', id: t.id } }); }}>
+                                      <Text style={st === 'Lunas' ? s.btnEditBayarText : s.btnBayarText}>{st === 'Lunas' ? 'Edit Bayar' : '+ Bayar'}</Text>
+                                    </TouchableOpacity>
+                                    {a?.tgl ? <Text style={s.bayarSubBawah} numberOfLines={1}>{formatTanggal(a.tgl)}{met ? ` · ${met}` : ''}</Text> : null}
+                                  </>)}
+                                </View>
+                                <View style={[s.cAksi, s.aksiRow]}>
+                                  <TouchableOpacity style={s.aksiEdit} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'pengecer', barang: b, data: t })}><Text style={s.aksiEditText}>Edit</Text></TouchableOpacity>
+                                </View>
+                              </View>
+                            );
+                          })}
+                          {trxs.length > 0 ? (
+                            <View style={[s.tdRow, s.tfRow]}>
+                              <Text style={[s.tfLabel, { width: 26 + 110 }]}>Total</Text>
+                              <Text style={[s.td, s.cQty, s.tfVal, qtyAmbil !== (Number(b.qty) || 0) && qtyAmbil > 0 ? { color: '#dc2626' } : null]}>{formatAngka(qtyAmbil)}</Text>
+                              <Text style={[s.td, s.cHarga]}>{''}</Text>
+                              <Text style={[s.td, s.cTotal, s.tfVal]}>{formatRupiah(trxs.reduce((a, t) => a + (Number(t.total) || 0), 0))}</Text>
+                              <Text style={[s.td, s.cBayar, s.tfVal]}>{formatRupiah(trxs.reduce((a, t) => a + bayarTrx(t, data!.alok, data!.lapakBayar), 0))}</Text>
+                              <Text style={[s.td, s.cStatus]}>{''}</Text>
+                              <Text style={[s.td, s.cAksi]}>{''}</Text>
+                            </View>
+                          ) : null}
+                        </View>
+                      </ScrollView>
+                    </View>
+                  );
+                })}
+                {barang.length === 0 ? <Text style={s.emptyNote}>Tambahkan barang masuk dulu untuk mencatat pengecer.</Text> : null}
+              </View>
+            );
+          })}
+
+          {/* 5) Diluar */}
+          <View ref={(r) => { cardRefs.current['section-diluar'] = r; }} onLayout={catatPosisi('section-diluar')} style={s.pengirimCard}>
+            <View style={[s.pengirimHead, { backgroundColor: '#92400e' }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={s.pengirimNama}>Diluar</Text>
+                <Text style={s.diluarSub}>Hutang di luar pengirim dan pengecer harian</Text>
+              </View>
+              <TouchableOpacity style={s.btnHeader} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'diluar' })}>
+                <Text style={s.btnHeaderText}>+ Tambah</Text>
+              </TouchableOpacity>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+              <View>
+                <View style={s.thRow}>
+                  <Text numberOfLines={1} style={[s.th, s.cNo]}>No</Text><Text numberOfLines={1} style={[s.th, s.cNama]}>Nama</Text>
+                  <Text numberOfLines={1} style={[s.th, s.cRinci]}>Rincian</Text><Text numberOfLines={1} style={[s.th, s.cTotal]}>Total</Text>
+                  <Text numberOfLines={1} style={[s.th, s.cBayar]}>Jumlah bayar</Text><Text numberOfLines={1} style={[s.th, s.cStatus]}>Bayar</Text>
+                  <Text numberOfLines={1} style={[s.th, s.cAksi]}>Aksi</Text>
+                </View>
+                {vm.dayDiluar.length === 0 ? <Text style={s.emptyCell}>Belum ada data Diluar di hari ini.</Text> : vm.dayDiluar.map((x, i) => {
+                  const a = data!.alok.diluar.get(x.id);
+                  const bayar = a?.jumlah ?? 0;
+                  const st = statusDiluar(x, data!.alok);
+                  const met = labelMetode(a, data!.metodeByPay);
+                  // Warna baris Diluar sama seperti Pengecer & web
+                  // (rowClassD): Lunas #f0fdf4, TU #fff7ed.
+                  const warnaBarisD = st === 'Lunas' ? '#f0fdf4' : st === 'TU' ? '#fff7ed' : undefined;
+                  // Persis web (permintaan Jamalul 8 Des 03:49): SATU
+                  // baris per entri; di dalam sel Rincian tiap barang
+                  // tampil satu baris sendiri-sendiri (bertumpuk), dan
+                  // kolom Total adalah total KESELURUHAN entri itu.
+                  const punyaItem = x.mode !== 'nominal' && x.items && x.items.length > 0;
+                  const disorotD = sorot === 'diluar-' + x.id;
+                  return (
+                    <View key={x.id} ref={(r) => { cardRefs.current['diluar-' + x.id] = r; lompatFallback.current['diluar-' + x.id] = 'section-diluar'; }} style={[s.tdRow, warnaBarisD ? { backgroundColor: warnaBarisD } : null, disorotD ? { backgroundColor: '#fef9c3', borderTopWidth: 1.5, borderBottomWidth: 1.5, borderColor: '#f59e0b' } : null]}>
+                      <Text style={[s.td, s.cNo, s.tdNo]}>{i + 1}</Text>
+                      <Text style={[s.td, s.cNama, { fontWeight: '600' }]}>{x.nama}</Text>
+                      {punyaItem ? (
+                        <View style={s.cRinci}>
+                          {x.items!.map((it, k) => (
+                            <Text key={k} style={s.rinciBaris} numberOfLines={1}>{`${it.nama ? it.nama + ' ' : ''}${(Number(it.berat ?? it.qty) || 0).toLocaleString('id-ID')} kg × Rp ${(Number(it.harga) || 0).toLocaleString('id-ID')}`}</Text>
+                          ))}
+                        </View>
+                      ) : (
+                        <Text style={[s.td, s.cRinci, { color: '#475569' }]}>{rincianDiluar(x)}</Text>
+                      )}
+                      <Text style={[s.td, s.cTotal, { fontWeight: '600' }]} numberOfLines={1}>{formatRupiah(totalDiluar(x))}</Text>
+                      <View style={s.cBayar}>
+                        {bayar > 0 ? (<>
+                          <Text style={s.bayarVal} numberOfLines={1}>{formatRupiah(bayar)}</Text>
+                          {a && a.potongan > 0 ? <Text style={s.potonganText} numberOfLines={1}>Disc• {formatRingkas(a.potongan)}</Text> : null}
+                        </>) : null}
+                      </View>
+                      <View style={s.cStatus}>
+                        <TouchableOpacity style={st === 'Lunas' ? s.btnEditBayar : s.btnBayar} activeOpacity={0.8} onPress={() => { const pb = st === 'Lunas' ? bayarPenutup(a) : undefined; bukaCrud({ jenis: 'bayar', nama: x.nama || '', editGrup: pb ? (pb.grup_id ?? pb.id) : undefined, fokus: { side: 'D', id: x.id } }); }}>
+                          <Text style={st === 'Lunas' ? s.btnEditBayarText : s.btnBayarText}>{st === 'Lunas' ? 'Edit Bayar' : '+ Bayar'}</Text>
+                        </TouchableOpacity>
+                        {a?.tgl ? <Text style={s.bayarSubBawah} numberOfLines={1}>{formatTanggal(a.tgl)}{met ? ` · ${met}` : ''}</Text> : null}
+                      </View>
+                      <View style={[s.cAksi, s.aksiRow]}>
+                        <TouchableOpacity style={s.aksiEdit} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'diluar', data: x })}><Text style={s.aksiEditText}>Edit</Text></TouchableOpacity>
+                      </View>
+                    </View>
+                  );
+                })}
+                {vm.dayDiluar.length > 0 ? (
+                  <View style={[s.tdRow, s.tfRow]}>
+                    <Text style={[s.tfLabel, { width: 26 + 110 + 184 }]}>Total</Text>
+                    <Text style={[s.td, s.cTotal, s.tfVal]}>{formatRupiah(vm.dayDiluar.reduce((a, x) => a + totalDiluar(x), 0))}</Text>
+                    <Text style={[s.td, s.cBayar, s.tfVal]}>{formatRupiah(vm.dayDiluar.reduce((a, x) => a + (data!.alok.diluar.get(x.id)?.jumlah ?? 0), 0))}</Text>
+                    <Text style={[s.td, s.cStatus]}>{''}</Text>
+                    <Text style={[s.td, s.cAksi]}>{''}</Text>
+                  </View>
+                ) : null}
+              </View>
+            </ScrollView>
+          </View>
+        </>
+      ) : null}
+      </View>
+      </ScrollView>
+      {crud && data ? (
+        <PenjualanCrudModal
+          target={crud} tanggal={tanggal}
+          semua={{ trx: data.trx, diluar: data.diluar, pembayaran: data.pembayaran, barang: data.barang }}
+          onClose={() => setCrud(null)}
+          onSaved={() => { setCrud(null); load(); }}
+          onBerubah={load}
+        />
+      ) : null}
     </View>
   );
 }
+
+// Ukuran font nilai strip dihitung pasti dari panjang teksnya (sama seperti
+// strip Dashboard) — tanpa adjustsFontSizeToFit yang menyusutkan teks secara
+// berlebihan di Android.
+// Nominal ringkas untuk keterangan Disc (permintaan Jamalul 8 Des
+// 16:18): 25000 → "Rp 25rb", 1500000 → "Rp 1,5jt", di bawah 1000 utuh.
+const formatRingkas = (n: number) => {
+  const fmt = (x: number) => { const r = Math.round(x * 10) / 10; return Number.isInteger(r) ? String(r) : String(r).replace('.', ','); };
+  if (n >= 1000000) return `Rp ${fmt(n / 1000000)}jt`;
+  if (n >= 1000) return `Rp ${fmt(n / 1000)}rb`;
+  return `Rp ${formatAngka(n)}`;
+};
+
+const ukuranNilaiStrip = (n: number) => {
+  const len = formatRupiah(n).length;
+  if (len <= 10) return 19;
+  if (len <= 12) return 17.5;
+  if (len <= 14) return 15.5;
+  return 14.5;
+};
+
 const s = StyleSheet.create({
-  search: { backgroundColor: 'rgba(255,255,255,0.9)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: theme.radius.pill, paddingHorizontal: 16, paddingVertical: 10, marginBottom: 14, color: theme.colors.text },
-  banner: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: theme.colors.navy, borderRadius: theme.radius.button, paddingHorizontal: 12, paddingVertical: 9, marginBottom: 10 },
-  bannerText: { color: '#fff', fontWeight: '700', fontSize: 13 },
-  bannerBtn: { color: '#bfdbfe', fontWeight: '700', fontSize: 13 },
+  // Strip Penjualan disamakan PERSIS dengan strip Dashboard (permintaan
+  // Jamalul 8 Des 15:54, biar seragam): GlassCard + ikon Ph di atas
+  // label, gaya label/nilai/pemisah mengikuti DashboardScreen.
+  stripPanel: { borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.08)', marginTop: 12, paddingTop: 10, paddingHorizontal: 10 },
+  stripPanelTitle: { fontSize: 11.5, fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 2 },
+  stripRow: { flexDirection: 'row', alignItems: 'stretch' },
+  stripCell: { flex: 1, alignItems: 'center', paddingHorizontal: 2 },
+  stripDivider: { width: 1, backgroundColor: 'rgba(11,47,91,0.10)', marginVertical: 2 },
+  stripLabel: { fontSize: 10.5, fontWeight: '600', color: '#64748b', marginTop: 5, textAlign: 'center', lineHeight: 13 },
+  stripVal: { fontWeight: '900', marginTop: 3, fontVariant: ['tabular-nums'], textAlign: 'center', letterSpacing: -0.3 },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 8 },
+  chipNama: { backgroundColor: '#f1f5f9', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  chipNamaText: { fontSize: 13, fontWeight: '600', color: '#1e293b' },
+  kosong: { fontSize: 12.5, color: '#94a3b8', fontStyle: 'italic' },
+  navCard: { padding: 16, marginBottom: 16 },
+  navHeadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
+  btnTambah: { backgroundColor: '#334155', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  btnTambahText: { color: '#fff', fontSize: 12.5, fontWeight: '700' },
+  btnTambahKecil: { backgroundColor: '#334155', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
+  btnTambahKecilText: { color: '#fff', fontSize: 11.5, fontWeight: '700' },
+  btnHeader: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.55)', backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 999, paddingHorizontal: 13, paddingVertical: 7 },
+  btnHeaderText: { color: '#fff', fontSize: 12.5, fontWeight: '700' },
+  subHeadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 16, paddingRight: 12, marginTop: 14, marginBottom: 6 },
+  subHeadText: { fontSize: 13, fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.6 },
+  aksiRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  aksiEdit: { backgroundColor: '#e2e8f0', borderRadius: 7, paddingHorizontal: 8, paddingVertical: 4 },
+  aksiEditText: { fontSize: 11, fontWeight: '700', color: '#334155' },
+  btnBayar: { alignSelf: 'flex-start', backgroundColor: '#047857', borderRadius: 7, paddingHorizontal: 9, paddingVertical: 4 },
+  btnBayarText: { color: '#fff', fontSize: 11.5, fontWeight: '700' },
+  btnEditBayar: { alignSelf: 'flex-start', backgroundColor: '#e2e8f0', borderRadius: 7, paddingHorizontal: 9, paddingVertical: 4 },
+  btnEditBayarText: { color: '#334155', fontSize: 11.5, fontWeight: '700' },
+  bAksi: { width: 60, paddingLeft: 14 },
+  cAksi: { width: 48, alignSelf: 'center' },
+  navTitle: { fontSize: 12.5, fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.6 },
+  navHint: { fontSize: 11, color: '#94a3b8', marginTop: 2 },
+  chipWrap2: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
+  // Chip Navigasi Cepat: TIGA nama per baris (permintaan Jamalul
+  // 8 Des 16:06) — lebar tetap 31.5% per chip, nama panjang dipotong
+  // satu baris, bukan mendorong chip lain.
+  navChip: { flexBasis: '31.5%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(11,47,91,0.08)', backgroundColor: 'rgba(255,255,255,0.6)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 9 },
+  navAvatar: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  navAvatarText: { color: '#fff', fontSize: 12.5, fontWeight: '800' },
+  navChipText: { fontSize: 13, fontWeight: '700', flexShrink: 1 },
+  pengirimCard: { backgroundColor: theme.colors.card, borderRadius: theme.radius.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', marginBottom: 16, overflow: 'hidden', ...theme.shadowCard, paddingBottom: 14 },
+  pengirimHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 15 },
+  avatar: { width: 46, height: 46, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: '#fff', fontWeight: '800', fontSize: 19 },
+  pengirimNama: { color: '#fff', fontWeight: '800', fontSize: 21 },
+  centenganBadge: { alignSelf: 'flex-start', backgroundColor: '#fcd34d', color: '#78350f', fontSize: 10.5, fontWeight: '800', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden', marginTop: 4 },
+  ongkosLine: { color: '#bae6fd', fontSize: 14, marginTop: 2 },
+  ongkosVal: { color: '#fff', fontWeight: '600' },
+  diluarSub: { color: '#fde68a', fontSize: 13.5, marginTop: 2 },
+  subHead: { fontSize: 13, fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.6, paddingHorizontal: 16, marginTop: 14, marginBottom: 6 },
+  barangHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 16, paddingRight: 12, marginBottom: 4 },
+  barangNama: { fontSize: 15.5, fontWeight: '700', color: '#0f172a' },
+  barangSub: { fontSize: 13, color: '#64748b' },
+  thRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 9, backgroundColor: 'rgba(255,255,255,0.42)', borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.05)' },
+  th: { fontSize: 12.5, fontWeight: '700', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 },
+  tdRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 11, borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.05)' },
+  td: { fontSize: 15.5, color: '#1e293b', fontVariant: ['tabular-nums'] },
+  tdNo: { color: '#64748b', fontSize: 14.5 },
+  tfRow: { backgroundColor: 'rgba(248,250,252,0.85)' },
+  tfLabel: { fontSize: 13, fontWeight: '700', color: '#64748b', textTransform: 'uppercase', textAlign: 'right', paddingRight: 10 },
+  tfVal: { fontWeight: '700' },
+  cNo: { width: 26, textAlign: 'left' },
+  bNo: { width: 30 },
+  bNama: { flex: 1, paddingRight: 8 },
+  bDus: { width: 40, textAlign: 'left' },
+  bQty: { width: 38, textAlign: 'left' },
+  bModal: { width: 108, textAlign: 'left', paddingLeft: 12 },
+  cBarang: { width: 106 },
+  // Nama diperlebar sedikit (90→110, permintaan Jamalul 8 Des 16:15).
+  // Urutan kolom tetap persis web: No, Nama, Qty, Harga, Total —
+  // percobaan menukar Harga/Total pada 16:15 dikoreksi Jamalul 16:23
+  // ("Kebalik") dan dikembalikan.
+  cNama: { width: 110 },
+  cDus: { width: 48 },
+  cQty: { width: 46 },
+  cModal: { width: 116 },
+  cHarga: { width: 84 },
+  cTotal: { width: 104 },
+  cBayar: { width: 118 },
+  // Kolom Bayar: tombol dan teks tanggal+metode di bawahnya sama-sama
+  // RATA KIRI mengikuti kolom (keputusan akhir Jamalul 8 Des 18:03;
+  // percobaan rata tengah 17:57 dibatalkan).
+  cStatus: { width: 122, alignSelf: 'center' },
+  cRinci: { width: 184 },
+  bayarVal: { fontSize: 16, fontWeight: '600', color: '#1e293b', fontVariant: ['tabular-nums'] },
+  bayarSub: { fontSize: 12, color: '#64748b', marginTop: 1 },
+  // Tanggal+metode kini di bawah tombol Bayar (8 Des 12:47): potongan
+  // bertukar tempat ke bawah Jumlah Bayar.
+  // Satu baris selalu (16:31) dan tetap besar: font 13 pasti TANPA
+  // adjustsFontSizeToFit — fitur itu di Android mengecilkan teks
+  // berlebihan (keluhan Jamalul 8 Des 18:03 "kecil lagi", akar masalah
+  // yang sama seperti strip dulu). Campuran metode rapat "TF+Cash".
+  bayarSubBawah: { fontSize: 13, color: '#64748b', marginTop: 3 },
+  potonganText: { fontSize: 12, fontWeight: '600', color: '#047857', marginTop: 1 },
+  rinciBaris: { fontSize: 14.5, color: '#475569', fontVariant: ['tabular-nums'], marginBottom: 2 },
+  badge: { alignSelf: 'flex-start', fontSize: 12, fontWeight: '700', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, overflow: 'hidden' },
+  badgeLunas: { backgroundColor: '#d1fae5', color: '#065f46' },
+  badgeTu: { backgroundColor: '#ffedd5', color: '#9a3412' },
+  belumText: { fontSize: 13, fontStyle: 'italic', color: '#94a3b8' },
+  emptyCell: { fontSize: 13.5, fontStyle: 'italic', color: '#94a3b8', textAlign: 'center', paddingVertical: 10, paddingHorizontal: 16 },
+  emptyNote: { fontSize: 14, fontStyle: 'italic', color: '#94a3b8', textAlign: 'center', paddingHorizontal: 16, paddingTop: 10 },
 });

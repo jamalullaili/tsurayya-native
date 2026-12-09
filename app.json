@@ -28,7 +28,8 @@
           ]
         }
       ],
-      "expo-asset"
+      "expo-asset",
+      "expo-web-browser"
     ],
     "slug": "ats-tsurayya",
     "splash": {
