@@ -780,6 +780,20 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[]): EntriKaki[] {
   return out;
 }
 
+/** Ukuran huruf nama "Kepada Yth" mengikuti panjang nama agar selalu
+ *  satu baris di kolom TOTAL (~110px di HP 412): nama pendek tetap
+ *  15.5 seperti canvas web, nama panjang dikecilkan bertahap.
+ *  Dikalibrasi dari lebar nyata Open Sans ExtraBold. */
+function ukuranNamaYth(nama: string): number {
+  const n = (nama || '').trim().length;
+  if (n <= 10) return 15.5;
+  if (n <= 12) return 13.5;
+  if (n <= 14) return 11.5;
+  if (n <= 17) return 10;
+  if (n <= 20) return 9;
+  return 8;
+}
+
 function CetakBon({ route }: any) {
   const kepadaParam: string | undefined = route?.params?.kepada;
   const [kepada, setKepada] = useState('');
@@ -1001,7 +1015,12 @@ function CetakBon({ route }: any) {
             <View style={s.ythRow}>
               <Text style={[s.ythLabel, { flex: 68.3, textAlign: 'right', paddingRight: 4 }]}>Kepada Yth :</Text>
               <View style={{ flex: 31.7, borderBottomWidth: 1, borderBottomColor: theme.colors.navy, borderStyle: 'dotted', paddingBottom: 2 }}>
-                <Text style={[s.ythNama, { paddingLeft: 3 }]}>{kepada || ''}</Text>
+                {/* Nama panjang TIDAK boleh patah ke baris kedua: hurufnya
+                    dikecilkan mengikuti panjang nama (perintah Jamalul
+                    10 Des 21:28). Ukuran pasti dari panjang teks, pola
+                    ukuranNilaiStrip — adjustsFontSizeToFit tidak dipakai
+                    karena di Android bisa menyusut berlebihan/hilang. */}
+                <Text style={[s.ythNama, { paddingLeft: 3, fontSize: ukuranNamaYth(kepada) }]} numberOfLines={1}>{kepada || ''}</Text>
               </View>
             </View>
             <View style={s.tabel}>
