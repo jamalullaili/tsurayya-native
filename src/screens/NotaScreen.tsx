@@ -317,9 +317,11 @@ export default function NotaScreen({ route }: any) {
     if (!b || !pecahValid(Number(b.qty) || 0)) return;
     try {
       const lama = data.pecahan.filter((pc) => pc.barang_masuk_id === barangId);
+      // Tanpa id_lama: tabel pecahan_nota tidak punya kolom itu (web
+      // hanya menulis barang_masuk_id/urutan/qty/modal) — insert
+      // ber-id_lama ditolak server, laporan Jamalul 10 Des 23:39.
       const baru = pecahRows.map((r, i) => ({
         id: idBaru(),
-        id_lama: String(Date.now()) + String(Math.floor(Math.random() * 900) + 100) + i,
         barang_masuk_id: barangId, urutan: i + 1,
         qty: parseFloat(r.qty.replace(',', '.')) || 0,
         modal: Number(r.modal.replace(/[^\d]/g, '')) || 0, dihapus: false,
