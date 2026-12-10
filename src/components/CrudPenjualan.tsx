@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { invalidateCache, supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
@@ -197,6 +197,12 @@ export function Kerangka({ judul, onClose, onSimpan, onSimpanLagi, onHapus, onBa
   // untuk SEMUA popup CRUD agar seragam.
   return (
     <Modal transparent animationType="fade" onRequestClose={onClose}>
+      {/* behavior=padding: di Android tepi-ke-tepi jendela tidak menyusut
+          saat keyboard naik, jadi tanpa ini bagian bawah popup (kolom
+          terakhir + tombol Simpan) tertutup keyboard (keluhan Jamalul
+          10 Des 20:32, sama seperti Login). Area tampil menyusut sebesar
+          tinggi keyboard dan kartu tetap terlihat utuh di atasnya. */}
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <View style={s.latar}>
         <View style={s.kartu}>
           <View style={s.kepala}>
@@ -241,6 +247,7 @@ export function Kerangka({ judul, onClose, onSimpan, onSimpanLagi, onHapus, onBa
           </View>
         </View>
       </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
