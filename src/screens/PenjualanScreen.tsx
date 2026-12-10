@@ -269,7 +269,16 @@ export default function PenjualanScreen({ route, navigation }: any) {
       .filter((p) => p.hari === tanggal)
       .sort((a, b) => Number(a.jenis === 'Centengan') - Number(b.jenis === 'Centengan'));
     const dayBarang = (p: Pengirim) => data.barang.filter((b) => b.hari === tanggal && b.pengirim_id === p.id);
-    const dayTrx = (b: BarangMasuk) => data.trx.filter((t) => t.hari === tanggal && t.barang_masuk_id === b.id);
+    // Transaksi mengikuti tanggal BARANG-nya, bukan tanggal transaksinya
+    // sendiri: baris "Ss" hasil Foto Catatan bertanggal jual lain (sisa
+    // terjual belakangan) menempel ke barang tanggal masuknya. Dengan
+    // saringan hari lama baris Ss tidak kelihatan di Penjualan tanggal
+    // mana pun tapi muncul di Bon sebagai tagihan hantu yang tak bisa
+    // dihapus (laporan Jamalul 10 Des 20:32). Untuk data biasa (tanggal
+    // transaksi = tanggal barang) hasilnya persis sama seperti web.
+    const barangHariIni = new Set(data.barang.filter((b) => b.hari === tanggal).map((b) => b.id));
+    const trxHariIni = (t: TransaksiPengecer) => barangHariIni.has(t.barang_masuk_id ?? '');
+    const dayTrx = (b: BarangMasuk) => data.trx.filter((t) => t.barang_masuk_id === b.id);
     const dayDiluar = data.diluar.filter((x) => x.hari === tanggal);
     // tagihanListHari() web: nama dengan sisa > 0 pada tanggal terpilih.
     // Tiap nama membawa target loncat (kartu pengirim pemiliknya, atau
@@ -277,7 +286,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
     // kartunya — permintaan Jamalul 8 Des 01:06.
     const chipMap = new Map<string, { nama: string; target: string }>();
     for (const t of data.trx) {
-      if (t.hari !== tanggal || isLapak(t)) continue;
+      if (!trxHariIni(t) || isLapak(t)) continue;
       if (sisaTrx(t, data.alok) > 0 && t.pengecer) {
         const key = t.pengecer.trim().toLowerCase();
         if (!chipMap.has(key)) {
@@ -295,7 +304,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
     // Ringkasan hari terpilih untuk strip 3 angka (unsur Opsi 2).
     let jual = 0, bayar = 0, sisa = 0;
     for (const t of data.trx) {
-      if (t.hari !== tanggal) continue;
+      if (!trxHariIni(t)) continue;
       jual += Number(t.total) || 0;
       bayar += bayarTrx(t, data.alok, data.lapakBayar);
       sisa += Math.max(0, sisaTrx(t, data.alok));
