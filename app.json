@@ -38,6 +38,12 @@
     "version": "1.0.0",
     "web": {
       "favicon": "./assets/icon.png"
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "04bc694a-7259-4697-97f9-f0495172af93"
+      }
+    },
+    "owner": "jamalullaili"
   }
 }
