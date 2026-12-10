@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { useAuth } from '../context/AuthContext';
 import { PhIcon } from '../components/icons';
@@ -64,7 +64,8 @@ export default function LoginScreen() {
   const lupakanSidikJari = async () => { await hapusKredensial(); setAdaKred(false); };
 
   return (
-    <KeyboardAvoidingView style={s.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+      <ScrollView contentContainerStyle={s.root} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
       <View style={s.card}>
         <BlurView intensity={60} tint="light" experimentalBlurMethod="dimezisBlurView" style={[StyleSheet.absoluteFill, s.cardBlur]} />
         <Image source={LOGO} style={s.logoImg} resizeMode="contain" />
@@ -100,11 +101,17 @@ export default function LoginScreen() {
         ) : null}
         <Text style={s.note}>Masuk dengan akun Supabase. Akun admin bisa mengendalikan semuanya; akun lain hanya bisa melihat data.</Text>
       </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
 const s = StyleSheet.create({
-  root: { flex: 1, backgroundColor: 'transparent', justifyContent: 'center', padding: 20 },
+  // Kontainer gulir di dalam KeyboardAvoidingView behavior=padding (kedua
+  // platform): di Android layar penuh tepi-ke-tepi jendela TIDAK menyusut
+  // saat keyboard naik, jadi tanpa padding ini kolom password & tombol
+  // Masuk tertutup keyboard (keluhan Jamalul 10 Des 10:53). Kini area
+  // tampil menyusut sebesar tinggi keyboard dan kartu tetap terlihat utuh.
+  root: { flexGrow: 1, backgroundColor: 'transparent', justifyContent: 'center', padding: 20 },
   card: { backgroundColor: 'rgba(255,255,255,0.5)', borderRadius: theme.radius.glass, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', padding: 24, ...theme.shadow },
   cardBlur: { borderRadius: theme.radius.glass, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.4)' },
   logoImg: { width: 84, height: 84, alignSelf: 'center', marginBottom: 6 },
