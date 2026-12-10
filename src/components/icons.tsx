@@ -9,7 +9,7 @@ import { Text, type StyleProp, type TextStyle } from 'react-native';
 // bawah diambil dari CSS resmi ketiga set tersebut.
 // ============================================================================
 
-const PH = { 'chart-line-up': '\ue156', 'receipt': '\ue3ec', 'file-text': '\ue23a', 'chart-bar': '\ue150', 'clock-countdown': '\ued2c', 'wallet': '\ue68a', 'user': '\ue4c2', 'calendar-blank': '\ue10a', 'caret-double-down': '\ue126', 'caret-double-up': '\ue12c', 'arrows-in-simple': '\ue09e', 'arrows-out-simple': '\ue0a6', 'file-plus': '\ue236', 'phone': '\ue3b8', 'whatsapp-logo': '\ue5d0' } as const;
+const PH = { 'chart-line-up': '\ue156', 'receipt': '\ue3ec', 'file-text': '\ue23a', 'chart-bar': '\ue150', 'clock-countdown': '\ued2c', 'wallet': '\ue68a', 'user': '\ue4c2', 'calendar-blank': '\ue10a', 'caret-double-down': '\ue126', 'caret-double-up': '\ue12c', 'arrows-in-simple': '\ue09e', 'arrows-out-simple': '\ue0a6', 'file-plus': '\ue236', 'phone': '\ue3b8', 'whatsapp-logo': '\ue5d0', 'eye': '\ue220', 'eye-slash': '\ue224' } as const;
 const RI = { 'dashboard-fill': '\uec13', 'shopping-cart-2-fill': '\uf11d', 'file-edit-fill': '\uecda', 'hand-coin-fill': '\uedf0', 'printer-fill': '\uf028' } as const;
 const FA = { 'database': '\uf1c0', 'chevron-down': '\uf078', 'user-clock': '\uf4fd' } as const;
 

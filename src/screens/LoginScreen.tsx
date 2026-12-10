@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { useAuth } from '../context/AuthContext';
+import { PhIcon } from '../components/icons';
 import { ambilKredensial, hapusKredensial, mintaSidikJari, sidikJariSiap, simpanKredensial } from '../lib/biometrik';
 import { theme } from '../theme';
 
@@ -72,9 +73,9 @@ export default function LoginScreen() {
         <Text style={s.sub}>Pasar Induk Sayur Mayur Kramat Jati, Jakarta Timur</Text>
         <TextInput style={s.input} autoCapitalize="none" autoComplete="email" keyboardType="email-address" placeholder="Email" value={email} onChangeText={setEmail} placeholderTextColor={theme.colors.muted} returnKeyType="next" />
         <View style={s.sandiWrap}>
-          <TextInput style={[s.input, { flex: 1, marginTop: 0 }]} secureTextEntry={!lihatSandi} autoComplete="password" placeholder="Password" value={password} onChangeText={setPassword} placeholderTextColor={theme.colors.muted} returnKeyType="done" onSubmitEditing={submit} />
-          <TouchableOpacity style={s.sandiBtn} activeOpacity={0.7} onPress={() => setLihatSandi((v) => !v)}>
-            <Text style={s.sandiTxt}>{lihatSandi ? 'Sembunyikan' : 'Lihat'}</Text>
+          <TextInput style={[s.input, { marginTop: 0, paddingRight: 52 }]} secureTextEntry={!lihatSandi} autoComplete="password" placeholder="Password" value={password} onChangeText={setPassword} placeholderTextColor={theme.colors.muted} returnKeyType="done" onSubmitEditing={submit} />
+          <TouchableOpacity style={s.sandiBtn} activeOpacity={0.6} onPress={() => setLihatSandi((v) => !v)} accessibilityLabel={lihatSandi ? 'Sembunyikan password' : 'Lihat password'}>
+            <PhIcon name={lihatSandi ? 'eye-slash' : 'eye'} size={21} color={theme.colors.muted} />
           </TouchableOpacity>
         </View>
         {error ? <Text style={s.err}>{error}</Text> : null}
@@ -111,9 +112,11 @@ const s = StyleSheet.create({
   logo: { fontFamily: theme.font.displayBlack, fontSize: 24, color: theme.colors.navy, textAlign: 'center', letterSpacing: 0.3 },
   sub: { textAlign: 'center', color: theme.colors.muted, fontSize: 12, marginTop: 3 },
   input: { borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.input, paddingHorizontal: 16, paddingVertical: 12, marginTop: 14, fontSize: 14, color: theme.colors.text, backgroundColor: 'rgba(255,255,255,0.95)' },
-  sandiWrap: { flexDirection: 'row', alignItems: 'center', marginTop: 14 },
-  sandiBtn: { paddingHorizontal: 10, paddingVertical: 12 },
-  sandiTxt: { fontSize: 12.5, fontWeight: '700', color: theme.colors.navy },
+  // Kolom password selebar kolom email persis; tombol mata duduk DI DALAM
+  // tepi kanan kolom (pola baku aplikasi modern), bukan teks di luar kotak
+  // yang membuat lebar kedua kolom timpang (koreksi Jamalul 10 Des 09:22).
+  sandiWrap: { marginTop: 14, justifyContent: 'center' },
+  sandiBtn: { position: 'absolute', right: 4, width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
   bioBaris: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 14 },
   bioKotak: { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: '#94a3b8', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.9)' },
   bioKotakAktif: { backgroundColor: theme.colors.navy, borderColor: theme.colors.navy },
