@@ -63,6 +63,34 @@ export const idLamaBaru = () => String(Date.now()) + String(Math.floor(Math.rand
 export const keAngka = (s: string) => Number(String(s).replace(/[^\d]/g, '')) || 0;
 export const formatKetik = (s: string) => { const d = String(s).replace(/[^\d]/g, ''); return d ? formatAngka(Number(d)) : ''; };
 
+/** Angka desimal cara web dg(): koma = pemisah desimal ("16,5" = 16.5),
+ *  titik = pemisah ribuan. Untuk qty/berat yang bisa berkoma
+ *  (keluhan Jamalul 10 Des 21:44: "0,5 1,5" tidak bisa dimasukkan —
+ *  keAngka membuang koma sehingga 16,5 terbaca 165). */
+export const keDesimal = (s: string) => {
+  let t = String(s ?? '').trim().replace(/[^0-9.,-]/g, '');
+  if (!t) return 0;
+  if (t.includes(',')) {
+    const a = t.split(',');
+    t = a.slice(0, -1).join('').replace(/[.,]/g, '') + '.' + a[a.length - 1].replace(/\./g, '');
+  } else t = t.replace(/\./g, '');
+  const n = Number(t);
+  return Number.isFinite(n) ? n : 0;
+};
+
+/** Format saat mengetik desimal: bagian bulat diberi titik ribuan,
+ *  koma + angka desimal dipertahankan apa adanya (maks 3) agar
+ *  "16," dan "16,05" bisa diketik tanpa hilang di tengah jalan. */
+export const formatKetikDesimal = (s: string) => {
+  const t = String(s ?? '').replace(/[^0-9,]/g, '');
+  if (!t) return '';
+  const i = t.lastIndexOf(',');
+  if (i < 0) return formatAngka(Number(t) || 0);
+  const bulat = t.slice(0, i).replace(/,/g, '');
+  const des = t.slice(i + 1).slice(0, 3);
+  return (bulat ? formatAngka(Number(bulat) || 0) : '0') + ',' + des;
+};
+
 export async function lemparBilaGagal(p: PromiseLike<{ error: { message: string } | null }>) {
   const { error } = await p;
   if (error) throw new Error(error.message);
@@ -100,6 +128,20 @@ function InputAngka({ value, onChangeText, placeholder, refInput, onEnter, enter
       ref={refInput}
       style={s.input} value={value} placeholder={placeholder} placeholderTextColor="#94a3b8"
       keyboardType="number-pad" onChangeText={(v) => onChangeText(formatKetik(v))}
+      returnKeyType={onEnter ? (enterTerakhir ? 'done' : 'next') : undefined}
+      onSubmitEditing={onEnter} blurOnSubmit={enterTerakhir ?? true}
+    />
+  );
+}
+
+/** Isian qty/berat berkoma (0,5 / 16,5): keyboard desimal + koma
+ *  dipertahankan, persis inputmode="decimal" web. */
+function InputDesimal({ value, onChangeText, placeholder, refInput, onEnter, enterTerakhir }: IsiProps) {
+  return (
+    <TextInput
+      ref={refInput}
+      style={s.input} value={value} placeholder={placeholder} placeholderTextColor="#94a3b8"
+      keyboardType="decimal-pad" onChangeText={(v) => onChangeText(formatKetikDesimal(v))}
       returnKeyType={onEnter ? (enterTerakhir ? 'done' : 'next') : undefined}
       onSubmitEditing={onEnter} blurOnSubmit={enterTerakhir ?? true}
     />
@@ -346,7 +388,7 @@ function FormBarang({ target, onClose, onSaved, onBerubah }: {
 
   const simpanInti = async () => {
     if (!nama.trim()) throw new Error('Nama barang belum diisi.');
-    const nilai = { nama: nama.trim(), dus: keAngka(dus), qty: keAngka(qty), modal: keAngka(modal) };
+    const nilai = { nama: nama.trim(), dus: keAngka(dus), qty: keDesimal(qty), modal: keAngka(modal) };
     if (d) await lemparBilaGagal(supabase.from('barang_masuk').update(nilai).eq('id', d.id));
     else await lemparBilaGagal(supabase.from('barang_masuk').insert({ id: idBaru(), id_lama: idLamaBaru(), pengirim_id: target.pengirim.id, hari: target.pengirim.hari ?? undefined, ...nilai, dihapus: false }));
   };
@@ -371,7 +413,7 @@ function FormBarang({ target, onClose, onSaved, onBerubah }: {
         </View>
         <View style={{ flex: 1 }}>
           <Label teks="Qty" />
-          <InputAngka value={qty} onChangeText={setQty} placeholder="200" refInput={qtyRef} onEnter={() => modalRef.current?.focus()} />
+          <InputDesimal value={qty} onChangeText={setQty} placeholder="200" refInput={qtyRef} onEnter={() => modalRef.current?.focus()} />
         </View>
       </View>
       <Label teks="Modal per kg (Rp)" />
@@ -407,7 +449,7 @@ function FormPengecer({ target, semua, onClose, onSaved, onBerubah }: {
     .filter((t) => t.barang_masuk_id === b.id && t.id !== d?.id)
     .reduce((a, t) => a + (Number(t.qty) || 0), 0);
   const sisaQty = (Number(b.qty) || 0) - terambil;
-  const qtyIsi = keAngka(qty);
+  const qtyIsi = keDesimal(qty);
   const lewatSisa = qtyIsi > sisaQty;
 
   // Saran nama DISAMAKAN dengan popup Diluar (permintaan Jamalul
@@ -438,11 +480,11 @@ function FormPengecer({ target, semua, onClose, onSaved, onBerubah }: {
     return saranNama.filter((nm) => kunciNama(nm).includes(q) && kunciNama(nm) !== q);
   }, [saranNama, nama]);
 
-  const ubahQty = (v: string) => { setQty(v); setTotal(formatKetik(String(keAngka(v) * keAngka(harga)))); };
-  const ubahHarga = (v: string) => { setHarga(v); setTotal(formatKetik(String(keAngka(qty) * keAngka(v)))); };
+  const ubahQty = (v: string) => { setQty(v); setTotal(formatKetik(String(Math.round(keDesimal(v) * keAngka(harga))))); };
+  const ubahHarga = (v: string) => { setHarga(v); setTotal(formatKetik(String(Math.round(keDesimal(qty) * keAngka(v))))); };
   const ubahTotal = (v: string) => {
     setTotal(v);
-    const q = keAngka(qty);
+    const q = keDesimal(qty);
     if (q > 0) setHarga(formatKetik(String(Math.round(keAngka(v) / q))));
   };
 
@@ -450,7 +492,7 @@ function FormPengecer({ target, semua, onClose, onSaved, onBerubah }: {
     if (!lapak && !nama.trim()) throw new Error('Nama pengecer belum diisi.');
     const nilai = {
       jenis: lapak ? jenisTrx : 'Lain', pengecer: lapak ? '' : nama.trim(),
-      qty: keAngka(qty), harga: keAngka(harga), total: keAngka(total),
+      qty: keDesimal(qty), harga: keAngka(harga), total: keAngka(total),
     };
     if (d) await lemparBilaGagal(supabase.from('transaksi_pengecer').update(nilai).eq('id', d.id));
     else await lemparBilaGagal(supabase.from('transaksi_pengecer').insert({ id: idBaru(), id_lama: idLamaBaru(), barang_masuk_id: b.id, hari: b.hari ?? undefined, ...nilai, dihapus: false }));
@@ -484,14 +526,14 @@ function FormPengecer({ target, semua, onClose, onSaved, onBerubah }: {
       <View style={s.duaKolom}>
         <View style={{ flex: 1 }}>
           <Label teks="Qty" />
-          <InputAngka value={qty} onChangeText={ubahQty} placeholder="0" refInput={qtyRef} onEnter={() => hargaRef.current?.focus()} />
+          <InputDesimal value={qty} onChangeText={ubahQty} placeholder="0" refInput={qtyRef} onEnter={() => hargaRef.current?.focus()} />
         </View>
         <View style={{ flex: 1 }}>
           <Label teks="Harga satuan (Rp)" />
           <InputAngka value={harga} onChangeText={ubahHarga} placeholder="0" refInput={hargaRef} enterTerakhir={!lapak} onEnter={() => { if (lapak) totalRef.current?.focus(); else simpan(); }} />
         </View>
       </View>
-      <TouchableOpacity activeOpacity={0.7} onPress={() => ubahQty(formatKetik(String(Math.max(0, sisaQty))))}>
+      <TouchableOpacity activeOpacity={0.7} onPress={() => ubahQty(formatAngka(Math.max(0, sisaQty)))}>
         <Text style={[s.sisaQty, lewatSisa ? { color: '#e11d48' } : null]} numberOfLines={1}>
           Sisa qty: {formatAngka(Math.max(0, sisaQty))} kg — ketuk untuk isi{lewatSisa ? ` · Melebihi ${formatAngka(qtyIsi - sisaQty)} kg!` : ''}
         </Text>
@@ -519,7 +561,7 @@ function FormDiluar({ target, tanggal, semua, onClose, onSaved, onBerubah }: {
   const [nominal, setNominal] = useState(d ? formatAngka(Number(d.nominal) || 0) : '');
   const [items, setItems] = useState<ItemForm[]>(
     d?.items?.length
-      ? d.items.map((it) => ({ nama: it.nama ?? '', berat: String(it.berat ?? it.qty ?? ''), harga: formatAngka(Number(it.harga) || 0) }))
+      ? d.items.map((it) => ({ nama: it.nama ?? '', berat: it.berat ?? it.qty ? formatAngka(Number(it.berat ?? it.qty) || 0) : '', harga: formatAngka(Number(it.harga) || 0) }))
       // Tambah baru: langsung muncul 2 baris item (permintaan Jamalul
       // 8 Des 14:29); baris kosong tidak ikut tersimpan (disaring di
       // simpanInti), jadi aman.
@@ -553,8 +595,8 @@ function FormDiluar({ target, tanggal, semua, onClose, onSaved, onBerubah }: {
   }, [saranNama, nama]);
 
   const ubahItem = (i: number, k: keyof ItemForm, v: string) =>
-    setItems((arr) => arr.map((it, j) => (j === i ? { ...it, [k]: k === 'nama' ? v : formatKetik(v) } : it)));
-  const totalRincian = items.reduce((a, it) => a + (keAngka(it.berat) * keAngka(it.harga)), 0);
+    setItems((arr) => arr.map((it, j) => (j === i ? { ...it, [k]: k === 'nama' ? v : k === 'berat' ? formatKetikDesimal(v) : formatKetik(v) } : it)));
+  const totalRincian = Math.round(items.reduce((a, it) => a + (keDesimal(it.berat) * keAngka(it.harga)), 0));
 
   const simpanInti = async () => {
     if (!nama.trim()) throw new Error('Nama belum diisi.');
@@ -562,7 +604,7 @@ function FormDiluar({ target, tanggal, semua, onClose, onSaved, onBerubah }: {
       ? { nama: nama.trim(), mode: 'nominal', nominal: keAngka(nominal), items: [] as any[] }
       : {
           nama: nama.trim(), mode: 'rincian', nominal: 0,
-          items: items.filter((it) => it.nama.trim()).map((it) => ({ nama: it.nama.trim(), berat: keAngka(it.berat), harga: keAngka(it.harga) })),
+          items: items.filter((it) => it.nama.trim()).map((it) => ({ nama: it.nama.trim(), berat: keDesimal(it.berat), harga: keAngka(it.harga) })),
         };
     if (nilai.mode === 'rincian' && !nilai.items.length) throw new Error('Isi minimal satu barang rincian.');
     if (d) await lemparBilaGagal(supabase.from('diluar').update(nilai).eq('id', d.id));
@@ -609,7 +651,7 @@ function FormDiluar({ target, tanggal, semua, onClose, onSaved, onBerubah }: {
                 <InputTeks value={it.nama} onChangeText={(v) => ubahItem(i, 'nama', v)} placeholder="Nama" refInput={(el) => { itemRef.current[`nama${i}`] = el; }} onEnter={() => fokusItem(i, 'berat')} />
               </View>
               <View style={{ flex: 0.8 }}>
-                <InputAngka value={it.berat} onChangeText={(v) => ubahItem(i, 'berat', v)} placeholder="0" refInput={(el) => { itemRef.current[`berat${i}`] = el; }} onEnter={() => fokusItem(i, 'harga')} />
+                <InputDesimal value={it.berat} onChangeText={(v) => ubahItem(i, 'berat', v)} placeholder="0" refInput={(el) => { itemRef.current[`berat${i}`] = el; }} onEnter={() => fokusItem(i, 'harga')} />
               </View>
               <View style={{ flex: 1.1 }}>
                 <InputAngka value={it.harga} onChangeText={(v) => ubahItem(i, 'harga', v)} placeholder="0" refInput={(el) => { itemRef.current[`harga${i}`] = el; }} enterTerakhir={i === items.length - 1} onEnter={() => { if (i < items.length - 1) fokusItem(i + 1, 'nama'); else simpan(); }} />

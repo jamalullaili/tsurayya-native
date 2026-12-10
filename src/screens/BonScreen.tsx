@@ -12,7 +12,7 @@ import { buatAlokasi, isLapak, rincianDiluar, sisaDiluar, sisaTrx, totalDiluar, 
 import { AppHeader, Card, StateView, TabKartuDua, screenStyles } from '../components/common';
 import { theme } from '../theme';
 import { setTanggalBersama } from '../lib/tanggalBersama';
-import { PemilihTanggal, formatKetik } from '../components/CrudPenjualan';
+import { PemilihTanggal, formatKetik, keDesimal, formatKetikDesimal } from '../components/CrudPenjualan';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const LOGO = require('../../assets/logo-trim.png');
@@ -862,9 +862,9 @@ function CetakBon({ route }: any) {
 
   const buatBonLangsung = () => {
     const nama = namaLangsung.trim();
-    const valid = items.filter((r) => r.deskripsi.trim() && ((Number(r.qty) || 0) > 0 || (Number(r.harga) || 0) > 0));
+    const valid = items.filter((r) => r.deskripsi.trim() && (keDesimal(r.qty) > 0 || (Number(r.harga) || 0) > 0));
     if (!nama || valid.length === 0) { Alert.alert('Buat Bon', 'Isi nama pembeli dan minimal satu barang.'); return; }
-    setManual(valid.map((r) => ({ tgl: tanggal, desk: r.deskripsi.trim(), qty: Number(r.qty) || 0, harga: Number(r.harga) || 0, potongan: 0 })));
+    setManual(valid.map((r) => ({ tgl: tanggal, desk: r.deskripsi.trim(), qty: keDesimal(r.qty), harga: Number(r.harga) || 0, potongan: 0 })));
     setKepada(nama);
     setKeluar([]);
     setPanelOpen(false);
@@ -956,7 +956,7 @@ function CetakBon({ route }: any) {
                 {items.map((r, i) => (
                   <View key={i} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 8 }}>
                     <TextInput ref={daftarRef(`desk-${i}`)} style={[s.input, { flex: 5 }]} value={r.deskripsi} onChangeText={(t) => setItems((arr) => arr.map((x, j) => (j === i ? { ...x, deskripsi: t } : x)))} placeholder="Nama barang" placeholderTextColor="#94a3b8" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => enterBerikut(`desk-${i}`)} />
-                    <TextInput ref={daftarRef(`qty-${i}`)} style={[s.input, { flex: 2, textAlign: 'center' }]} value={r.qty} onChangeText={(t) => setItems((arr) => arr.map((x, j) => (j === i ? { ...x, qty: t.replace(/[^\d.,]/g, '') } : x)))} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => enterBerikut(`qty-${i}`)} />
+                    <TextInput ref={daftarRef(`qty-${i}`)} style={[s.input, { flex: 2, textAlign: 'center' }]} value={r.qty} onChangeText={(t) => setItems((arr) => arr.map((x, j) => (j === i ? { ...x, qty: formatKetikDesimal(t) } : x)))} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => enterBerikut(`qty-${i}`)} />
                     <TextInput ref={daftarRef(`harga-${i}`)} style={[s.input, { flex: 4 }]} value={r.harga ? formatKetik(r.harga) : ''} onChangeText={(t) => setItems((arr) => arr.map((x, j) => (j === i ? { ...x, harga: t.replace(/[^\d]/g, '') } : x)))} placeholder="Harga" placeholderTextColor="#94a3b8" keyboardType="numeric" returnKeyType={i === items.length - 1 ? 'done' : 'next'} blurOnSubmit={false} onSubmitEditing={() => enterBerikut(`harga-${i}`)} />
                     {items.length > 1 ? (
                       <TouchableOpacity style={s.hapusBtn} onPress={() => setItems((arr) => arr.filter((_, j) => j !== i))} activeOpacity={0.7}><Text style={s.hapusText}>×</Text></TouchableOpacity>
