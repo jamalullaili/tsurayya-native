@@ -65,8 +65,8 @@ function GlassTabBar({ state, navigation }: any) {
               <TouchableOpacity key={route.key} onPress={onPress} activeOpacity={0.75}
                 style={[bar.item, focused && bar.itemActive]}>
                 {meta.set === 'ri'
-                  ? <RiIcon name={meta.icon as RiName} size={20} color={focused ? theme.colors.navy : 'rgba(11,47,91,0.62)'} />
-                  : <PhIcon name={meta.icon as PhName} size={20} color={focused ? theme.colors.navy : 'rgba(11,47,91,0.62)'} />}
+                  ? <RiIcon name={meta.icon as RiName} size={20} color={focused ? '#ffffff' : 'rgba(11,47,91,0.62)'} />
+                  : <PhIcon name={meta.icon as PhName} size={20} color={focused ? '#ffffff' : 'rgba(11,47,91,0.62)'} />}
                 <Text style={[bar.label, focused && bar.labelActive]} numberOfLines={1}>{meta.label}</Text>
               </TouchableOpacity>
             );
@@ -90,9 +90,12 @@ const bar = StyleSheet.create({
   pillBlur: { borderRadius: 28, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.42)' },
   pillSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 30, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 6, borderRadius: 24 },
-  itemActive: { backgroundColor: 'rgba(255,255,255,0.92)', shadowColor: '#35507a', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.14, shadowRadius: 10, elevation: 3 },
+  // Tab aktif kini pill NAVY PENUH dengan ikon/teks putih: bedanya tegas
+  // dari jauh. Cara lama (pill putih 92% di atas kaca 55%) terlalu samar —
+  // menu yang sedang tampil tidak kelihatan (keluhan Jamalul 10 Des 10:53).
+  itemActive: { backgroundColor: theme.colors.navy, shadowColor: '#35507a', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.22, shadowRadius: 10, elevation: 3 },
   label: { fontSize: 10, fontWeight: '500', color: 'rgba(11,47,91,0.62)', letterSpacing: 0.2 },
-  labelActive: { color: theme.colors.navy, fontWeight: '600' },
+  labelActive: { color: '#ffffff', fontWeight: '700' },
 });
 
 function MainTabs() {
