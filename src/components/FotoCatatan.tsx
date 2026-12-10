@@ -149,8 +149,13 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
               total = r.totalTertulis;
               if (qty > 0) harga = Math.round(total / qty);
             }
+            // hari SELALU tanggal barang masuk, termasuk baris Ss yang di
+            // buku terjual tanggal lain: transaksi bertanggal beda dari
+            // barangnya tidak kelihatan di Penjualan (app lama & web)
+            // tapi muncul di Bon sebagai tagihan hantu tak terhapus.
+            // Jamalul 10 Des 21:21: "yang penting ga ada transaksi hantu".
             await lemparBilaGagal(supabase.from('transaksi_pengecer').insert({
-              id: idBaru(), id_lama: idLamaBaru(), barang_masuk_id: idB, hari: r.tanggalLain || tanggal,
+              id: idBaru(), id_lama: idLamaBaru(), barang_masuk_id: idB, hari: tanggal,
               jenis: r.lapak ? 'Lapak' : 'Lain', pengecer: r.lapak ? '' : (r.nama.trim() || 'Ss'),
               qty, harga, total, dihapus: false,
             }));
