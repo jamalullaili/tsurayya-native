@@ -30,12 +30,22 @@ export function useGoogleDrive() {
   const [galatAuth, setGalatAuth] = useState<string | null>(null);
   const folderRef = useRef<string | null>(null);
 
+  // makeRedirectUri() MELEMPAR error di aplikasi terpasang (standalone)
+  // bila skema tautan dalam belum terbaca — di Expo Go aman karena memakai
+  // proksi Expo. Kegagalan di sini TIDAK boleh menjatuhkan Dashboard yang
+  // memasang hook ini: tangkap dan pakai URI cadangan; login Drive akan
+  // gagal dengan pesan, bukan aplikasi mati (kejadian 10 Des 2026: APK
+  // e1a4697 mati setiap habis login karena lemparan ini saat Dashboard
+  // pertama kali tampil).
+  let redirectUri = 'ats-tsurayya://';
+  try { redirectUri = AuthSession.makeRedirectUri({ scheme: 'ats-tsurayya' }); } catch { /* pakai cadangan */ }
+
   const [request, response, promptAsync] = AuthSession.useAuthRequest(
     {
       clientId: CLIENT_ID,
       scopes: [SCOPE],
       responseType: AuthSession.ResponseType.Token,
-      redirectUri: AuthSession.makeRedirectUri(),
+      redirectUri,
       extraParams: { include_granted_scopes: 'true', prompt: 'select_account consent' },
     },
     { authorizationEndpoint: 'https://accounts.google.com/o/oauth2/v2/auth' },

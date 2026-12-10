@@ -12,6 +12,7 @@
       "supportsTablet": true
     },
     "name": "ATS-TSURAYYA",
+    "scheme": "ats-tsurayya",
     "newArchEnabled": true,
     "orientation": "portrait",
     "plugins": [
