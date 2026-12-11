@@ -19,7 +19,7 @@ const ukuranStrip = (n: number) => {
 const NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const bulanLabel = (key: string) => `${NAMA_BULAN[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`;
 
-interface HariRow { key: string; jual: number; modal: number; ongkos: number; bayar: number; kurang: number; untung: number; }
+interface HariRow { key: string; jual: number; modal: number; ongkos: number; makan: number; bayar: number; kurang: number; untung: number; }
 interface BulanRow { key: string; label: string; hari: number; untung: number; }
 interface Data {
   trx: TransaksiPengecer[]; barang: BarangMasuk[]; pengirim: Pengirim[]; diluar: Diluar[];
@@ -115,7 +115,7 @@ export default function LabaScreen() {
       const kurang = t.reduce((a, x) => a + sisaTrx(x, data.alok), 0);
       const makan = makanMap.get(d) ?? 0;
       const semuaLunas = t.length > 0 && t.every((x) => sisaTrx(x, data.alok) <= 0);
-      return { key: d, jual, modal, ongkos, bayar, kurang, untung: (semuaLunas ? bayar : jual) - modal - ongkos - makan };
+      return { key: d, jual, modal, ongkos, makan, bayar, kurang, untung: (semuaLunas ? bayar : jual) - modal - ongkos - makan };
     };
     const hariDetail = (m: string): HariRow[] => {
       const days = new Set<string>();
@@ -170,9 +170,9 @@ export default function LabaScreen() {
   }, [data, bulanPilih]);
 
   const tot = hariRows.reduce((a, h) => ({
-    jual: a.jual + h.jual, modal: a.modal + h.modal, ongkos: a.ongkos + h.ongkos,
+    jual: a.jual + h.jual, modal: a.modal + h.modal, ongkos: a.ongkos + h.ongkos, makan: a.makan + h.makan,
     bayar: a.bayar + h.bayar, kurang: a.kurang + h.kurang, untung: a.untung + h.untung,
-  }), { jual: 0, modal: 0, ongkos: 0, bayar: 0, kurang: 0, untung: 0 });
+  }), { jual: 0, modal: 0, ongkos: 0, makan: 0, bayar: 0, kurang: 0, untung: 0 });
   const labaColor = (n: number) => (n >= 0 ? '#047857' : '#dc2626');
   // Kartu atas hanya menampilkan periode terpilih saja (perintah Jamalul
   // 9 Des 11:37) — satu baris, tidak memanjang seiring bulan bertambah.
@@ -219,8 +219,8 @@ export default function LabaScreen() {
           <View style={s.stripDivider} />
           <View style={s.stripCell}>
             <PhIcon name="wallet" size={19} color="#b45309" />
-            <Text style={s.stripLabel}>Modal + Ongkos</Text>
-            <Text style={[s.stripVal, { color: '#b45309', fontSize: ukuranStrip(tot.modal + tot.ongkos) }]} numberOfLines={1}>{formatRupiah(tot.modal + tot.ongkos)}</Text>
+            <Text style={s.stripLabel}>Modal + Ongkos + Makan</Text>
+            <Text style={[s.stripVal, { color: '#b45309', fontSize: ukuranStrip(tot.modal + tot.ongkos + tot.makan) }]} numberOfLines={1}>{formatRupiah(tot.modal + tot.ongkos + tot.makan)}</Text>
           </View>
           <View style={s.stripDivider} />
           <View style={s.stripCell}>
@@ -249,6 +249,7 @@ export default function LabaScreen() {
               <Text style={[s.th, s.cNum]}>Hasil penjualan</Text>
               <Text style={[s.th, s.cNum]}>Modal</Text>
               <Text style={[s.th, s.cOngkos]}>Ongkos</Text>
+              <Text style={[s.th, s.cOngkos]}>Uang makan</Text>
               <Text style={[s.th, s.cNum]}>Sudah dibayar</Text>
               <Text style={[s.th, s.cNum]}>Belum Dibayar</Text>
               <Text style={[s.th, s.cNum]}>Laba</Text>
@@ -259,6 +260,7 @@ export default function LabaScreen() {
                 <Text style={[s.td, s.cNum]}>{formatRupiah(h.jual)}</Text>
                 <Text style={[s.td, s.cNum]}>{formatRupiah(h.modal)}</Text>
                 <Text style={[s.td, s.cOngkos]}>{formatRupiah(h.ongkos)}</Text>
+                <Text style={[s.td, s.cOngkos]}>{formatRupiah(h.makan)}</Text>
                 <Text style={[s.td, s.cNum, { color: '#047857' }]}>{formatRupiah(h.bayar)}</Text>
                 <Text style={[s.td, s.cNum, { color: '#be123c' }]}>{formatRupiah(h.kurang)}</Text>
                 <Text style={[s.tdLaba, s.cNum, { color: labaColor(h.untung) }]}>{formatRupiah(h.untung)}</Text>
@@ -270,6 +272,7 @@ export default function LabaScreen() {
                 <Text style={[s.tdBulan, s.cNum]}>{formatRupiah(tot.jual)}</Text>
                 <Text style={[s.tdBulan, s.cNum]}>{formatRupiah(tot.modal)}</Text>
                 <Text style={[s.tdBulan, s.cOngkos]}>{formatRupiah(tot.ongkos)}</Text>
+                <Text style={[s.tdBulan, s.cOngkos]}>{formatRupiah(tot.makan)}</Text>
                 <Text style={[s.tdBulan, s.cNum]}>{formatRupiah(tot.bayar)}</Text>
                 <Text style={[s.tdBulan, s.cNum]}>{formatRupiah(tot.kurang)}</Text>
                 <Text style={[s.tdBulan, s.cNum]}>{formatRupiah(tot.untung)}</Text>

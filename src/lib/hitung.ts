@@ -481,17 +481,32 @@ export function makanHarianMap(
   hariIni: string,
 ): Map<string, number> {
   const map = new Map<string, number>();
-  const awal = [...makan.map((u) => u.tanggal), ...absen.map((u) => u.hari)]
+  // Awal pencatatan global dari pemberian + absen tidak-hadir. Baris
+  // absen tidak_hadir=false adalah PENANDA periode kelewat per anak
+  // (form Uang Makan "Periode mulai", 11 Des 09:09): hanya memperpanjang
+  // rentang anak itu ke belakang, anak lain tidak ikut berubah. Web
+  // mengabaikan baris penanda ini.
+  const awal = [...makan.map((u) => u.tanggal), ...absen.filter((u) => u.tidak_hadir).map((u) => u.hari)]
     .filter((d): d is string => !!d).sort()[0];
   if (!awal) return map;
   const now = new Date();
   const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const batas = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - (now.getHours() >= 12 ? 0 : 1)));
   if (awal > batas) return map;
-  const days: string[] = [];
-  for (let d = new Date(+awal.slice(0, 4), +awal.slice(5, 7) - 1, +awal.slice(8, 10)); iso(d) <= batas; d.setDate(d.getDate() + 1)) {
-    days.push(iso(d));
+  const penanda = new Map<string, string>();
+  for (const a of absen) {
+    if (a.tidak_hadir || !a.anak_id || !a.hari) continue;
+    const cur = penanda.get(a.anak_id);
+    if (!cur || a.hari < cur) penanda.set(a.anak_id, a.hari);
   }
+  const daysDari = (mulai: string): string[] => {
+    const out: string[] = [];
+    for (let d = new Date(+mulai.slice(0, 4), +mulai.slice(5, 7) - 1, +mulai.slice(8, 10)); iso(d) <= batas; d.setDate(d.getDate() + 1)) {
+      out.push(iso(d));
+    }
+    return out;
+  };
+  const days = daysDari(awal);
   const absenSet = new Set(
     absen.filter((a) => a.tidak_hadir).map((a) => `${a.anak_id}|${a.hari}`),
   );
@@ -501,13 +516,15 @@ export function makanHarianMap(
     if (!perAnak.has(u.anak_id)) perAnak.set(u.anak_id, []);
     perAnak.get(u.anak_id)!.push(u);
   }
-  for (const list of perAnak.values()) {
+  for (const [anakId, list] of perAnak.entries()) {
+    const tanda = penanda.get(anakId);
+    const daysAnak = tanda && tanda < awal ? daysDari(tanda) : days;
     const urut = [...list].sort((a, b) =>
       (a.tanggal || '').localeCompare(b.tanggal || '') || (Number(a.id_lama) || 0) - (Number(b.id_lama) || 0));
     for (const b of urut) {
       const prev = urut.filter((x) => x !== b && (x.tanggal || '') < (b.tanggal || '')).slice(-1)[0];
       const from = prev?.tanggal || '';
-      const hadir = days.filter((d) => d > from && d <= (b.tanggal || '') && !absenSet.has(`${b.anak_id}|${d}`));
+      const hadir = daysAnak.filter((d) => d > from && d <= (b.tanggal || '') && !absenSet.has(`${b.anak_id}|${d}`));
       const perHari = hadir.length ? Math.round((Number(b.jumlah) || 0) / hadir.length) : 0;
       if (!perHari) continue;
       for (const d of hadir) {

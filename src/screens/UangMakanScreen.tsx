@@ -30,7 +30,7 @@ const batasHariMakan = () => {
   return isoDari(new Date(n.getFullYear(), n.getMonth(), n.getDate() - (n.getHours() >= 12 ? 0 : 1)));
 };
 
-interface FormBayar { anakId: string; tanggal: string; jumlah: string; editId: string | null }
+interface FormBayar { anakId: string; tanggal: string; jumlah: string; editId: string | null; mulai: string }
 
 /**
  * Uang Makan — logika & tampilan disamakan dengan web (view 'uangmakan'),
@@ -80,12 +80,17 @@ export function UangMakanIsi() {
     : ANAK_FALLBACK.map((n, i) => ({ id: 'f' + i, nama: n, nyata: false }));
 
   // Rentang hari penuh (makanDays web): dari tanggal paling awal yang
-  // tercatat (bayar/absen) s.d. batas hari makan; tanpa data = hari batas.
+  // tercatat (bayar/absen tidak-hadir) s.d. batas hari makan; tanpa data
+  // = hari batas. Baris absen tidak_hadir=false = penanda periode
+  // kelewat per anak ("Periode mulai" di form, 11 Des 09:09): rentang
+  // anak itu saja yang mundur ke tanggal penanda, anak lain tetap.
   const batas = batasHariMakan();
-  const semuaHari = useMemo(() => {
-    const awal = [...bayar.map((b) => b.tanggal), ...absen.map((a) => a.hari)]
-      .filter((d): d is string => !!d).sort()[0] || batas;
-    if (awal > batas) return [] as string[];
+  const awalGlobal = useMemo(() =>
+    [...bayar.map((b) => b.tanggal), ...absen.filter((a) => a.tidak_hadir).map((a) => a.hari)]
+      .filter((d): d is string => !!d).sort()[0] || batas,
+  [bayar, absen, batas]);
+  const rentangDari = (awal: string): string[] => {
+    if (awal > batas) return [];
     const out: string[] = [];
     const cur = new Date(+awal.slice(0, 4), +awal.slice(5, 7) - 1, +awal.slice(8, 10));
     for (;;) {
@@ -95,7 +100,13 @@ export function UangMakanIsi() {
       cur.setDate(cur.getDate() + 1);
     }
     return out;
-  }, [bayar, absen, batas]);
+  };
+  const awalAnak = (anakId: string) => {
+    const tanda = absen.filter((a) => !a.tidak_hadir && a.anak_id === anakId && a.hari)
+      .map((a) => String(a.hari)).sort()[0];
+    return tanda && tanda < awalGlobal ? tanda : awalGlobal;
+  };
+  const hariAnak = (anakId: string) => rentangDari(awalAnak(anakId));
 
   const absenHari = (h: string, anakId: string) =>
     absen.some((x) => x.hari === h && x.anak_id === anakId && x.tidak_hadir);
@@ -108,26 +119,30 @@ export function UangMakanIsi() {
   };
   const periode = (anakId: string) => {
     const from = terakhir(anakId);
-    return semuaHari.filter((d) => d > from);
+    return hariAnak(anakId).filter((d) => d > from);
   };
   const belumHadir = (anakId: string) => periode(anakId).filter((d) => !absenHari(d, anakId)).length;
   const belumTidak = (anakId: string) => periode(anakId).filter((d) => absenHari(d, anakId)).length;
   const periodeBayar = (b: UangMakanBayar) => {
     const prev = bayarOrang(String(b.anak_id)).filter((x) => x.id !== b.id && String(x.tanggal) < String(b.tanggal)).slice(-1)[0];
     const from = prev ? String(prev.tanggal) : '';
-    const hari = semuaHari.filter((d) => d > from && d <= String(b.tanggal) && !absenHari(d, String(b.anak_id))).length;
+    const hari = hariAnak(String(b.anak_id)).filter((d) => d > from && d <= String(b.tanggal) && !absenHari(d, String(b.anak_id))).length;
     return { hari, perHari: hari ? Math.round((Number(b.jumlah) || 0) / hari) : 0 };
   };
   const periodeHariBayar = (b: UangMakanBayar) => {
     const prev = bayarOrang(String(b.anak_id)).filter((x) => x.id !== b.id && String(x.tanggal) < String(b.tanggal)).slice(-1)[0];
     const from = prev ? String(prev.tanggal) : '';
-    return semuaHari.filter((d) => d > from && d <= String(b.tanggal));
+    return hariAnak(String(b.anak_id)).filter((d) => d > from && d <= String(b.tanggal));
   };
   const preview = () => {
     if (!form || !form.tanggal) return null;
     const prev = bayarOrang(form.anakId).filter((x) => x.id !== form.editId && String(x.tanggal) < form.tanggal).slice(-1)[0];
     const from = prev ? String(prev.tanggal) : '';
-    const hari = semuaHari.filter((d) => d > from && d <= form.tanggal && !absenHari(d, form.anakId)).length;
+    // Hari dihitung dari "Periode mulai" form s.d. tanggal pemberian,
+    // tetap sesudah pemberian sebelumnya — inilah jalan menambah
+    // uang makan periode kelewat sebelum data pertama.
+    const hari = rentangDari(form.mulai || awalAnak(form.anakId))
+      .filter((d) => d > from && d <= form.tanggal && !absenHari(d, form.anakId)).length;
     const j = keAngka(form.jumlah);
     return { hari, perHari: hari && j ? Math.round(j / hari) : 0 };
   };
@@ -170,6 +185,7 @@ export function UangMakanIsi() {
     if (!form) return;
     const j = keAngka(form.jumlah);
     if (!form.tanggal || !j) { Alert.alert('Belum lengkap', 'Isi tanggal dan jumlah uang makan.'); return; }
+    if (form.mulai && form.mulai > form.tanggal) { Alert.alert('Tanggal terbalik', 'Periode mulai tidak boleh sesudah tanggal pemberian.'); return; }
     const f = form;
     jalankan(async () => {
       const a = daftar.find((x) => x.id === f.anakId);
@@ -181,6 +197,14 @@ export function UangMakanIsi() {
         await lemparBilaGagal(supabase.from('uang_makan_bayar').insert({
           id: idBaru(), id_lama: idLamaBaru(), anak_id: anakId, tanggal: f.tanggal, jumlah: j,
         }));
+      }
+      // Periode kelewat: tanam penanda awal rentang anak ini bila
+      // "Periode mulai" mundur dari awal pencatatannya.
+      if (f.mulai && f.mulai < awalAnak(anakId)) {
+        await lemparBilaGagal(supabase.from('uang_makan_absen').insert({
+          id: idBaru(), id_lama: idLamaBaru(), anak_id: anakId, hari: f.mulai, tidak_hadir: false,
+        }));
+        invalidateCache('uang_makan_absen');
       }
       invalidateCache('uang_makan_bayar');
       setForm(null);
@@ -263,7 +287,7 @@ export function UangMakanIsi() {
               {!bacaSaja ? (
                 <View style={s.kepalaBtn}>
                   <TouchableOpacity style={s.btnNavy} activeOpacity={0.8}
-                    onPress={() => setForm({ anakId: a.id, tanggal: hariIni(), jumlah: '', editId: null })}>
+                    onPress={() => { const t = terakhir(a.id); setForm({ anakId: a.id, tanggal: hariIni(), jumlah: '', editId: null, mulai: t ? isoDari(new Date(new Date(t + 'T12:00:00').getTime() + 86400000)) : awalAnak(a.id) }); }}>
                     <Text style={s.btnNavyTxt}>+ Beri uang makan</Text>
                   </TouchableOpacity>
                   {a.nyata ? (
@@ -288,6 +312,15 @@ export function UangMakanIsi() {
                     <Text style={s.label}>Jumlah (Rp)</Text>
                     <TextInput style={s.input} value={form.jumlah} keyboardType="number-pad" placeholder="Rp 0"
                       onChangeText={(t) => setForm({ ...form, jumlah: formatKetik(t) })} />
+                  </View>
+                </View>
+                <View style={{ flexDirection: 'row', gap: 10 }}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.label}>Periode mulai</Text>
+                    <PemilihTanggal nilai={form.mulai} onUbah={(iso) => setForm({ ...form, mulai: iso })} kecil />
+                  </View>
+                  <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+                    <Text style={s.previewTxt}>Untuk periode kelewat, mundurkan tanggal ini.</Text>
                   </View>
                 </View>
                 {pv && pv.hari > 0 ? (
@@ -349,7 +382,7 @@ export function UangMakanIsi() {
                         {!bacaSaja ? (
                           <>
                             <TouchableOpacity activeOpacity={0.7}
-                              onPress={() => setForm({ anakId: a.id, tanggal: String(b.tanggal), jumlah: formatKetik(String(Number(b.jumlah) || '')), editId: b.id })}>
+                              onPress={() => { const prev = bayarOrang(a.id).filter((x) => x.id !== b.id && String(x.tanggal) < String(b.tanggal)).slice(-1)[0]; setForm({ anakId: a.id, tanggal: String(b.tanggal), jumlah: formatKetik(String(Number(b.jumlah) || '')), editId: b.id, mulai: prev ? isoDari(new Date(new Date(String(prev.tanggal) + 'T12:00:00').getTime() + 86400000)) : awalAnak(a.id) }); }}>
                               <Text style={s.editTxt}>Edit</Text>
                             </TouchableOpacity>
                             <TouchableOpacity activeOpacity={0.7} onPress={() => hapusBayar(b)}>
