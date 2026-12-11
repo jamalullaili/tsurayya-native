@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { FaIcon, PhIcon } from '../components/icons';
+import { FaIcon, PhIcon, RiIcon } from '../components/icons';
 import { ambilTabel } from '../lib/supabase';
 import type { BarangMasuk, Diluar, Pembayaran, PembayaranRincian, Pengirim, TransaksiPengecer } from '../lib/types';
 import { formatAngka, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
@@ -9,7 +9,7 @@ import {
   bayarTrx, buatAlokasi, buatLapakBayar, isLapak, rincianDiluar, sisaDiluar, sisaTrx, statusDiluar, statusTrx,
   totalDiluar, warnaPengirim, type Alokasi, type HasilAlokasi,
 } from '../lib/hitung';
-import { AppHeader, BannerTanggal, Card, GlassCard, StateView, screenStyles } from '../components/common';
+import { AppHeader, BannerTanggal, Card, GlassCard, StateView, TabKartuDua, screenStyles } from '../components/common';
 import { PenjualanCrudModal, type CrudTarget } from '../components/CrudPenjualan';
 import { FotoCatatanModal } from '../components/FotoCatatan';
 import { useAuth } from '../context/AuthContext';
@@ -216,6 +216,9 @@ export default function PenjualanScreen({ route, navigation }: any) {
   // membuka popup form di CrudPenjualan.tsx dan menyimpan ke Supabase.
   // (Sebelumnya, 8 Des 01:21, tombol-tombol ini baru tampilan saja.)
   const [crud, setCrud] = useState<CrudTarget | null>(null);
+  // Tab Lapak (permintaan Jamalul 12 Des 01:10): semua transaksi
+  // pengecer atas nama Lapak terkumpul di tab ini, per tanggal.
+  const [tabP, setTabP] = useState<'penjualan' | 'lapak'>('penjualan');
   const [fotoBuka, setFotoBuka] = useState(false);
   // Akun hanya-lihat: semua pintu tulis (tambah/edit/bayar) dikunci.
   const { bacaSaja } = useAuth();
@@ -332,7 +335,23 @@ export default function PenjualanScreen({ route, navigation }: any) {
       const nm = (x.nama || '').trim();
       if (nol && nm) hargaNolSet.set(nm.toLowerCase(), nm);
     }
-    return { dayPengirim, dayBarang, dayTrx, dayDiluar, chips: [...chipMap.values()], ringkasan: { jual, bayar, sisa }, hargaNolNama: [...hargaNolSet.values()] };
+    // Tab Lapak: seluruh transaksi Lapak semua tanggal, dikelompokkan
+    // per tanggal barang masuk (terbaru di atas).
+    const barangById = new Map(data.barang.map((b) => [b.id, b]));
+    const pengirimById = new Map(data.pengirim.map((pp) => [pp.id, pp]));
+    const lapakMap = new Map<string, Array<{ t: TransaksiPengecer; b?: BarangMasuk; pengirimNama: string }>>();
+    for (const t of data.trx) {
+      if (!isLapak(t)) continue;
+      const b = barangById.get(t.barang_masuk_id ?? '');
+      const hari = b?.hari || t.hari || '';
+      if (!lapakMap.has(hari)) lapakMap.set(hari, []);
+      lapakMap.get(hari)!.push({ t, b, pengirimNama: pengirimById.get(b?.pengirim_id ?? '')?.nama ?? '' });
+    }
+    const lapakGrup = [...lapakMap.entries()]
+      .map(([hari, rows]) => ({ hari, rows, total: rows.reduce((a, r) => a + (Number(r.t.total) || 0), 0) }))
+      .sort((a, b) => b.hari.localeCompare(a.hari));
+    const lapakTotal = lapakGrup.reduce((a, g) => a + g.total, 0);
+    return { dayPengirim, dayBarang, dayTrx, dayDiluar, chips: [...chipMap.values()], ringkasan: { jual, bayar, sisa }, hargaNolNama: [...hargaNolSet.values()], lapakGrup, lapakTotal };
   }, [data, tanggal]);
 
   return (
@@ -389,6 +408,50 @@ export default function PenjualanScreen({ route, navigation }: any) {
         </GlassCard>
       ) : null}
 
+      <TabKartuDua
+        aktif={tabP}
+        onPilih={(id) => setTabP(id as 'penjualan' | 'lapak')}
+        opsi={[
+          { id: 'penjualan', label: 'Penjualan', sub: 'Per pengirim & Diluar', icon: <RiIcon name="shopping-cart-2-fill" size={17} color={tabP === 'penjualan' ? '#fff' : '#475569'} /> },
+          { id: 'lapak', label: 'Lapak', sub: 'Semua transaksi Lapak', icon: <PhIcon name="receipt" size={17} color={tabP === 'lapak' ? '#fff' : '#475569'} /> },
+        ]}
+      />
+      {tabP === 'lapak' && vm ? (
+        <>
+          <GlassCard style={{ paddingVertical: 14, paddingHorizontal: 16, marginBottom: 16 }}>
+            <Text style={s.stripLabel}>Total Lapak Semua Tanggal</Text>
+            <Text style={[s.stripVal, { color: '#9d174d', fontSize: ukuranNilaiStrip(vm.lapakTotal) }]} numberOfLines={1}>{formatRupiah(vm.lapakTotal)}</Text>
+          </GlassCard>
+          {vm.lapakGrup.length === 0 ? (
+            <Card><Text style={s.kosong}>Belum ada transaksi Lapak.</Text></Card>
+          ) : vm.lapakGrup.map((g) => (
+            <View key={g.hari} style={s.pengirimCard}>
+              <View style={[s.pengirimHead, { backgroundColor: '#9d174d' }]}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={s.pengirimNama}>{formatTanggal(g.hari)}</Text>
+                  <Text style={s.ongkosLine}>{g.rows.length} transaksi Lapak</Text>
+                </View>
+                <Text style={s.lapakTotalHari}>{formatRupiah(g.total)}</Text>
+              </View>
+              {g.rows.map(({ t, b, pengirimNama }) => (
+                <View key={t.id} style={s.lapakRow}>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={s.lapakBarang} numberOfLines={1}>{b?.nama || 'Barang'}{pengirimNama ? ` · ${pengirimNama}` : ''}</Text>
+                    <Text style={s.lapakKet}>{formatAngka(t.qty)} × {formatRupiah(t.harga)}</Text>
+                  </View>
+                  <Text style={s.lapakNilai}>{formatRupiah(t.total)}</Text>
+                  {b && !bacaSaja ? (
+                    <TouchableOpacity style={s.aksiEdit} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'pengecer', barang: b, data: t })}>
+                      <Text style={s.aksiEditText}>Edit</Text>
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          ))}
+        </>
+      ) : null}
+      {tabP === 'penjualan' ? (<>
       {/* Banner tanggal */}
       <BannerTanggal label="Tanggal Transaksi Penjualan:" tanggal={tanggal} onUbah={setTanggal} />
 
@@ -662,6 +725,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
           </View>
         </>
       ) : null}
+      </>) : null}
       </View>
       </ScrollView>
       {crud && data ? (
@@ -705,6 +769,11 @@ const ukuranNilaiStrip = (n: number) => {
 };
 
 const s = StyleSheet.create({
+  lapakTotalHari: { fontFamily: theme.font.sansBlack, fontSize: 16, color: '#ffffff' },
+  lapakRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: 'rgba(148,163,184,0.25)' },
+  lapakBarang: { fontSize: 14.5, fontWeight: '700', color: '#1e293b' },
+  lapakKet: { fontSize: 12.5, color: '#64748b', marginTop: 1 },
+  lapakNilai: { fontFamily: theme.font.sansBlack, fontSize: 15, color: '#9d174d' },
   warnStrip: { marginBottom: 12, backgroundColor: 'rgba(254,243,199,0.85)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7 },
   warnStripText: { fontSize: 12, fontWeight: '700', color: '#92400e', textAlign: 'center' },
   // Strip Penjualan disamakan PERSIS dengan strip Dashboard (permintaan
