@@ -45,6 +45,9 @@ export function useGoogleDrive() {
       clientId: CLIENT_ID,
       scopes: [SCOPE],
       responseType: AuthSession.ResponseType.Token,
+      // PKCE hanya untuk alur code; Google menolak code_challenge_method
+      // pada alur token (error 400 di HP Jamalul 12 Des 01:41).
+      usePKCE: false,
       redirectUri,
       extraParams: { include_granted_scopes: 'true', prompt: 'select_account consent' },
     },
