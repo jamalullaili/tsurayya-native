@@ -804,7 +804,7 @@ function notaAktifBon(data: DataBon, nama: string, entriId?: string): { hasHisto
 // tetap bisa dicetak, kertasnya berstempel LUNAS samar. Barisnya
 // transaksi lunas nama itu pada tanggal yang diketuk (Kontanan: satu
 // transaksi persis), cicilannya porsi pembayaran yang masuk.
-function notaLunasBon(data: DataBon, nama: string, entriId?: string, hari?: string): { hasHistory: boolean; allLunas: boolean; rows: BarisNota[]; cicilan: Cicilan[] } {
+function notaLunasBon(data: DataBon, nama: string, entriId?: string, hari?: string): { hasHistory: boolean; allLunas: boolean; rows: BarisNota[]; cicilan: Cicilan[]; pilihKontanan?: boolean } {
   if (nama.trim().toLowerCase() === 'kontanan' && entriId) return notaAktifBon(data, nama, entriId);
   const nm = nama.trim().toLowerCase();
   const { alok } = data;
