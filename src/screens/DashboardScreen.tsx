@@ -142,7 +142,7 @@ export default function DashboardScreen({ navigation }: any) {
       for (const t of trx) sisa += sisaTrx(t, alok);
       for (const x of diluar) sisa += sisaDiluar(x, alok);
       setTagihan(sisa);
-      setBulanRows(hitungLabaPerBulan({ trx, barang, pengirim, diluar, makan, absen, alok, lapakBayar: buatLapakBayar(rincian) }, NAMA_BULAN, hariIniISO()));
+      setBulanRows(hitungLabaPerBulan({ trx, barang, pengirim, diluar, makan, absen, alok, pecahan, lapakBayar: buatLapakBayar(rincian) }, NAMA_BULAN, hariIniISO()));
       // "Setoran Belum Lunas" di bawah kartu Belum bayar, persis web
       // (setorBelumGrouped): kartu per pengirim + kartu gabungan Centengan,
       // hanya tampil bila ada setoran yang belum lunas.

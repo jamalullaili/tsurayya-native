@@ -2,7 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { Modal, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { ambilTabel } from '../lib/supabase';
-import type { BarangMasuk, Diluar, Pembayaran, PembayaranRincian, Pengirim, TransaksiPengecer, UangMakanAbsen, UangMakanBayar } from '../lib/types';
+import type { BarangMasuk, Diluar, PecahanNota, Pembayaran, PembayaranRincian, Pengirim, TransaksiPengecer, UangMakanAbsen, UangMakanBayar } from '../lib/types';
 import { formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
 import { bayarTrx, buatAlokasi, buatLapakBayar, sisaTrx, type HasilAlokasi, makanHarianMap } from '../lib/hitung';
 import { AppHeader, GlassCard, StateView, TabKartuDua, screenStyles } from '../components/common';
@@ -24,7 +24,7 @@ interface BulanRow { key: string; label: string; hari: number; untung: number; }
 interface Data {
   trx: TransaksiPengecer[]; barang: BarangMasuk[]; pengirim: Pengirim[]; diluar: Diluar[];
   makan: UangMakanBayar[]; absen: UangMakanAbsen[]; alok: HasilAlokasi;
-  lapakBayar: Map<string, number>;
+  lapakBayar: Map<string, number>; pecahan: PecahanNota[];
 }
 
 /**
@@ -73,7 +73,7 @@ export default function LabaScreen() {
   const load = useCallback(async () => {
     setLoading(true); setError(null);
     try {
-      const [trx, barang, pengirim, diluar, pembayaran, makan, absen, rincian] = await Promise.all([
+      const [trx, barang, pengirim, diluar, pembayaran, makan, absen, rincian, pecahan] = await Promise.all([
         ambilTabel<TransaksiPengecer>('transaksi_pengecer', 1500),
         ambilTabel<BarangMasuk>('barang_masuk', 800),
         ambilTabel<Pengirim>('pengirim', 400),
@@ -82,8 +82,9 @@ export default function LabaScreen() {
         ambilTabel<UangMakanBayar>('uang_makan_bayar', 300),
         ambilTabel<UangMakanAbsen>('uang_makan_absen', 600),
         ambilTabel<PembayaranRincian>('pembayaran_rincian', 2000),
+        ambilTabel<PecahanNota>('pecahan_nota', 400),
       ]);
-      setData({ trx, barang, pengirim, diluar, makan, absen, alok: buatAlokasi(pembayaran, trx, diluar), lapakBayar: buatLapakBayar(rincian) });
+      setData({ trx, barang, pengirim, diluar, makan, absen, pecahan, alok: buatAlokasi(pembayaran, trx, diluar), lapakBayar: buatLapakBayar(rincian) });
     } catch (e: any) { setError(e?.message ?? 'Gagal memuat'); }
     finally { setLoading(false); }
   }, []);
@@ -100,7 +101,16 @@ export default function LabaScreen() {
       const t = data.trx.filter((x) => x.hari === d);
       const jual = t.reduce((a, x) => a + (Number(x.total) || 0), 0);
       const bayar = t.reduce((a, x) => a + bayarTrx(x, data.alok, data.lapakBayar), 0);
-      const modal = data.barang.filter((b) => b.hari === d).reduce((a, b) => a + (Number(b.modal) || 0) * (Number(b.qty) || 0), 0);
+      // Barang terpecah nota: modal = Σ modal pecahan × qty pecahan.
+      // Web mencapai angka sama lewat syncModal (barang.modal menjadi
+      // rata-rata tertimbang); membaca pecahannya langsung membuat
+      // pecahan lama yang belum tersinkron ikut benar (30/11).
+      const modal = data.barang.filter((b) => b.hari === d).reduce((a, b) => {
+        const pcs = data.pecahan.filter((pc) => pc.barang_masuk_id === b.id);
+        return a + (pcs.length
+          ? pcs.reduce((t, pc) => t + (Number(pc.modal) || 0) * (Number(pc.qty) || 0), 0)
+          : (Number(b.modal) || 0) * (Number(b.qty) || 0));
+      }, 0);
       const ongkos = data.pengirim.filter((p) => p.hari === d && p.jenis !== 'Centengan').reduce((a, p) => a + (Number(p.ongkos) || 0), 0);
       const kurang = t.reduce((a, x) => a + sisaTrx(x, data.alok), 0);
       const makan = makanMap.get(d) ?? 0;

@@ -287,6 +287,16 @@ export default function NotaScreen({ route }: any) {
       if (r.split && r.pcId) {
         const { error } = await supabase.from('pecahan_nota').update({ modal: v }).eq('id', r.pcId);
         if (error) throw new Error(error.message);
+        // setModalNota() web ikut syncModal: modal barang = rata-rata
+        // tertimbang pecahan sesudah edit ini.
+        const pcs = (data?.pecahan ?? []).filter((pc) => pc.barang_masuk_id === r.barangId)
+          .map((pc) => ({ qty: Number(pc.qty) || 0, modal: pc.id === r.pcId ? v : Number(pc.modal) || 0 }));
+        const tq = pcs.reduce((t, x) => t + x.qty, 0);
+        if (tq > 0) {
+          const rata = pcs.reduce((t, x) => t + x.qty * x.modal, 0) / tq;
+          const upd = await supabase.from('barang_masuk').update({ modal: rata }).eq('id', r.barangId);
+          if (upd.error) throw new Error(upd.error.message);
+        }
       } else {
         const { error } = await supabase.from('barang_masuk').update({ modal: v }).eq('id', r.barangId);
         if (error) throw new Error(error.message);
@@ -331,6 +341,17 @@ export default function NotaScreen({ route }: any) {
       if (lama.length) {
         const del = await supabase.from('pecahan_nota').update({ dihapus: true }).in('id', lama.map((x) => x.id));
         if (del.error) throw new Error(del.error.message);
+      }
+      // syncModal() web: modal barang menjadi rata-rata tertimbang
+      // pecahannya, agar menu Laba & tabel Barang Masuk Penjualan
+      // (yang membaca barang.modal) sama dengan web sesudah pisah nota.
+      // Tanpa ini Laba per tanggal memakai modal lama (laporan
+      // Jamalul 11 Des 08:44, contoh 30/11).
+      const tq = baru.reduce((t, x) => t + x.qty, 0);
+      if (tq > 0) {
+        const rata = baru.reduce((t, x) => t + x.qty * x.modal, 0) / tq;
+        const upd = await supabase.from('barang_masuk').update({ modal: rata }).eq('id', barangId);
+        if (upd.error) throw new Error(upd.error.message);
       }
       invalidateCache(); setPecahUntuk(null); load();
     } catch (e: any) { Alert.alert('Gagal menyimpan', e?.message ?? 'Terjadi kesalahan'); }

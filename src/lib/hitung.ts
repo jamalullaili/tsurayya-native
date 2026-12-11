@@ -528,7 +528,7 @@ export function makanHarianMap(
  * Hasil terurut bulan terbaru dulu.
  */
 export function hitungLabaPerBulan(
-  data: { trx: TransaksiPengecer[]; barang: BarangMasuk[]; pengirim: Pengirim[]; diluar: Diluar[]; makan: UangMakanBayar[]; absen: UangMakanAbsen[]; alok: HasilAlokasi; lapakBayar?: Map<string, number> },
+  data: { trx: TransaksiPengecer[]; barang: BarangMasuk[]; pengirim: Pengirim[]; diluar: Diluar[]; makan: UangMakanBayar[]; absen: UangMakanAbsen[]; alok: HasilAlokasi; lapakBayar?: Map<string, number>; pecahan?: PecahanNota[] },
   namaBulan: string[],
   hariIni: string,
 ): LabaBulanRow[] {
@@ -545,7 +545,14 @@ export function hitungLabaPerBulan(
       const t = data.trx.filter((x) => x.hari === d);
       const jual = t.reduce((a, x) => a + (Number(x.total) || 0), 0);
       const bayar = t.reduce((a, x) => a + bayarTrx(x, data.alok, data.lapakBayar), 0);
-      const modal = data.barang.filter((b) => b.hari === d).reduce((a, b) => a + (Number(b.modal) || 0) * (Number(b.qty) || 0), 0);
+      // Barang terpecah nota: modal dari pecahannya (web mencapai
+      // angka sama lewat syncModal rata-rata tertimbang).
+      const modal = data.barang.filter((b) => b.hari === d).reduce((a, b) => {
+        const pcs = (data.pecahan ?? []).filter((pc) => pc.barang_masuk_id === b.id);
+        return a + (pcs.length
+          ? pcs.reduce((t, pc) => t + (Number(pc.modal) || 0) * (Number(pc.qty) || 0), 0)
+          : (Number(b.modal) || 0) * (Number(b.qty) || 0));
+      }, 0);
       const ongkos = data.pengirim.filter((pp) => pp.hari === d && pp.jenis !== 'Centengan').reduce((a, pp) => a + (Number(pp.ongkos) || 0), 0);
       const makan = makanMap.get(d) ?? 0;
       const semuaLunas = t.length > 0 && t.every((x) => sisaTrx(x, data.alok) <= 0);
