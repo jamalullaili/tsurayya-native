@@ -4,6 +4,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import { theme } from '../theme';
 import CariGlobal from './CariGlobal';
+import { pakaiTanggalBersama } from '../lib/tanggalBersama';
 
 // Logo versi transparan (latar putih logo.png dibuat alpha) agar menyatu
 // dengan kartu kaca/latar, tidak tampil sebagai kotak putih.
@@ -40,7 +41,10 @@ export function AppHeader({ onSearchPress, sticky, tanggal }: { onSearchPress?: 
   // Pill tanggal mengikuti tanggal terpilih layar (Penjualan/Nota) bila
   // diberikan — permintaan Jamalul 8 Des 00:49 agar tanggal header selalu
   // sama dengan tanggal penjualan/nota, bukan selalu hari ini.
-  const teksTanggal = tanggal ? formatTanggalPill(new Date(tanggal + 'T12:00:00')) : formatTanggalPill();
+  const [tanggalBersama, setTanggalBersama] = pakaiTanggalBersama();
+  const tanggalAktif = tanggal ?? tanggalBersama;
+  const teksTanggal = formatTanggalPill(new Date(tanggalAktif + 'T12:00:00'));
+  const [kalBuka, setKalBuka] = useState(false);
   // Pencarian global header berfungsi penuh seperti web (9 Des 20:53):
   // pill pencarian membuka CariGlobal dari menu mana pun. onSearchPress
   // lama (Dashboard -> lompat ke Penjualan) tidak dipakai lagi.
@@ -50,11 +54,13 @@ export function AppHeader({ onSearchPress, sticky, tanggal }: { onSearchPress?: 
     <>
       <Image source={LOGO} style={s.headerLogo} resizeMode="contain" />
       <Text style={s.headerBrand} numberOfLines={1}>ATS-TSURAYYA</Text>
-      <View style={s.pill}>
-        {/* Web memakai emoji persis: pill tanggal "📅" dan pencarian "🔍". */}
+      {/* Pill tanggal bisa diketuk: mengubah tanggal Penjualan & Nota
+          dari header menu mana pun (Jamalul 12 Des 01:39). */}
+      <TouchableOpacity style={s.pill} onPress={() => setKalBuka(true)} activeOpacity={0.7}>
         <Text style={s.pillIcon}>📅</Text>
         <Text style={s.pillText}>{teksTanggal}</Text>
-      </View>
+      </TouchableOpacity>
+      {kalBuka ? <PopupKalender tanggal={tanggalAktif} onPilih={(iso) => { setTanggalBersama(iso); setKalBuka(false); }} onTutup={() => setKalBuka(false)} /> : null}
       <TouchableOpacity style={[s.pill, s.searchPill]} onPress={() => setCariBuka(true)} activeOpacity={0.7}>
         <Text style={s.pillIcon}>🔍</Text>
         <Text style={s.searchText} numberOfLines={1}>Cari pengecer, centengan...</Text>
