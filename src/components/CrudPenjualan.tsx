@@ -451,6 +451,7 @@ function FormPengecer({ target, semua, onClose, onSaved, onBerubah }: {
   // tanggal ambil. Disimpan di kolom hari transaksi; awalnya sama
   // dengan tanggal barang, hanya diubah bila ambilnya beda hari.
   const [tanggalAmbil, setTanggalAmbil] = useState(d?.hari || b.hari || '');
+  const [ambilBuka, setAmbilBuka] = useState(false);
   const namaRef = useRef<TextInput>(null);
   const qtyRef = useRef<TextInput>(null);
   const hargaRef = useRef<TextInput>(null);
@@ -559,8 +560,17 @@ function FormPengecer({ target, semua, onClose, onSaved, onBerubah }: {
         ? <InputAngka value={total} onChangeText={ubahTotal} placeholder="0" refInput={totalRef} enterTerakhir onEnter={simpan} />
         : <Text style={s.totalTampil}>{formatRupiah(keAngka(total))}</Text>}
       {lapak ? <Text style={s.catatanKecil} numberOfLines={1}>Isi salah satu (harga/total) — sisanya otomatis.</Text> : null}
-      <Label teks="Tanggal ambil (bila beda dari tanggal barang)" />
-      <PemilihTanggal nilai={tanggalAmbil} onUbah={setTanggalAmbil} kecil />
+      {/* Sangat tersembunyi (Jamalul 12 Des 01:20): hanya teks kecil;
+          pemilih tanggal baru muncul bila diketuk, atau bila tanggal
+          ambilnya memang sudah beda dari tanggal barang. */}
+      {ambilBuka || (tanggalAmbil && tanggalAmbil !== b.hari) ? (<>
+        <Label teks="Tanggal ambil" />
+        <PemilihTanggal nilai={tanggalAmbil} onUbah={setTanggalAmbil} kecil />
+      </>) : (
+        <TouchableOpacity activeOpacity={0.7} onPress={() => setAmbilBuka(true)} style={{ alignSelf: 'flex-start', paddingVertical: 4 }}>
+          <Text style={s.catatanKecil}>Ambil beda hari?</Text>
+        </TouchableOpacity>
+      )}
     </Kerangka>
   );
 }

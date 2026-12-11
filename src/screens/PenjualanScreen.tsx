@@ -440,8 +440,8 @@ export default function PenjualanScreen({ route, navigation }: any) {
               {g.rows.map(({ t, b, pengirimNama }) => (
                 <View key={t.id} style={s.lapakRow}>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={s.lapakBarang} numberOfLines={1}>{b?.nama || 'Barang'}{pengirimNama ? ` · ${pengirimNama}` : ''}</Text>
-                    <Text style={s.lapakKet}>{formatAngka(t.qty)} × {formatRupiah(t.harga)}</Text>
+                    <Text style={s.lapakBarang} numberOfLines={1}>{pengirimNama || 'Pengirim'}</Text>
+                    <Text style={s.lapakKet}>{b?.nama || 'Barang'} · {formatAngka(t.qty)} × {formatRupiah(t.harga)} =</Text>
                   </View>
                   <Text style={s.lapakNilai}>{formatRupiah(t.total)}</Text>
                   {b && !bacaSaja ? (
