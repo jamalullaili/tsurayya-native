@@ -32,7 +32,7 @@ export const USAHA = {
 export interface BarisBonPdf { tgl: string; desk: string; qty: string; harga: string; total: string; }
 export interface EntriKaki { l: string; v: string; red?: boolean; kecil?: boolean; tebal?: boolean; }
 
-export function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[]): string {
+export function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], lunas = false): string {
   const body = rows.map((r) => `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri">${escapeHtml(r.desk)}</td><td>${escapeHtml(r.qty)}</td><td class="kanan">${escapeHtml(r.harga)}</td><td class="kanan">${escapeHtml(r.total)}</td></tr>`).join('');
   const foot = footer.map((f) => {
     const gayaL = `text-align:right${f.red ? ';color:#b91c1c' : ''}${f.kecil ? ';font-size:7pt;font-weight:400' : ''}`;
@@ -43,7 +43,8 @@ export function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[]
   return `<!doctype html><html><head><meta charset="utf-8"><style>
     @page { size: 105mm 148mm; margin: 0; }
     body { margin:0; font-family: Arial, sans-serif; color:#0b2f5b; }
-    .bp { width:105mm; height:148mm; padding:6mm; box-sizing:border-box; display:flex; flex-direction:column; }
+    .bp { width:105mm; height:148mm; padding:6mm; box-sizing:border-box; display:flex; flex-direction:column; position:relative; }
+    .stempel { position:absolute; top:42%; left:0; right:0; text-align:center; font-size:44pt; font-weight:900; letter-spacing:6pt; color:rgba(5,150,105,0.16); transform:rotate(-18deg); }
     .judul { font-family: 'Playfair Display', Georgia, serif; font-weight:900; font-size:19pt; text-align:center; margin:0; }
     .c { text-align:center; margin:0; font-size:9pt; font-weight:700; } .c2 { text-align:center; margin:0; font-size:8pt; font-weight:700; }
     .garis { height:1.1mm; background:#0b2f5b; margin:2mm 0; }
@@ -52,7 +53,7 @@ export function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[]
     th,td { border:0.25mm solid #555; padding:1mm; text-align:center; } th { background:#4a6a92; color:#fff; }
     td.kiri{text-align:left} td.kanan{text-align:right} tfoot td{font-weight:700}
     .foot { margin-top:auto; display:flex; justify-content:space-between; align-items:center; font-size:8pt; font-weight:700; }
-  </style></head><body><div class="bp">
+  </style></head><body><div class="bp">${lunas ? '<div class="stempel">LUNAS</div>' : ''}
     <p class="judul">${USAHA.nama}</p>
     <p class="c">${USAHA.tagline}</p><p class="c">${USAHA.blok}</p>
     <p class="c2">${USAHA.alamat1}</p>
@@ -488,7 +489,7 @@ function BonTagihan({ navigation }: any) {
                             <Text style={s.cetakBtnText}>Bayar</Text>
                           </TouchableOpacity>
                         ) : null}
-                        <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: it.nama, entriId: it.entriId, lunas: it.lunas })}>
+                        <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: it.nama, entriId: it.entriId, lunas: it.lunas, hari: g.hari })}>
                           <Text style={s.cetakBtnText}>✉ Cetak Bon</Text>
                         </TouchableOpacity>
                       </View>
@@ -521,7 +522,7 @@ function BonTagihan({ navigation }: any) {
                               <Text style={s.cetakBtnText}>Bayar</Text>
                             </TouchableOpacity>
                           ) : null}
-                          <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: o.nama, entriId: it.entriId, lunas: it.lunas })}>
+                          <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: o.nama, entriId: it.entriId, lunas: it.lunas, hari: it.hari })}>
                             <Text style={s.cetakBtnText}>✉ Cetak Bon</Text>
                           </TouchableOpacity>
                         </View>
@@ -799,6 +800,44 @@ function notaAktifBon(data: DataBon, nama: string, entriId?: string): { hasHisto
   return { hasHistory: true, allLunas: false, rows, cicilan };
 }
 
+// Bon transaksi yang SUDAH LUNAS (permintaan Jamalul 11 Des 09:29):
+// tetap bisa dicetak, kertasnya berstempel LUNAS samar. Barisnya
+// transaksi lunas nama itu pada tanggal yang diketuk (Kontanan: satu
+// transaksi persis), cicilannya porsi pembayaran yang masuk.
+function notaLunasBon(data: DataBon, nama: string, entriId?: string, hari?: string): { hasHistory: boolean; allLunas: boolean; rows: BarisNota[]; cicilan: Cicilan[] } {
+  if (nama.trim().toLowerCase() === 'kontanan' && entriId) return notaAktifBon(data, nama, entriId);
+  const nm = nama.trim().toLowerCase();
+  const { alok } = data;
+  const rows: BarisNota[] = [];
+  const porsi = new Map<string, number>();
+  const tambahPorsi = (a: { rincian: Array<{ payId: string; jumlah: number }> } | undefined) => {
+    for (const r of a?.rincian ?? []) if (r.jumlah > 0) porsi.set(r.payId, (porsi.get(r.payId) ?? 0) + r.jumlah);
+  };
+  for (const t of data.trx) {
+    if (isLapak(t) || (t.pengecer || '').trim().toLowerCase() !== nm) continue;
+    if (hari && t.hari !== hari) continue;
+    if (!(alok.trx.get(t.id)?.lunas ?? false)) continue;
+    rows.push({ tgl: t.hari || '', desk: data.namaBarang.get(t.id) || '', qty: Number(t.qty) || 0, harga: Number(t.harga) || 0, potongan: alok.trx.get(t.id)?.potongan ?? 0 });
+    tambahPorsi(alok.trx.get(t.id));
+  }
+  for (const x of data.diluar) {
+    if ((x.nama || '').trim().toLowerCase() !== nm) continue;
+    if (hari && x.hari !== hari) continue;
+    if (!(alok.diluar.get(x.id)?.lunas ?? false)) continue;
+    const pot = alok.diluar.get(x.id)?.potongan ?? 0;
+    if (x.mode === 'nominal') rows.push({ tgl: x.hari || '', desk: '', qty: null, harga: null, nominal: Number(x.nominal) || 0, potongan: pot });
+    else (x.items ?? []).forEach((sub, idx) => rows.push({ tgl: x.hari || '', desk: sub.nama || '', qty: Number(sub.berat ?? sub.qty) || 0, harga: Number(sub.harga) || 0, potongan: idx === 0 ? pot : 0 }));
+    tambahPorsi(alok.diluar.get(x.id));
+  }
+  rows.sort((a, b) => a.tgl.localeCompare(b.tgl));
+  const payById = new Map(data.pembayaran.map((pp) => [pp.id, pp]));
+  const cicilan: Cicilan[] = [...porsi.entries()].map(([payId, jumlah]) => {
+    const pp = payById.get(payId);
+    return { tgl: pp?.tgl || '', metode: pp?.metode || 'Cash', jumlah };
+  }).sort((a, b) => a.tgl.localeCompare(b.tgl));
+  return { hasHistory: rows.length > 0, allLunas: true, rows, cicilan };
+}
+
 // Port bpFooter() web: JUMLAH (hanya bila baris tampil > 1), cicilan
 // dikelompokkan per jenis (TF bila metode Tf, selain itu TU) + tanggal
 // bayar dengan nilai "- Rp X" merah kecil, lalu SISA; baris data + baris
@@ -851,10 +890,11 @@ function CetakBon({ route }: any) {
   const kepadaParam: string | undefined = route?.params?.kepada;
   const entriParam: string | undefined = route?.params?.entriId;
   const lunasParam: boolean | undefined = route?.params?.lunas;
+  const hariParam: string | undefined = route?.params?.hari;
   const [kepada, setKepada] = useState('');
   const [kontananId, setKontananId] = useState<string | undefined>(undefined);
-  // Cetak Bon dari baris yang SUDAH LUNAS: bonnya kosong + keterangan
-  // lunas, bukan menampilkan tagihan lain (keluhan Jamalul 11 Des 09:26).
+  // Cetak Bon dari baris yang SUDAH LUNAS: bon transaksi lunas itu
+  // dengan stempel LUNAS samar di kertasnya (11 Des 09:26-09:29).
   const [dariLunas, setDariLunas] = useState(false);
   const [data, setData] = useState<DataBon | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -876,10 +916,12 @@ function CetakBon({ route }: any) {
     if (kepadaParam) { setKepada(kepadaParam); setKontananId(entriParam); setDariLunas(!!lunasParam); setManual(null); setKeluar([]); }
   }, [kepadaParam, entriParam, lunasParam]);
 
-  const auto = useMemo(() => (data ? notaAktifBon(data, kepada, kontananId) : null), [data, kepada, kontananId]);
-  const rowsMentah: BarisNota[] = manual ?? (auto && !auto.allLunas && !dariLunas ? auto.rows : []);
+  const auto = useMemo(() => (data
+    ? (dariLunas ? notaLunasBon(data, kepada, kontananId, hariParam) : notaAktifBon(data, kepada, kontananId))
+    : null), [data, kepada, kontananId, dariLunas, hariParam]);
+  const rowsMentah: BarisNota[] = manual ?? (auto && (!auto.allLunas || dariLunas) ? auto.rows : []);
   const rowsTampil = rowsMentah.filter((_, i) => !keluar.includes(i));
-  const footer = kakiBon(rowsTampil, manual || dariLunas ? [] : (auto?.cicilan ?? []));
+  const footer = kakiBon(rowsTampil, manual ? [] : (auto?.cicilan ?? []));
   // Baris kertas: tanggal hanya tampil pada baris pertama tanggal yang
   // sama (tglTampil web).
   const barisKertas = rowsTampil.map((r, i) => ({
@@ -931,7 +973,7 @@ function CetakBon({ route }: any) {
 
   const buatPdf = async (): Promise<string | null> => {
     if (!kepada.trim() || rowsTampil.length === 0) { Alert.alert('Cetak Bon', 'Isi nama pembeli dulu sampai baris bonnya muncul.'); return null; }
-    const html = bonHtml(kepada, barisKertas, footer);
+    const html = bonHtml(kepada, barisKertas, footer, dariLunas && !manual);
     const { uri } = await Print.printToFileAsync({ html, width: 298, height: 420 });
     return uri;
   };
@@ -1078,6 +1120,11 @@ function CetakBon({ route }: any) {
           ) : null}
 
           <View ref={kertasRef} collapsable={false} style={s.paper}>
+            {dariLunas && !manual ? (
+              <View style={s.stempelWrap} pointerEvents="none">
+                <Text style={s.stempelTeks}>LUNAS</Text>
+              </View>
+            ) : null}
             <View style={s.kopRow}>
               <Image source={LOGO} style={s.kopLogo} resizeMode="contain" />
               <View style={{ flex: 1 }}>
@@ -1323,6 +1370,9 @@ const s = StyleSheet.create({
   // 30/16.5/15.5/14.5/14.5 (perintah Jamalul 9 Des 16:01: web sudah
   // rapi, tinggal ikuti). Logo memakai aset terpangkas margin.
   paper: { backgroundColor: '#ffffff', borderRadius: theme.radius.card, paddingHorizontal: 18, paddingTop: 20, paddingBottom: 20, marginBottom: 16, ...theme.shadowCard },
+  // Stempel LUNAS samar miring di tengah kertas bon lunas.
+  stempelWrap: { position: 'absolute', top: '38%', left: 0, right: 0, alignItems: 'center', zIndex: 5 },
+  stempelTeks: { fontFamily: theme.font.sansBlack, fontSize: 64, letterSpacing: 8, color: 'rgba(5,150,105,0.16)', transform: [{ rotate: '-18deg' }] },
   kopRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   kopLogo: { width: 92, height: 92, marginLeft: 22 },
   kopNama: { fontFamily: theme.font.displayBlack, fontSize: 26, color: theme.colors.navy, textAlign: 'center', lineHeight: 30 },
