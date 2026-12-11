@@ -489,7 +489,7 @@ export default function NotaScreen({ route }: any) {
             ))}
             {u.bayar.map((y, i) => (
               <View key={'y' + i} style={s.unitRow}>
-                <Text style={s.unitBayar}>Bayar {formatTanggal(y.tgl)}{y.jenis === 'TU' ? ' (TU)' : ''}</Text>
+                <Text style={s.unitBayar}>Bayar {formatTanggal(y.tgl)}{y.jenis === 'TU' ? ' (KU)' : ''}</Text>
                 <Text style={[s.unitItemVal, { color: '#047857' }]}>{formatRupiah(y.jumlah)}</Text>
               </View>
             ))}
@@ -712,7 +712,7 @@ export default function NotaScreen({ route }: any) {
                         <View style={{ flex: 1, minWidth: 0 }}>
                           <View style={s.tagihanHead}>
                             <Text style={s.tagihanLabel}>Tagihan</Text>
-                            <Text style={[s.badge, { backgroundColor: badgeBg[0], color: badgeBg[1] }]}>{stTagihan}</Text>
+                            <Text style={[s.badge, { backgroundColor: badgeBg[0], color: badgeBg[1] }]}>{stTagihan === 'TU' ? 'KU' : stTagihan}</Text>
                             {p.jenis === 'Centengan' ? (
                               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
                                 {[...new Set(data!.setoran
@@ -726,7 +726,7 @@ export default function NotaScreen({ route }: any) {
                           <Text style={s.tagihanVal}>{formatRupiah(vm.modalP(p))}</Text>
                           {stTagihan === 'TU' && u ? <Text style={s.tagihanSisa}>Sisa {formatRupiah(Math.max(0, u.total - u.alloc - u.potongan))}</Text> : null}
                           {stTagihan === 'Lunas' && u?.lunasTgl ? <Text style={s.tagihanDetail}>Lunas · {formatTanggal(u.lunasTgl)}</Text> : null}
-                          {stTagihan === 'TU' && u && u.bayar.length ? <Text style={s.tagihanDetail}>TU · sisa {formatRupiah(Math.max(0, u.total - u.alloc - u.potongan))} · {formatTanggal(u.bayar[u.bayar.length - 1].tgl)}</Text> : null}
+                          {stTagihan === 'TU' && u && u.bayar.length ? <Text style={s.tagihanDetail}>KU · sisa {formatRupiah(Math.max(0, u.total - u.alloc - u.potongan))} · {formatTanggal(u.bayar[u.bayar.length - 1].tgl)}</Text> : null}
                         </View>
                         <TouchableOpacity style={s.btnBayarNota} activeOpacity={0.85}
                           onPress={() => { if (!bacaSaja) setBayarTarget({ nama: p.nama || '', jenis: p.jenis === 'Centengan' ? 'Centengan' : 'Pengirim', pengirimId: p.id, hariFokus: tanggal }); }}>
@@ -865,7 +865,7 @@ export default function NotaScreen({ route }: any) {
                                   <View key={j} style={s.unitRow}><Text style={s.unitItem}>{it.nama} ({formatAngka(it.qty)} × {formatRupiah(it.harga)})</Text><Text style={s.unitItemVal}>{formatRupiah(it.total)}</Text></View>
                                 ))}
                                 {e.u.bayar.map((y, j) => (
-                                  <View key={'y' + j} style={s.unitRow}><Text style={s.unitBayar}>Bayar {formatTanggal(y.tgl)}{y.jenis === 'TU' ? ' (TU)' : ''}</Text><Text style={[s.unitItemVal, { color: '#047857' }]}>{formatRupiah(y.jumlah)}</Text></View>
+                                  <View key={'y' + j} style={s.unitRow}><Text style={s.unitBayar}>Bayar {formatTanggal(y.tgl)}{y.jenis === 'TU' ? ' (KU)' : ''}</Text><Text style={[s.unitItemVal, { color: '#047857' }]}>{formatRupiah(y.jumlah)}</Text></View>
                                 ))}
                                 {e.u.alloc > 0 ? (
                                   <View style={s.unitRow}>

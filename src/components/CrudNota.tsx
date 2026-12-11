@@ -73,7 +73,7 @@ export function statusSetoran(jenis: string, j: number, target: number, adaPilih
     if (j <= 0) return { teks: '-', ok: false, bisaPotongan: false, selisih: 0, lunas: false };
     if (target <= 0) return { teks: 'Tidak ada tagihan', ok: false, bisaPotongan: false, selisih: 0, lunas: false };
     if (j > target) return { teks: 'Melebihi sisa', ok: false, bisaPotongan: false, selisih: 0, lunas: false };
-    return { teks: 'TU', ok: true, bisaPotongan: false, selisih: 0, lunas: false };
+    return { teks: 'KU', ok: true, bisaPotongan: false, selisih: 0, lunas: false };
   }
   const selisih = target - j;
   if (!adaPilihan) return { teks: 'Pilih transaksi', ok: false, bisaPotongan: false, selisih, lunas: false };
@@ -206,7 +206,7 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
   });
 
   const hapusBaris = (row: SetoranPengirim) => konfirmasiHapus(
-    `Hapus pembayaran ${formatRupiah(Number(row.jumlah) || 0)} (${row.niat ?? 'TU'})? Tagihannya akan terbuka lagi.`,
+    `Hapus pembayaran ${formatRupiah(Number(row.jumlah) || 0)} (${row.niat === 'Lunas' ? 'Lunas' : 'KU'})? Tagihannya akan terbuka lagi.`,
     async () => {
       await lemparBilaGagal(supabase.from('setoran_pengirim').update({ dihapus: true }).eq('id', row.id));
     },
@@ -257,12 +257,12 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
                   <View style={[s.cekKotak, on ? s.cekKotakOn : null]}>{on ? <Text style={s.cekCentang}>✓</Text> : null}</View>
                   <Text style={s.cekLabel}>{formatTanggal(it.hari)}</Text>
                   <View style={[s.lencana, it.status === 'TU' ? s.lencanaTU : s.lencanaBelum]}>
-                    <Text style={[s.lencanaTeks, { color: it.status === 'TU' ? '#9a3412' : '#9f1239' }]}>{it.status}</Text>
+                    <Text style={[s.lencanaTeks, { color: it.status === 'TU' ? '#9a3412' : '#9f1239' }]}>{it.status === 'TU' ? 'KU' : it.status}</Text>
                   </View>
                   <View style={{ alignItems: 'flex-end' }}>
                     <Text style={s.cekTotal}>{formatRupiah(it.total)}</Text>
                     {it.sisa <= 0 && it.status === 'TU' ? (
-                      <Text style={s.cekTertutup}>tertutup TU</Text>
+                      <Text style={s.cekTertutup}>tertutup KU</Text>
                     ) : it.status === 'TU' && it.sisa < it.total ? (
                       <Text style={s.cekTertutup}>sisa {formatRupiah(it.sisa)}</Text>
                     ) : null}
@@ -303,7 +303,7 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
         ) : null}
         <View style={{ flex: 1 }}>
           <Label teks="Status" />
-          <Pilihan opsi={[{ nilai: 'TU', label: 'TU' }, { nilai: 'Lunas', label: 'Lunas' }]} nilai={jenis} onPilih={gantiJenis} />
+          <Pilihan opsi={[{ nilai: 'TU', label: 'KU' }, { nilai: 'Lunas', label: 'Lunas' }]} nilai={jenis} onPilih={gantiJenis} />
         </View>
       </View>
 
@@ -325,7 +325,7 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
                   {editId === r.id ? <Text style={{ color: '#b45309', fontSize: 11.5 }}> · sedang diedit</Text> : null}
                 </Text>
                 <Text style={s.riwayatSub}>
-                  {r.niat === 'Lunas' ? 'Lunas' : 'TU'} · {formatTanggal(r.tanggal)}
+                  {r.niat === 'Lunas' ? 'Lunas' : 'KU'} · {formatTanggal(r.tanggal)}
                   {target.jenis === 'Centengan' ? ` · ${r.metode === 'Cash' ? 'Cash' : 'Tf'}` : ''}
                 </Text>
               </View>
