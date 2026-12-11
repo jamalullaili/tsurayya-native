@@ -106,6 +106,8 @@ export function Label({ teks }: { teks: string }) {
 // satu kolom pindah ke kolom berikutnya tanpa menyentuh layar; Enter di
 // kolom terakhir langsung Simpan. refInput = ref kolom ini, onEnter =
 // aksi Enter-nya, enterTerakhir = tombol Enter berubah "selesai".
+// blurOnSubmit hanya di kolom terakhir/tanpa rantai: pindah kolom
+// tidak menutup-buka keyboard (keluhan Jamalul 11 Des 09:06).
 type IsiProps = {
   value: string; onChangeText: (v: string) => void; placeholder?: string;
   refInput?: React.Ref<TextInput>;
@@ -117,7 +119,7 @@ function InputTeks({ value, onChangeText, placeholder, refInput, onEnter, enterT
     <TextInput
       ref={refInput} style={s.input} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#94a3b8"
       returnKeyType={onEnter ? (enterTerakhir ? 'done' : 'next') : undefined}
-      onSubmitEditing={onEnter} blurOnSubmit={enterTerakhir ?? true}
+      onSubmitEditing={onEnter} blurOnSubmit={!onEnter || !!enterTerakhir}
     />
   );
 }
@@ -129,7 +131,7 @@ function InputAngka({ value, onChangeText, placeholder, refInput, onEnter, enter
       style={s.input} value={value} placeholder={placeholder} placeholderTextColor="#94a3b8"
       keyboardType="number-pad" onChangeText={(v) => onChangeText(formatKetik(v))}
       returnKeyType={onEnter ? (enterTerakhir ? 'done' : 'next') : undefined}
-      onSubmitEditing={onEnter} blurOnSubmit={enterTerakhir ?? true}
+      onSubmitEditing={onEnter} blurOnSubmit={!onEnter || !!enterTerakhir}
     />
   );
 }
@@ -143,7 +145,7 @@ function InputDesimal({ value, onChangeText, placeholder, refInput, onEnter, ent
       style={s.input} value={value} placeholder={placeholder} placeholderTextColor="#94a3b8"
       keyboardType="decimal-pad" onChangeText={(v) => onChangeText(formatKetikDesimal(v))}
       returnKeyType={onEnter ? (enterTerakhir ? 'done' : 'next') : undefined}
-      onSubmitEditing={onEnter} blurOnSubmit={enterTerakhir ?? true}
+      onSubmitEditing={onEnter} blurOnSubmit={!onEnter || !!enterTerakhir}
     />
   );
 }

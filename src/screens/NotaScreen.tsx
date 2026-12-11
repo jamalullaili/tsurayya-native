@@ -22,8 +22,13 @@ const ukuranNilaiStrip = (v: number) => {
   return n <= 10 ? 19 : n <= 12 ? 17.5 : n <= 14 ? 15.5 : 14.5;
 };
 
-/** Input modal per kg di tabel Nota (web: input inline setModalNota). */
-function InputModal({ nilai, onSimpan, kunci }: { nilai: number; onSimpan: (v: number) => void; kunci?: boolean }) {
+/** Input modal per kg di tabel Nota (web: input inline setModalNota).
+ *  Enter pindah ke baris berikutnya tanpa menutup-buka keyboard
+ *  (permintaan Jamalul 11 Des 09:06); baris terakhir Enter = selesai. */
+function InputModal({ nilai, onSimpan, kunci, refInput, onEnter, terakhir }: {
+  nilai: number; onSimpan: (v: number) => void; kunci?: boolean;
+  refInput?: React.Ref<TextInput>; onEnter?: () => void; terakhir?: boolean;
+}) {
   const [teks, setTeks] = useState(formatAngka(nilai));
   useEffect(() => { setTeks(formatAngka(nilai)); }, [nilai]);
   const bersih = (v: string) => v.replace(/[^\d]/g, '');
@@ -32,7 +37,10 @@ function InputModal({ nilai, onSimpan, kunci }: { nilai: number; onSimpan: (v: n
   if (kunci) return <Text style={[s.inputModal, s.inputModalKunci]}>{formatAngka(nilai)}</Text>;
   return (
     <TextInput
+      ref={refInput}
       style={s.inputModal} value={teks} keyboardType="number-pad"
+      returnKeyType={terakhir ? 'done' : 'next'} blurOnSubmit={!!terakhir}
+      onSubmitEditing={onEnter}
       onChangeText={(v) => setTeks(bersih(v) ? formatAngka(Number(bersih(v))) : '')}
       onEndEditing={() => { const v = Number(bersih(teks)) || 0; if (v !== nilai) onSimpan(v); }}
     />
@@ -92,6 +100,10 @@ export default function NotaScreen({ route }: any) {
   const scrollRef = useRef<ScrollView>(null);
   const scrollYRef = useRef(0);
   const cardRefs = useRef(new Map<string, View>());
+  // Rantai Enter: kolom modal tabel Nota (per baris) & panel Pisah Nota
+  // (qty/modal per nota) — fokus pindah tanpa keyboard tertutup.
+  const modalRefs = useRef(new Map<string, TextInput | null>());
+  const pecahRefs = useRef(new Map<string, TextInput | null>());
   const [sorot, setSorot] = useState<{ kuncis: string[]; id: number } | null>(null);
   const [sorotNyala, setSorotNyala] = useState<string[]>([]);
   const [buka, setBuka] = useState<Record<string, boolean>>({});
@@ -606,7 +618,7 @@ export default function NotaScreen({ route }: any) {
                           <Text style={[s.th, s.cQty]}>Qty</Text><Text style={[s.th, s.cModalKg]}>Modal / kg</Text>
                           <Text style={[s.th, s.cModalTot]}>Modal total</Text><Text style={[s.th, s.cJual]}>Hasil penjualan</Text>
                         </View>
-                        {rows.length === 0 ? <Text style={s.emptyCell}>Belum ada barang masuk.</Text> : (() => { let no = 0; return rows.map((r) => { if (r.primer) no += 1; return (
+                        {rows.length === 0 ? <Text style={s.emptyCell}>Belum ada barang masuk.</Text> : (() => { let no = 0; return rows.map((r, ri) => { if (r.primer) no += 1; return (
                           <View key={r.id} style={s.tdRow}>
                             {/* Baris pecahan nota: No & nama tidak ditulis ulang
                                 (perintah Jamalul 11 Des 09:00; web hanya
@@ -620,7 +632,10 @@ export default function NotaScreen({ route }: any) {
                               <Text style={[s.td, s.cBarang]}>{''}</Text>
                             )}
                             <Text style={[s.td, s.cQty]}>{formatAngka(r.masuk)}</Text>
-                            <View style={s.cModalKg}><InputModal nilai={r.modalKg} kunci={bacaSaja} onSimpan={(v) => simpanModalBaris(r, v)} /></View>
+                            <View style={s.cModalKg}><InputModal nilai={r.modalKg} kunci={bacaSaja} onSimpan={(v) => simpanModalBaris(r, v)}
+                              refInput={(el) => { modalRefs.current.set(r.id, el); }}
+                              terakhir={ri === rows.length - 1}
+                              onEnter={() => { const nx = rows[ri + 1]; if (nx) modalRefs.current.get(nx.id)?.focus(); }} /></View>
                             <Text style={[s.td, s.cModalTot]}>{formatRupiah(r.modalTotal)}</Text>
                             <Text style={[s.td, s.cJual, { fontWeight: '600' }]}>{formatRupiah(r.jual)}</Text>
                           </View>
@@ -649,10 +664,20 @@ export default function NotaScreen({ route }: any) {
                           {pecahRows.map((r, kk) => (
                             <View key={kk} style={s.pecahBaris}>
                               <Text style={s.pecahLabel}>Nota {kk + 1}</Text>
-                              <TextInput style={s.pecahInput} value={r.qty} keyboardType="decimal-pad" placeholder="kg"
+                              <TextInput ref={(el) => { pecahRefs.current.set(`qty-${kk}`, el); }}
+                                style={s.pecahInput} value={r.qty} keyboardType="decimal-pad" placeholder="kg"
+                                returnKeyType="next" blurOnSubmit={false}
+                                onSubmitEditing={() => pecahRefs.current.get(`modal-${kk}`)?.focus()}
                                 onChangeText={(v) => setPecahRows((prev) => prev.map((x, i) => (i === kk ? { ...x, qty: v } : x)))} />
                               <Text style={{ color: '#64748b', fontSize: 13 }}>kg ×</Text>
-                              <TextInput style={[s.pecahInput, { flex: 1.4 }]} value={r.modal} keyboardType="number-pad" placeholder="modal/kg"
+                              <TextInput ref={(el) => { pecahRefs.current.set(`modal-${kk}`, el); }}
+                                style={[s.pecahInput, { flex: 1.4 }]} value={r.modal} keyboardType="number-pad" placeholder="modal/kg"
+                                returnKeyType={kk === pecahRows.length - 1 ? 'done' : 'next'}
+                                blurOnSubmit={kk === pecahRows.length - 1}
+                                onSubmitEditing={() => {
+                                  if (kk < pecahRows.length - 1) pecahRefs.current.get(`qty-${kk + 1}`)?.focus();
+                                  else if (valid) simpanPecah(pecahUntuk);
+                                }}
                                 onChangeText={(v) => setPecahRows((prev) => prev.map((x, i) => (i === kk ? { ...x, modal: v.replace(/[^\d]/g, '') ? formatAngka(Number(v.replace(/[^\d]/g, ''))) : '' } : x)))} />
                               {pecahRows.length > 2 ? (
                                 <TouchableOpacity onPress={() => setPecahRows((prev) => prev.filter((_, i) => i !== kk))} activeOpacity={0.7}>
