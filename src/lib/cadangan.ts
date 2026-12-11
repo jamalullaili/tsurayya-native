@@ -19,6 +19,7 @@ import type { BarangMasuk, Diluar, Pembayaran, Pengirim, TransaksiPengecer } fro
 
 export const FORMAT_CADANGAN = 'ats-tsurayya-backup';
 const KUNCI_BACKUP_TERAKHIR = 'ats_meta_last_backup';
+const KUNCI_FOLDER_CADANGAN = 'ats_folder_cadangan_uri';
 
 export interface CadanganAts {
   app: 'ATS-TSURAYYA';
@@ -77,11 +78,39 @@ async function bagikanFile(nama: string, isi: string, mimeType: string, dialogTi
   await Sharing.shareAsync(uri, { mimeType, dialogTitle, UTI: mimeType === 'application/json' ? 'public.json' : 'public.comma-separated-values-text' });
 }
 
-/** Simpan JSON: bagikan file cadangan seluruh data. Mengembalikan nama file. */
+/**
+ * Tulis file ke folder pilihan pengguna di penyimpanan internal HP
+ * (Jamalul 12 Des 01:41: buat folder sendiri biar enak memantaunya,
+ * bukan masuk Download). Pertama kali Android meminta memilih/
+ * membuat folder; izin folder itu disimpan dan dipakai seterusnya.
+ * Mengembalikan true bila berhasil ditulis ke folder itu.
+ */
+async function tulisKeFolderSendiri(nama: string, isi: string, mimeType: string): Promise<boolean> {
+  const SAF = FileSystem.StorageAccessFramework;
+  if (!SAF) return false;
+  let folder = await AsyncStorage.getItem(KUNCI_FOLDER_CADANGAN);
+  const tulis = async (dir: string) => {
+    const uri = await SAF.createFileAsync(dir, nama, mimeType);
+    await FileSystem.writeAsStringAsync(uri, isi, { encoding: FileSystem.EncodingType.UTF8 });
+  };
+  if (folder) {
+    try { await tulis(folder); return true; }
+    catch { folder = null; await AsyncStorage.removeItem(KUNCI_FOLDER_CADANGAN); }
+  }
+  const izin = await SAF.requestDirectoryPermissionsAsync();
+  if (!izin.granted) return false;
+  await AsyncStorage.setItem(KUNCI_FOLDER_CADANGAN, izin.directoryUri);
+  await tulis(izin.directoryUri);
+  return true;
+}
+
+/** Simpan JSON: ke folder sendiri di HP, jatuh ke bagikan bila ditolak. */
 export async function simpanJsonCadangan(): Promise<string> {
   const data = await kumpulkanCadangan();
   const nama = namaFileJson();
-  await bagikanFile(nama, JSON.stringify(data, null, 2), 'application/json', 'Simpan cadangan JSON');
+  const isi = JSON.stringify(data, null, 2);
+  const keFolder = await tulisKeFolderSendiri(nama, isi, 'application/json').catch(() => false);
+  if (!keFolder) await bagikanFile(nama, isi, 'application/json', 'Simpan cadangan JSON');
   await catatBackupTerakhir();
   return nama;
 }
