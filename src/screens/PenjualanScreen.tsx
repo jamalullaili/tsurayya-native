@@ -477,7 +477,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
               {vm.dayDiluar.map((x) => (
                 <View key={x.id} style={s.lapakRow}>
                   <Text style={[s.lapakKet, { flex: 1, minWidth: 0 }]} numberOfLines={1}>{x.nama || 'Diluar'}</Text>
-                  <Text style={[s.lapakNilai, { color: '#b45309' }]}>{formatRupiah(totalDiluar(x))}</Text>
+                  <Text style={[s.lapakNilai, ]}>{formatRupiah(totalDiluar(x))}</Text>
                 </View>
               ))}
             </Card>
@@ -807,7 +807,7 @@ const s = StyleSheet.create({
   lapakRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 7 },
   lapakBarang: { fontSize: 14.5, fontWeight: '700', color: '#1e293b' },
   lapakKet: { fontSize: 12.5, color: '#64748b', marginTop: 1 },
-  lapakNilai: { fontFamily: theme.font.sansBlack, fontSize: 15, color: '#9d174d' },
+  lapakNilai: { fontSize: 14.5, fontWeight: '700', color: '#1e293b' },
   warnStrip: { marginBottom: 12, backgroundColor: 'rgba(254,243,199,0.85)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7 },
   warnStripText: { fontSize: 12, fontWeight: '700', color: '#92400e', textAlign: 'center' },
   // Strip Penjualan disamakan PERSIS dengan strip Dashboard (permintaan
