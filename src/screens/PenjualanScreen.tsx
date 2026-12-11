@@ -339,7 +339,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
     // 12 Des 01:14 — awalnya semua tanggal, ternyata enakan hari itu).
     const barangById = new Map(data.barang.map((b) => [b.id, b]));
     const pengirimById = new Map(data.pengirim.map((pp) => [pp.id, pp]));
-    const lapakMap = new Map<string, { nama: string; centengan: boolean; rows: Array<{ t: TransaksiPengecer; b?: BarangMasuk }> }>();
+    const lapakMap = new Map<string, { nama: string; centengan: boolean; peng?: Pengirim; rows: Array<{ t: TransaksiPengecer; b?: BarangMasuk }> }>();
     for (const t of data.trx) {
       if (!isLapak(t)) continue;
       const b = barangById.get(t.barang_masuk_id ?? '');
@@ -347,7 +347,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
       if (hari !== tanggal) continue;
       const peng = pengirimById.get(b?.pengirim_id ?? '');
       const kunci = peng?.id ?? 'tanpa';
-      if (!lapakMap.has(kunci)) lapakMap.set(kunci, { nama: peng?.nama ?? 'Pengirim', centengan: peng?.jenis === 'Centengan', rows: [] });
+      if (!lapakMap.has(kunci)) lapakMap.set(kunci, { nama: peng?.nama ?? 'Pengirim', centengan: peng?.jenis === 'Centengan', peng, rows: [] });
       lapakMap.get(kunci)!.rows.push({ t, b });
     }
     const lapakGrup = [...lapakMap.values()]
@@ -432,13 +432,12 @@ export default function PenjualanScreen({ route, navigation }: any) {
           {vm.lapakGrup.length === 0 ? (
             <Card><Text style={s.kosong}>Tidak ada transaksi Lapak di tanggal ini.</Text></Card>
           ) : vm.lapakGrup.map((g) => (
-            <View key={g.nama} style={s.pengirimCard}>
-              <View style={[s.pengirimHead, { backgroundColor: '#9d174d' }]}>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={s.pengirimNama} numberOfLines={1}>{g.nama}</Text>
-                  {g.centengan ? <Text style={s.centenganBadge}>CENTENGAN</Text> : null}
-                </View>
-                <Text style={s.lapakTotalHari}>{formatRupiah(g.total)}</Text>
+            <Card key={g.nama} style={{ marginBottom: 12 }}>
+              <View style={s.lapakHead}>
+                <Text style={[s.lapakNama, { color: g.peng ? warnaPengirim(g.peng, data!.pengirim) : '#1e293b' }]} numberOfLines={1}>
+                  {g.nama}{g.centengan ? ' · Centengan' : ''}
+                </Text>
+                <Text style={s.lapakNilai}>{formatRupiah(g.total)}</Text>
               </View>
               {g.rows.map(({ t, b }) => (
                 <View key={t.id} style={s.lapakRow}>
@@ -451,15 +450,13 @@ export default function PenjualanScreen({ route, navigation }: any) {
                   ) : null}
                 </View>
               ))}
-            </View>
+            </Card>
           ))}
           {vm.dayDiluar.length > 0 ? (
-            <View style={s.pengirimCard}>
-              <View style={[s.pengirimHead, { backgroundColor: '#b45309' }]}>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={s.pengirimNama}>Diluar</Text>
-                </View>
-                <Text style={s.lapakTotalHari}>{formatRupiah(vm.diluarTotalHari)}</Text>
+            <Card style={{ marginBottom: 12 }}>
+              <View style={s.lapakHead}>
+                <Text style={[s.lapakNama, { color: '#b45309' }]}>Diluar</Text>
+                <Text style={[s.lapakNilai, { color: '#b45309' }]}>{formatRupiah(vm.diluarTotalHari)}</Text>
               </View>
               {vm.dayDiluar.map((x) => (
                 <View key={x.id} style={s.lapakRow}>
@@ -467,7 +464,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
                   <Text style={[s.lapakNilai, { color: '#b45309' }]}>{formatRupiah(totalDiluar(x))}</Text>
                 </View>
               ))}
-            </View>
+            </Card>
           ) : null}
         </>
       ) : null}
@@ -789,8 +786,9 @@ const ukuranNilaiStrip = (n: number) => {
 };
 
 const s = StyleSheet.create({
-  lapakTotalHari: { fontFamily: theme.font.sansBlack, fontSize: 16, color: '#ffffff' },
-  lapakRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 14, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: 'rgba(148,163,184,0.25)' },
+  lapakHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: 'rgba(148,163,184,0.35)' },
+  lapakNama: { fontFamily: theme.font.sansBlack, fontSize: 16, flex: 1, minWidth: 0 },
+  lapakRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 7 },
   lapakBarang: { fontSize: 14.5, fontWeight: '700', color: '#1e293b' },
   lapakKet: { fontSize: 12.5, color: '#64748b', marginTop: 1 },
   lapakNilai: { fontFamily: theme.font.sansBlack, fontSize: 15, color: '#9d174d' },
