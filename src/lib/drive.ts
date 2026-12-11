@@ -37,8 +37,12 @@ export function useGoogleDrive() {
   // gagal dengan pesan, bukan aplikasi mati (kejadian 10 Des 2026: APK
   // e1a4697 mati setiap habis login karena lemparan ini saat Dashboard
   // pertama kali tampil).
-  let redirectUri = 'ats-tsurayya://';
-  try { redirectUri = AuthSession.makeRedirectUri({ scheme: 'ats-tsurayya' }); } catch { /* pakai cadangan */ }
+  // Google menolak alamat balik skema aplikasi (exp:// / ats-tsurayya://)
+  // untuk Client ID web — Error 400 di HP Jamalul 12 Des 01:48. Alamat
+  // baliknya halaman perantara https di web ATS-TSURAYYA yang meneruskan
+  // token masuk ke aplikasi; alamat ini harus didaftarkan di Google
+  // Cloud Console pada Authorized redirect URIs Client ID web.
+  const redirectUri = 'https://jamalullaili.github.io/ATS-TSURAYYA/oauth.html';
 
   const [request, response, promptAsync] = AuthSession.useAuthRequest(
     {
