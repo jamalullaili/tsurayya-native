@@ -335,8 +335,8 @@ export default function PenjualanScreen({ route, navigation }: any) {
       const nm = (x.nama || '').trim();
       if (nol && nm) hargaNolSet.set(nm.toLowerCase(), nm);
     }
-    // Tab Lapak: seluruh transaksi Lapak semua tanggal, dikelompokkan
-    // per tanggal barang masuk (terbaru di atas).
+    // Tab Lapak: transaksi Lapak tanggal terpilih saja (koreksi Jamalul
+    // 12 Des 01:14 — awalnya semua tanggal, ternyata enakan hari itu).
     const barangById = new Map(data.barang.map((b) => [b.id, b]));
     const pengirimById = new Map(data.pengirim.map((pp) => [pp.id, pp]));
     const lapakMap = new Map<string, Array<{ t: TransaksiPengecer; b?: BarangMasuk; pengirimNama: string }>>();
@@ -344,6 +344,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
       if (!isLapak(t)) continue;
       const b = barangById.get(t.barang_masuk_id ?? '');
       const hari = b?.hari || t.hari || '';
+      if (hari !== tanggal) continue;
       if (!lapakMap.has(hari)) lapakMap.set(hari, []);
       lapakMap.get(hari)!.push({ t, b, pengirimNama: pengirimById.get(b?.pengirim_id ?? '')?.nama ?? '' });
     }
@@ -413,17 +414,20 @@ export default function PenjualanScreen({ route, navigation }: any) {
         onPilih={(id) => setTabP(id as 'penjualan' | 'lapak')}
         opsi={[
           { id: 'penjualan', label: 'Penjualan', sub: 'Per pengirim & Diluar', icon: <RiIcon name="shopping-cart-2-fill" size={17} color={tabP === 'penjualan' ? '#fff' : '#475569'} /> },
-          { id: 'lapak', label: 'Lapak', sub: 'Semua transaksi Lapak', icon: <PhIcon name="receipt" size={17} color={tabP === 'lapak' ? '#fff' : '#475569'} /> },
+          { id: 'lapak', label: 'Lapak', sub: 'Transaksi Lapak hari ini', icon: <PhIcon name="receipt" size={17} color={tabP === 'lapak' ? '#fff' : '#475569'} /> },
         ]}
       />
+      {tabP === 'lapak' ? (
+        <BannerTanggal label="Tanggal Transaksi Penjualan:" tanggal={tanggal} onUbah={setTanggal} />
+      ) : null}
       {tabP === 'lapak' && vm ? (
         <>
           <GlassCard style={{ paddingVertical: 14, paddingHorizontal: 16, marginBottom: 16 }}>
-            <Text style={s.stripLabel}>Total Lapak Semua Tanggal</Text>
+            <Text style={s.stripLabel}>Total Lapak {formatTanggal(tanggal)}</Text>
             <Text style={[s.stripVal, { color: '#9d174d', fontSize: ukuranNilaiStrip(vm.lapakTotal) }]} numberOfLines={1}>{formatRupiah(vm.lapakTotal)}</Text>
           </GlassCard>
           {vm.lapakGrup.length === 0 ? (
-            <Card><Text style={s.kosong}>Belum ada transaksi Lapak.</Text></Card>
+            <Card><Text style={s.kosong}>Tidak ada transaksi Lapak di tanggal ini.</Text></Card>
           ) : vm.lapakGrup.map((g) => (
             <View key={g.hari} style={s.pengirimCard}>
               <View style={[s.pengirimHead, { backgroundColor: '#9d174d' }]}>
