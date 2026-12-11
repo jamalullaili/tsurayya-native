@@ -351,7 +351,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
       lapakMap.get(kunci)!.rows.push({ t, b });
     }
     const lapakGrup = [...lapakMap.values()]
-      .map((g) => ({ ...g, total: g.rows.reduce((a, r) => a + (Number(r.t.total) || 0), 0) }))
+      .map((g) => ({ ...g, ongkos: g.centengan ? 0 : (Number(g.peng?.ongkos) || 0), total: g.rows.reduce((a, r) => a + (Number(r.t.total) || 0), 0) + (g.centengan ? 0 : (Number(g.peng?.ongkos) || 0)) }))
       .sort((a, b) => Number(a.centengan) - Number(b.centengan) || a.nama.localeCompare(b.nama));
     const lapakTotal = lapakGrup.reduce((a, g) => a + g.total, 0);
     const diluarTotalHari = dayDiluar.reduce((a, x) => a + totalDiluar(x), 0);
@@ -450,6 +450,12 @@ export default function PenjualanScreen({ route, navigation }: any) {
                   ) : null}
                 </View>
               ))}
+              {g.ongkos > 0 ? (
+                <View style={s.lapakRow}>
+                  <Text style={[s.lapakKet, { flex: 1, minWidth: 0 }]}>Ongkos</Text>
+                  <Text style={s.lapakNilai}>{formatRupiah(g.ongkos)}</Text>
+                </View>
+              ) : null}
             </Card>
           ))}
           {vm.dayDiluar.length > 0 ? (
