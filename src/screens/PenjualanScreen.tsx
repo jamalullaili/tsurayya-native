@@ -375,6 +375,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
           { id: 'lapak', label: 'Lapak', sub: 'Transaksi Lapak hari ini', icon: <PhIcon name="receipt" size={17} color={tabP === 'lapak' ? '#fff' : '#475569'} /> },
         ]}
       />
+      <BannerTanggal label="Tanggal Transaksi Penjualan:" tanggal={tanggal} onUbah={setTanggal} />
 
       {/* Strip ringkasan 3 angka — PALING ATAS (permintaan Jamalul 8 Des
           00:51). Kotak "Belum Bayar" di strip bisa diketuk untuk membuka
@@ -422,9 +423,6 @@ export default function PenjualanScreen({ route, navigation }: any) {
         </GlassCard>
       ) : null}
 
-      {tabP === 'lapak' ? (
-        <BannerTanggal label="Tanggal Transaksi Penjualan:" tanggal={tanggal} onUbah={setTanggal} />
-      ) : null}
       {tabP === 'lapak' && vm ? (
         <>
           <GlassCard style={{ paddingVertical: 14, paddingHorizontal: 8, marginBottom: 16 }}>
@@ -486,8 +484,6 @@ export default function PenjualanScreen({ route, navigation }: any) {
         </>
       ) : null}
       {tabP === 'penjualan' ? (<>
-      {/* Banner tanggal */}
-      <BannerTanggal label="Tanggal Transaksi Penjualan:" tanggal={tanggal} onUbah={setTanggal} />
 
       {/* Foto Catatan: isi penjualan hari ini dari foto buku catatan
           (permintaan Jamalul 9 Des 23:30 WIB). Hanya akun admin. */}
