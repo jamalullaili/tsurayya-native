@@ -97,8 +97,9 @@ export default function LabaScreen() {
     const makanMap = makanHarianMap(data.makan, data.absen, today);
     // Satu baris rincian per tanggal — rumus hariDetail() web, dipakai untuk
     // mode bulan maupun mode rentang (seminggu / 2 minggu terakhir).
+    const hariBarang = new Map(data.barang.map((b) => [b.id, b.hari]));
     const barisHari = (d: string): HariRow => {
-      const t = data.trx.filter((x) => x.hari === d);
+      const t = data.trx.filter((x) => (hariBarang.get(x.barang_masuk_id ?? '') || x.hari) === d);
       const jual = t.reduce((a, x) => a + (Number(x.total) || 0), 0);
       const bayar = t.reduce((a, x) => a + bayarTrx(x, data.alok, data.lapakBayar), 0);
       // Barang terpecah nota: modal = Σ modal pecahan × qty pecahan.

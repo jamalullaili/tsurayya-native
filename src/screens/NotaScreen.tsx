@@ -191,7 +191,7 @@ export default function NotaScreen({ route }: any) {
       .filter((p) => p.hari === tanggal)
       .sort((a, b) => Number(a.jenis === 'Centengan') - Number(b.jenis === 'Centengan'));
     const dayBarang = (p: Pengirim) => data.barang.filter((b) => b.hari === tanggal && b.pengirim_id === p.id);
-    const dayTrxB = (b: BarangMasuk) => data.trx.filter((t) => t.hari === tanggal && t.barang_masuk_id === b.id);
+    const dayTrxB = (b: BarangMasuk) => data.trx.filter((t) => t.barang_masuk_id === b.id);
     const pecahByBarang = new Map<string, PecahanNota[]>();
     for (const pc of [...data.pecahan].sort((a, b) => (Number(a.urutan) || 0) - (Number(b.urutan) || 0))) {
       if (!pc.barang_masuk_id) continue;
@@ -222,7 +222,8 @@ export default function NotaScreen({ route }: any) {
     const modalP = (p: Pengirim) => rekapB(p).reduce((a, r) => a + r.modalTotal, 0);
     const jualP = (p: Pengirim) => rekapB(p).reduce((a, r) => a + r.jual, 0);
     // Ringkasan hari persis web: tampilHari() + dayAll().
-    const trxHari = data.trx.filter((t) => t.hari === tanggal);
+    const barangHariIni = new Set(data.barang.filter((b) => b.hari === tanggal).map((b) => b.id));
+    const trxHari = data.trx.filter((t) => barangHariIni.has(t.barang_masuk_id ?? ''));
     const jual = trxHari.reduce((a, t) => a + (Number(t.total) || 0), 0);
     const bayar = trxHari.reduce((a, t) => a + bayarTrx(t, data.alok, data.lapakBayar), 0);
     const modal = dayPengirim.reduce((a, p) => a + modalP(p), 0);
@@ -577,7 +578,7 @@ export default function NotaScreen({ route }: any) {
               ) : vm.dayPengirim.map((p) => {
                 const rows = vm.rekapB(p);
                 const warna = warnaPengirim(p, data!.pengirim);
-                const trxP = data!.trx.filter((t) => t.hari === tanggal && rows.some((r) => r.barangId === t.barang_masuk_id));
+                const trxP = data!.trx.filter((t) => rows.some((r) => r.barangId === t.barang_masuk_id));
                 const bayarP = trxP.reduce((a, t) => a + bayarTrx(t, data!.alok, data!.lapakBayar), 0);
                 const lunasP = trxP.length > 0 && trxP.every((t) => sisaTrx(t, data!.alok) <= 0);
                 const labaP = (lunasP ? bayarP : vm.jualP(p)) - vm.modalP(p) - (p.jenis === 'Centengan' ? 0 : (Number(p.ongkos) || 0));

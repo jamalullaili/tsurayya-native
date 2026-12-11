@@ -446,6 +446,11 @@ function FormPengecer({ target, semua, onClose, onSaved, onBerubah }: {
   const [qty, setQty] = useState(d ? formatAngka(Number(d.qty) || 0) : '');
   const [harga, setHarga] = useState(d ? formatAngka(Number(d.harga) || 0) : '');
   const [total, setTotal] = useState(d ? formatAngka(Number(d.total) || 0) : '');
+  // Tanggal ambil tersembunyi (Jamalul 12 Des 01:16): tampilan tetap
+  // mengikuti tanggal barang, tetapi tanggal tagihan Bon mengikuti
+  // tanggal ambil. Disimpan di kolom hari transaksi; awalnya sama
+  // dengan tanggal barang, hanya diubah bila ambilnya beda hari.
+  const [tanggalAmbil, setTanggalAmbil] = useState(d?.hari || b.hari || '');
   const namaRef = useRef<TextInput>(null);
   const qtyRef = useRef<TextInput>(null);
   const hargaRef = useRef<TextInput>(null);
@@ -503,9 +508,10 @@ function FormPengecer({ target, semua, onClose, onSaved, onBerubah }: {
     const nilai = {
       jenis: lapak ? jenisTrx : 'Lain', pengecer: lapak ? '' : ejaanNama(nama, saranNama),
       qty: keDesimal(qty), harga: keAngka(harga), total: keAngka(total),
+      hari: tanggalAmbil || b.hari || undefined,
     };
     if (d) await lemparBilaGagal(supabase.from('transaksi_pengecer').update(nilai).eq('id', d.id));
-    else await lemparBilaGagal(supabase.from('transaksi_pengecer').insert({ id: idBaru(), id_lama: idLamaBaru(), barang_masuk_id: b.id, hari: b.hari ?? undefined, ...nilai, dihapus: false }));
+    else await lemparBilaGagal(supabase.from('transaksi_pengecer').insert({ id: idBaru(), id_lama: idLamaBaru(), barang_masuk_id: b.id, ...nilai, dihapus: false }));
   };
   const simpan = jalankan(simpanInti);
   const simpanLagi = !d ? lanjut(async () => { await simpanInti(); setNama(''); setQty(''); setHarga(''); setTotal(''); }) : undefined;
@@ -553,6 +559,8 @@ function FormPengecer({ target, semua, onClose, onSaved, onBerubah }: {
         ? <InputAngka value={total} onChangeText={ubahTotal} placeholder="0" refInput={totalRef} enterTerakhir onEnter={simpan} />
         : <Text style={s.totalTampil}>{formatRupiah(keAngka(total))}</Text>}
       {lapak ? <Text style={s.catatanKecil} numberOfLines={1}>Isi salah satu (harga/total) — sisanya otomatis.</Text> : null}
+      <Label teks="Tanggal ambil (bila beda dari tanggal barang)" />
+      <PemilihTanggal nilai={tanggalAmbil} onUbah={setTanggalAmbil} kecil />
     </Kerangka>
   );
 }

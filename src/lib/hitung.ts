@@ -558,8 +558,11 @@ export function hitungLabaPerBulan(
     const semua = new Set<string>();
     for (const d of daysSet) if (d.startsWith(m)) semua.add(d);
     for (const d of makanMap.keys()) if (d.startsWith(m)) semua.add(d);
+    // Penjualan mengikuti tanggal BARANG masuk, bukan tanggal ambil
+    // pengecer (kolom hari transaksi), agar sejalan modalnya.
+    const hariBarang = new Map(data.barang.map((b) => [b.id, b.hari]));
     return [...semua].sort().map((d) => {
-      const t = data.trx.filter((x) => x.hari === d);
+      const t = data.trx.filter((x) => (hariBarang.get(x.barang_masuk_id ?? '') || x.hari) === d);
       const jual = t.reduce((a, x) => a + (Number(x.total) || 0), 0);
       const bayar = t.reduce((a, x) => a + bayarTrx(x, data.alok, data.lapakBayar), 0);
       // Barang terpecah nota: modal dari pecahannya (web mencapai
