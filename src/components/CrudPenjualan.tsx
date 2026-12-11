@@ -167,6 +167,14 @@ export function Pilihan({ opsi, nilai, onPilih }: { opsi: Array<{ nilai: string;
   );
 }
 
+/** Nama tidak terpengaruh huruf besar/kecil (Jamalul 12 Des 01:06):
+ *  mengetik "h. sk" tersimpan mengikuti ejaan nama lama "H. SK" bila
+ *  orangnya sama, agar tidak muncul nama kembar beda kapital. */
+export function ejaanNama(nama: string, daftar: string[]): string {
+  const q = kunciNama(nama);
+  return daftar.find((nm) => kunciNama(nm) === q) ?? nama.trim();
+}
+
 /** Chip saran nama — mengetuk mengisi kolom nama (ejaan selalu benar). */
 function SaranNama({ daftar, nilai, onPilih, rata, atas, grid, kolom }: { daftar: string[]; nilai: string; onPilih: (v: string) => void; rata?: boolean; atas?: boolean; grid?: boolean; kolom?: number }) {
   if (!daftar.length) return null;
@@ -338,7 +346,7 @@ function FormPengirim({ target, tanggal, onClose, onSaved, onBerubah }: {
 
   const simpan = jalankan(async () => {
     if (!nama.trim()) throw new Error('Nama pengirim belum diisi.');
-    const nilai = { nama: nama.trim(), jenis, ongkos: jenis === 'Centengan' ? 0 : keAngka(ongkos) };
+    const nilai = { nama: ejaanNama(nama, PENGIRIM_TETAP), jenis, ongkos: jenis === 'Centengan' ? 0 : keAngka(ongkos) };
     if (d) await lemparBilaGagal(supabase.from('pengirim').update(nilai).eq('id', d.id));
     else await lemparBilaGagal(supabase.from('pengirim').insert({ id: idBaru(), id_lama: idLamaBaru(), hari: tanggal, ...nilai, dihapus: false }));
   });
@@ -493,7 +501,7 @@ function FormPengecer({ target, semua, onClose, onSaved, onBerubah }: {
   const simpanInti = async () => {
     if (!lapak && !nama.trim()) throw new Error('Nama pengecer belum diisi.');
     const nilai = {
-      jenis: lapak ? jenisTrx : 'Lain', pengecer: lapak ? '' : nama.trim(),
+      jenis: lapak ? jenisTrx : 'Lain', pengecer: lapak ? '' : ejaanNama(nama, saranNama),
       qty: keDesimal(qty), harga: keAngka(harga), total: keAngka(total),
     };
     if (d) await lemparBilaGagal(supabase.from('transaksi_pengecer').update(nilai).eq('id', d.id));
@@ -603,9 +611,9 @@ function FormDiluar({ target, tanggal, semua, onClose, onSaved, onBerubah }: {
   const simpanInti = async () => {
     if (!nama.trim()) throw new Error('Nama belum diisi.');
     const nilai = mode === 'Nominal'
-      ? { nama: nama.trim(), mode: 'nominal', nominal: keAngka(nominal), items: [] as any[] }
+      ? { nama: ejaanNama(nama, saranNama), mode: 'nominal', nominal: keAngka(nominal), items: [] as any[] }
       : {
-          nama: nama.trim(), mode: 'rincian', nominal: 0,
+          nama: ejaanNama(nama, saranNama), mode: 'rincian', nominal: 0,
           items: items.filter((it) => it.nama.trim()).map((it) => ({ nama: it.nama.trim(), berat: keDesimal(it.berat), harga: keAngka(it.harga) })),
         };
     if (nilai.mode === 'rincian' && !nilai.items.length) throw new Error('Isi minimal satu barang rincian.');
