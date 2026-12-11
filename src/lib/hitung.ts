@@ -864,6 +864,7 @@ export function hitungUnitSetoran(
 
 export interface SetorBarisBelum {
   hari: string; nama: string; pId: string; ket: string;
+  modalKosong?: boolean; // ada barang tapi modalnya kosong semua
   tagihan: number; alloc: number;
   tu: Array<{ tgl: string; jumlah: number; jenis: string }>;
   sisa: number;
@@ -908,13 +909,23 @@ export function hitungSetoranBelum(
   for (const [k, info] of infoByKey) {
     const perHari = unitByNama.get(k);
     if (!perHari) continue;
-    // Hanya unit yang belum lunas yang tampil, seperti web (!u.lunas).
+    // Ada barang tetapi modalnya kosong SEMUA pada hari itu: tagihannya
+    // Rp0 sehingga barisnya dulu hilang dari ringkasan — kini tetap
+    // tampil berperingatan (permintaan Jamalul 12 Des 01:10). Barang
+    // terpecah nota dihitung terisi bila ada pecahannya bermodal.
+    const modalKosongSemua = (hari: string) => {
+      const bs = barang.filter((b) => b.hari === hari && namaDariId(b.pengirim_id) === k && (Number(b.qty) || 0) > 0);
+      return bs.length > 0 && bs.every((b) => (Number(b.modal) || 0) <= 0
+        && !pecahan.some((pc) => pc.barang_masuk_id === b.id && (Number(pc.modal) || 0) > 0));
+    };
+    // Hanya unit yang belum lunas yang tampil, seperti web (!u.lunas),
+    // ditambah unit modal kosong di atas.
     const buka = [...perHari.values()]
-      .filter((u) => u.total > 0 && !u.lunas)
+      .filter((u) => (u.total > 0 && !u.lunas) || modalKosongSemua(u.hari))
       .sort((a, b) => a.hari.localeCompare(b.hari));
     if (!buka.length) continue;
     const rows: SetorBarisBelum[] = buka.map((u) => ({
-      hari: u.hari, nama: info.nama,
+      hari: u.hari, nama: info.nama, modalKosong: modalKosongSemua(u.hari),
       pId: pengirim.find((p) => p.hari === u.hari && kunciNama(p.nama) === k)?.id ?? '',
       ket: barang
         .filter((b) => b.hari === u.hari && namaDariId(b.pengirim_id) === k)

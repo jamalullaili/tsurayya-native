@@ -535,7 +535,9 @@ export default function DashboardScreen({ navigation }: any) {
                       {modalKosongSet.has(r.pId) ? <Text style={s.calWarn}>⚠</Text> : null}
                     </View>
                     <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                      <Text style={s.setorNominal}>{formatRupiah(r.tagihan)}</Text>
+                      {r.modalKosong
+                        ? <Text style={s.setorModalKosong}>⚠ Modal kosong</Text>
+                        : <Text style={s.setorNominal}>{formatRupiah(r.tagihan)}</Text>}
                       {adaTU ? <Text style={s.setorSisaTxt}>Sisa {formatRupiah(r.sisa)}</Text> : null}
                     </View>
                   </TouchableOpacity>
@@ -583,7 +585,9 @@ export default function DashboardScreen({ navigation }: any) {
                     {r.ket ? <Text style={s.setorKet}>{r.ket}</Text> : null}
                   </View>
                   <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                    <Text style={s.setorNominal}>{formatRupiah(r.tagihan)}</Text>
+                    {r.modalKosong
+                      ? <Text style={s.setorModalKosong}>⚠ Modal kosong</Text>
+                      : <Text style={s.setorNominal}>{formatRupiah(r.tagihan)}</Text>}
                     {r.tu.filter((t) => t.jenis === 'TU').map((t, i) => (
                       <Text key={t.tgl + '-' + i} style={s.setorTuTxt}>TU - {formatTanggal(t.tgl)} · {formatRupiah(t.jumlah)}</Text>
                     ))}
@@ -739,6 +743,7 @@ const s = StyleSheet.create({
   // Nominal tagihan dibuat ekstra tebal (900) + lebih besar agar jelas
   // terbaca (permintaan Jamalul 7 Des 23:22, ditebalkan lagi 23:31).
   setorNominal: { fontSize: 18, fontWeight: '900', color: '#0f172a', textAlign: 'right', fontVariant: ['tabular-nums'] },
+  setorModalKosong: { fontSize: 13.5, fontWeight: '800', color: '#b45309' },
   setorSisaTxt: { fontSize: 11, fontWeight: '600', color: '#be123c', textAlign: 'right', marginTop: 1 },
   setorNama: { fontSize: 14, fontWeight: '600', color: '#1e293b' },
   setorKet: { fontSize: 12, color: '#64748b', marginTop: 1, lineHeight: 16 },

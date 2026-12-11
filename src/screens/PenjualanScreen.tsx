@@ -314,7 +314,25 @@ export default function PenjualanScreen({ route, navigation }: any) {
       bayar += data.alok.diluar.get(x.id)?.jumlah ?? 0;
       sisa += Math.max(0, sisaDiluar(x, data.alok));
     }
-    return { dayPengirim, dayBarang, dayTrx, dayDiluar, chips: [...chipMap.values()], ringkasan: { jual, bayar, sisa } };
+    // Peringatan harga nol di bagian atas Penjualan (Jamalul 12 Des
+    // 01:10): transaksi hari terpilih yang qty-nya ada tetapi harganya
+    // masih nol, nama pembelinya dikumpulkan.
+    const hargaNolSet = new Map<string, string>();
+    for (const t of data.trx) {
+      if (!trxHariIni(t)) continue;
+      if ((Number(t.qty) || 0) > 0 && (Number(t.harga) || 0) <= 0) {
+        const nm = isLapak(t) ? 'Lapak' : (t.pengecer || '').trim();
+        if (nm) hargaNolSet.set(nm.toLowerCase(), nm);
+      }
+    }
+    for (const x of dayDiluar) {
+      const nol = x.mode === 'nominal'
+        ? (Number(x.nominal) || 0) <= 0
+        : (x.items ?? []).some((it) => (Number(it.berat ?? it.qty) || 0) > 0 && (Number(it.harga) || 0) <= 0);
+      const nm = (x.nama || '').trim();
+      if (nol && nm) hargaNolSet.set(nm.toLowerCase(), nm);
+    }
+    return { dayPengirim, dayBarang, dayTrx, dayDiluar, chips: [...chipMap.values()], ringkasan: { jual, bayar, sisa }, hargaNolNama: [...hargaNolSet.values()] };
   }, [data, tanggal]);
 
   return (
@@ -329,6 +347,11 @@ export default function PenjualanScreen({ route, navigation }: any) {
           00:51). Kotak "Belum Bayar" di strip bisa diketuk untuk membuka
           daftar nama Belum Bayar & TU di tanggal ini, menggantikan kartu
           "Belum Bayar & TU" terpisah yang sebelumnya ada di atas. */}
+      {vm && vm.hargaNolNama.length > 0 ? (
+        <View style={s.warnStrip}>
+          <Text style={s.warnStripText}>⚠ Harga masih nol: {vm.hargaNolNama.slice(0, 3).join(', ')}{vm.hargaNolNama.length > 3 ? `, +${vm.hargaNolNama.length - 3} lagi` : ''}</Text>
+        </View>
+      ) : null}
       {vm ? (
         <GlassCard style={{ paddingVertical: 14, paddingHorizontal: 4, marginBottom: 16 }}>
           <View style={s.stripRow}>
@@ -682,6 +705,8 @@ const ukuranNilaiStrip = (n: number) => {
 };
 
 const s = StyleSheet.create({
+  warnStrip: { marginBottom: 12, backgroundColor: 'rgba(254,243,199,0.85)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7 },
+  warnStripText: { fontSize: 12, fontWeight: '700', color: '#92400e', textAlign: 'center' },
   // Strip Penjualan disamakan PERSIS dengan strip Dashboard (permintaan
   // Jamalul 8 Des 15:54, biar seragam): GlassCard + ikon Ph di atas
   // label, gaya label/nilai/pemisah mengikuti DashboardScreen.
