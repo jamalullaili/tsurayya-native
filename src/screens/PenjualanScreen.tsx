@@ -367,16 +367,25 @@ export default function PenjualanScreen({ route, navigation }: any) {
       <View ref={isiRef} onLayout={(e) => { isiY.current = e.nativeEvent.layout.y; }}>
       <StateView loading={loading && !data} error={error} onRetry={load} />
 
+      <TabKartuDua
+        aktif={tabP}
+        onPilih={(id) => setTabP(id as 'penjualan' | 'lapak')}
+        opsi={[
+          { id: 'penjualan', label: 'Penjualan', sub: 'Per pengirim & Diluar', icon: <RiIcon name="shopping-cart-2-fill" size={17} color={tabP === 'penjualan' ? '#fff' : '#475569'} /> },
+          { id: 'lapak', label: 'Lapak', sub: 'Transaksi Lapak hari ini', icon: <PhIcon name="receipt" size={17} color={tabP === 'lapak' ? '#fff' : '#475569'} /> },
+        ]}
+      />
+
       {/* Strip ringkasan 3 angka — PALING ATAS (permintaan Jamalul 8 Des
           00:51). Kotak "Belum Bayar" di strip bisa diketuk untuk membuka
           daftar nama Belum Bayar & TU di tanggal ini, menggantikan kartu
           "Belum Bayar & TU" terpisah yang sebelumnya ada di atas. */}
-      {vm && vm.hargaNolNama.length > 0 ? (
+      {tabP === 'penjualan' && vm && vm.hargaNolNama.length > 0 ? (
         <View style={s.warnStrip}>
           <Text style={s.warnStripText}>⚠ Harga masih nol: {vm.hargaNolNama.slice(0, 3).join(', ')}{vm.hargaNolNama.length > 3 ? `, +${vm.hargaNolNama.length - 3} lagi` : ''}</Text>
         </View>
       ) : null}
-      {vm ? (
+      {tabP === 'penjualan' && vm ? (
         <GlassCard style={{ paddingVertical: 14, paddingHorizontal: 4, marginBottom: 16 }}>
           <View style={s.stripRow}>
             <View style={s.stripCell}>
@@ -413,14 +422,6 @@ export default function PenjualanScreen({ route, navigation }: any) {
         </GlassCard>
       ) : null}
 
-      <TabKartuDua
-        aktif={tabP}
-        onPilih={(id) => setTabP(id as 'penjualan' | 'lapak')}
-        opsi={[
-          { id: 'penjualan', label: 'Penjualan', sub: 'Per pengirim & Diluar', icon: <RiIcon name="shopping-cart-2-fill" size={17} color={tabP === 'penjualan' ? '#fff' : '#475569'} /> },
-          { id: 'lapak', label: 'Lapak', sub: 'Transaksi Lapak hari ini', icon: <PhIcon name="receipt" size={17} color={tabP === 'lapak' ? '#fff' : '#475569'} /> },
-        ]}
-      />
       {tabP === 'lapak' ? (
         <BannerTanggal label="Tanggal Transaksi Penjualan:" tanggal={tanggal} onUbah={setTanggal} />
       ) : null}
