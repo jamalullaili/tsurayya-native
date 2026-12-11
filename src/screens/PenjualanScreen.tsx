@@ -426,10 +426,26 @@ export default function PenjualanScreen({ route, navigation }: any) {
       ) : null}
       {tabP === 'lapak' && vm ? (
         <>
-          <GlassCard style={{ paddingVertical: 14, paddingHorizontal: 16, marginBottom: 16 }}>
-            <Text style={s.stripLabel}>Total Lapak {formatTanggal(tanggal)}</Text>
-            <Text style={[s.stripVal, { color: '#9d174d', fontSize: ukuranNilaiStrip(vm.lapakTotal) }]} numberOfLines={1}>{formatRupiah(vm.lapakTotal)}</Text>
-            {vm.lapakOngkos > 0 ? <Text style={s.lapakKet}>termasuk ongkos {formatRupiah(vm.lapakOngkos)}</Text> : null}
+          <GlassCard style={{ paddingVertical: 14, paddingHorizontal: 8, marginBottom: 16 }}>
+            <View style={s.stripRow}>
+              <View style={s.stripCell}>
+                <PhIcon name="receipt" size={19} color="#9d174d" />
+                <Text style={s.stripLabel}>Total Lapak</Text>
+                <Text style={[s.stripVal, { color: '#9d174d', fontSize: ukuranNilaiStrip(vm.lapakTotal) }]} numberOfLines={1}>{formatRupiah(vm.lapakTotal)}</Text>
+              </View>
+              <View style={s.stripDivider} />
+              <View style={s.stripCell}>
+                <PhIcon name="wallet" size={19} color="#0f766e" />
+                <Text style={s.stripLabel}>Ongkos</Text>
+                <Text style={[s.stripVal, { color: '#0f766e', fontSize: ukuranNilaiStrip(vm.lapakOngkos) }]} numberOfLines={1}>{formatRupiah(vm.lapakOngkos)}</Text>
+              </View>
+              <View style={s.stripDivider} />
+              <View style={s.stripCell}>
+                <PhIcon name="chart-bar" size={19} color="#b45309" />
+                <Text style={s.stripLabel}>Total Diluar</Text>
+                <Text style={[s.stripVal, { color: '#b45309', fontSize: ukuranNilaiStrip(vm.diluarTotalHari) }]} numberOfLines={1}>{formatRupiah(vm.diluarTotalHari)}</Text>
+              </View>
+            </View>
           </GlassCard>
           {vm.lapakGrup.length === 0 ? (
             <Card><Text style={s.kosong}>Tidak ada transaksi Lapak di tanggal ini.</Text></Card>
