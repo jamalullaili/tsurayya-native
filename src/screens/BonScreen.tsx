@@ -488,7 +488,7 @@ function BonTagihan({ navigation }: any) {
                             <Text style={s.cetakBtnText}>Bayar</Text>
                           </TouchableOpacity>
                         ) : null}
-                        <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: it.nama, entriId: it.entriId })}>
+                        <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: it.nama, entriId: it.entriId, lunas: it.lunas })}>
                           <Text style={s.cetakBtnText}>✉ Cetak Bon</Text>
                         </TouchableOpacity>
                       </View>
@@ -521,7 +521,7 @@ function BonTagihan({ navigation }: any) {
                               <Text style={s.cetakBtnText}>Bayar</Text>
                             </TouchableOpacity>
                           ) : null}
-                          <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: o.nama, entriId: it.entriId })}>
+                          <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: o.nama, entriId: it.entriId, lunas: it.lunas })}>
                             <Text style={s.cetakBtnText}>✉ Cetak Bon</Text>
                           </TouchableOpacity>
                         </View>
@@ -850,8 +850,12 @@ function ukuranNamaYth(nama: string): number {
 function CetakBon({ route }: any) {
   const kepadaParam: string | undefined = route?.params?.kepada;
   const entriParam: string | undefined = route?.params?.entriId;
+  const lunasParam: boolean | undefined = route?.params?.lunas;
   const [kepada, setKepada] = useState('');
   const [kontananId, setKontananId] = useState<string | undefined>(undefined);
+  // Cetak Bon dari baris yang SUDAH LUNAS: bonnya kosong + keterangan
+  // lunas, bukan menampilkan tagihan lain (keluhan Jamalul 11 Des 09:26).
+  const [dariLunas, setDariLunas] = useState(false);
   const [data, setData] = useState<DataBon | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -869,13 +873,13 @@ function CetakBon({ route }: any) {
   }, []);
   useFocusEffect(useCallback(() => { void muat(); }, [muat]));
   React.useEffect(() => {
-    if (kepadaParam) { setKepada(kepadaParam); setKontananId(entriParam); setManual(null); setKeluar([]); }
-  }, [kepadaParam, entriParam]);
+    if (kepadaParam) { setKepada(kepadaParam); setKontananId(entriParam); setDariLunas(!!lunasParam); setManual(null); setKeluar([]); }
+  }, [kepadaParam, entriParam, lunasParam]);
 
   const auto = useMemo(() => (data ? notaAktifBon(data, kepada, kontananId) : null), [data, kepada, kontananId]);
-  const rowsMentah: BarisNota[] = manual ?? (auto && !auto.allLunas ? auto.rows : []);
+  const rowsMentah: BarisNota[] = manual ?? (auto && !auto.allLunas && !dariLunas ? auto.rows : []);
   const rowsTampil = rowsMentah.filter((_, i) => !keluar.includes(i));
-  const footer = kakiBon(rowsTampil, manual ? [] : (auto?.cicilan ?? []));
+  const footer = kakiBon(rowsTampil, manual || dariLunas ? [] : (auto?.cicilan ?? []));
   // Baris kertas: tanggal hanya tampil pada baris pertama tanggal yang
   // sama (tglTampil web).
   const barisKertas = rowsTampil.map((r, i) => ({
@@ -968,12 +972,12 @@ function CetakBon({ route }: any) {
               <TextInput
                 style={s.kepadaInput}
                 value={kepada}
-                onChangeText={(t) => { setKepada(t); setKontananId(undefined); setManual(null); setKeluar([]); }}
+                onChangeText={(t) => { setKepada(t); setKontananId(undefined); setDariLunas(false); setManual(null); setKeluar([]); }}
                 placeholder="Ketik nama pembeli"
                 placeholderTextColor="#94a3b8"
               />
               {kepada ? (
-                <TouchableOpacity style={s.kepadaX} activeOpacity={0.7} onPress={() => { setKepada(''); setKontananId(undefined); setManual(null); setKeluar([]); }}>
+                <TouchableOpacity style={s.kepadaX} activeOpacity={0.7} onPress={() => { setKepada(''); setKontananId(undefined); setDariLunas(false); setManual(null); setKeluar([]); }}>
                   <Text style={s.kepadaXTeks}>×</Text>
                 </TouchableOpacity>
               ) : null}
@@ -981,14 +985,14 @@ function CetakBon({ route }: any) {
             {saranNama.length > 0 ? (
               <View style={s.saranRow}>
                 {saranNama.map((n) => (
-                  <TouchableOpacity key={n} style={s.saranChip} activeOpacity={0.8} onPress={() => { setKepada(n); setKontananId(undefined); setManual(null); setKeluar([]); }}>
+                  <TouchableOpacity key={n} style={s.saranChip} activeOpacity={0.8} onPress={() => { setKepada(n); setKontananId(undefined); setDariLunas(false); setManual(null); setKeluar([]); }}>
                     <Text style={s.saranChipT}>{n}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
             ) : null}
             <Text style={s.noteTop}>Tagihan belum lunas muncul otomatis. Untuk pembelian langsung, gunakan tombol Buat Bon.</Text>
-            {auto?.hasHistory && auto?.allLunas ? (
+            {(auto?.hasHistory && auto?.allLunas) || dariLunas ? (
               <View style={s.lunasBox}><Text style={s.lunasText}>Semua transaksi sudah lunas.</Text></View>
             ) : null}
             {auto?.pilihKontanan && data ? (
