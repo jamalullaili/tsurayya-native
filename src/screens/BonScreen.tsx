@@ -506,9 +506,8 @@ function BonTagihan({ navigation }: any) {
                         <Text style={s.itemValRose}>{formatRupiah(it.sisa)}</Text>
                         <View style={s.btnBaris}>
                           <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => bayarDariBon(o.nama, it.entriId)}>
-                              <Text style={s.cetakBtnText}>Bayar</Text>
-                            </TouchableOpacity>
-                        }
+                            <Text style={s.cetakBtnText}>Bayar</Text>
+                          </TouchableOpacity>
                           <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: o.nama, entriId: it.entriId })}>
                             <Text style={s.cetakBtnText}>✉ Cetak Bon</Text>
                           </TouchableOpacity>
