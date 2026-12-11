@@ -442,7 +442,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
               </View>
               {g.rows.map(({ t, b }) => (
                 <View key={t.id} style={s.lapakRow}>
-                  <Text style={[s.lapakKet, { flex: 1, minWidth: 0 }]} numberOfLines={1}>{b?.nama || 'Barang'} · {formatAngka(t.qty)} × {formatRupiah(t.harga)} =</Text>
+                  <Text style={[s.lapakKet, { flex: 1, minWidth: 0 }]} numberOfLines={1}>{b?.nama || 'Barang'}{String(t.jenis || '').startsWith('Lapak II') ? ' (Lapak II)' : ''} · {formatAngka(t.qty)} × {formatRupiah(t.harga)} =</Text>
                   <Text style={s.lapakNilai}>{formatRupiah(t.total)}</Text>
                   {b && !bacaSaja ? (
                     <TouchableOpacity style={s.aksiEdit} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'pengecer', barang: b, data: t })}>
