@@ -606,22 +606,25 @@ export default function NotaScreen({ route }: any) {
                           <Text style={[s.th, s.cQty]}>Qty</Text><Text style={[s.th, s.cModalKg]}>Modal / kg</Text>
                           <Text style={[s.th, s.cModalTot]}>Modal total</Text><Text style={[s.th, s.cJual]}>Hasil penjualan</Text>
                         </View>
-                        {rows.length === 0 ? <Text style={s.emptyCell}>Belum ada barang masuk.</Text> : rows.map((r, i) => (
+                        {rows.length === 0 ? <Text style={s.emptyCell}>Belum ada barang masuk.</Text> : (() => { let no = 0; return rows.map((r) => { if (r.primer) no += 1; return (
                           <View key={r.id} style={s.tdRow}>
-                            <Text style={[s.td, s.cNo, { color: '#64748b', fontSize: 14.5 }]}>{i + 1}</Text>
+                            {/* Baris pecahan nota: No & nama tidak ditulis ulang
+                                (perintah Jamalul 11 Des 09:00; web hanya
+                                mengosongkan namanya, nomornya tetap jalan). */}
+                            <Text style={[s.td, s.cNo, { color: '#64748b', fontSize: 14.5 }]}>{r.primer ? no : ''}</Text>
                             {r.primer ? (
                               <TouchableOpacity style={s.cBarang} activeOpacity={0.7} onPress={() => bukaPecah(r.barangId)}>
                                 <Text style={[s.td, { fontWeight: '600', textDecorationLine: 'underline', textDecorationStyle: 'dotted' }]}>{r.nama}</Text>
                               </TouchableOpacity>
                             ) : (
-                              <Text style={[s.td, s.cBarang, { fontWeight: '600' }]}>{r.nama}</Text>
+                              <Text style={[s.td, s.cBarang]}>{''}</Text>
                             )}
                             <Text style={[s.td, s.cQty]}>{formatAngka(r.masuk)}</Text>
                             <View style={s.cModalKg}><InputModal nilai={r.modalKg} kunci={bacaSaja} onSimpan={(v) => simpanModalBaris(r, v)} /></View>
                             <Text style={[s.td, s.cModalTot]}>{formatRupiah(r.modalTotal)}</Text>
                             <Text style={[s.td, s.cJual, { fontWeight: '600' }]}>{formatRupiah(r.jual)}</Text>
                           </View>
-                        ))}
+                        ); }); })()}
                         {rows.length > 0 ? (
                           <View style={[s.tdRow, s.tfRow]}>
                             <Text style={[s.tfLabel, { width: 34 + 86 }]}>Total</Text>
