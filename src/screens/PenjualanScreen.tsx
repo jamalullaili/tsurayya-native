@@ -339,20 +339,23 @@ export default function PenjualanScreen({ route, navigation }: any) {
     // 12 Des 01:14 — awalnya semua tanggal, ternyata enakan hari itu).
     const barangById = new Map(data.barang.map((b) => [b.id, b]));
     const pengirimById = new Map(data.pengirim.map((pp) => [pp.id, pp]));
-    const lapakMap = new Map<string, Array<{ t: TransaksiPengecer; b?: BarangMasuk; pengirimNama: string }>>();
+    const lapakMap = new Map<string, { nama: string; centengan: boolean; rows: Array<{ t: TransaksiPengecer; b?: BarangMasuk }> }>();
     for (const t of data.trx) {
       if (!isLapak(t)) continue;
       const b = barangById.get(t.barang_masuk_id ?? '');
       const hari = b?.hari || t.hari || '';
       if (hari !== tanggal) continue;
-      if (!lapakMap.has(hari)) lapakMap.set(hari, []);
-      lapakMap.get(hari)!.push({ t, b, pengirimNama: pengirimById.get(b?.pengirim_id ?? '')?.nama ?? '' });
+      const peng = pengirimById.get(b?.pengirim_id ?? '');
+      const kunci = peng?.id ?? 'tanpa';
+      if (!lapakMap.has(kunci)) lapakMap.set(kunci, { nama: peng?.nama ?? 'Pengirim', centengan: peng?.jenis === 'Centengan', rows: [] });
+      lapakMap.get(kunci)!.rows.push({ t, b });
     }
-    const lapakGrup = [...lapakMap.entries()]
-      .map(([hari, rows]) => ({ hari, rows, total: rows.reduce((a, r) => a + (Number(r.t.total) || 0), 0) }))
-      .sort((a, b) => b.hari.localeCompare(a.hari));
+    const lapakGrup = [...lapakMap.values()]
+      .map((g) => ({ ...g, total: g.rows.reduce((a, r) => a + (Number(r.t.total) || 0), 0) }))
+      .sort((a, b) => Number(a.centengan) - Number(b.centengan) || a.nama.localeCompare(b.nama));
     const lapakTotal = lapakGrup.reduce((a, g) => a + g.total, 0);
-    return { dayPengirim, dayBarang, dayTrx, dayDiluar, chips: [...chipMap.values()], ringkasan: { jual, bayar, sisa }, hargaNolNama: [...hargaNolSet.values()], lapakGrup, lapakTotal };
+    const diluarTotalHari = dayDiluar.reduce((a, x) => a + totalDiluar(x), 0);
+    return { dayPengirim, dayBarang, dayTrx, dayDiluar, chips: [...chipMap.values()], ringkasan: { jual, bayar, sisa }, hargaNolNama: [...hargaNolSet.values()], lapakGrup, lapakTotal, diluarTotalHari };
   }, [data, tanggal]);
 
   return (
@@ -429,20 +432,17 @@ export default function PenjualanScreen({ route, navigation }: any) {
           {vm.lapakGrup.length === 0 ? (
             <Card><Text style={s.kosong}>Tidak ada transaksi Lapak di tanggal ini.</Text></Card>
           ) : vm.lapakGrup.map((g) => (
-            <View key={g.hari} style={s.pengirimCard}>
+            <View key={g.nama} style={s.pengirimCard}>
               <View style={[s.pengirimHead, { backgroundColor: '#9d174d' }]}>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={s.pengirimNama}>{formatTanggal(g.hari)}</Text>
-                  <Text style={s.ongkosLine}>{g.rows.length} transaksi Lapak</Text>
+                  <Text style={s.pengirimNama} numberOfLines={1}>{g.nama}</Text>
+                  {g.centengan ? <Text style={s.centenganBadge}>CENTENGAN</Text> : null}
                 </View>
                 <Text style={s.lapakTotalHari}>{formatRupiah(g.total)}</Text>
               </View>
-              {g.rows.map(({ t, b, pengirimNama }) => (
+              {g.rows.map(({ t, b }) => (
                 <View key={t.id} style={s.lapakRow}>
-                  <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={s.lapakBarang} numberOfLines={1}>{pengirimNama || 'Pengirim'}</Text>
-                    <Text style={s.lapakKet}>{b?.nama || 'Barang'} · {formatAngka(t.qty)} × {formatRupiah(t.harga)} =</Text>
-                  </View>
+                  <Text style={[s.lapakKet, { flex: 1, minWidth: 0 }]} numberOfLines={1}>{b?.nama || 'Barang'} · {formatAngka(t.qty)} × {formatRupiah(t.harga)} =</Text>
                   <Text style={s.lapakNilai}>{formatRupiah(t.total)}</Text>
                   {b && !bacaSaja ? (
                     <TouchableOpacity style={s.aksiEdit} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'pengecer', barang: b, data: t })}>
@@ -453,6 +453,22 @@ export default function PenjualanScreen({ route, navigation }: any) {
               ))}
             </View>
           ))}
+          {vm.dayDiluar.length > 0 ? (
+            <View style={s.pengirimCard}>
+              <View style={[s.pengirimHead, { backgroundColor: '#b45309' }]}>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={s.pengirimNama}>Diluar</Text>
+                </View>
+                <Text style={s.lapakTotalHari}>{formatRupiah(vm.diluarTotalHari)}</Text>
+              </View>
+              {vm.dayDiluar.map((x) => (
+                <View key={x.id} style={s.lapakRow}>
+                  <Text style={[s.lapakKet, { flex: 1, minWidth: 0 }]} numberOfLines={1}>{x.nama || 'Diluar'}</Text>
+                  <Text style={[s.lapakNilai, { color: '#b45309' }]}>{formatRupiah(totalDiluar(x))}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
         </>
       ) : null}
       {tabP === 'penjualan' ? (<>
