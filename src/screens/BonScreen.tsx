@@ -802,7 +802,7 @@ function notaAktifBon(data: DataBon, nama: string, entriId?: string): { hasHisto
 
 // Bon transaksi yang SUDAH LUNAS (permintaan Jamalul 11 Des 09:29):
 // tetap bisa dicetak, kertasnya berstempel LUNAS samar. Barisnya
-// transaksi lunas nama itu pada tanggal yang diketuk (Kontanan: satu
+// mengikuti SIKLUS transaksi lunas yang diketuk (Kontanan: satu
 // transaksi persis), cicilannya porsi pembayaran yang masuk.
 function notaLunasBon(data: DataBon, nama: string, entriId?: string, hari?: string): { hasHistory: boolean; allLunas: boolean; rows: BarisNota[]; cicilan: Cicilan[]; pilihKontanan?: boolean } {
   if (nama.trim().toLowerCase() === 'kontanan' && entriId) return notaAktifBon(data, nama, entriId);
@@ -813,17 +813,35 @@ function notaLunasBon(data: DataBon, nama: string, entriId?: string, hari?: stri
   const tambahPorsi = (a: { rincian: Array<{ payId: string; jumlah: number }> } | undefined) => {
     for (const r of a?.rincian ?? []) if (r.jumlah > 0) porsi.set(r.payId, (porsi.get(r.payId) ?? 0) + r.jumlah);
   };
+  // Mengikuti SIKLUS (permintaan Jamalul 11 Des 09:33): siklus diambil
+  // dari transaksi lunas nama itu pada tanggal yang diketuk, lalu
+  // seluruh transaksi siklus itu yang tampil — bukan hanya tanggal itu.
+  const siklusTarget = new Set<number>();
   for (const t of data.trx) {
     if (isLapak(t) || (t.pengecer || '').trim().toLowerCase() !== nm) continue;
     if (hari && t.hari !== hari) continue;
-    if (!(alok.trx.get(t.id)?.lunas ?? false)) continue;
+    const a = alok.trx.get(t.id);
+    if (a?.lunas && a.siklusNo != null) siklusTarget.add(a.siklusNo);
+  }
+  for (const x of data.diluar) {
+    if ((x.nama || '').trim().toLowerCase() !== nm) continue;
+    if (hari && x.hari !== hari) continue;
+    const a = alok.diluar.get(x.id);
+    if (a?.lunas && a.siklusNo != null) siklusTarget.add(a.siklusNo);
+  }
+  const masukSiklus = (a: { lunas: boolean; siklusNo: number | null } | undefined, hariItem: string) =>
+    siklusTarget.size > 0
+      ? (a?.siklusNo != null && siklusTarget.has(a.siklusNo))
+      : (!!a?.lunas && (!hari || hariItem === hari));
+  for (const t of data.trx) {
+    if (isLapak(t) || (t.pengecer || '').trim().toLowerCase() !== nm) continue;
+    if (!masukSiklus(alok.trx.get(t.id), t.hari || '')) continue;
     rows.push({ tgl: t.hari || '', desk: data.namaBarang.get(t.id) || '', qty: Number(t.qty) || 0, harga: Number(t.harga) || 0, potongan: alok.trx.get(t.id)?.potongan ?? 0 });
     tambahPorsi(alok.trx.get(t.id));
   }
   for (const x of data.diluar) {
     if ((x.nama || '').trim().toLowerCase() !== nm) continue;
-    if (hari && x.hari !== hari) continue;
-    if (!(alok.diluar.get(x.id)?.lunas ?? false)) continue;
+    if (!masukSiklus(alok.diluar.get(x.id), x.hari || '')) continue;
     const pot = alok.diluar.get(x.id)?.potongan ?? 0;
     if (x.mode === 'nominal') rows.push({ tgl: x.hari || '', desk: '', qty: null, harga: null, nominal: Number(x.nominal) || 0, potongan: pot });
     else (x.items ?? []).forEach((sub, idx) => rows.push({ tgl: x.hari || '', desk: sub.nama || '', qty: Number(sub.berat ?? sub.qty) || 0, harga: Number(sub.harga) || 0, potongan: idx === 0 ? pot : 0 }));
