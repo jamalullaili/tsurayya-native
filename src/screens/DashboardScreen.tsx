@@ -152,16 +152,19 @@ export default function DashboardScreen({ navigation }: any) {
   }, []);
 
   // Titik hijau kalender: SEMIRIP calHari() di web — tanggal ditandai bila ada
-  // transaksi_pengecer ATAU pengirim pada kolom `hari` di tanggal itu.
+  // barang_masuk ATAU pengirim pada kolom `hari` di tanggal itu.
   // diluar juga memakai kolom `hari` yang sama dan termasuk catatan penjualan,
   // jadi ikut ditandai. (pembayaran memakai kolom `tgl`, bukan `hari`, jadi tidak dipakai di sini.)
+  // Bukan transaksi_pengecer: kolom `hari`-nya kini tanggal ambil (untuk Bon),
+  // jadi barang tanggal 1 yang diambil tanggal 2 akan menandai tanggal 2
+  // padahal catatan Penjualannya tampil di tanggal 1, di bawah barangnya.
   const loadKalender = useCallback(async (y: number, m: number) => {
     const awal = isoOf(y, m, 1);
     const akhir = isoOf(y, m, new Date(y, m + 1, 0).getDate());
     try {
       const cols = 'hari';
       const [t, d, p] = await Promise.all([
-        supabase.from('transaksi_pengecer').select(cols).eq('dihapus', false).gte('hari', awal).lte('hari', akhir).limit(2000),
+        supabase.from('barang_masuk').select(cols).eq('dihapus', false).gte('hari', awal).lte('hari', akhir).limit(2000),
         supabase.from('diluar').select(cols).eq('dihapus', false).gte('hari', awal).lte('hari', akhir).limit(500),
         supabase.from('pengirim').select(cols).eq('dihapus', false).gte('hari', awal).lte('hari', akhir).limit(500),
       ]);
