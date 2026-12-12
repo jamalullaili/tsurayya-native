@@ -98,6 +98,9 @@ export default function LabaScreen() {
     // Satu baris rincian per tanggal — rumus hariDetail() web, dipakai untuk
     // mode bulan maupun mode rentang (seminggu / 2 minggu terakhir).
     const hariBarang = new Map(data.barang.map((b) => [b.id, b.hari]));
+    // Hari transaksi mengikuti tanggal barang, bukan tanggal ambil
+    // (kolom hari transaksi) — sama seperti barisHari di bawah.
+    const hariTrx = (t: (typeof data.trx)[number]) => hariBarang.get(t.barang_masuk_id ?? '') || t.hari || '';
     const barisHari = (d: string): HariRow => {
       const t = data.trx.filter((x) => (hariBarang.get(x.barang_masuk_id ?? '') || x.hari) === d);
       const jual = t.reduce((a, x) => a + (Number(x.total) || 0), 0);
@@ -120,7 +123,7 @@ export default function LabaScreen() {
     };
     const hariDetail = (m: string): HariRow[] => {
       const days = new Set<string>();
-      for (const t of data.trx) if (t.hari && t.hari <= today && t.hari.startsWith(m)) days.add(t.hari);
+      for (const t of data.trx) { const h = hariTrx(t); if (h && h <= today && h.startsWith(m)) days.add(h); }
       for (const b of data.barang) if (b.hari && b.hari <= today && b.hari.startsWith(m)) days.add(b.hari);
       for (const p of data.pengirim) if (p.hari && p.hari <= today && p.hari.startsWith(m)) days.add(p.hari);
       for (const x of data.diluar) if (x.hari && x.hari <= today && x.hari.startsWith(m)) days.add(x.hari);
@@ -128,7 +131,7 @@ export default function LabaScreen() {
       return [...days].sort().map(barisHari);
     };
     const bulanSet = new Set<string>();
-    for (const t of data.trx) if (t.hari && t.hari <= today) bulanSet.add(t.hari.slice(0, 7));
+    for (const t of data.trx) { const h = hariTrx(t); if (h && h <= today) bulanSet.add(h.slice(0, 7)); }
     for (const b of data.barang) if (b.hari && b.hari <= today) bulanSet.add(b.hari.slice(0, 7));
     for (const p of data.pengirim) if (p.hari && p.hari <= today) bulanSet.add(p.hari.slice(0, 7));
     for (const x of data.diluar) if (x.hari && x.hari <= today) bulanSet.add(x.hari.slice(0, 7));
@@ -137,7 +140,7 @@ export default function LabaScreen() {
     const rows: BulanRow[] = keys.map((m) => {
       const hd = hariDetail(m);
       const hariCatatan = new Set<string>();
-      for (const t of data.trx) if (t.hari && t.hari <= today && t.hari.startsWith(m)) hariCatatan.add(t.hari);
+      for (const t of data.trx) { const h = hariTrx(t); if (h && h <= today && h.startsWith(m)) hariCatatan.add(h); }
       for (const b of data.barang) if (b.hari && b.hari <= today && b.hari.startsWith(m)) hariCatatan.add(b.hari);
       for (const pp of data.pengirim) if (pp.hari && pp.hari <= today && pp.hari.startsWith(m)) hariCatatan.add(pp.hari);
       for (const x of data.diluar) if (x.hari && x.hari <= today && x.hari.startsWith(m)) hariCatatan.add(x.hari);
@@ -155,7 +158,7 @@ export default function LabaScreen() {
       dt.setDate(dt.getDate() - (range - 1));
       const dari = dt.toLocaleDateString('sv-SE');
       const days = new Set<string>();
-      for (const t of data.trx) if (t.hari && t.hari >= dari && t.hari <= today) days.add(t.hari);
+      for (const t of data.trx) { const h = hariTrx(t); if (h && h >= dari && h <= today) days.add(h); }
       for (const b of data.barang) if (b.hari && b.hari >= dari && b.hari <= today) days.add(b.hari);
       for (const p of data.pengirim) if (p.hari && p.hari >= dari && p.hari <= today) days.add(p.hari);
       for (const x of data.diluar) if (x.hari && x.hari >= dari && x.hari <= today) days.add(x.hari);

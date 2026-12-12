@@ -73,6 +73,9 @@ export function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[]
 interface EntriTagihan { lunas?: boolean;
   id: string; // id transaksi/diluar — untuk memisahkan Kontanan per transaksi
   nama: string; kat: 'Pengecer' | 'Diluar'; hari: string; sisa: number; tu: boolean;
+  // Tanggal barang masuk: tujuan lompat ke Penjualan (tampilan Penjualan
+  // mengikuti tanggal barang; hari di atas = tanggal ambil untuk Bon).
+  hariBarang?: string;
   rinci: string[];
   // Untuk pratinjau bon cetak:
   desk: string; qty: number | null; harga: number | null; total: number; bayar: number;
@@ -118,6 +121,7 @@ async function muatDataBon(): Promise<DataBon> {
     if (sisa > 0) entri.push({
       id: t.id,
       nama: t.pengecer.trim(), kat: 'Pengecer', hari: t.hari || '', sisa, tu: a?.status === 'TU',
+      hariBarang: barangById.get(t.barang_masuk_id ?? '')?.hari || t.hari || '',
       rinci: [rinciTrxWeb(t)],
       desk: namaBarang(t), qty: Number(t.qty) || 0, harga: Number(t.harga) || 0,
       total: Number(t.total) || 0, bayar: a?.jumlah ?? 0,
@@ -351,10 +355,13 @@ function BonTagihan({ navigation }: any) {
       target = milik.find((e) => e.kat === 'Pengecer') ?? milik[0];
     }
     if (target) {
-      setTanggalBersama(target.hari);
+      // Lompat ke tanggal BARANG: di Penjualan transaksi tampil di bawah
+      // barangnya, bukan pada tanggal ambil yang dipakai Bon.
+      const tujuan = target.hariBarang || target.hari;
+      setTanggalBersama(tujuan);
       // Auto-scroll + sorot baris tujuannya di Penjualan (permintaan
       // Jamalul 9 Des 13:24, meniru lompat Rekap Nota).
-      navigation.navigate('Penjualan', { tanggal: target.hari, lompat: { kat: target.kat, id: target.id, nonce: Date.now() } });
+      navigation.navigate('Penjualan', { tanggal: tujuan, lompat: { kat: target.kat, id: target.id, nonce: Date.now() } });
     } else {
       navigation.navigate('Penjualan');
     }

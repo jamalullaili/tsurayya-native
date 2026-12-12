@@ -78,6 +78,7 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
     if (!pilih || !alok) return null;
     const k = pilih.nama.trim().toLowerCase();
     const namaBarang = new Map(barang.map((b) => [b.id, b.nama || '-']));
+    const hariBarang = new Map(barang.map((b) => [b.id, b.hari]));
     const rows: BarisPopup[] = [];
     const sisaDari = (kat: 'Pengecer' | 'Diluar', id: string, total: number) => {
       const a = (kat === 'Pengecer' ? alok.trx : alok.diluar).get(id);
@@ -88,7 +89,10 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
       if ((t.pengecer || '').trim().toLowerCase() !== k) continue;
       const total = Number(t.total) || 0;
       rows.push({
-        tipe: 'Pengecer', kat: 'Pengecer', id: t.id, hari: String(t.hari || ''),
+        // Tanggal barang, bukan tanggal ambil: tombol Buka lompat ke
+        // Penjualan tempat transaksi itu tampil di bawah barangnya.
+        tipe: 'Pengecer', kat: 'Pengecer', id: t.id,
+        hari: String(hariBarang.get(String(t.barang_masuk_id)) || t.hari || ''),
         barang: namaBarang.get(String(t.barang_masuk_id)) || '-', total, sisa: sisaDari('Pengecer', t.id, total),
       });
     }

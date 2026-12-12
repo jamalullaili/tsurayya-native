@@ -551,7 +551,15 @@ export function hitungLabaPerBulan(
 ): LabaBulanRow[] {
   const makanMap = makanHarianMap(data.makan, data.absen, hariIni);
   const daysSet = new Set<string>();
-  for (const r of [...data.trx, ...data.barang, ...data.pengirim, ...data.diluar]) {
+  // Hari transaksi = tanggal BARANG masuk, bukan tanggal ambil pengecer
+  // (kolom hari transaksi), agar tanggal ambil tidak melahirkan hari
+  // kosong / bulan baru di Laba.
+  const hariBarangAwal = new Map(data.barang.map((b) => [b.id, b.hari]));
+  for (const t of data.trx) {
+    const h = hariBarangAwal.get(t.barang_masuk_id ?? '') || t.hari;
+    if (h && h <= hariIni) daysSet.add(h);
+  }
+  for (const r of [...data.barang, ...data.pengirim, ...data.diluar]) {
     if (r.hari && r.hari <= hariIni) daysSet.add(r.hari);
   }
   const hariDetail = (m: string) => {
