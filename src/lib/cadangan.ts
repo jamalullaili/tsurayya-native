@@ -129,12 +129,15 @@ export async function eksporCsvCadangan(): Promise<string> {
   const pengirimById = new Map(pengirim.map((p) => [p.id, p]));
   const esc = (v: unknown) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
   const head = ['Tanggal', 'Pengirim', 'Barang', 'Jenis', 'Pengecer', 'Qty', 'Harga', 'Total', 'Jumlah Bayar', 'Status', 'Tanggal Bayar'];
-  const urut = [...trx].sort((a, b) => String(a.hari || '').localeCompare(String(b.hari || '')));
+  // Kolom Tanggal = tanggal barang seperti ekspor web; `hari` transaksi
+  // di aplikasi adalah tanggal ambil (hanya untuk Bon/Cetak Bon).
+  const hariTrx = (t: TransaksiPengecer) => (t.barang_masuk_id ? barangById.get(t.barang_masuk_id)?.hari : undefined) || t.hari || '';
+  const urut = [...trx].sort((a, b) => hariTrx(a).localeCompare(hariTrx(b)));
   const rows = urut.map((t) => {
     const b = t.barang_masuk_id ? barangById.get(t.barang_masuk_id) : undefined;
     const a = alok.trx.get(t.id);
     return [
-      t.hari || '', b?.pengirim_id ? (pengirimById.get(b.pengirim_id)?.nama || '') : '', b?.nama || '',
+      hariTrx(t), b?.pengirim_id ? (pengirimById.get(b.pengirim_id)?.nama || '') : '', b?.nama || '',
       String(t.jenis || '').startsWith('Lapak') ? 'Lapak' : 'Pengecer', t.pengecer || '',
       t.qty ?? '', t.harga ?? '', t.total ?? '',
       a && a.jumlah > 0 ? a.jumlah : '', statusTrx(t, alok), a?.tgl || '',

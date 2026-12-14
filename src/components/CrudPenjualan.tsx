@@ -861,6 +861,13 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
   );
 
   const items = useMemo<ItemBayar[]>(() => {
+    // Tanggal di daftar centang = tanggal BARANG, seperti tampilan
+    // Penjualan tempat popup ini dibuka. Kolom `hari` transaksi adalah
+    // tanggal ambil dan hanya dipakai Bon/Cetak Bon; memakai itu di
+    // sini membuat baris yang tampil di Penjualan tanggal 1 berlabel
+    // tanggal 2 di daftar centang.
+    const hariBarang = new Map(semua.barang.map((b) => [b.id, b.hari]));
+    const hariTrx = (t: (typeof semua.trx)[number]) => hariBarang.get(t.barang_masuk_id ?? '') || t.hari || '';
     const out: ItemBayar[] = [];
     for (const t of semua.trx) {
       if (kunciNama(t.pengecer) !== k || isLapak(t)) continue;
@@ -869,7 +876,7 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
       const sisa = sisaTrx(t, alok);
       if (sisa <= 0 && a.status !== 'TU') continue;
       const bNama = semua.barang.find((b) => b.id === t.barang_masuk_id)?.nama ?? '-';
-      out.push({ key: 'P' + t.id, side: 'P', rid: t.id, hari: t.hari ?? '', sisa, total: Number(t.total) || 0, status: a.status, label: `${formatTanggal(t.hari)} · ${bNama}` });
+      out.push({ key: 'P' + t.id, side: 'P', rid: t.id, hari: hariTrx(t), sisa, total: Number(t.total) || 0, status: a.status, label: `${formatTanggal(hariTrx(t))} · ${bNama}` });
     }
     for (const x of semua.diluar) {
       if (kunciNama(x.nama) !== k) continue;
@@ -915,7 +922,7 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
           const a = alok.trx.get(rid);
           if (!t || !a) continue;
           const bNama = semua.barang.find((b) => b.id === t.barang_masuk_id)?.nama ?? '-';
-          milik.push({ key, side, rid, hari: t.hari ?? '', sisa: sisaTrx(t, alok), total: Number(t.total) || 0, status: a.lunas ? (a.rincian.some((r) => r.jenis === 'TU') ? 'TU' : 'Belum') : a.status, label: `${formatTanggal(t.hari)} · ${bNama}` });
+          milik.push({ key, side, rid, hari: hariTrx(t), sisa: sisaTrx(t, alok), total: Number(t.total) || 0, status: a.lunas ? (a.rincian.some((r) => r.jenis === 'TU') ? 'TU' : 'Belum') : a.status, label: `${formatTanggal(hariTrx(t))} · ${bNama}` });
         } else {
           const x = semua.diluar.find((xx) => xx.id === rid);
           const a = alok.diluar.get(rid);
