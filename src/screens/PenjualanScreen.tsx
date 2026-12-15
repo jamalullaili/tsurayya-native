@@ -5,7 +5,7 @@ import { FaIcon, PhIcon, RiIcon } from '../components/icons';
 import { ambilTabel, pakaiVersiData } from '../lib/supabase';
 import type { BarangMasuk, Diluar, PecahanNota, Pembayaran, PembayaranRincian, Pengirim, TransaksiPengecer } from '../lib/types';
 import { hitungBelumLengkap } from '../lib/belumLengkap';
-import { formatAngka, formatModalSingkat, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
+import { formatAngka, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
 import {
   bayarTrx, buatAlokasi, buatLapakBayar, isLapak, rincianDiluar, sisaDiluar, sisaTrx, statusDiluar, statusTrx,
   totalDiluar, warnaPengirim, type Alokasi, type HasilAlokasi,
@@ -570,8 +570,6 @@ export default function PenjualanScreen({ route, navigation }: any) {
                           16:07 — sebelumnya belum berjalan). */}
                       <TouchableOpacity style={[s.bNama, s.namaPangkat]} activeOpacity={0.6} onPress={() => pilihNavigasi('barang-' + b.id)}>
                         <Text style={[s.td, { fontWeight: '700', color: '#0b2f5b' }]} numberOfLines={1}>{b.nama}</Text>
-                        {(Number(b.modal_awal) || 0) > 0
-                          ? <Text style={s.modalPangkat}>{formatModalSingkat(b.modal_awal)}</Text> : null}
                       </TouchableOpacity>
                       <Text style={[s.td, s.bDus]}>{formatAngka(b.dus)}</Text>
                       <Text style={[s.td, s.bQty]}>{formatAngka(b.qty)}</Text>
