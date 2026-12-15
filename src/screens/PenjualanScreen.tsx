@@ -3,7 +3,8 @@ import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } 
 import { useFocusEffect } from '@react-navigation/native';
 import { FaIcon, PhIcon, RiIcon } from '../components/icons';
 import { ambilTabel, pakaiVersiData } from '../lib/supabase';
-import type { BarangMasuk, Diluar, Pembayaran, PembayaranRincian, Pengirim, TransaksiPengecer } from '../lib/types';
+import type { BarangMasuk, Diluar, PecahanNota, Pembayaran, PembayaranRincian, Pengirim, TransaksiPengecer } from '../lib/types';
+import { hitungBelumLengkap } from '../lib/belumLengkap';
 import { formatAngka, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
 import {
   bayarTrx, buatAlokasi, buatLapakBayar, isLapak, rincianDiluar, sisaDiluar, sisaTrx, statusDiluar, statusTrx,
@@ -18,7 +19,7 @@ import { theme } from '../theme';
 
 interface Data {
   pengirim: Pengirim[]; barang: BarangMasuk[]; trx: TransaksiPengecer[];
-  diluar: Diluar[]; alok: HasilAlokasi;
+  diluar: Diluar[]; pecahan: PecahanNota[]; alok: HasilAlokasi;
   // id pembayaran -> metode ternormalisasi ('TF' | 'Cash'), untuk label
   // metode di kolom Jumlah Bayar (bisa campuran TF + Cash).
   metodeByPay: Map<string, string>;
@@ -251,18 +252,19 @@ export default function PenjualanScreen({ route, navigation }: any) {
     const urutan = ++urutanLoadRef.current;
     setLoading(paksa || !adaDataRef.current); setError(null);
     try {
-      const [pengirim, barang, trx, diluar, pembayaran, rincian] = await Promise.all([
+      const [pengirim, barang, trx, diluar, pembayaran, rincian, pecahan] = await Promise.all([
         ambilTabel<Pengirim>('pengirim', 300, { segar: paksa }),
         ambilTabel<BarangMasuk>('barang_masuk', 600, { segar: paksa }),
         ambilTabel<TransaksiPengecer>('transaksi_pengecer', 1200, { segar: paksa }),
         ambilTabel<Diluar>('diluar', 400, { segar: paksa }),
         ambilTabel<Pembayaran>('pembayaran', 1200, { segar: paksa }),
         ambilTabel<PembayaranRincian>('pembayaran_rincian', 2000, { segar: paksa }),
+        ambilTabel<PecahanNota>('pecahan_nota', 200, { segar: paksa }),
       ]);
       if (urutan !== urutanLoadRef.current) return;
       adaDataRef.current = true;
       setData({
-        pengirim, barang, trx, diluar, alok: buatAlokasi(pembayaran, trx, diluar),
+        pengirim, barang, trx, diluar, pecahan, alok: buatAlokasi(pembayaran, trx, diluar),
         metodeByPay: new Map(pembayaran.map((p) => [p.id, normMetode(p.metode)])),
         lapakBayar: buatLapakBayar(rincian),
         pembayaran,
@@ -323,24 +325,12 @@ export default function PenjualanScreen({ route, navigation }: any) {
       bayar += data.alok.diluar.get(x.id)?.jumlah ?? 0;
       sisa += Math.max(0, sisaDiluar(x, data.alok));
     }
-    // Peringatan harga nol di bagian atas Penjualan (Jamalul 12 Des
-    // 01:10): transaksi hari terpilih yang qty-nya ada tetapi harganya
-    // masih nol, nama pembelinya dikumpulkan.
-    const hargaNolSet = new Map<string, string>();
-    for (const t of data.trx) {
-      if (!trxHariIni(t)) continue;
-      if ((Number(t.qty) || 0) > 0 && (Number(t.harga) || 0) <= 0) {
-        const nm = isLapak(t) ? 'Lapak' : (t.pengecer || '').trim();
-        if (nm) hargaNolSet.set(nm.toLowerCase(), nm);
-      }
-    }
-    for (const x of dayDiluar) {
-      const nol = x.mode === 'nominal'
-        ? (Number(x.nominal) || 0) <= 0
-        : (x.items ?? []).some((it) => (Number(it.berat ?? it.qty) || 0) > 0 && (Number(it.harga) || 0) <= 0);
-      const nm = (x.nama || '').trim();
-      if (nol && nm) hargaNolSet.set(nm.toLowerCase(), nm);
-    }
+    // Rincian data belum lengkap tanggal terpilih (Jamalul 15 Des
+    // 23:47): qty tak klop, harga/Lapak kosong, modal kosong — sama
+    // persis dengan tanda ⚠ kalender Dashboard.
+    const belumLengkap = hitungBelumLengkap(
+      data.pengirim, data.barang, data.trx, data.diluar, data.pecahan, hariIniISO(),
+    ).get(tanggal) ?? [];
     // Tab Lapak: transaksi Lapak tanggal terpilih saja (koreksi Jamalul
     // 12 Des 01:14 — awalnya semua tanggal, ternyata enakan hari itu).
     const barangById = new Map(data.barang.map((b) => [b.id, b]));
@@ -362,7 +352,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
     const lapakOngkos = lapakGrup.reduce((a, g) => a + g.ongkos, 0);
     const lapakTotal = lapakGrup.reduce((a, g) => a + g.total, 0) + lapakOngkos;
     const diluarTotalHari = dayDiluar.reduce((a, x) => a + totalDiluar(x), 0);
-    return { dayPengirim, dayBarang, dayTrx, dayDiluar, chips: [...chipMap.values()], ringkasan: { jual, bayar, sisa }, hargaNolNama: [...hargaNolSet.values()], lapakGrup, lapakTotal, lapakOngkos, diluarTotalHari };
+    return { dayPengirim, dayBarang, dayTrx, dayDiluar, chips: [...chipMap.values()], ringkasan: { jual, bayar, sisa }, belumLengkap, lapakGrup, lapakTotal, lapakOngkos, diluarTotalHari };
   }, [data, tanggal]);
 
   return (
@@ -387,9 +377,9 @@ export default function PenjualanScreen({ route, navigation }: any) {
           00:51). Kotak "Belum Bayar" di strip bisa diketuk untuk membuka
           daftar nama Belum Bayar & TU di tanggal ini, menggantikan kartu
           "Belum Bayar & TU" terpisah yang sebelumnya ada di atas. */}
-      {tabP === 'penjualan' && vm && vm.hargaNolNama.length > 0 ? (
+      {tabP === 'penjualan' && vm && vm.belumLengkap.length > 0 ? (
         <View style={s.warnStrip}>
-          <Text style={s.warnStripText}>⚠ Harga masih nol: {vm.hargaNolNama.slice(0, 3).join(', ')}{vm.hargaNolNama.length > 3 ? `, +${vm.hargaNolNama.length - 3} lagi` : ''}</Text>
+          <Text style={s.warnStripText}>⚠ Belum lengkap: {vm.belumLengkap.slice(0, 3).join(' · ')}{vm.belumLengkap.length > 3 ? ` · +${vm.belumLengkap.length - 3} lagi` : ''}</Text>
         </View>
       ) : null}
       {tabP === 'penjualan' && vm ? (
@@ -609,6 +599,11 @@ export default function PenjualanScreen({ route, navigation }: any) {
                         <View style={{ flex: 1, minWidth: 0 }}>
                           <Text style={s.barangNama}>{b.nama}</Text>
                           <Text style={s.barangSub}>{[b.dus ? `${formatAngka(b.dus)} dus` : '', b.qty ? `${formatAngka(b.qty)}kg` : ''].filter(Boolean).join(' • ')}</Text>
+                          {(() => {
+                            const selisih = qtyAmbil - (Number(b.qty) || 0);
+                            if (Math.abs(selisih) <= 0.001 || (selisih < 0 && tanggal >= hariIniISO())) return null;
+                            return <Text style={s.barangWarn}>⚠ terjual {formatAngka(qtyAmbil)} dari {formatAngka(b.qty)} · {selisih > 0 ? `lebih ${formatAngka(Math.round(selisih * 100) / 100)}` : `kurang ${formatAngka(Math.round(-selisih * 100) / 100)}`}</Text>;
+                          })()}
                         </View>
                         <TouchableOpacity style={s.btnTambahKecil} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'pengecer', barang: b })}>
                           <Text style={s.btnTambahKecilText}>+ Pengecer</Text>
@@ -872,6 +867,7 @@ const s = StyleSheet.create({
   barangHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 16, paddingRight: 12, marginBottom: 4 },
   barangNama: { fontSize: 15.5, fontWeight: '700', color: '#0f172a' },
   barangSub: { fontSize: 13, color: '#64748b' },
+  barangWarn: { fontSize: 11.5, fontWeight: '700', color: '#d97706', marginTop: 1 },
   thRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 9, backgroundColor: 'rgba(255,255,255,0.42)', borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.05)' },
   th: { fontSize: 12.5, fontWeight: '700', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 },
   tdRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 11, borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.05)' },

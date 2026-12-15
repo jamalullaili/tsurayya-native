@@ -3,6 +3,7 @@ import { Alert, Animated, Image, RefreshControl, ScrollView, StyleSheet, Text, T
 import { useFocusEffect } from '@react-navigation/native';
 import * as DocumentPicker from 'expo-document-picker';
 import { ambilTabel, pakaiVersiData } from '../lib/supabase';
+import { hitungBelumLengkap } from '../lib/belumLengkap';
 import { formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
 import { buatAlokasi, buatLapakBayar, hitungLabaPerBulan, hitungSetoranBelum, sisaDiluar, sisaTrx, type HasilSetorBelum } from '../lib/hitung';
 import {
@@ -105,6 +106,7 @@ export default function DashboardScreen({ navigation }: any) {
   const [selected, setSelected] = useState(hariIniISO());
   const [adaSet, setAdaSet] = useState<Set<string>>(new Set());
   const [modalKosongSet, setModalKosongSet] = useState<Set<string>>(new Set());
+  const [belumLengkapSet, setBelumLengkapSet] = useState<Set<string>>(new Set());
 
   // "Laba per bulan" + "Belum bayar" persis dua kartu di bawah Menu pada web.
   // Keduanya memakai perhitungan yang SAMA dengan layar Laba & Bon (bukan
@@ -139,6 +141,9 @@ export default function DashboardScreen({ navigation }: any) {
       setAdaSet(new Set([
         ...barang.map((b) => b.hari), ...diluar.map((d) => d.hari), ...pengirim.map((p) => p.hari),
       ].filter(Boolean) as string[]));
+      // Tanda ⚠ tanggal yang datanya belum lengkap (qty tak klop,
+      // harga/Lapak kosong, modal kosong) — Jamalul 15 Des 23:47.
+      setBelumLengkapSet(new Set(hitungBelumLengkap(pengirim, barang, trx, diluar, pecahan, hariIniISO()).keys()));
       // Pengirim (per tanggal) yang masih punya barang modal kosong —
       // untuk tanda ⚠ di samping tanggal pada kartu Setoran Belum Lunas
       // (perintah Jamalul 9 Des 20:15). Barang terpecah nota dihitung
@@ -378,16 +383,13 @@ export default function DashboardScreen({ navigation }: any) {
               <TouchableOpacity key={iso} style={s.calCellWrap} activeOpacity={0.7}
                 onPress={() => { setSelected(iso); navigation.navigate('Penjualan', { tanggal: iso }); }}>
                 <View style={[s.calDay, ada && !aktif && s.calDayAda, aktif && s.calDayActive, hariIni && !aktif && s.calDayToday]}>
+                  {belumLengkapSet.has(iso) ? <Text style={s.calDayWarn}>⚠</Text> : null}
                   <Text style={[s.calDayText, ada && !aktif && s.calDayTextAda, aktif && s.calDayTextActive]}>{d}</Text>
                   {ada && !aktif ? <View style={s.dot} /> : <View style={s.dotPlaceholder} />}
                 </View>
               </TouchableOpacity>
             );
           })}
-        </View>
-        <View style={s.legend}>
-          <View style={[s.dot, { marginTop: 5 }]} />
-          <Text style={s.legendText}>Klik tanggal untuk membuka catatan. Titik hijau = ada transaksi.</Text>
         </View>
       </GlassCard>
 
@@ -630,6 +632,7 @@ const s = StyleSheet.create({
   calBtnText: { fontSize: 15, fontWeight: '700', color: theme.colors.ink, lineHeight: 17 },
   calMonth: { fontSize: 14, fontWeight: '700', color: '#1c1917' },
   calWarn: { fontSize: 15, color: '#d97706' },
+  calDayWarn: { position: 'absolute', top: 0, right: 1, fontSize: 13, fontWeight: '900', color: '#d97706' },
   calGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   calCell: { width: '14.28%', textAlign: 'center' },
   calDow: { fontSize: 12, fontWeight: '600', color: '#a39e93', paddingVertical: 6 },
@@ -651,8 +654,6 @@ const s = StyleSheet.create({
   calDayToday: { borderWidth: 2.5, borderColor: '#0b2f5b' },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#10b981', marginTop: 2 },
   dotPlaceholder: { width: 6, height: 6, marginTop: 2 },
-  legend: { flexDirection: 'row', gap: 7, marginTop: 12, paddingRight: 8 },
-  legendText: { flex: 1, fontSize: 13, color: '#54657c', lineHeight: 19 },
   storeHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   storeIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.65)', alignItems: 'center', justifyContent: 'center' },
   storeTitle: { fontSize: 14, fontWeight: '700', color: '#0f172a' },
