@@ -9,7 +9,7 @@ export interface Pengirim {
 }
 export interface BarangMasuk {
   id: string; id_lama?: string | null; pengirim_id?: string | null; hari?: string | null;
-  nama?: string | null; dus?: number | null; qty?: number | null; modal?: number | null; dihapus?: boolean | null;
+  nama?: string | null; dus?: number | null; qty?: number | null; modal?: number | null; modal_awal?: number | null; dihapus?: boolean | null;
 }
 export interface TransaksiPengecer {
   id: string; id_lama?: string | null; barang_masuk_id?: string | null; hari?: string | null;

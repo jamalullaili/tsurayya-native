@@ -5,7 +5,7 @@ import { FaIcon, PhIcon, RiIcon } from '../components/icons';
 import { ambilTabel, pakaiVersiData } from '../lib/supabase';
 import type { BarangMasuk, Diluar, PecahanNota, Pembayaran, PembayaranRincian, Pengirim, TransaksiPengecer } from '../lib/types';
 import { hitungBelumLengkap } from '../lib/belumLengkap';
-import { formatAngka, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
+import { formatAngka, formatModalSingkat, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
 import {
   bayarTrx, buatAlokasi, buatLapakBayar, isLapak, rincianDiluar, sisaDiluar, sisaTrx, statusDiluar, statusTrx,
   totalDiluar, warnaPengirim, type Alokasi, type HasilAlokasi,
@@ -573,7 +573,11 @@ export default function PenjualanScreen({ route, navigation }: any) {
                       </TouchableOpacity>
                       <Text style={[s.td, s.bDus]}>{formatAngka(b.dus)}</Text>
                       <Text style={[s.td, s.bQty]}>{formatAngka(b.qty)}</Text>
-                      <Text style={[s.td, s.bModal]}>{formatRupiah(b.modal)}</Text>
+                      <View style={s.bModal}>
+                        <Text style={s.td}>{formatRupiah(b.modal)}</Text>
+                        {(Number(b.modal_awal) || 0) > 0 && Number(b.modal_awal) !== (Number(b.modal) || 0)
+                          ? <Text style={s.modalAwal}>awal {formatModalSingkat(b.modal_awal)}</Text> : null}
+                      </View>
                       <View style={[s.bAksi, s.aksiRow]}>
                         <TouchableOpacity style={s.aksiEdit} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'barang', pengirim: p, data: b })}><Text style={s.aksiEditText}>Edit</Text></TouchableOpacity>
                       </View>
@@ -882,6 +886,7 @@ const s = StyleSheet.create({
   bDus: { width: 40, textAlign: 'left' },
   bQty: { width: 38, textAlign: 'left' },
   bModal: { width: 108, textAlign: 'left', paddingLeft: 12 },
+  modalAwal: { fontSize: 10.5, color: '#94a3b8', lineHeight: 13 },
   cBarang: { width: 106 },
   // Nama diperlebar sedikit (90→110, permintaan Jamalul 8 Des 16:15).
   // Urutan kolom tetap persis web: No, Nama, Qty, Harga, Total —

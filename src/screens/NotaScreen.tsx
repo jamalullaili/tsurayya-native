@@ -7,7 +7,7 @@ import { PopupBayarSetoran, type TargetBayarSetoran } from '../components/CrudNo
 import { pakaiTanggalBersama } from '../lib/tanggalBersama';
 import { idBaru } from '../components/CrudPenjualan';
 import type { BarangMasuk, Diluar, PecahanNota, Pembayaran, PembayaranRincian, Pengirim, SetoranPengirim, TransaksiPengecer } from '../lib/types';
-import { formatAngka, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
+import { formatAngka, formatModalSingkat, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
 import { bayarTrx, buatAlokasi, buatLapakBayar, hitungUnitSetoran, isLapak, sisaTrx, warnaPengirim, type HasilAlokasi } from '../lib/hitung';
 import { AppHeader, BannerTanggal, Card, GlassCard, StateView, TabKartuDua, screenStyles } from '../components/common';
 import { useAuth } from '../context/AuthContext';
@@ -230,7 +230,7 @@ export default function NotaScreen({ route }: any) {
       void terjualTot;
       return daftar.map((pc, kk) => ({
         id: b.id + '|' + kk, barangId: b.id, pcId: pc.pcId, split, primer: kk === 0,
-        nama: b.nama || '-', masuk: pc.qty, modalKg: pc.modal, modalTotal: mt[kk], jual: bulat[kk],
+        nama: b.nama || '-', masuk: pc.qty, modalKg: pc.modal, modalAwal: Number(b.modal_awal) || 0, modalTotal: mt[kk], jual: bulat[kk],
       }));
     });
     const modalP = (p: Pengirim) => rekapB(p).reduce((a, r) => a + r.modalTotal, 0);
@@ -332,11 +332,16 @@ export default function NotaScreen({ route }: any) {
       const tq = pcs.reduce((t, x) => t + (Number(x.qty) || 0), 0);
       if (tq > 0) modalBarang = pcs.reduce((t, x) => t + (Number(x.qty) || 0) * (Number(x.modal) || 0), 0) / tq;
     }
-    const barangBaru = data.barang.map((b) => (b.id === r.barangId ? { ...b, modal: modalBarang } : b));
+    const barangLama = data.barang.find((b) => b.id === r.barangId);
+    const awalBaru = !(Number(barangLama?.modal_awal) || 0) && modalBarang > 0 ? modalBarang : null;
+    const barangBaru = data.barang.map((b) => (b.id === r.barangId
+      ? { ...b, modal: modalBarang, ...(awalBaru ? { modal_awal: awalBaru } : null) } : b));
     terapkanLokal(barangBaru, pecahanBaru);
     try {
       const tulisan: Array<PromiseLike<{ error: { message: string } | null }>> = [
-        supabase.from('barang_masuk').update({ modal: modalBarang }).eq('id', r.barangId),
+        supabase.from('barang_masuk')
+          .update(awalBaru ? { modal: modalBarang, modal_awal: awalBaru } : { modal: modalBarang })
+          .eq('id', r.barangId),
       ];
       if (r.split && r.pcId) {
         tulisan.push(supabase.from('pecahan_nota').update({ modal: v }).eq('id', r.pcId));
@@ -388,7 +393,9 @@ export default function NotaScreen({ route }: any) {
     const tq = baru.reduce((t, x) => t + x.qty, 0);
     const rata = tq > 0 ? baru.reduce((t, x) => t + x.qty * x.modal, 0) / tq : Number(b.modal) || 0;
     const pecahanBaru = [...data.pecahan.filter((pc) => pc.barang_masuk_id !== barangId), ...baru];
-    const barangBaru = data.barang.map((x) => (x.id === barangId ? { ...x, modal: rata } : x));
+    const awalBaru = !(Number(b.modal_awal) || 0) && rata > 0 ? rata : null;
+    const barangBaru = data.barang.map((x) => (x.id === barangId
+      ? { ...x, modal: rata, ...(awalBaru ? { modal_awal: awalBaru } : null) } : x));
     terapkanLokal(barangBaru, pecahanBaru);
     setPecahUntuk(null);
     try {
@@ -399,7 +406,9 @@ export default function NotaScreen({ route }: any) {
         if (del.error) throw new Error(del.error.message);
       }
       if (tq > 0) {
-        const upd = await supabase.from('barang_masuk').update({ modal: rata }).eq('id', barangId);
+        const upd = await supabase.from('barang_masuk')
+          .update(awalBaru ? { modal: rata, modal_awal: awalBaru } : { modal: rata })
+          .eq('id', barangId);
         if (upd.error) throw new Error(upd.error.message);
       }
     } catch (e: any) {
@@ -678,7 +687,10 @@ export default function NotaScreen({ route }: any) {
                             <View style={s.cModalKg}><InputModal nilai={r.modalKg} kunci={bacaSaja} onSimpan={(v) => simpanModalBaris(r, v)}
                               refInput={(el) => { modalRefs.current.set(r.id, el); }}
                               terakhir={ri === rows.length - 1}
-                              onEnter={() => { const nx = rows[ri + 1]; if (nx) modalRefs.current.get(nx.id)?.focus(); }} /></View>
+                              onEnter={() => { const nx = rows[ri + 1]; if (nx) modalRefs.current.get(nx.id)?.focus(); }} />
+                              {r.primer && r.modalAwal > 0 && r.modalAwal !== r.modalKg
+                                ? <Text style={s.modalAwal}>awal {formatModalSingkat(r.modalAwal)}</Text> : null}
+                            </View>
                             <Text style={[s.td, s.cModalTot]}>{formatRupiah(r.modalTotal)}</Text>
                             <Text style={[s.td, s.cJual, { fontWeight: '600' }]}>{formatRupiah(r.jual)}</Text>
                           </View>
@@ -1090,6 +1102,7 @@ const s = StyleSheet.create({
   unitBayar: { flex: 1, fontSize: 11.5, color: '#047857' },
   inputModal: { backgroundColor: '#f1f5f9', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 5, fontSize: 14.5, fontWeight: '600', color: '#1e293b', width: 78 },
   inputModalKunci: { backgroundColor: 'transparent', textAlign: 'left', paddingHorizontal: 0 },
+  modalAwal: { fontSize: 10.5, color: '#94a3b8', lineHeight: 13, marginTop: 1 },
   btnBayarNota: { backgroundColor: '#0b2f5b', borderRadius: 999, paddingHorizontal: 13, paddingVertical: 7, shadowColor: '#0b2f5b', shadowOpacity: 0.3, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
   btnBayarNotaTeks: { color: '#ffffff', fontSize: 12.5, fontWeight: '800' },
   ketBadge: { backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#d6d3d1', color: '#292524', fontSize: 11, fontWeight: '700', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 7, overflow: 'hidden' },

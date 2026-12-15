@@ -5,6 +5,12 @@ export function formatRupiah(value: number | null | undefined): string {
 export function formatAngka(value: number | null | undefined): string {
   return (Number(value) || 0).toLocaleString('id-ID');
 }
+/** Modal awal ringkas ribuan (Jamalul 15 Des 23:53): 60000 -> "60",
+ *  66250 -> "66,25". Ditulis kecil "awal 60" di bawah modal sekarang. */
+export function formatModalSingkat(value: number | null | undefined): string {
+  const n = Number(value) || 0;
+  return n >= 1000 ? formatAngka(Math.round(n / 10) / 100) : formatAngka(n);
+}
 /** Format tanggal web: tgl()/tglDMY() = DD/MM/YY (mis. '07/12/26').
  *  String non-ISO dikembalikan apa adanya. */
 export function formatTanggal(value: string | null | undefined): string {

@@ -400,9 +400,26 @@ function FormBarang({ target, onClose, onSaved, onBerubah }: {
 
   const simpanInti = async () => {
     if (!nama.trim()) throw new Error('Nama barang belum diisi.');
-    const nilai = { nama: nama.trim(), dus: keAngka(dus), qty: keDesimal(qty), modal: keAngka(modal) };
-    if (d) await lemparBilaGagal(supabase.from('barang_masuk').update(nilai).eq('id', d.id));
-    else await lemparBilaGagal(supabase.from('barang_masuk').insert({ id: idBaru(), id_lama: idLamaBaru(), pengirim_id: target.pengirim.id, hari: target.pengirim.hari ?? undefined, ...nilai, dihapus: false }));
+    const modalBaru = keAngka(modal);
+    const nilai: Record<string, unknown> = { nama: nama.trim(), dus: keAngka(dus), qty: keDesimal(qty), modal: modalBaru };
+    // Modal awal (Jamalul 15 Des 23:52): modal pertama yang dipasang
+    // disimpan terpisah dan tidak ditimpa perubahan modal di Nota.
+    // Edit di Penjualan hanya menggesernya bila modal belum pernah
+    // berubah dari awalnya (betulkan salah ketik).
+    const awalLama = Number(d?.modal_awal) || 0;
+    if (!d) { if (modalBaru > 0) nilai.modal_awal = modalBaru; }
+    else if (modalBaru > 0 && (!awalLama || (Number(d.modal) || 0) === awalLama)) nilai.modal_awal = modalBaru;
+    const tulis = async (isi: Record<string, unknown>) => {
+      if (d) return supabase.from('barang_masuk').update(isi).eq('id', d.id);
+      return supabase.from('barang_masuk').insert({ id: idBaru(), id_lama: idLamaBaru(), pengirim_id: target.pengirim.id, hari: target.pengirim.hari ?? undefined, ...isi, dihapus: false });
+    };
+    let hasil = await tulis(nilai);
+    if (hasil.error && /modal_awal/.test(hasil.error.message)) {
+      // Kolom modal_awal belum ada di server: simpan tanpa itu dulu.
+      const { modal_awal, ...tanpaAwal } = nilai;
+      hasil = await tulis(tanpaAwal);
+    }
+    if (hasil.error) throw new Error(hasil.error.message);
   };
   const simpan = jalankan(simpanInti);
   const simpanLagi = !d ? lanjut(async () => { await simpanInti(); setNama(''); setDus(''); setQty(''); setModal(''); }) : undefined;
