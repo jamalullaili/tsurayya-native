@@ -17,8 +17,11 @@ import * as SecureStore from 'expo-secure-store';
 const K_KUNCI = 'ats_gemini_api_key';
 // Urutan model yang dicoba: akun baru Google (Des 2026) tidak lagi
 // diberi akses gemini-2.5-flash ("no longer available to new users,
-// use models/gemini-3.5...") — jadi mulai dari yang terbaru; 404
-// model → lanjut ke model berikutnya.
+// use models/gemini-3.5...") — jadi mulai dari yang terbaru. Model
+// tidak tersedia (404) ATAU sedang sibuk/penuh (429/5xx, mis. 503
+// "high demand" laporan Jamalul 15 Des 23:08) → lanjut ke model
+// berikutnya, lalu ulangi satu putaran lagi sesudah jeda singkat.
+// Dulu 503 langsung gagal padahal model cadangan belum dicoba.
 const DAFTAR_MODEL = ['gemini-3.5-flash', 'gemini-3-flash', 'gemini-2.5-flash'];
 
 export async function ambilKunciGemini(): Promise<string> {
@@ -80,35 +83,67 @@ const PROMPT = `Kamu membaca foto buku catatan penjualan harian tulisan tangan (
 Keluarkan HANYA JSON valid dengan bentuk persis:
 {"tanggal":"yyyy-mm-dd","pengirim":[{"nama":"...","ongkos":0,"barang":[{"nama":"...","dus":0,"qtyTotal":0,"pembeli":[{"nama":"...","lapak":false,"dus":0,"qty":0,"harga":0,"totalTertulis":null,"tanggalLain":null}]}]}],"diluar":[{"nama":"...","items":[{"nama":"...","qty":0,"harga":0}]}],"dilewati":["..."]}`;
 
-export async function bacaFotoCatatan(kunci: string, gambarBase64: string[]): Promise<HasilBacaFoto> {
+export async function bacaFotoCatatan(
+  kunci: string,
+  gambarBase64: string[],
+  onStatus?: (teks: string) => void,
+): Promise<HasilBacaFoto> {
   const parts: any[] = [{ text: PROMPT }];
   for (const g of gambarBase64) parts.push({ inlineData: { mimeType: 'image/jpeg', data: g } });
+  const tunggu = (ms: number) => new Promise((r) => setTimeout(r, ms));
   let json: any = null;
   let gagalModel = '';
-  for (const model of DAFTAR_MODEL) {
-    let res: Response;
-    try {
-      res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': kunci.trim() },
-        body: JSON.stringify({
-          contents: [{ parts }],
-          generationConfig: { temperature: 0.1, responseMimeType: 'application/json' },
-        }),
-      });
-    } catch {
-      throw new Error('Tidak bisa menghubungi layanan pembaca foto. Periksa koneksi internet.');
+  let gagalTerakhir = '';
+  const modelMati = new Set<string>();
+  // Dua putaran: putaran pertama mencoba semua model, putaran kedua
+  // mengulang model yang masih hidup sesudah jeda (lonjakan permintaan
+  // 503 biasanya lewat dalam hitungan detik-menit).
+  for (let putaran = 0; putaran < 2 && !json; putaran++) {
+    if (putaran > 0) {
+      onStatus?.('Pembaca foto sedang penuh. Menunggu sebentar lalu mencoba lagi…');
+      await tunggu(4000);
     }
-    json = await res.json().catch(() => null);
-    if (res.ok) break;
-    const pesan = String(json?.error?.message || '');
-    if (res.status === 404) { gagalModel = pesan; json = null; continue; }
-    if (res.status === 400 && /API key/i.test(pesan)) throw new Error('Kunci API tidak dikenal. Periksa lagi kunci yang dimasukkan.');
-    if (res.status === 403) throw new Error('Kunci API ditolak. Pastikan kunci dari Google AI Studio dan API Gemini aktif.');
-    if (res.status === 429) throw new Error('Kuota pembaca foto habis untuk saat ini. Coba lagi beberapa menit lagi.');
-    throw new Error(`Pembaca foto gagal (${res.status}). ${pesan.slice(0, 160)}`);
+    for (const model of DAFTAR_MODEL) {
+      if (modelMati.has(model)) continue;
+      if (putaran > 0 || model !== DAFTAR_MODEL[0]) {
+        onStatus?.('Model pembaca sedang sibuk, mencoba model lain…');
+      }
+      let res: Response;
+      try {
+        res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': kunci.trim() },
+          body: JSON.stringify({
+            contents: [{ parts }],
+            generationConfig: { temperature: 0.1, responseMimeType: 'application/json' },
+          }),
+        });
+      } catch {
+        gagalTerakhir = 'koneksi';
+        continue;
+      }
+      const isi = await res.json().catch(() => null);
+      if (res.ok) {
+        const teks = String(isi?.candidates?.[0]?.content?.parts?.map((x: any) => x?.text || '').join('') || '');
+        if (teks.trim()) { json = isi; break; }
+        gagalTerakhir = 'kosong';
+        continue;
+      }
+      const pesan = String(isi?.error?.message || '');
+      if (res.status === 404) { gagalModel = pesan; modelMati.add(model); continue; }
+      if (res.status === 400 && /API key/i.test(pesan)) throw new Error('Kunci API tidak dikenal. Periksa lagi kunci yang dimasukkan.');
+      if (res.status === 403) throw new Error('Kunci API ditolak. Pastikan kunci dari Google AI Studio dan API Gemini aktif.');
+      if ([429, 500, 502, 503, 504].includes(res.status)) { gagalTerakhir = String(res.status); continue; }
+      throw new Error(`Pembaca foto gagal (${res.status}). ${pesan.slice(0, 160)}`);
+    }
+    if (modelMati.size >= DAFTAR_MODEL.length) break;
   }
-  if (!json) throw new Error(`Model AI tidak tersedia untuk akun ini. ${gagalModel.slice(0, 160)}`);
+  if (!json) {
+    if (gagalTerakhir === 'koneksi') throw new Error('Tidak bisa menghubungi layanan pembaca foto. Periksa koneksi internet, lalu ketuk Baca Foto lagi — fotonya tetap terpilih.');
+    if (gagalTerakhir === '429') throw new Error('Kuota pembaca foto habis untuk saat ini. Coba lagi beberapa menit lagi — fotonya tetap terpilih.');
+    if (gagalTerakhir) throw new Error('Semua model pembaca foto sedang penuh (permintaan sedang tinggi). Tunggu 1–2 menit lalu ketuk Baca Foto lagi — fotonya tetap terpilih, tidak perlu memilih ulang.');
+    throw new Error(`Model AI tidak tersedia untuk akun ini. ${gagalModel.slice(0, 160)}`);
+  }
   const teks = String(json?.candidates?.[0]?.content?.parts?.map((p: any) => p?.text || '').join('') || '');
   const bersih = teks.replace(/```json|```/g, '').trim();
   let data: any;

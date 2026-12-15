@@ -34,6 +34,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
   const [kunciIsi, setKunciIsi] = useState('');
   const [foto, setFoto] = useState<FotoPilih[]>([]);
   const [sibuk, setSibuk] = useState(false);
+  const [statusBaca, setStatusBaca] = useState('');
   const [tanggal, setTanggal] = useState(tanggalAwal);
   const [pengirim, setPengirim] = useState<PengirimE[]>([]);
   const [diluar, setDiluar] = useState<DiluarE[]>([]);
@@ -65,8 +66,9 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
   const baca = async () => {
     if (!foto.length) return;
     setLangkah('proses');
+    setStatusBaca('');
     try {
-      const hasil = await bacaFotoCatatan(kunci, foto.map((f) => f.base64));
+      const hasil = await bacaFotoCatatan(kunci, foto.map((f) => f.base64), setStatusBaca);
       if (hasil.tanggal) setTanggal(hasil.tanggal);
       setPengirim(hasil.pengirim.map((p) => ({
         nama: p.nama, ongkos: p.ongkos ? formatAngka(p.ongkos) : '',
@@ -235,7 +237,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
               {langkah === 'proses' ? (
                 <View style={{ alignItems: 'center', paddingVertical: 34 }}>
                   <ActivityIndicator size="large" color="#0b2f5b" />
-                  <Text style={[s.teks, { marginTop: 14, textAlign: 'center' }]}>Sedang membaca tulisan tanganmu…{'\n'}Biasanya 10–30 detik.</Text>
+                  <Text style={[s.teks, { marginTop: 14, textAlign: 'center' }]}>{statusBaca || 'Sedang membaca tulisan tanganmu…'}{'\n'}Biasanya 10–30 detik.</Text>
                 </View>
               ) : null}
 
