@@ -568,16 +568,14 @@ export default function PenjualanScreen({ route, navigation }: any) {
                       {/* Nama barang BISA DIKETUK: loncat ke bagian pengecer
                           barang itu di bawah (permintaan Jamalul 8 Des
                           16:07 — sebelumnya belum berjalan). */}
-                      <TouchableOpacity style={s.bNama} activeOpacity={0.6} onPress={() => pilihNavigasi('barang-' + b.id)}>
+                      <TouchableOpacity style={[s.bNama, s.namaPangkat]} activeOpacity={0.6} onPress={() => pilihNavigasi('barang-' + b.id)}>
                         <Text style={[s.td, { fontWeight: '700', color: '#0b2f5b' }]} numberOfLines={1}>{b.nama}</Text>
+                        {(Number(b.modal_awal) || 0) > 0
+                          ? <Text style={s.modalPangkat}>{formatModalSingkat(b.modal_awal)}</Text> : null}
                       </TouchableOpacity>
                       <Text style={[s.td, s.bDus]}>{formatAngka(b.dus)}</Text>
                       <Text style={[s.td, s.bQty]}>{formatAngka(b.qty)}</Text>
-                      <View style={s.bModal}>
-                        <Text style={s.td}>{formatRupiah(b.modal)}</Text>
-                        {(Number(b.modal_awal) || 0) > 0 && Number(b.modal_awal) !== (Number(b.modal) || 0)
-                          ? <Text style={s.modalAwal}>awal {formatModalSingkat(b.modal_awal)}</Text> : null}
-                      </View>
+                      <Text style={[s.td, s.bModal]}>{formatRupiah(b.modal)}</Text>
                       <View style={[s.bAksi, s.aksiRow]}>
                         <TouchableOpacity style={s.aksiEdit} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'barang', pengirim: p, data: b })}><Text style={s.aksiEditText}>Edit</Text></TouchableOpacity>
                       </View>
@@ -886,7 +884,8 @@ const s = StyleSheet.create({
   bDus: { width: 40, textAlign: 'left' },
   bQty: { width: 38, textAlign: 'left' },
   bModal: { width: 108, textAlign: 'left', paddingLeft: 12 },
-  modalAwal: { fontSize: 10.5, color: '#94a3b8', lineHeight: 13 },
+  namaPangkat: { flexDirection: 'row', alignItems: 'flex-start' },
+  modalPangkat: { fontSize: 10, fontWeight: '700', color: '#94a3b8', lineHeight: 12, marginLeft: 2, marginTop: 1 },
   cBarang: { width: 106 },
   // Nama diperlebar sedikit (90→110, permintaan Jamalul 8 Des 16:15).
   // Urutan kolom tetap persis web: No, Nama, Qty, Harga, Total —

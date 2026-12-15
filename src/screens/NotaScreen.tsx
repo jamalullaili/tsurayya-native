@@ -677,8 +677,9 @@ export default function NotaScreen({ route }: any) {
                                 mengosongkan namanya, nomornya tetap jalan). */}
                             <Text style={[s.td, s.cNo, { color: '#64748b', fontSize: 14.5 }]}>{r.primer ? no : ''}</Text>
                             {r.primer ? (
-                              <TouchableOpacity style={s.cBarang} activeOpacity={0.7} onPress={() => bukaPecah(r.barangId)}>
+                              <TouchableOpacity style={[s.cBarang, s.namaPangkat]} activeOpacity={0.7} onPress={() => bukaPecah(r.barangId)}>
                                 <Text style={[s.td, { fontWeight: '600', textDecorationLine: 'underline', textDecorationStyle: 'dotted' }]}>{r.nama}</Text>
+                                {r.modalAwal > 0 ? <Text style={s.modalPangkat}>{formatModalSingkat(r.modalAwal)}</Text> : null}
                               </TouchableOpacity>
                             ) : (
                               <Text style={[s.td, s.cBarang]}>{''}</Text>
@@ -688,8 +689,6 @@ export default function NotaScreen({ route }: any) {
                               refInput={(el) => { modalRefs.current.set(r.id, el); }}
                               terakhir={ri === rows.length - 1}
                               onEnter={() => { const nx = rows[ri + 1]; if (nx) modalRefs.current.get(nx.id)?.focus(); }} />
-                              {r.primer && r.modalAwal > 0 && r.modalAwal !== r.modalKg
-                                ? <Text style={s.modalAwal}>awal {formatModalSingkat(r.modalAwal)}</Text> : null}
                             </View>
                             <Text style={[s.td, s.cModalTot]}>{formatRupiah(r.modalTotal)}</Text>
                             <Text style={[s.td, s.cJual, { fontWeight: '600' }]}>{formatRupiah(r.jual)}</Text>
@@ -1102,7 +1101,8 @@ const s = StyleSheet.create({
   unitBayar: { flex: 1, fontSize: 11.5, color: '#047857' },
   inputModal: { backgroundColor: '#f1f5f9', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 5, fontSize: 14.5, fontWeight: '600', color: '#1e293b', width: 78 },
   inputModalKunci: { backgroundColor: 'transparent', textAlign: 'left', paddingHorizontal: 0 },
-  modalAwal: { fontSize: 10.5, color: '#94a3b8', lineHeight: 13, marginTop: 1 },
+  namaPangkat: { flexDirection: 'row', alignItems: 'flex-start' },
+  modalPangkat: { fontSize: 10, fontWeight: '700', color: '#94a3b8', lineHeight: 12, marginLeft: 2, marginTop: 1 },
   btnBayarNota: { backgroundColor: '#0b2f5b', borderRadius: 999, paddingHorizontal: 13, paddingVertical: 7, shadowColor: '#0b2f5b', shadowOpacity: 0.3, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
   btnBayarNotaTeks: { color: '#ffffff', fontSize: 12.5, fontWeight: '800' },
   ketBadge: { backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#d6d3d1', color: '#292524', fontSize: 11, fontWeight: '700', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 7, overflow: 'hidden' },
