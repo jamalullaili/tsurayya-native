@@ -392,23 +392,25 @@ function FormBarang({ target, onClose, onSaved, onBerubah }: {
   const [dus, setDus] = useState(d ? String(Number(d.dus) || 0) : '');
   const [qty, setQty] = useState(d ? formatAngka(Number(d.qty) || 0) : '');
   const [modal, setModal] = useState(d ? formatAngka(Number(d.modal) || 0) : '');
+  const [modalAwal, setModalAwal] = useState(d && Number(d.modal_awal) ? formatAngka(Number(d.modal_awal)) : '');
   const namaRef = useRef<TextInput>(null);
   const dusRef = useRef<TextInput>(null);
   const qtyRef = useRef<TextInput>(null);
   const modalRef = useRef<TextInput>(null);
+  const modalAwalRef = useRef<TextInput>(null);
   const { sibuk, jalankan, lanjut, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah, ['barang_masuk', 'transaksi_pengecer']);
 
   const simpanInti = async () => {
     if (!nama.trim()) throw new Error('Nama barang belum diisi.');
     const modalBaru = keAngka(modal);
     const nilai: Record<string, unknown> = { nama: nama.trim(), dus: keAngka(dus), qty: keDesimal(qty), modal: modalBaru };
-    // Modal awal (Jamalul 15 Des 23:52): modal pertama yang dipasang
-    // disimpan terpisah dan tidak ditimpa perubahan modal di Nota.
-    // Edit di Penjualan hanya menggesernya bila modal belum pernah
-    // berubah dari awalnya (betulkan salah ketik).
-    const awalLama = Number(d?.modal_awal) || 0;
-    if (!d) { if (modalBaru > 0) nilai.modal_awal = modalBaru; }
-    else if (modalBaru > 0 && (!awalLama || (Number(d.modal) || 0) === awalLama)) nilai.modal_awal = modalBaru;
+    // Modal awal (Jamalul 15 Des 23:52): dipasang lewat kolom Modal
+    // awal di popup ini; kosong berarti mengikuti Modal per kg yang
+    // pertama dipasang. Perubahan modal di Nota tidak menimpanya.
+    const awalIsi = keAngka(modalAwal);
+    if (awalIsi > 0) nilai.modal_awal = awalIsi;
+    else if (d && Number(d.modal_awal)) nilai.modal_awal = null; // dikosongkan sengaja: pangkat dibuang
+    else if (modalBaru > 0) nilai.modal_awal = modalBaru;
     const tulis = async (isi: Record<string, unknown>) => {
       if (d) return supabase.from('barang_masuk').update(isi).eq('id', d.id);
       return supabase.from('barang_masuk').insert({ id: idBaru(), id_lama: idLamaBaru(), pengirim_id: target.pengirim.id, hari: target.pengirim.hari ?? undefined, ...isi, dihapus: false });
@@ -422,7 +424,7 @@ function FormBarang({ target, onClose, onSaved, onBerubah }: {
     if (hasil.error) throw new Error(hasil.error.message);
   };
   const simpan = jalankan(simpanInti);
-  const simpanLagi = !d ? lanjut(async () => { await simpanInti(); setNama(''); setDus(''); setQty(''); setModal(''); }) : undefined;
+  const simpanLagi = !d ? lanjut(async () => { await simpanInti(); setNama(''); setDus(''); setQty(''); setModal(''); setModalAwal(''); }) : undefined;
 
   const hapus = d ? () => konfirmasiHapus(`Hapus barang "${d.nama}" beserta semua pengecernya?`, async () => {
     await lemparBilaGagal(supabase.from('transaksi_pengecer').update({ dihapus: true }).eq('barang_masuk_id', d.id));
@@ -446,7 +448,9 @@ function FormBarang({ target, onClose, onSaved, onBerubah }: {
         </View>
       </View>
       <Label teks="Modal per kg (Rp)" />
-      <InputAngka value={modal} onChangeText={setModal} placeholder="0" refInput={modalRef} enterTerakhir onEnter={simpan} />
+      <InputAngka value={modal} onChangeText={setModal} placeholder="0" refInput={modalRef} onEnter={() => modalAwalRef.current?.focus()} />
+      <Label teks="Modal awal (Rp) — pangkat kecil di nama barang" />
+      <InputAngka value={modalAwal} onChangeText={setModalAwal} placeholder="Kosong = sama dengan modal per kg" refInput={modalAwalRef} enterTerakhir onEnter={simpan} />
     </Kerangka>
   );
 }
