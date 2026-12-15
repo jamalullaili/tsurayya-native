@@ -1,4 +1,5 @@
 import 'react-native-url-polyfill/auto';
+import { useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 
@@ -33,21 +34,99 @@ export const TABEL_ATS = [
  * dari web, yang selalu memuat seluruh data. Parameter `limit` lama diabaikan
  * (dipertahankan hanya agar pemanggil lama tidak berubah).
  */
-// Cache per tabel (TTL 90 detik) + pemuatan halaman PARALEL — perbaikan
-// kecepatan 8 Des 04:06: Jamalul mengeluh pindah menu (mis. ketuk tanggal
-// Dashboard -> Penjualan) terasa lemot karena SETIAP layar memuat ulang
-// SELURUH riwayat dari nol, halaman demi halaman secara berurutan.
-// Sekarang: halaman-halaman sesudah yang pertama dimuat bersamaan, dan
-// tabel yang baru dimuat dipakai bersama oleh semua layar selama 90
-// detik (Dashboard memuat -> Penjualan tinggal memakai, dan sebaliknya).
-// Setiap penulisan data (CRUD) memanggil invalidateCache() agar layar
-// berikutnya selalu membaca data terbaru.
+// Cache per tabel + cache lokal persisten (pola web: data terakhir langsung
+// tampil, penyegaran Supabase berjalan di latar). Keluhan Jamalul 15 Des:
+// buka aplikasi selalu loading dan SETIAP perubahan terasa lemot. Penyebabnya
+// bukan satu tulisan Supabase, melainkan sesudah menulis aplikasi membuang
+// cache SEMUA tabel lalu memuat ulang seluruh riwayat 6-10 tabel.
+// Sekarang:
+// - Buka aplikasi: tabel dari AsyncStorage langsung dipakai bila ada, lalu
+//   disegarkan di latar dan layar yang sedang tampil dikabari lewat
+//   pakaiVersiData() begitu data segar masuk.
+// - Pindah menu / cache lewat 90 detik: data lama langsung tampil, segar di
+//   latar (stale-while-revalidate), tanpa spinner menghalangi.
+// - Sesudah menulis: invalidateCache() hanya membuang tabel yang berubah,
+//   jadi layar cukup mengambil 1-2 tabel, bukan seluruh riwayat.
+// - Tarik-untuk-menyegarkan dan ekspor memakai { segar: true } agar benar-
+//   benar menunggu data terbaru dari Supabase.
 const CACHE_TTL_MS = 90_000;
-const cacheTabel = new Map<string, { at: number; janji: Promise<unknown[]> }>();
+const KUNCI_CACHE = 'ats_cache_tabel_v1_';
 
-export function invalidateCache(tabel?: string) {
-  if (tabel) cacheTabel.delete(tabel);
-  else cacheTabel.clear();
+interface EntriCache {
+  at: number;
+  data?: unknown[];
+  janji?: Promise<unknown[]>;
+  cobaLagiPada?: number;
+}
+const cacheTabel = new Map<string, EntriCache>();
+const generasiTabel = new Map<string, number>();
+
+// Kabar "data segar masuk" untuk layar yang sedang tampil. Digabung
+// (debounce) agar 10 tabel Dashboard yang selesai berurutan hanya memicu
+// satu muat ulang dari cache, bukan sepuluh kali hitung ulang.
+let versiData = 0;
+const pendengarData = new Set<() => void>();
+let timerKabar: ReturnType<typeof setTimeout> | null = null;
+function kabariDataBerubah() {
+  if (timerKabar) return;
+  timerKabar = setTimeout(() => {
+    timerKabar = null;
+    versiData += 1;
+    for (const fn of [...pendengarData]) fn();
+  }, 200);
+}
+function langgananData(fn: () => void) {
+  pendengarData.add(fn);
+  return () => { pendengarData.delete(fn); };
+}
+const ambilVersiData = () => versiData;
+/** Berubah tiap ada tabel yang selesai disegarkan di latar. Layar memasukkan
+ *  nilai ini ke dependensi load()-nya agar tampilan ikut data segar. */
+export function pakaiVersiData(): number {
+  return useSyncExternalStore(langgananData, ambilVersiData, ambilVersiData);
+}
+
+function simpanCacheLokal(tabel: string, at: number, data: unknown[]) {
+  AsyncStorage.setItem(KUNCI_CACHE + tabel, JSON.stringify({ at, data })).catch(() => {});
+}
+
+async function bacaCacheLokal(tabel: string): Promise<{ at: number; data: unknown[] } | null> {
+  try {
+    const teks = await AsyncStorage.getItem(KUNCI_CACHE + tabel);
+    if (!teks) return null;
+    const isi = JSON.parse(teks);
+    if (!isi || !Array.isArray(isi.data)) return null;
+    return { at: Number(isi.at) || 0, data: isi.data };
+  } catch { return null; }
+}
+
+/** Buang cache tabel tertentu saja (atau semua bila tanpa argumen).
+ *  Dipanggil sesudah menulis: sebutkan tabel yang berubah agar tabel lain
+ *  tetap memakai cache dan tidak ikut dimuat ulang dari jaringan. */
+export function invalidateCache(tabel?: string | string[]) {
+  const daftar = tabel === undefined ? [...TABEL_ATS] : (Array.isArray(tabel) ? tabel : [tabel]);
+  for (const t of daftar) {
+    generasiTabel.set(t, (generasiTabel.get(t) ?? 0) + 1);
+    cacheTabel.delete(t);
+    AsyncStorage.removeItem(KUNCI_CACHE + t).catch(() => {});
+  }
+}
+
+/** Ganti isi cache satu tabel dari perubahan lokal yang sudah tersimpan ke
+ *  Supabase (mis. edit modal Nota): layar lain langsung membaca nilai baru
+ *  tanpa mengambil ulang tabelnya. Umur cache tidak diperbarui, jadi
+ *  penyegaran latar berikutnya tetap berjalan seperti biasa. */
+export function gantiCacheTabel(tabel: string, data: unknown[]) {
+  const lama = cacheTabel.get(tabel);
+  const at = lama?.at ?? 0;
+  cacheTabel.set(tabel, { at, data, janji: lama?.janji });
+  simpanCacheLokal(tabel, at, data);
+}
+
+/** Buang seluruh cache data (keluar akun / ganti akun). */
+export function hapusSemuaCacheData() {
+  invalidateCache();
+  kabariDataBerubah();
 }
 
 async function muatTabel<T>(tabel: string): Promise<T[]> {
@@ -78,11 +157,73 @@ async function muatTabel<T>(tabel: string): Promise<T[]> {
   return hasil as T[];
 }
 
-export async function ambilTabel<T>(tabel: string, _limit?: number): Promise<T[]> {
+/** Ambil tabel dari jaringan dan simpan ke cache. Bila cache sempat
+ *  dibuang (ada tulisan) selagi pengambilan berjalan, hasil lama ini tidak
+ *  disimpan agar tidak menimpa keadaan sesudah tulisan. */
+async function muatDanSimpan(tabel: string): Promise<unknown[]> {
+  const generasi = generasiTabel.get(tabel) ?? 0;
+  const adaDataLama = !!cacheTabel.get(tabel)?.data;
+  const data = await muatTabel(tabel);
+  if ((generasiTabel.get(tabel) ?? 0) === generasi) {
+    const at = Date.now();
+    cacheTabel.set(tabel, { at, data });
+    simpanCacheLokal(tabel, at, data);
+    if (adaDataLama) kabariDataBerubah();
+  }
+  return data;
+}
+
+function mulaiSegarkan(tabel: string): Promise<unknown[]> {
   const c = cacheTabel.get(tabel);
-  if (c && Date.now() - c.at < CACHE_TTL_MS) return c.janji as Promise<T[]>;
-  const janji = muatTabel<T>(tabel);
-  cacheTabel.set(tabel, { at: Date.now(), janji: janji as Promise<unknown[]> });
-  janji.catch(() => { if (cacheTabel.get(tabel)?.janji === (janji as Promise<unknown[]>)) cacheTabel.delete(tabel); });
+  if (c?.janji) return c.janji;
+  const janji = muatDanSimpan(tabel);
+  cacheTabel.set(tabel, { at: c?.at ?? 0, data: c?.data, janji });
+  janji.catch(() => {
+    const kini = cacheTabel.get(tabel);
+    if (kini?.janji === janji) {
+      // Gagal segar di latar: data lama tetap tampil, coba lagi nanti
+      // (jangan menghajar jaringan tiap pindah menu saat sinyal buruk).
+      if (kini.data) cacheTabel.set(tabel, { at: kini.at, data: kini.data, cobaLagiPada: Date.now() + 15_000 });
+      else cacheTabel.delete(tabel);
+    }
+  });
   return janji;
+}
+
+export async function ambilTabel<T>(
+  tabel: string,
+  _limit?: number,
+  opsi?: { segar?: boolean },
+): Promise<T[]> {
+  const c = cacheTabel.get(tabel);
+  if (opsi?.segar) return mulaiSegarkan(tabel) as Promise<T[]>;
+  if (c?.data) {
+    const basi = Date.now() - c.at >= CACHE_TTL_MS;
+    if (basi && !c.janji && Date.now() >= (c.cobaLagiPada ?? 0)) {
+      mulaiSegarkan(tabel).catch(() => {});
+    }
+    return c.data as T[];
+  }
+  if (c?.janji) return c.janji as Promise<T[]>;
+  // Buka pertama sesudah aplikasi ditutup: pakai cache lokal dulu bila ada
+  // agar layar langsung terisi, penyegaran berjalan di latar.
+  let janji!: Promise<unknown[]>;
+  janji = (async (): Promise<unknown[]> => {
+    const lokal = await bacaCacheLokal(tabel);
+    if (lokal) {
+      // Tulisan yang terjadi selagi membaca cache lokal membatalkan
+      // pemakaian cache ini (generasi berubah / entri sudah diganti).
+      const kini = cacheTabel.get(tabel);
+      if (kini && kini.janji !== janji) return kini.data ?? mulaiSegarkan(tabel);
+      cacheTabel.set(tabel, { at: lokal.at, data: lokal.data });
+      if (Date.now() - lokal.at >= CACHE_TTL_MS) mulaiSegarkan(tabel).catch(() => {});
+      return lokal.data;
+    }
+    return muatDanSimpan(tabel);
+  })();
+  cacheTabel.set(tabel, { at: 0, janji });
+  janji.catch(() => {
+    if (cacheTabel.get(tabel)?.janji === janji) cacheTabel.delete(tabel);
+  });
+  return janji as Promise<T[]>;
 }

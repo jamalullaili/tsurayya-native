@@ -5,7 +5,7 @@ import { useFocusEffect } from '@react-navigation/native';
 import { PhIcon } from '../components/icons';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
-import { ambilTabel } from '../lib/supabase';
+import { ambilTabel, pakaiVersiData } from '../lib/supabase';
 import type { BarangMasuk, BonItem, Diluar, Pembayaran, TransaksiPengecer } from '../lib/types';
 import { escapeHtml, formatAngka, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
 import { buatAlokasi, isLapak, rincianDiluar, sisaDiluar, sisaTrx, totalDiluar, type HasilAlokasi } from '../lib/hitung';
@@ -92,12 +92,12 @@ interface DataBon {
   namaBarang: Map<string, string>; // id transaksi → nama barang
 }
 
-async function muatDataBon(): Promise<DataBon> {
+async function muatDataBon(paksa = false): Promise<DataBon> {
   const [trx, diluar, pembayaran, barang] = await Promise.all([
-    ambilTabel<TransaksiPengecer>('transaksi_pengecer', 1500),
-    ambilTabel<Diluar>('diluar', 500),
-    ambilTabel<Pembayaran>('pembayaran', 1500),
-    ambilTabel<BarangMasuk>('barang_masuk', 800),
+    ambilTabel<TransaksiPengecer>('transaksi_pengecer', 1500, { segar: paksa }),
+    ambilTabel<Diluar>('diluar', 500, { segar: paksa }),
+    ambilTabel<Pembayaran>('pembayaran', 1500, { segar: paksa }),
+    ambilTabel<BarangMasuk>('barang_masuk', 800, { segar: paksa }),
   ]);
   const alok = buatAlokasi(pembayaran, trx, diluar);
   const barangById = new Map(barang.map((b) => [b.id, b]));
@@ -216,12 +216,21 @@ function BonTagihan({ navigation }: any) {
   const [metodeB, setMetodeB] = useState<'semua' | 'Tf' | 'Cash'>('semua');
   const [tahunPopup, setTahunPopup] = useState(() => Number(hariIniISO().slice(0, 4)));
 
-  const load = useCallback(async () => {
-    setLoading(true); setError(null);
-    try { setData(await muatDataBon()); }
-    catch (e: any) { setError(e?.message ?? 'Gagal memuat'); }
-    finally { setLoading(false); }
-  }, []);
+  const versiData = pakaiVersiData();
+  const adaDataRef = useRef(false);
+  const urutanLoadRef = useRef(0);
+  const load = useCallback(async (paksa = false) => {
+    const urutan = ++urutanLoadRef.current;
+    setLoading(paksa || !adaDataRef.current); setError(null);
+    try {
+      const hasil = await muatDataBon(paksa);
+      if (urutan !== urutanLoadRef.current) return;
+      adaDataRef.current = true;
+      setData(hasil);
+    }
+    catch (e: any) { if (urutan === urutanLoadRef.current) setError(e?.message ?? 'Gagal memuat'); }
+    finally { if (urutan === urutanLoadRef.current) setLoading(false); }
+  }, [versiData]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const vm = useMemo(() => {
@@ -442,7 +451,7 @@ function BonTagihan({ navigation }: any) {
     <View style={screenStyles.root}>
       <AppHeader sticky />
       <ScrollView style={screenStyles.root} contentContainerStyle={screenStyles.list}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={() => load(true)} />}>
       <TabKartuDua
         aktif={tab}
         onPilih={setTab}
@@ -451,7 +460,7 @@ function BonTagihan({ navigation }: any) {
           { id: 'pembayaran', label: 'Pembayaran', sub: `${vm?.jumlahGrup ?? 0} pembayaran`, icon: <PhIcon name="wallet" size={17} color={tab === 'pembayaran' ? '#fff' : '#475569'} /> },
         ]}
       />
-      <StateView loading={loading && !data} error={error} onRetry={load} />
+      <StateView loading={loading && !data} error={error} onRetry={() => load(true)} />
 
       {vm && tab === 'belum' ? (
         <>
@@ -857,10 +866,17 @@ function CetakBon({ route }: any) {
   // Indeks baris yang dikeluarkan dari bon (editor Transaksi web).
   const [keluar, setKeluar] = useState<number[]>([]);
 
-  const muat = useCallback(async () => {
-    try { setData(await muatDataBon()); setError(null); }
-    catch (e) { setError(e instanceof Error ? e.message : 'Gagal memuat data'); }
-  }, []);
+  const versiData = pakaiVersiData();
+  const urutanMuatRef = useRef(0);
+  const muat = useCallback(async (paksa = false) => {
+    const urutan = ++urutanMuatRef.current;
+    try {
+      const hasil = await muatDataBon(paksa);
+      if (urutan !== urutanMuatRef.current) return;
+      setData(hasil); setError(null);
+    }
+    catch (e) { if (urutan === urutanMuatRef.current) setError(e instanceof Error ? e.message : 'Gagal memuat data'); }
+  }, [versiData]);
   useFocusEffect(useCallback(() => { void muat(); }, [muat]));
   React.useEffect(() => {
     if (kepadaParam) { setKepada(kepadaParam); setKontananId(entriParam); setManual(null); setKeluar([]); }
@@ -947,8 +963,8 @@ function CetakBon({ route }: any) {
   return (
     <View style={screenStyles.root}>
       <AppHeader sticky />
-      <ScrollView contentContainerStyle={[screenStyles.list, { paddingHorizontal: 10 }]} refreshControl={<RefreshControl refreshing={false} onRefresh={muat} />}>
-        {error ? <StateView error={error} onRetry={muat} /> : !data ? <StateView loading /> : (<>
+      <ScrollView contentContainerStyle={[screenStyles.list, { paddingHorizontal: 10 }]} refreshControl={<RefreshControl refreshing={false} onRefresh={() => void muat(true)} />}>
+        {error ? <StateView error={error} onRetry={() => void muat(true)} /> : !data ? <StateView loading /> : (<>
           <View style={s.cetakCard}>
             <View style={s.cetakHead}>
               <Text style={s.cetakTitle}>Cetak Bon</Text>

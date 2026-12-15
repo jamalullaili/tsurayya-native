@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Linking, Modal, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { PhIcon } from '../components/icons';
-import { ambilTabel, invalidateCache, supabase } from '../lib/supabase';
+import { ambilTabel, gantiCacheTabel, pakaiVersiData, supabase } from '../lib/supabase';
 import { PopupBayarSetoran, type TargetBayarSetoran } from '../components/CrudNota';
 import { pakaiTanggalBersama } from '../lib/tanggalBersama';
 import { idBaru } from '../components/CrudPenjualan';
@@ -75,6 +75,66 @@ interface Data {
  * samakan web, tampilan samakan menu lain): + Bayar setoran (popup
  * CrudNota), edit modal per kg inline, dan pisah nota. Kirim WA belum.
  */
+// Bangun unit setoran + kelompok nama dari data mentah. Dipakai load()
+// dan perubahan lokal optimistis (edit modal / pisah / gabung) agar angka
+// langsung berubah di layar seperti web, tanpa memuat ulang dari jaringan.
+function bangunUnitNota(pengirim: Pengirim[], barang: BarangMasuk[], setoran: SetoranPengirim[], pecahan: PecahanNota[]) {
+  // Kelompokkan pengirim per nama (web mengelompokkan per nama, bukan per baris).
+  const namaJenis = new Map<string, { nama: string; jenis: string }>();
+  for (const p of pengirim) {
+    const k = kunciNama(p.nama);
+    if (!k) continue;
+    if (!namaJenis.has(k)) namaJenis.set(k, { nama: (p.nama || '').trim(), jenis: 'Pengirim' });
+    if (p.jenis === 'Centengan') namaJenis.get(k)!.jenis = 'Centengan';
+  }
+  const barangNama = (b: BarangMasuk) => {
+    const p = pengirim.find((x) => x.id === b.pengirim_id);
+    return kunciNama(p?.nama);
+  };
+  // Unit setoran dari inti bersama (port alokasiInti web): status Lunas
+  // hanya dari pembayaran berniat 'Lunas' (+ potongan), pembayaran TU
+  // menjadi saldo yang menutup tagihan tetapi statusnya tetap TU.
+  const inti = hitungUnitSetoran(pengirim, barang, setoran, pecahan);
+  const unitByNama = new Map<string, Map<string, UnitSetoran>>();
+  for (const [k, perHari] of inti.unitByNama) {
+    const m = new Map<string, UnitSetoran>();
+    for (const u of perHari.values()) {
+      if (u.total <= 0) continue;
+      m.set(u.hari, {
+        hari: u.hari, total: u.total, alloc: u.alloc, potongan: u.potongan, aktif: u.aktif,
+        bayar: u.rincian.map((r) => ({ tgl: r.tgl, jumlah: r.jumlah, jenis: r.jenis })),
+        lunas: u.lunas, lunasTgl: u.lunasTgl, items: [],
+      });
+    }
+    if (m.size) unitByNama.set(k, m);
+  }
+  // Rincian barang per unit untuk tampilan kartu unit.
+  const pecahByBarang = new Map<string, PecahanNota[]>();
+  for (const pc of [...pecahan].sort((a, b) => (Number(a.urutan) || 0) - (Number(b.urutan) || 0))) {
+    if (!pc.barang_masuk_id) continue;
+    if (!pecahByBarang.has(pc.barang_masuk_id)) pecahByBarang.set(pc.barang_masuk_id, []);
+    pecahByBarang.get(pc.barang_masuk_id)!.push(pc);
+  }
+  for (const b of barang) {
+    if (!b.hari) continue;
+    const u = unitByNama.get(barangNama(b))?.get(b.hari);
+    if (!u) continue;
+    const pcs = pecahByBarang.get(b.id);
+    if (pcs && pcs.length) {
+      for (const pc of pcs) {
+        const qty = Number(pc.qty) || 0;
+        const harga = Number(pc.modal) || 0;
+        u.items.push({ nama: b.nama || '-', qty, harga, total: qty * harga });
+      }
+    } else {
+      const qty = Number(b.qty) || 0;
+      const harga = Number(b.modal) || 0;
+      u.items.push({ nama: b.nama || '-', qty, harga, total: qty * harga });
+    }
+  }
+  return { unitByNama, namaJenis };
+}
+
 export default function NotaScreen({ route }: any) {
   // Parameter tanggal dari Dashboard (ketuk tanggal kalender / baris Setoran
   // Belum Lunas) — pola yang sama seperti PenjualanScreen.
@@ -113,76 +173,30 @@ export default function NotaScreen({ route }: any) {
   const [pecahUntuk, setPecahUntuk] = useState<string | null>(null);
   const [pecahRows, setPecahRows] = useState<Array<{ qty: string; modal: string }>>([]);
 
-  const load = useCallback(async () => {
-    setLoading(true); setError(null);
+  const versiData = pakaiVersiData();
+  const adaDataRef = useRef(false);
+  const urutanLoadRef = useRef(0);
+  const load = useCallback(async (paksa = false) => {
+    const urutan = ++urutanLoadRef.current;
+    setLoading(paksa || !adaDataRef.current); setError(null);
     try {
       const [pengirim, barang, trx, diluar, pembayaran, setoran, pecahan, rincian] = await Promise.all([
-        ambilTabel<Pengirim>('pengirim', 300),
-        ambilTabel<BarangMasuk>('barang_masuk', 600),
-        ambilTabel<TransaksiPengecer>('transaksi_pengecer', 1200),
-        ambilTabel<Diluar>('diluar', 400),
-        ambilTabel<Pembayaran>('pembayaran', 1200),
-        ambilTabel<SetoranPengirim>('setoran_pengirim', 400),
-        ambilTabel<PecahanNota>('pecahan_nota', 200),
-        ambilTabel<PembayaranRincian>('pembayaran_rincian', 2000),
+        ambilTabel<Pengirim>('pengirim', 300, { segar: paksa }),
+        ambilTabel<BarangMasuk>('barang_masuk', 600, { segar: paksa }),
+        ambilTabel<TransaksiPengecer>('transaksi_pengecer', 1200, { segar: paksa }),
+        ambilTabel<Diluar>('diluar', 400, { segar: paksa }),
+        ambilTabel<Pembayaran>('pembayaran', 1200, { segar: paksa }),
+        ambilTabel<SetoranPengirim>('setoran_pengirim', 400, { segar: paksa }),
+        ambilTabel<PecahanNota>('pecahan_nota', 200, { segar: paksa }),
+        ambilTabel<PembayaranRincian>('pembayaran_rincian', 2000, { segar: paksa }),
       ]);
-      // Kelompokkan pengirim per nama (web mengelompokkan per nama, bukan per baris).
-      const namaJenis = new Map<string, { nama: string; jenis: string }>();
-      for (const p of pengirim) {
-        const k = kunciNama(p.nama);
-        if (!k) continue;
-        if (!namaJenis.has(k)) namaJenis.set(k, { nama: (p.nama || '').trim(), jenis: 'Pengirim' });
-        if (p.jenis === 'Centengan') namaJenis.get(k)!.jenis = 'Centengan';
-      }
-      const barangNama = (b: BarangMasuk) => {
-        const p = pengirim.find((x) => x.id === b.pengirim_id);
-        return kunciNama(p?.nama);
-      };
-      // Unit setoran dari inti bersama (port alokasiInti web): status Lunas
-      // hanya dari pembayaran berniat 'Lunas' (+ potongan), pembayaran TU
-      // menjadi saldo yang menutup tagihan tetapi statusnya tetap TU.
-      const inti = hitungUnitSetoran(pengirim, barang, setoran, pecahan);
-      const unitByNama = new Map<string, Map<string, UnitSetoran>>();
-      for (const [k, perHari] of inti.unitByNama) {
-        const m = new Map<string, UnitSetoran>();
-        for (const u of perHari.values()) {
-          if (u.total <= 0) continue;
-          m.set(u.hari, {
-            hari: u.hari, total: u.total, alloc: u.alloc, potongan: u.potongan, aktif: u.aktif,
-            bayar: u.rincian.map((r) => ({ tgl: r.tgl, jumlah: r.jumlah, jenis: r.jenis })),
-            lunas: u.lunas, lunasTgl: u.lunasTgl, items: [],
-          });
-        }
-        if (m.size) unitByNama.set(k, m);
-      }
-      // Rincian barang per unit untuk tampilan kartu unit.
-      const pecahByBarang = new Map<string, PecahanNota[]>();
-      for (const pc of [...pecahan].sort((a, b) => (Number(a.urutan) || 0) - (Number(b.urutan) || 0))) {
-        if (!pc.barang_masuk_id) continue;
-        if (!pecahByBarang.has(pc.barang_masuk_id)) pecahByBarang.set(pc.barang_masuk_id, []);
-        pecahByBarang.get(pc.barang_masuk_id)!.push(pc);
-      }
-      for (const b of barang) {
-        if (!b.hari) continue;
-        const u = unitByNama.get(barangNama(b))?.get(b.hari);
-        if (!u) continue;
-        const pcs = pecahByBarang.get(b.id);
-        if (pcs && pcs.length) {
-          for (const pc of pcs) {
-            const qty = Number(pc.qty) || 0;
-            const harga = Number(pc.modal) || 0;
-            u.items.push({ nama: b.nama || '-', qty, harga, total: qty * harga });
-          }
-        } else {
-          const qty = Number(b.qty) || 0;
-          const harga = Number(b.modal) || 0;
-          u.items.push({ nama: b.nama || '-', qty, harga, total: qty * harga });
-        }
-      }
+      const { unitByNama, namaJenis } = bangunUnitNota(pengirim, barang, setoran, pecahan);
+      if (urutan !== urutanLoadRef.current) return;
+      adaDataRef.current = true;
       setData({ pengirim, barang, trx, setoran, pecahan, alok: buatAlokasi(pembayaran, trx, diluar), lapakBayar: buatLapakBayar(rincian), unitByNama, namaJenis });
-    } catch (e: any) { setError(e?.message ?? 'Gagal memuat'); }
-    finally { setLoading(false); }
-  }, []);
+    } catch (e: any) { if (urutan === urutanLoadRef.current) setError(e?.message ?? 'Gagal memuat'); }
+    finally { if (urutan === urutanLoadRef.current) setLoading(false); }
+  }, [versiData]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const vm = useMemo(() => {
@@ -294,28 +308,46 @@ export default function NotaScreen({ route }: any) {
     return { total, orang: orang.size, tglCount, bulanCount, namaList, unitsAktif, grupTanggal, grupAktif, grupTanggalBulan };
   }, [data, rekapBulan, rekapJenis, rekapAktif, rekapUrut, rekapLunas]);
 
+  // Terapkan perubahan barang/pecahan ke layar + cache seketika (pola web:
+  // state lokal berubah dulu, tulisan Supabase menyusul di latar). Bila
+  // tulisan gagal, load(true) menarik keadaan sebenarnya dari server.
+  const terapkanLokal = (barangBaru: BarangMasuk[], pecahanBaru: PecahanNota[]) => {
+    if (!data) return;
+    const { unitByNama, namaJenis } = bangunUnitNota(data.pengirim, barangBaru, data.setoran, pecahanBaru);
+    setData({ ...data, barang: barangBaru, pecahan: pecahanBaru, unitByNama, namaJenis });
+    gantiCacheTabel('barang_masuk', barangBaru);
+    gantiCacheTabel('pecahan_nota', pecahanBaru);
+  };
+
   const simpanModalBaris = async (r: { barangId: string; pcId: string | null; split: boolean }, v: number) => {
-    if (bacaSaja) return;
+    if (bacaSaja || !data) return;
+    // setModalNota() web ikut syncModal: modal barang = rata-rata
+    // tertimbang pecahan sesudah edit ini.
+    const pecahanBaru = r.split && r.pcId
+      ? data.pecahan.map((pc) => (pc.id === r.pcId ? { ...pc, modal: v } : pc))
+      : data.pecahan;
+    let modalBarang = v;
+    if (r.split && r.pcId) {
+      const pcs = pecahanBaru.filter((pc) => pc.barang_masuk_id === r.barangId);
+      const tq = pcs.reduce((t, x) => t + (Number(x.qty) || 0), 0);
+      if (tq > 0) modalBarang = pcs.reduce((t, x) => t + (Number(x.qty) || 0) * (Number(x.modal) || 0), 0) / tq;
+    }
+    const barangBaru = data.barang.map((b) => (b.id === r.barangId ? { ...b, modal: modalBarang } : b));
+    terapkanLokal(barangBaru, pecahanBaru);
     try {
+      const tulisan: Array<PromiseLike<{ error: { message: string } | null }>> = [
+        supabase.from('barang_masuk').update({ modal: modalBarang }).eq('id', r.barangId),
+      ];
       if (r.split && r.pcId) {
-        const { error } = await supabase.from('pecahan_nota').update({ modal: v }).eq('id', r.pcId);
-        if (error) throw new Error(error.message);
-        // setModalNota() web ikut syncModal: modal barang = rata-rata
-        // tertimbang pecahan sesudah edit ini.
-        const pcs = (data?.pecahan ?? []).filter((pc) => pc.barang_masuk_id === r.barangId)
-          .map((pc) => ({ qty: Number(pc.qty) || 0, modal: pc.id === r.pcId ? v : Number(pc.modal) || 0 }));
-        const tq = pcs.reduce((t, x) => t + x.qty, 0);
-        if (tq > 0) {
-          const rata = pcs.reduce((t, x) => t + x.qty * x.modal, 0) / tq;
-          const upd = await supabase.from('barang_masuk').update({ modal: rata }).eq('id', r.barangId);
-          if (upd.error) throw new Error(upd.error.message);
-        }
-      } else {
-        const { error } = await supabase.from('barang_masuk').update({ modal: v }).eq('id', r.barangId);
-        if (error) throw new Error(error.message);
+        tulisan.push(supabase.from('pecahan_nota').update({ modal: v }).eq('id', r.pcId));
       }
-      invalidateCache(); load();
-    } catch (e: any) { Alert.alert('Gagal menyimpan', e?.message ?? 'Terjadi kesalahan'); }
+      for (const hasil of await Promise.all(tulisan)) {
+        if (hasil.error) throw new Error(hasil.error.message);
+      }
+    } catch (e: any) {
+      Alert.alert('Gagal menyimpan', e?.message ?? 'Terjadi kesalahan');
+      load(true);
+    }
   };
   const bukaPecah = (barangId: string) => {
     if (bacaSaja) return;
@@ -338,47 +370,57 @@ export default function NotaScreen({ route }: any) {
     if (!data) return;
     const b = data.barang.find((x) => x.id === barangId);
     if (!b || !pecahValid(Number(b.qty) || 0)) return;
+    const lama = data.pecahan.filter((pc) => pc.barang_masuk_id === barangId);
+    // Tanpa id_lama: tabel pecahan_nota tidak punya kolom itu (web
+    // hanya menulis barang_masuk_id/urutan/qty/modal) — insert
+    // ber-id_lama ditolak server, laporan Jamalul 10 Des 23:39.
+    const baru = pecahRows.map((r, i) => ({
+      id: idBaru(),
+      barang_masuk_id: barangId, urutan: i + 1,
+      qty: parseFloat(r.qty.replace(',', '.')) || 0,
+      modal: Number(r.modal.replace(/[^\d]/g, '')) || 0, dihapus: false,
+    }));
+    // syncModal() web: modal barang menjadi rata-rata tertimbang
+    // pecahannya, agar menu Laba & tabel Barang Masuk Penjualan
+    // (yang membaca barang.modal) sama dengan web sesudah pisah nota.
+    // Tanpa ini Laba per tanggal memakai modal lama (laporan
+    // Jamalul 11 Des 08:44, contoh 30/11).
+    const tq = baru.reduce((t, x) => t + x.qty, 0);
+    const rata = tq > 0 ? baru.reduce((t, x) => t + x.qty * x.modal, 0) / tq : Number(b.modal) || 0;
+    const pecahanBaru = [...data.pecahan.filter((pc) => pc.barang_masuk_id !== barangId), ...baru];
+    const barangBaru = data.barang.map((x) => (x.id === barangId ? { ...x, modal: rata } : x));
+    terapkanLokal(barangBaru, pecahanBaru);
+    setPecahUntuk(null);
     try {
-      const lama = data.pecahan.filter((pc) => pc.barang_masuk_id === barangId);
-      // Tanpa id_lama: tabel pecahan_nota tidak punya kolom itu (web
-      // hanya menulis barang_masuk_id/urutan/qty/modal) — insert
-      // ber-id_lama ditolak server, laporan Jamalul 10 Des 23:39.
-      const baru = pecahRows.map((r, i) => ({
-        id: idBaru(),
-        barang_masuk_id: barangId, urutan: i + 1,
-        qty: parseFloat(r.qty.replace(',', '.')) || 0,
-        modal: Number(r.modal.replace(/[^\d]/g, '')) || 0, dihapus: false,
-      }));
       const ins = await supabase.from('pecahan_nota').insert(baru);
       if (ins.error) throw new Error(ins.error.message);
       if (lama.length) {
         const del = await supabase.from('pecahan_nota').update({ dihapus: true }).in('id', lama.map((x) => x.id));
         if (del.error) throw new Error(del.error.message);
       }
-      // syncModal() web: modal barang menjadi rata-rata tertimbang
-      // pecahannya, agar menu Laba & tabel Barang Masuk Penjualan
-      // (yang membaca barang.modal) sama dengan web sesudah pisah nota.
-      // Tanpa ini Laba per tanggal memakai modal lama (laporan
-      // Jamalul 11 Des 08:44, contoh 30/11).
-      const tq = baru.reduce((t, x) => t + x.qty, 0);
       if (tq > 0) {
-        const rata = baru.reduce((t, x) => t + x.qty * x.modal, 0) / tq;
         const upd = await supabase.from('barang_masuk').update({ modal: rata }).eq('id', barangId);
         if (upd.error) throw new Error(upd.error.message);
       }
-      invalidateCache(); setPecahUntuk(null); load();
-    } catch (e: any) { Alert.alert('Gagal menyimpan', e?.message ?? 'Terjadi kesalahan'); }
+    } catch (e: any) {
+      Alert.alert('Gagal menyimpan', e?.message ?? 'Terjadi kesalahan');
+      load(true);
+    }
   };
   const gabungPecah = async (barangId: string) => {
     if (!data) return;
+    const lama = data.pecahan.filter((pc) => pc.barang_masuk_id === barangId);
+    terapkanLokal(data.barang, data.pecahan.filter((pc) => pc.barang_masuk_id !== barangId));
+    setPecahUntuk(null);
     try {
-      const lama = data.pecahan.filter((pc) => pc.barang_masuk_id === barangId);
       if (lama.length) {
         const del = await supabase.from('pecahan_nota').update({ dihapus: true }).in('id', lama.map((x) => x.id));
         if (del.error) throw new Error(del.error.message);
       }
-      invalidateCache(); setPecahUntuk(null); load();
-    } catch (e: any) { Alert.alert('Gagal menyimpan', e?.message ?? 'Terjadi kesalahan'); }
+    } catch (e: any) {
+      Alert.alert('Gagal menyimpan', e?.message ?? 'Terjadi kesalahan');
+      load(true);
+    }
   };
 
   const daftarBulan = useMemo(() => {
@@ -516,7 +558,7 @@ export default function NotaScreen({ route }: any) {
       <AppHeader sticky tanggal={tanggal} />
       <ScrollView ref={scrollRef} style={screenStyles.root} contentContainerStyle={screenStyles.list}
         onScroll={(e) => { scrollYRef.current = e.nativeEvent.contentOffset.y; }} scrollEventThrottle={16}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={() => load(true)} />}>
       <TabKartuDua
         aktif={tab}
         onPilih={(id) => setTab(id)}
@@ -565,7 +607,7 @@ export default function NotaScreen({ route }: any) {
           </GlassCard>
         </>
       ) : null}
-      <StateView loading={loading && !data} error={error} onRetry={load} />
+      <StateView loading={loading && !data} error={error} onRetry={() => load(true)} />
 
       {tab === 'nota' ? (
         <>

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { FaIcon, PhIcon, RiIcon } from '../components/icons';
-import { ambilTabel } from '../lib/supabase';
+import { ambilTabel, pakaiVersiData } from '../lib/supabase';
 import type { BarangMasuk, Diluar, Pembayaran, PembayaranRincian, Pengirim, TransaksiPengecer } from '../lib/types';
 import { formatAngka, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
 import {
@@ -244,26 +244,32 @@ export default function PenjualanScreen({ route, navigation }: any) {
     return bayarTerakhir(a.rincian);
   };
 
-  const load = useCallback(async () => {
-    setLoading(true); setError(null);
+  const versiData = pakaiVersiData();
+  const adaDataRef = useRef(false);
+  const urutanLoadRef = useRef(0);
+  const load = useCallback(async (paksa = false) => {
+    const urutan = ++urutanLoadRef.current;
+    setLoading(paksa || !adaDataRef.current); setError(null);
     try {
       const [pengirim, barang, trx, diluar, pembayaran, rincian] = await Promise.all([
-        ambilTabel<Pengirim>('pengirim', 300),
-        ambilTabel<BarangMasuk>('barang_masuk', 600),
-        ambilTabel<TransaksiPengecer>('transaksi_pengecer', 1200),
-        ambilTabel<Diluar>('diluar', 400),
-        ambilTabel<Pembayaran>('pembayaran', 1200),
-        ambilTabel<PembayaranRincian>('pembayaran_rincian', 2000),
+        ambilTabel<Pengirim>('pengirim', 300, { segar: paksa }),
+        ambilTabel<BarangMasuk>('barang_masuk', 600, { segar: paksa }),
+        ambilTabel<TransaksiPengecer>('transaksi_pengecer', 1200, { segar: paksa }),
+        ambilTabel<Diluar>('diluar', 400, { segar: paksa }),
+        ambilTabel<Pembayaran>('pembayaran', 1200, { segar: paksa }),
+        ambilTabel<PembayaranRincian>('pembayaran_rincian', 2000, { segar: paksa }),
       ]);
+      if (urutan !== urutanLoadRef.current) return;
+      adaDataRef.current = true;
       setData({
         pengirim, barang, trx, diluar, alok: buatAlokasi(pembayaran, trx, diluar),
         metodeByPay: new Map(pembayaran.map((p) => [p.id, normMetode(p.metode)])),
         lapakBayar: buatLapakBayar(rincian),
         pembayaran,
       });
-    } catch (e: any) { setError(e?.message ?? 'Gagal memuat'); }
-    finally { setLoading(false); }
-  }, []);
+    } catch (e: any) { if (urutan === urutanLoadRef.current) setError(e?.message ?? 'Gagal memuat'); }
+    finally { if (urutan === urutanLoadRef.current) setLoading(false); }
+  }, [versiData]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const vm = useMemo(() => {
@@ -363,9 +369,9 @@ export default function PenjualanScreen({ route, navigation }: any) {
     <View style={screenStyles.root}>
       <AppHeader sticky tanggal={tanggal} />
       <ScrollView ref={scrollRef} style={screenStyles.root} contentContainerStyle={screenStyles.list}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={() => load(true)} />}>
       <View ref={isiRef} onLayout={(e) => { isiY.current = e.nativeEvent.layout.y; }}>
-      <StateView loading={loading && !data} error={error} onRetry={load} />
+      <StateView loading={loading && !data} error={error} onRetry={() => load(true)} />
 
       <TabKartuDua
         aktif={tabP}

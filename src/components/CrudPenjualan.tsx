@@ -304,12 +304,14 @@ export function Kerangka({ judul, onClose, onSimpan, onSimpanLagi, onHapus, onBa
   );
 }
 
-export function pakaiSimpan(onSaved: () => void, onBerubah: () => void) {
+export function pakaiSimpan(onSaved: () => void, onBerubah: () => void, tabelBerubah?: string | string[]) {
   const [sibuk, setSibuk] = useState(false);
   const jalankan = (fn: () => Promise<void>) => async () => {
     if (sibuk) return;
     setSibuk(true);
-    try { await fn(); invalidateCache(); onSaved(); }
+    // Hanya tabel yang berubah yang dibuang dari cache (15 Des): membuang
+    // semua tabel membuat setiap simpan memuat ulang seluruh riwayat.
+    try { await fn(); invalidateCache(tabelBerubah); onSaved(); }
     catch (e: any) { Alert.alert('Gagal menyimpan', e?.message ?? 'Terjadi kesalahan'); }
     finally { setSibuk(false); }
   };
@@ -317,7 +319,7 @@ export function pakaiSimpan(onSaved: () => void, onBerubah: () => void) {
   const lanjut = (fn: () => Promise<void>) => async () => {
     if (sibuk) return;
     setSibuk(true);
-    try { await fn(); invalidateCache(); onBerubah(); }
+    try { await fn(); invalidateCache(tabelBerubah); onBerubah(); }
     catch (e: any) { Alert.alert('Gagal menyimpan', e?.message ?? 'Terjadi kesalahan'); }
     finally { setSibuk(false); }
   };
@@ -342,7 +344,7 @@ function FormPengirim({ target, tanggal, onClose, onSaved, onBerubah }: {
   const [ongkos, setOngkos] = useState(d ? formatAngka(Number(d.ongkos) || 0) : '');
   const namaRef = useRef<TextInput>(null);
   const ongkosRef = useRef<TextInput>(null);
-  const { sibuk, jalankan, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah);
+  const { sibuk, jalankan, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah, ['pengirim', 'barang_masuk', 'transaksi_pengecer']);
 
   const simpan = jalankan(async () => {
     if (!nama.trim()) throw new Error('Nama pengirim belum diisi.');
@@ -394,7 +396,7 @@ function FormBarang({ target, onClose, onSaved, onBerubah }: {
   const dusRef = useRef<TextInput>(null);
   const qtyRef = useRef<TextInput>(null);
   const modalRef = useRef<TextInput>(null);
-  const { sibuk, jalankan, lanjut, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah);
+  const { sibuk, jalankan, lanjut, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah, ['barang_masuk', 'transaksi_pengecer']);
 
   const simpanInti = async () => {
     if (!nama.trim()) throw new Error('Nama barang belum diisi.');
@@ -456,7 +458,7 @@ function FormPengecer({ target, semua, onClose, onSaved, onBerubah }: {
   const qtyRef = useRef<TextInput>(null);
   const hargaRef = useRef<TextInput>(null);
   const totalRef = useRef<TextInput>(null);
-  const { sibuk, jalankan, lanjut, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah);
+  const { sibuk, jalankan, lanjut, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah, 'transaksi_pengecer');
   const lapak = jenisTrx.startsWith('Lapak');
 
   // Sisa qty barang: total qty barang dikurangi yang sudah diambil
@@ -595,7 +597,7 @@ function FormDiluar({ target, tanggal, semua, onClose, onSaved, onBerubah }: {
       // simpanInti), jadi aman.
       : [{ nama: '', berat: '', harga: '' }, { nama: '', berat: '', harga: '' }],
   );
-  const { sibuk, jalankan, lanjut, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah);
+  const { sibuk, jalankan, lanjut, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah, 'diluar');
   const namaRef = useRef<TextInput>(null);
   const nominalRef = useRef<TextInput>(null);
   const itemRef = useRef<Record<string, TextInput | null>>({});
@@ -734,7 +736,7 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
 }) {
   const nama = target.nama;
   const k = kunciNama(nama);
-  const { sibuk, jalankan, lanjut } = pakaiSimpan(onSaved, onBerubah);
+  const { sibuk, jalankan, lanjut } = pakaiSimpan(onSaved, onBerubah, ['pembayaran', 'pembayaran_rincian']);
 
   const [editIds, setEditIds] = useState<string[] | null>(null);
   const [tgl, setTgl] = useState(hariIniISO());

@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Animated, Image, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as DocumentPicker from 'expo-document-picker';
-import { ambilTabel, supabase } from '../lib/supabase';
+import { ambilTabel, pakaiVersiData } from '../lib/supabase';
 import { formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
 import { buatAlokasi, buatLapakBayar, hitungLabaPerBulan, hitungSetoranBelum, sisaDiluar, sisaTrx, type HasilSetorBelum } from '../lib/hitung';
 import {
@@ -111,21 +111,34 @@ export default function DashboardScreen({ navigation }: any) {
   // estimasi terpisah): laba dari hitungLabaPerBulan() (rumus hariDetail web)
   // dan Belum bayar = Σ sisa tagihan pengecer (non-Lapak) + diluar dari
   // alokasi pembayaran buatAlokasi() — angka yang sama dengan total di Bon.
-  const load = useCallback(async () => {
-    setLoading(true); setError(null);
+  const versiData = pakaiVersiData();
+  const adaDataRef = useRef(false);
+  const urutanLoadRef = useRef(0);
+  const load = useCallback(async (paksa = false) => {
+    const urutan = ++urutanLoadRef.current;
+    // Spinner hanya untuk muat pertama / tarik-sengaja: sesudah ada data,
+    // penyegaran berjalan diam-diam di latar (15 Des).
+    setLoading(paksa || !adaDataRef.current); setError(null);
     try {
       const [trx, barang, pengirim, diluar, pembayaran, makan, absen, setoran, pecahan, rincian] = await Promise.all([
-        ambilTabel<TransaksiPengecer>('transaksi_pengecer', 1500),
-        ambilTabel<BarangMasuk>('barang_masuk', 800),
-        ambilTabel<Pengirim>('pengirim', 400),
-        ambilTabel<Diluar>('diluar', 500),
-        ambilTabel<Pembayaran>('pembayaran', 1500),
-        ambilTabel<UangMakanBayar>('uang_makan_bayar', 300),
-        ambilTabel<UangMakanAbsen>('uang_makan_absen', 600),
-        ambilTabel<SetoranPengirim>('setoran_pengirim', 600),
-        ambilTabel<PecahanNota>('pecahan_nota', 200),
-        ambilTabel<PembayaranRincian>('pembayaran_rincian', 2000),
+        ambilTabel<TransaksiPengecer>('transaksi_pengecer', 1500, { segar: paksa }),
+        ambilTabel<BarangMasuk>('barang_masuk', 800, { segar: paksa }),
+        ambilTabel<Pengirim>('pengirim', 400, { segar: paksa }),
+        ambilTabel<Diluar>('diluar', 500, { segar: paksa }),
+        ambilTabel<Pembayaran>('pembayaran', 1500, { segar: paksa }),
+        ambilTabel<UangMakanBayar>('uang_makan_bayar', 300, { segar: paksa }),
+        ambilTabel<UangMakanAbsen>('uang_makan_absen', 600, { segar: paksa }),
+        ambilTabel<SetoranPengirim>('setoran_pengirim', 600, { segar: paksa }),
+        ambilTabel<PecahanNota>('pecahan_nota', 200, { segar: paksa }),
+        ambilTabel<PembayaranRincian>('pembayaran_rincian', 2000, { segar: paksa }),
       ]);
+      if (urutan !== urutanLoadRef.current) return;
+      adaDataRef.current = true;
+      // Titik hijau kalender dari data yang sama (dulu 3 query terpisah
+      // tiap Dashboard difokuskan): tanggal ada barang/diluar/pengirim.
+      setAdaSet(new Set([
+        ...barang.map((b) => b.hari), ...diluar.map((d) => d.hari), ...pengirim.map((p) => p.hari),
+      ].filter(Boolean) as string[]));
       // Pengirim (per tanggal) yang masih punya barang modal kosong —
       // untuk tanda ⚠ di samping tanggal pada kartu Setoran Belum Lunas
       // (perintah Jamalul 9 Des 20:15). Barang terpecah nota dihitung
@@ -147,35 +160,11 @@ export default function DashboardScreen({ navigation }: any) {
       // (setorBelumGrouped): kartu per pengirim + kartu gabungan Centengan,
       // hanya tampil bila ada setoran yang belum lunas.
       setSetorBelum(hitungSetoranBelum(pengirim, barang, setoran, pecahan));
-    } catch (e: any) { setError(e?.message ?? 'Gagal memuat data'); }
-    finally { setLoading(false); }
-  }, []);
-
-  // Titik hijau kalender: SEMIRIP calHari() di web — tanggal ditandai bila ada
-  // barang_masuk ATAU pengirim pada kolom `hari` di tanggal itu.
-  // diluar juga memakai kolom `hari` yang sama dan termasuk catatan penjualan,
-  // jadi ikut ditandai. (pembayaran memakai kolom `tgl`, bukan `hari`, jadi tidak dipakai di sini.)
-  // Bukan transaksi_pengecer: kolom `hari`-nya kini tanggal ambil (untuk Bon),
-  // jadi barang tanggal 1 yang diambil tanggal 2 akan menandai tanggal 2
-  // padahal catatan Penjualannya tampil di tanggal 1, di bawah barangnya.
-  const loadKalender = useCallback(async (y: number, m: number) => {
-    const awal = isoOf(y, m, 1);
-    const akhir = isoOf(y, m, new Date(y, m + 1, 0).getDate());
-    try {
-      const cols = 'hari';
-      const [t, d, p] = await Promise.all([
-        supabase.from('barang_masuk').select(cols).eq('dihapus', false).gte('hari', awal).lte('hari', akhir).limit(2000),
-        supabase.from('diluar').select(cols).eq('dihapus', false).gte('hari', awal).lte('hari', akhir).limit(500),
-        supabase.from('pengirim').select(cols).eq('dihapus', false).gte('hari', awal).lte('hari', akhir).limit(500),
-      ]);
-      const set = new Set<string>();
-      for (const res of [t, d, p]) for (const r of (res.data ?? []) as any[]) if (r.hari) set.add(r.hari);
-      setAdaSet(set);
-    } catch { /* titik hijau gagal dimuat: kalender tetap tampil tanpa titik */ }
-  }, []);
+    } catch (e: any) { if (urutan === urutanLoadRef.current) setError(e?.message ?? 'Gagal memuat data'); }
+    finally { if (urutan === urutanLoadRef.current) setLoading(false); }
+  }, [versiData]);
 
   useFocusEffect(useCallback(() => { load(); }, [load]));
-  useFocusEffect(useCallback(() => { loadKalender(cal.y, cal.m); }, [loadKalender, cal]));
   useFocusEffect(useCallback(() => { bacaBackupTerakhir().then(setBackupTerakhir).catch(() => {}); }, []));
 
   // ---- Penyimpanan & Cadangan: perangkat ----
@@ -195,7 +184,7 @@ export default function DashboardScreen({ navigation }: any) {
             setCadBusy('pulih'); setDriveBusy(true);
             try {
               const n = await pulihkanCadangan(cek.data);
-              await load();
+              await load(true);
               Alert.alert('Pemulihan selesai', `${n} baris berhasil dipulihkan dari cadangan.`);
             } catch (e: any) { Alert.alert('Pemulihan gagal', e?.message ?? 'Terjadi kesalahan.'); }
             finally { setCadBusy(null); setDriveBusy(false); }
@@ -317,7 +306,7 @@ export default function DashboardScreen({ navigation }: any) {
     <View style={screenStyles.root}>
       <AppHeader sticky />
       <ScrollView style={screenStyles.root} contentContainerStyle={screenStyles.list}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={() => load(true)} />}>
 
       <Text style={s.bismillah}>{BISMILLAH}</Text>
 
@@ -486,7 +475,7 @@ export default function DashboardScreen({ navigation }: any) {
         ) : null}
       </GlassCard>
 
-      {firstLoading ? <SkeletonDashboard /> : <StateView error={error} onRetry={load} />}
+      {firstLoading ? <SkeletonDashboard /> : <StateView error={error} onRetry={() => load(true)} />}
 
       {/* Menu — persis kartu menu web */}
       <GlassCard>

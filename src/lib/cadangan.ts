@@ -1,7 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ambilTabel, supabase, TABEL_ATS } from './supabase';
+import { ambilTabel, invalidateCache, supabase, TABEL_ATS } from './supabase';
 import { buatAlokasi, statusTrx } from './hitung';
 import type { BarangMasuk, Diluar, Pembayaran, Pengirim, TransaksiPengecer } from './types';
 
@@ -118,11 +118,11 @@ export async function simpanJsonCadangan(): Promise<string> {
 /** Ekspor Excel (CSV): baris transaksi pengecer, kolom persis web. */
 export async function eksporCsvCadangan(): Promise<string> {
   const [trx, barang, pengirim, diluar, pembayaran] = await Promise.all([
-    ambilTabel<TransaksiPengecer>('transaksi_pengecer', 1500),
-    ambilTabel<BarangMasuk>('barang_masuk', 800),
-    ambilTabel<Pengirim>('pengirim', 400),
-    ambilTabel<Diluar>('diluar', 500),
-    ambilTabel<Pembayaran>('pembayaran', 1500),
+    ambilTabel<TransaksiPengecer>('transaksi_pengecer', 1500, { segar: true }),
+    ambilTabel<BarangMasuk>('barang_masuk', 800, { segar: true }),
+    ambilTabel<Pengirim>('pengirim', 400, { segar: true }),
+    ambilTabel<Diluar>('diluar', 500, { segar: true }),
+    ambilTabel<Pembayaran>('pembayaran', 1500, { segar: true }),
   ]);
   const alok = buatAlokasi(pembayaran, trx, diluar);
   const barangById = new Map(barang.map((b) => [b.id, b]));
@@ -219,5 +219,7 @@ export async function pulihkanCadangan(data: CadanganAts): Promise<number> {
       if (error) throw new Error(`${t}: ${error.message}`);
     }
   }
+  // Seluruh data baru saja diganti: cache lama tidak boleh tampil lagi.
+  invalidateCache();
   return ditulis;
 }

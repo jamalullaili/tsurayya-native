@@ -1,7 +1,7 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { ambilTabel, invalidateCache, supabase } from '../lib/supabase';
+import { ambilTabel, invalidateCache, pakaiVersiData, supabase } from '../lib/supabase';
 import type { UangMakanAbsen, UangMakanAnak, UangMakanBayar } from '../lib/types';
 import { formatRupiah, hariIniISO } from '../lib/format';
 
@@ -61,18 +61,24 @@ export function UangMakanIsi() {
   const [riwayatBuka, setRiwayatBuka] = useState<Set<string>>(new Set());
   const [riwayatSemua, setRiwayatSemua] = useState<Set<string>>(new Set());
 
-  const load = useCallback(async () => {
-    setLoading(true); setError(null);
+  const versiData = pakaiVersiData();
+  const adaDataRef = useRef(false);
+  const urutanLoadRef = useRef(0);
+  const load = useCallback(async (paksa = false) => {
+    const urutan = ++urutanLoadRef.current;
+    setLoading(paksa || !adaDataRef.current); setError(null);
     try {
       const [a, b, ab] = await Promise.all([
-        ambilTabel<UangMakanAnak>('uang_makan_anak', 100),
-        ambilTabel<UangMakanBayar>('uang_makan_bayar', 300),
-        ambilTabel<UangMakanAbsen>('uang_makan_absen', 2000),
+        ambilTabel<UangMakanAnak>('uang_makan_anak', 100, { segar: paksa }),
+        ambilTabel<UangMakanBayar>('uang_makan_bayar', 300, { segar: paksa }),
+        ambilTabel<UangMakanAbsen>('uang_makan_absen', 2000, { segar: paksa }),
       ]);
+      if (urutan !== urutanLoadRef.current) return;
+      adaDataRef.current = true;
       setAnak(a); setBayar(b); setAbsen(ab);
-    } catch (e: any) { setError(e?.message ?? 'Gagal memuat'); }
-    finally { setLoading(false); }
-  }, []);
+    } catch (e: any) { if (urutan === urutanLoadRef.current) setError(e?.message ?? 'Gagal memuat'); }
+    finally { if (urutan === urutanLoadRef.current) setLoading(false); }
+  }, [versiData]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const daftar = anak.length
@@ -235,7 +241,7 @@ export function UangMakanIsi() {
           const aIds = absen.filter((x) => x.anak_id === a.id).map((x) => x.id);
           if (bIds.length) await lemparBilaGagal(supabase.from('uang_makan_bayar').update({ dihapus: true }).in('id', bIds));
           if (aIds.length) await lemparBilaGagal(supabase.from('uang_makan_absen').update({ dihapus: true }).in('id', aIds));
-          invalidateCache();
+          invalidateCache(['uang_makan_anak', 'uang_makan_bayar', 'uang_makan_absen']);
           if (form?.anakId === a.id) setForm(null);
         }),
       },
@@ -246,8 +252,8 @@ export function UangMakanIsi() {
 
   return (
     <ScrollView style={screenStyles.root} contentContainerStyle={screenStyles.list}
-      refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
-      <StateView loading={loading && daftar.length === 0} error={error} onRetry={load} />
+      refreshControl={<RefreshControl refreshing={loading} onRefresh={() => load(true)} />}>
+      <StateView loading={loading && daftar.length === 0} error={error} onRetry={() => load(true)} />
 
       {/* Rekap Kehadiran — persis kartu web: pill nama + dua kotak angka */}
       <GlassCard>

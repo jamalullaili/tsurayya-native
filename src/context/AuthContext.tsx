@@ -1,6 +1,6 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { supabase } from '../lib/supabase';
+import { hapusSemuaCacheData, supabase } from '../lib/supabase';
 import { peranDariEmail, type Peran } from '../lib/peran';
 
 interface AuthCtx {
@@ -23,12 +23,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [sesiAwal, setSesiAwal] = useState(false);
+  const userIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     supabase.auth.getSession()
-      .then(({ data }) => { setSession(data.session); setSesiAwal(!!data.session); })
+      .then(({ data }) => {
+        userIdRef.current = data.session?.user?.id ?? null;
+        setSession(data.session); setSesiAwal(!!data.session);
+      })
       .finally(() => setLoading(false));
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => setSession(s));
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
+      const idBaru = s?.user?.id ?? null;
+      // Cache lokal data bisnis hanya untuk akun yang sama: keluar atau
+      // ganti akun membuangnya agar tidak tampil ke akun berikutnya.
+      if (userIdRef.current && idBaru !== userIdRef.current) hapusSemuaCacheData();
+      userIdRef.current = idBaru;
+      setSession(s);
+    });
     return () => sub.subscription.unsubscribe();
   }, []);
 
@@ -37,7 +48,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     if (error) throw new Error(error.message);
   };
-  const signOut = async () => { await supabase.auth.signOut(); };
+  const signOut = async () => { hapusSemuaCacheData(); await supabase.auth.signOut(); };
 
   const email = session?.user?.email ?? null;
   const peran = peranDariEmail(email);

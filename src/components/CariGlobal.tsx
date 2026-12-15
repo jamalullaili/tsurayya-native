@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
-import { ambilTabel } from '../lib/supabase';
+import { ambilTabel, pakaiVersiData } from '../lib/supabase';
 import { buatAlokasi, type HasilAlokasi } from '../lib/hitung';
 import { formatRupiah, formatTanggal } from '../lib/format';
 import type { BarangMasuk, Diluar, Pembayaran, TransaksiPengecer } from '../lib/types';
@@ -37,9 +37,12 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
   const [barang, setBarang] = useState<BarangMasuk[]>([]);
   const [alok, setAlok] = useState<HasilAlokasi | null>(null);
 
+  const versiData = pakaiVersiData();
+  useEffect(() => {
+    if (buka) { setQuery(''); setPilih(null); setLunasBuka(false); }
+  }, [buka]);
   useEffect(() => {
     if (!buka) return;
-    setQuery(''); setPilih(null); setLunasBuka(false);
     (async () => {
       try {
         const [t, d, b, p] = await Promise.all([
@@ -52,7 +55,7 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
         setAlok(buatAlokasi(p, t, d));
       } catch { /* pencarian tetap bisa ditutup; hasil kosong */ }
     })();
-  }, [buka]);
+  }, [buka, versiData]);
 
   const hasil: Hasil[] = useMemo(() => {
     const q = query.trim().toLowerCase();

@@ -109,7 +109,7 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
     buatItems(hitungUnitSetoran(data.pengirim, data.barang, data.setoran, data.pecahan).unitByNama.get(k))
       .filter((i) => i.sisa <= 0).map((i) => i.id),
   ));
-  const { sibuk, jalankan, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah);
+  const { sibuk, jalankan, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah, 'setoran_pengirim');
 
   const hasilPenuh = useMemo(
     () => hitungUnitSetoran(data.pengirim, data.barang, data.setoran, data.pecahan),

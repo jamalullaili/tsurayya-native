@@ -1,7 +1,7 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Modal, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
-import { ambilTabel } from '../lib/supabase';
+import { ambilTabel, pakaiVersiData } from '../lib/supabase';
 import type { BarangMasuk, Diluar, PecahanNota, Pembayaran, PembayaranRincian, Pengirim, TransaksiPengecer, UangMakanAbsen, UangMakanBayar } from '../lib/types';
 import { formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
 import { bayarTrx, buatAlokasi, buatLapakBayar, sisaTrx, type HasilAlokasi, makanHarianMap } from '../lib/hitung';
@@ -70,24 +70,30 @@ export default function LabaScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true); setError(null);
+  const versiData = pakaiVersiData();
+  const adaDataRef = useRef(false);
+  const urutanLoadRef = useRef(0);
+  const load = useCallback(async (paksa = false) => {
+    const urutan = ++urutanLoadRef.current;
+    setLoading(paksa || !adaDataRef.current); setError(null);
     try {
       const [trx, barang, pengirim, diluar, pembayaran, makan, absen, rincian, pecahan] = await Promise.all([
-        ambilTabel<TransaksiPengecer>('transaksi_pengecer', 1500),
-        ambilTabel<BarangMasuk>('barang_masuk', 800),
-        ambilTabel<Pengirim>('pengirim', 400),
-        ambilTabel<Diluar>('diluar', 400),
-        ambilTabel<Pembayaran>('pembayaran', 1500),
-        ambilTabel<UangMakanBayar>('uang_makan_bayar', 300),
-        ambilTabel<UangMakanAbsen>('uang_makan_absen', 600),
-        ambilTabel<PembayaranRincian>('pembayaran_rincian', 2000),
-        ambilTabel<PecahanNota>('pecahan_nota', 400),
+        ambilTabel<TransaksiPengecer>('transaksi_pengecer', 1500, { segar: paksa }),
+        ambilTabel<BarangMasuk>('barang_masuk', 800, { segar: paksa }),
+        ambilTabel<Pengirim>('pengirim', 400, { segar: paksa }),
+        ambilTabel<Diluar>('diluar', 400, { segar: paksa }),
+        ambilTabel<Pembayaran>('pembayaran', 1500, { segar: paksa }),
+        ambilTabel<UangMakanBayar>('uang_makan_bayar', 300, { segar: paksa }),
+        ambilTabel<UangMakanAbsen>('uang_makan_absen', 600, { segar: paksa }),
+        ambilTabel<PembayaranRincian>('pembayaran_rincian', 2000, { segar: paksa }),
+        ambilTabel<PecahanNota>('pecahan_nota', 400, { segar: paksa }),
       ]);
+      if (urutan !== urutanLoadRef.current) return;
+      adaDataRef.current = true;
       setData({ trx, barang, pengirim, diluar, makan, absen, pecahan, alok: buatAlokasi(pembayaran, trx, diluar), lapakBayar: buatLapakBayar(rincian) });
-    } catch (e: any) { setError(e?.message ?? 'Gagal memuat'); }
-    finally { setLoading(false); }
-  }, []);
+    } catch (e: any) { if (urutan === urutanLoadRef.current) setError(e?.message ?? 'Gagal memuat'); }
+    finally { if (urutan === urutanLoadRef.current) setLoading(false); }
+  }, [versiData]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const { bulanRows, hariRows, bulanAktif, modeRange, ringkas } = useMemo(() => {
@@ -202,8 +208,8 @@ export default function LabaScreen() {
       </View>
       {tab === 'um' ? <UangMakanIsi /> : (
       <ScrollView style={screenStyles.root} contentContainerStyle={screenStyles.list}
-        refreshControl={<RefreshControl refreshing={loading} onRefresh={load} />}>
-      <StateView loading={loading && !data} error={error} onRetry={load} />
+        refreshControl={<RefreshControl refreshing={loading} onRefresh={() => load(true)} />}>
+      <StateView loading={loading && !data} error={error} onRetry={() => load(true)} />
 
       {/* Laba per bulan — strip 3 kotak seperti Penjualan (perintah
           Jamalul 9 Des 19:58): Penjualan | Modal + Ongkos | Laba untuk

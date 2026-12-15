@@ -115,7 +115,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
     }
     setSibuk(true);
     try {
-      const semuaPengirim: any[] = await ambilTabel('pengirim');
+      const semuaPengirim: any[] = await ambilTabel('pengirim', undefined, { segar: true });
       let nBarang = 0, nTrx = 0, nDiluar = 0;
       for (const p of pengirim) {
         let barisP = semuaPengirim.find((x) => x.hari === tanggal && kunciNama(String(x.nama || '')) === kunciNama(p.nama));
@@ -173,7 +173,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
         }));
         nDiluar++;
       }
-      invalidateCache();
+      invalidateCache(['pengirim', 'barang_masuk', 'transaksi_pengecer', 'diluar']);
       Alert.alert('Tersimpan', `${nBarang} barang masuk, ${nTrx} baris penjualan, ${nDiluar} Diluar untuk ${tanggal.split('-').reverse().join('/')} sudah masuk. Modal barang masih kosong — isi lewat menu Nota seperti biasa.`);
       onSaved();
     } catch (e: any) {
