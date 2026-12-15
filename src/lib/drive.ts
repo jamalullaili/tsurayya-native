@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Linking } from 'react-native';
 import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
 import * as SecureStore from 'expo-secure-store';
@@ -20,6 +21,22 @@ const NAMA_FOLDER = 'ATS-TSURAYYA BACKUP';
 // berkas tidak menghapus cadangan milik web di folder yang sama.
 export const PREFIX_FILE_APP = 'ATS-BACKUP-APP-';
 const KUNCI_TOKEN = 'ats_drive_token';
+const KUNCI_STATE = 'ats_drive_state_login';
+
+/** Urai token/error dari URL balik halaman perantara oauth.html:
+ *  ats-tsurayya://oauth#access_token=... (aplikasi terpasang) atau
+ *  exp://.../--/oauth#access_token=... (Expo Go). */
+export function uraiUrlOAuth(url: string): { token: string; detik: number; state: string; error: string } | null {
+  if (!url || !url.includes('oauth')) return null;
+  const potong = url.includes('#') ? url.split('#').slice(1).join('#')
+    : url.includes('?') ? url.split('?').slice(1).join('?') : '';
+  if (!potong) return null;
+  const params = new URLSearchParams(potong);
+  const token = params.get('access_token') || '';
+  const error = params.get('error_description') || params.get('error') || '';
+  if (!token && !error) return null;
+  return { token, detik: Number(params.get('expires_in')) || 3600, state: params.get('state') || '', error };
+}
 
 export interface DriveFile { id: string; name: string; createdTime?: string; }
 
@@ -43,6 +60,13 @@ export function useGoogleDrive() {
   // token masuk ke aplikasi; alamat ini harus didaftarkan di Google
   // Cloud Console pada Authorized redirect URIs Client ID web.
   const redirectUri = 'https://jamalullaili.github.io/ATS-TSURAYYA/oauth.html';
+  const [stateLogin] = useState(() => {
+    let diExpoGo = false;
+    try { diExpoGo = AuthSession.makeRedirectUri().startsWith('exp://'); } catch { /* aplikasi terpasang */ }
+    return `ats-${diExpoGo ? 'expo' : 'app'}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+  });
+  const tokenRef = useRef<string | null>(null);
+  useEffect(() => { tokenRef.current = token; }, [token]);
 
   const [request, response, promptAsync] = AuthSession.useAuthRequest(
     {
@@ -52,6 +76,7 @@ export function useGoogleDrive() {
       // PKCE hanya untuk alur code; Google menolak code_challenge_method
       // pada alur token (error 400 di HP Jamalul 12 Des 01:41).
       usePKCE: false,
+      state: stateLogin,
       redirectUri,
       extraParams: { include_granted_scopes: 'true', prompt: 'select_account consent' },
     },
@@ -71,18 +96,58 @@ export function useGoogleDrive() {
     })();
   }, []);
 
+  // Token balik dari oauth.html tiba sebagai tautan dalam, BUKAN lewat
+  // sesi browser AuthSession (alamat baliknya https, jadi browser tidak
+  // mengenalinya sebagai akhir sesi). Tangkap di sini; state dicocokkan
+  // dengan login yang dimulai dari aplikasi/Expo Go ini agar token yang
+  // nyasar ke aplikasi sebelah tidak diterima di sini.
+  useEffect(() => {
+    const tangani = async (url: string | null) => {
+      if (!url) return;
+      const hasil = uraiUrlOAuth(url);
+      if (!hasil) return;
+      const pending = await SecureStore.getItemAsync(KUNCI_STATE).catch(() => null);
+      if (!pending || hasil.state !== pending) return;
+      await SecureStore.deleteItemAsync(KUNCI_STATE).catch(() => {});
+      if (hasil.token) {
+        await SecureStore.setItemAsync(KUNCI_TOKEN, JSON.stringify({
+          token: hasil.token, kedaluwarsa: Date.now() + hasil.detik * 1000,
+        })).catch(() => {});
+        setGalatAuth(null);
+        setToken(hasil.token);
+      } else if (hasil.error) {
+        setGalatAuth(hasil.error);
+      }
+    };
+    Linking.getInitialURL().then(tangani).catch(() => {});
+    const sub = Linking.addEventListener('url', (e) => { tangani(e.url); });
+    return () => sub.remove();
+  }, []);
+
   useEffect(() => {
     if (!response) return;
     if (response.type === 'success' && response.params?.access_token) {
       const t = response.params.access_token;
       const detik = Number(response.params.expires_in) || 3600;
       SecureStore.setItemAsync(KUNCI_TOKEN, JSON.stringify({ token: t, kedaluwarsa: Date.now() + detik * 1000 })).catch(() => {});
+      SecureStore.deleteItemAsync(KUNCI_STATE).catch(() => {});
       setGalatAuth(null);
       setToken(t);
     } else if (response.type === 'error') {
       setGalatAuth(response.error?.message || response.params?.error_description || response.params?.error || 'Login Google gagal.');
     } else if (response.type === 'dismiss' || response.type === 'cancel') {
-      setGalatAuth('Login Google dibatalkan.');
+      // Sesi browser tertutup bisa berarti token sedang dalam perjalanan
+      // lewat tautan dalam dari oauth.html — beri waktu sebentar sebelum
+      // menyatakan dibatalkan (dulu langsung "Login Google dibatalkan"
+      // padahal loginnya berhasil, laporan 15 Des 23:10).
+      const timer = setTimeout(async () => {
+        if (tokenRef.current) return;
+        const pending = await SecureStore.getItemAsync(KUNCI_STATE).catch(() => null);
+        if (!pending) return;
+        await SecureStore.deleteItemAsync(KUNCI_STATE).catch(() => {});
+        setGalatAuth('Login Google dibatalkan.');
+      }, 2500);
+      return () => clearTimeout(timer);
     }
   }, [response]);
 
@@ -95,8 +160,9 @@ export function useGoogleDrive() {
   const hubungkan = useCallback(async () => {
     setGalatAuth(null);
     if (!request) { setGalatAuth('Permintaan login belum siap, coba lagi sebentar.'); return; }
+    await SecureStore.setItemAsync(KUNCI_STATE, stateLogin).catch(() => {});
     await promptAsync();
-  }, [request, promptAsync]);
+  }, [request, promptAsync, stateLogin]);
 
   const driveRequest = useCallback(async (url: string, options: RequestInit = {}): Promise<Response> => {
     if (!token) throw new Error('Belum terhubung ke Google Drive.');
