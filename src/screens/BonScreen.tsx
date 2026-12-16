@@ -956,7 +956,7 @@ function CetakBon({ route }: any) {
   }, [versiData]);
   useFocusEffect(useCallback(() => { void muat(); }, [muat]));
   React.useEffect(() => {
-    if (kepadaParam) { setKepada(kepadaParam); setKontananId(entriParam); setManual(null); setKeluar([]); }
+    if (kepadaParam) { setKepada(kepadaParam); setKontananId(entriParam); setManual(null); setKeluar([]); setTukarItems([]); setTukarOpen(false); }
   }, [kepadaParam, entriParam]);
 
   const auto = useMemo(() => (data ? notaAktifBon(data, kepada, kontananId) : null), [data, kepada, kontananId]);
@@ -1064,7 +1064,7 @@ function CetakBon({ route }: any) {
                 placeholderTextColor="#94a3b8"
               />
               {kepada ? (
-                <TouchableOpacity style={s.kepadaX} activeOpacity={0.7} onPress={() => { setKepada(''); setKontananId(undefined); setManual(null); setKeluar([]); }}>
+                <TouchableOpacity style={s.kepadaX} activeOpacity={0.7} onPress={() => { setKepada(''); setKontananId(undefined); setManual(null); setKeluar([]); setTukarItems([]); setTukarOpen(false); }}>
                   <Text style={s.kepadaXTeks}>×</Text>
                 </TouchableOpacity>
               ) : null}
@@ -1072,7 +1072,7 @@ function CetakBon({ route }: any) {
             {saranNama.length > 0 ? (
               <View style={s.saranRow}>
                 {saranNama.map((n) => (
-                  <TouchableOpacity key={n} style={s.saranChip} activeOpacity={0.8} onPress={() => { setKepada(n); setKontananId(undefined); setManual(null); setKeluar([]); }}>
+                  <TouchableOpacity key={n} style={s.saranChip} activeOpacity={0.8} onPress={() => { setKepada(n); setKontananId(undefined); setManual(null); setKeluar([]); setTukarItems([]); setTukarOpen(false); }}>
                     <Text style={s.saranChipT}>{n}</Text>
                   </TouchableOpacity>
                 ))}
