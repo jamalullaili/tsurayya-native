@@ -1010,7 +1010,17 @@ function bonSiklus(data: DataBon, nama: string, payIds: string[]): { rows: Baris
   }
   for (const [payId, jumlah] of lunasPerPay) {
     const pp = payById.get(payId);
-    cicilan.push({ tgl: pp?.tgl || '', metode: pp?.metode || 'Cash', jumlah, jenis: 'Lunas' });
+    // Uang sebenarnya baris pelunasan (sama Pembayaran Bon): baris
+    // konversi TU berpotongan hanya terhitung porsi Lunas-nya.
+    let tampil = jumlah;
+    if (pp && (pp.target_ids ?? []).length === 1) {
+      const a = ((pp.kind || 'P') === 'D' ? alok.diluar : alok.trx).get((pp.target_ids ?? [])[0]);
+      if (a && a.lunasPayId === pp.id && a.rincian.some((x) => x.jenis === 'TU')) {
+        const teralokasi = a.rincian.filter((x) => x.payId === pp.id && x.jenis === 'Lunas').reduce((s2, x) => s2 + x.jumlah, 0);
+        tampil = Math.min(jumlah, teralokasi);
+      }
+    }
+    cicilan.push({ tgl: pp?.tgl || '', metode: pp?.metode || 'Cash', jumlah: tampil, jenis: 'Lunas' });
   }
   cicilan.sort((a, b) => a.tgl.localeCompare(b.tgl));
   return { rows, cicilan };
