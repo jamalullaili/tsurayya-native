@@ -1376,6 +1376,11 @@ function CetakBon({ route }: any) {
               ))}
               <View pointerEvents="none" style={[s.garisV, { right: 0 }]} />
             </View>
+            {footer.some((f) => f.v === 'LUNAS') ? (
+              <View pointerEvents="none" style={s.stempelLunas}>
+                <Text style={s.stempelLunasT}>LUNAS</Text>
+              </View>
+            ) : null}
             <View style={s.paperFoot}>
               <View style={s.kontakRow}>
                 <View style={s.kontakIkon}><PhIcon name="phone" size={18} color="#fff" /></View>
@@ -1540,7 +1545,16 @@ const s = StyleSheet.create({
   // 26/900 serif, 12.5/700, 11/700, rekening 11/800, langkah baris
   // 30/16.5/15.5/14.5/14.5 (perintah Jamalul 9 Des 16:01: web sudah
   // rapi, tinggal ikuti). Logo memakai aset terpangkas margin.
-  paper: { backgroundColor: '#ffffff', borderRadius: theme.radius.card, paddingHorizontal: 18, paddingTop: 20, paddingBottom: 20, marginBottom: 16, ...theme.shadowCard },
+  paper: { position: 'relative', backgroundColor: '#ffffff', borderRadius: theme.radius.card, paddingHorizontal: 18, paddingTop: 20, paddingBottom: 20, marginBottom: 16, ...theme.shadowCard },
+  stempelLunas: {
+    position: 'absolute', top: '52%', left: 0, right: 0, alignItems: 'center',
+    transform: [{ rotate: '-14deg' }], zIndex: 5,
+  },
+  stempelLunasT: {
+    fontFamily: theme.font.sansBlack, fontSize: 54, letterSpacing: 6, color: 'rgba(4,120,87,0.28)',
+    borderWidth: 5, borderColor: 'rgba(4,120,87,0.28)', borderRadius: 12,
+    paddingHorizontal: 22, paddingVertical: 4, overflow: 'hidden',
+  },
   kopRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   kopLogo: { width: 92, height: 92, marginLeft: 22 },
   kopNama: { fontFamily: theme.font.displayBlack, fontSize: 26, color: theme.colors.navy, textAlign: 'center', lineHeight: 30 },
