@@ -871,7 +871,7 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
   const tukarValid = tukar.filter((t) => t.qty > 0 && t.harga > 0);
   for (const t of tukarValid) {
     out.push({
-      l: `TUKAR ${t.desk || 'Barang'} ${formatAngka(t.qty)}×${formatAngka(t.harga)}`,
+      l: `TUKAR ${t.desk || 'Barang'}`,
       v: '- ' + formatAngka(Math.round(t.qty * t.harga)), red: true, kecil: true,
     });
   }
