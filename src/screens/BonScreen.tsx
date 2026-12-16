@@ -889,21 +889,22 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
     out.push({ l: '', v: '' });
     for (const t of tukarValid) {
       out.push({
-        l: '', v: '', warna: '#b45309',
+        l: '', v: '', warna: '#047857',
         baris: {
           tgl: t.hari && t.hari.length >= 10 ? `${t.hari.slice(8, 10)}/${t.hari.slice(5, 7)}/${t.hari.slice(2, 4)}` : '',
           desk: t.desk || 'Barang', qty: formatAngka(t.qty), harga: formatAngka(t.harga),
-          total: '- ' + formatAngka(Math.round(t.qty * t.harga)),
+          total: formatAngka(Math.round(t.qty * t.harga)),
         },
       });
     }
-    out.push({ l: 'CENTENGAN', v: '- ' + formatAngka(tukarValid.reduce((a, t) => a + Math.round(t.qty * t.harga), 0)), tebal: true, warna: '#b45309' });
+    out.push({ l: 'JUMLAH', v: formatAngka(tukarValid.reduce((a, t) => a + Math.round(t.qty * t.harga), 0)), tebal: true, warna: '#047857' });
   }
   if (cicilanValid.length > 0 || tukarValid.length > 0) {
     const bayar = cicilan.reduce((s, c) => s + c.jumlah, 0);
     const pot = rowsTampil.reduce((s, r) => s + r.potongan, 0);
     const tukarTotal = tukarValid.reduce((s, t) => s + Math.round(t.qty * t.harga), 0);
-    out.push({ l: 'SISA', v: formatAngka(total - bayar - pot - tukarTotal), tebal: true });
+    const sisaAkhir = total - bayar - pot - tukarTotal;
+    out.push({ l: 'SISA', v: formatAngka(sisaAkhir), tebal: true, ...(sisaAkhir < 0 ? { warna: '#be123c' } : {}) });
   }
   for (let i = rowsTampil.length + out.length; i < 13; i++) out.push({ l: '', v: '' });
   return out;
@@ -1116,7 +1117,7 @@ function CetakBon({ route }: any) {
                   .map((b) => {
                     const sudah = tukarItems.some((t) => t.id === b.id);
                     return (
-                      <TouchableOpacity key={b.id} style={[s.kontananRow, sudah ? { borderColor: '#b45309', backgroundColor: '#fff7ed' } : null]} activeOpacity={0.75}
+                      <TouchableOpacity key={b.id} style={[s.kontananRow, sudah ? { borderColor: '#047857', backgroundColor: '#ecfdf5' } : null]} activeOpacity={0.75}
                         onPress={() => setTukarItems((arr) => sudah
                           ? arr.filter((t) => t.id !== b.id)
                           : [...arr, {
@@ -1129,8 +1130,8 @@ function CetakBon({ route }: any) {
                           <Text style={s.itemTgl}>{formatTanggal(b.hari)} · {b.pengirim}</Text>
                           <Text style={s.rinciText}>{b.nama} · qty {formatAngka(b.qty)} · modal {formatRupiah(b.modal)}</Text>
                         </View>
-                        <Text style={[s.itemValEmerald, sudah ? { color: '#b45309' } : null]}>
-                          {sudah ? '✓ ' : ''}- {formatRupiah(Math.round(b.qty * b.modal))}
+                        <Text style={[s.itemValEmerald, sudah ? { color: '#047857' } : null]}>
+                          {sudah ? '✓ ' : ''}{formatRupiah(Math.round(b.qty * b.modal))}
                         </Text>
                       </TouchableOpacity>
                     );
@@ -1268,7 +1269,7 @@ function CetakBon({ route }: any) {
                 const fsV = f.v.length <= 14 ? 15 : 13;
                 const fsL = f.kecil ? (f.l.length <= 9 ? 11.5 : f.l.length <= 11 ? 10 : 9.5) : (f.l.length <= 7 ? 14 : 12.5);
                 if (f.baris) return (
-                <View key={'f' + i} style={s.tr}>
+                <View key={'f' + i} style={[s.tr, { backgroundColor: '#ecfdf5' }]}>
                   <Text style={[s.tdCell, { flex: 16.5, textAlign: 'center', fontSize: 11.5, color: f.warna }]} numberOfLines={1}>{f.baris.tgl}</Text>
                   <Text style={[s.tdCell, { flex: 16.5, paddingLeft: 5, color: f.warna }]} numberOfLines={1}>{f.baris.desk}</Text>
                   <Text style={[s.tdCell, { flex: 15.8, textAlign: 'center', color: f.warna }]} numberOfLines={1}>{f.baris.qty}</Text>
