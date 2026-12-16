@@ -399,17 +399,17 @@ function buatAlokasiInti(
  * Bila ketiga array-nya sama persis dengan hitungan sebelumnya, hasil
  * sebelumnya dipakai lagi — pindah menu jadi terasa instan.
  */
-let cacheAlokasi: { p: Pembayaran[]; t: TransaksiPengecer[]; d: Diluar[]; hasil: HasilAlokasi } | null = null;
+const cacheAlokasiList: Array<{ p: Pembayaran[]; t: TransaksiPengecer[]; d: Diluar[]; hasil: HasilAlokasi }> = [];
 export function buatAlokasi(
   pembayaran: Pembayaran[],
   trx: TransaksiPengecer[],
   diluar: Diluar[],
 ): HasilAlokasi {
-  if (cacheAlokasi && cacheAlokasi.p === pembayaran && cacheAlokasi.t === trx && cacheAlokasi.d === diluar) {
-    return cacheAlokasi.hasil;
-  }
+  const kena = cacheAlokasiList.find((c) => c.p === pembayaran && c.t === trx && c.d === diluar);
+  if (kena) return kena.hasil;
   const hasil = buatAlokasiInti(pembayaran, trx, diluar);
-  cacheAlokasi = { p: pembayaran, t: trx, d: diluar, hasil };
+  cacheAlokasiList.unshift({ p: pembayaran, t: trx, d: diluar, hasil });
+  if (cacheAlokasiList.length > 6) cacheAlokasiList.pop();
   return hasil;
 }
 

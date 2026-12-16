@@ -7,7 +7,7 @@ import { PopupBayarSetoran, type TargetBayarSetoran } from '../components/CrudNo
 import { pakaiTanggalBersama } from '../lib/tanggalBersama';
 import { idBaru } from '../components/CrudPenjualan';
 import type { BarangMasuk, Diluar, PecahanNota, Pembayaran, PembayaranRincian, Pengirim, SetoranPengirim, TransaksiPengecer } from '../lib/types';
-import { formatAngka, formatModalSingkat, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
+import { formatAngka, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
 import { bayarTrx, buatAlokasi, buatLapakBayar, hitungUnitSetoran, isLapak, sisaTrx, warnaPengirim, type HasilAlokasi } from '../lib/hitung';
 import { AppHeader, BannerTanggal, Card, GlassCard, StateView, TabKartuDua, screenStyles } from '../components/common';
 import { useAuth } from '../context/AuthContext';
@@ -685,7 +685,6 @@ export default function NotaScreen({ route }: any) {
                             {r.primer ? (
                               <TouchableOpacity style={[s.cBarang, s.namaPangkat]} activeOpacity={0.7} onPress={() => bukaPecah(r.barangId)}>
                                 <Text style={[s.td, { fontWeight: '600', textDecorationLine: 'underline', textDecorationStyle: 'dotted' }]}>{r.nama}</Text>
-                                {tanggal >= '2026-12-15' && r.modalAwal > 0 ? <Text style={s.modalPangkat}>{formatModalSingkat(r.modalAwal)}</Text> : null}
                               </TouchableOpacity>
                             ) : (
                               <Text style={[s.td, s.cBarang]}>{''}</Text>
