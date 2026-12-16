@@ -1110,32 +1110,31 @@ function CetakBon({ route }: any) {
             {tukarOpen ? (
               <View style={s.panel}>
                 <Text style={s.panelTitle}>Pilih Centengan {kepada.trim()}</Text>
-                <Text style={s.notePanel}>Ketuk barang centengannya untuk memasukkan ke bon, ketuk lagi untuk mengeluarkan. Qty dan harga mengikuti data centengan.</Text>
-                {(data?.barangPengirim ?? [])
-                  .filter((b) => b.pengirim.trim().toLowerCase() === kepada.trim().toLowerCase())
-                  .slice(0, 30)
-                  .map((b) => {
-                    const sudah = tukarItems.some((t) => t.id === b.id);
-                    return (
-                      <TouchableOpacity key={b.id} style={[s.kontananRow, sudah ? { borderColor: '#047857', backgroundColor: '#ecfdf5' } : null]} activeOpacity={0.75}
-                        onPress={() => setTukarItems((arr) => sudah
-                          ? arr.filter((t) => t.id !== b.id)
-                          : [...arr, {
-                            id: b.id, pengirimId: b.pengirimId, pengirim: b.pengirim,
-                            deskripsi: b.nama, hari: b.hari,
-                            qty: b.qty ? String(b.qty).replace('.', ',') : '',
-                            harga: b.modal ? String(Math.round(b.modal)) : '',
-                          }])}>
-                        <View style={{ flex: 1, minWidth: 0 }}>
-                          <Text style={s.itemTgl}>{formatTanggal(b.hari)} · {b.pengirim}</Text>
-                          <Text style={s.rinciText}>{b.nama} · qty {formatAngka(b.qty)} · modal {formatRupiah(b.modal)}</Text>
-                        </View>
-                        <Text style={[s.itemValEmerald, sudah ? { color: '#047857' } : null]}>
-                          {sudah ? '✓ ' : ''}{formatRupiah(Math.round(b.qty * b.modal))}
-                        </Text>
-                      </TouchableOpacity>
-                    );
-                  })}
+                <Text style={s.notePanel}>Ketuk untuk memasukkan ke bon, ketuk lagi untuk mengeluarkan. Qty dan harga mengikuti data centengan.</Text>
+                <View style={[s.editorGrid, { marginTop: 10 }]}>
+                  {(data?.barangPengirim ?? [])
+                    .filter((b) => b.pengirim.trim().toLowerCase() === kepada.trim().toLowerCase())
+                    .slice(0, 30)
+                    .map((b) => {
+                      const sudah = tukarItems.some((t) => t.id === b.id);
+                      return (
+                        <TouchableOpacity key={b.id} style={[s.editorChip, sudah ? null : s.editorChipOut]} activeOpacity={0.8}
+                          onPress={() => setTukarItems((arr) => sudah
+                            ? arr.filter((t) => t.id !== b.id)
+                            : [...arr, {
+                              id: b.id, pengirimId: b.pengirimId, pengirim: b.pengirim,
+                              deskripsi: b.nama, hari: b.hari,
+                              qty: b.qty ? String(b.qty).replace('.', ',') : '',
+                              harga: b.modal ? String(Math.round(b.modal)) : '',
+                            }])}>
+                          <Text style={[s.editorChipTeks, sudah ? null : s.editorChipTeksOut]} numberOfLines={1}>
+                            {`${formatTanggal(b.hari)} · ${b.nama} · ${formatRupiah(Math.round(b.qty * b.modal))}`}
+                          </Text>
+                          <Text style={[s.editorChipMark, { color: sudah ? '#047857' : '#059669' }]}>{sudah ? '✓' : '+'}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                </View>
                 <Text style={s.notePanel}>Hanya untuk tampilan bon ini. Pembayarannya dicatat manual seperti biasanya.</Text>
               </View>
             ) : null}
