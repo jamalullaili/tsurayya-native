@@ -916,7 +916,8 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
     const bayar = cicilan.reduce((s, c) => s + c.jumlah, 0);
     const pot = rowsTampil.reduce((s, r) => s + r.potongan, 0);
     const tukarTotal = tukarValid.reduce((s, t) => s + Math.round(t.qty * t.harga), 0);
-    const sisaAkhir = total - bayar - pot - tukarTotal;
+    let sisaAkhir = total - bayar - pot - tukarTotal;
+    if (sisaAkhir < 0 && pot > 0 && bayar >= total - tukarTotal) sisaAkhir += pot;
     out.push({ l: 'SISA', v: formatAngka(sisaAkhir), tebal: true, ...(sisaAkhir < 0 ? { warna: '#be123c' } : {}) });
   }
   for (let i = rowsTampil.length + out.length; i < 13; i++) out.push({ l: '', v: '' });
