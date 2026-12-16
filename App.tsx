@@ -100,7 +100,7 @@ const bar = StyleSheet.create({
 
 function MainTabs() {
   return (
-    <Tab.Navigator tabBar={(props) => <GlassTabBar {...props} />} screenOptions={{ headerShown: false }}>
+    <Tab.Navigator tabBar={(props) => <GlassTabBar {...props} />} screenOptions={{ headerShown: false, freezeOnBlur: true }}>
       <Tab.Screen name="Dashboard" component={DashboardScreen} />
       <Tab.Screen name="Penjualan" component={PenjualanScreen} />
       <Tab.Screen name="Nota" component={NotaScreen} />

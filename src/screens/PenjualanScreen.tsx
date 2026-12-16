@@ -5,7 +5,7 @@ import { FaIcon, PhIcon, RiIcon } from '../components/icons';
 import { ambilTabel, pakaiVersiData } from '../lib/supabase';
 import type { BarangMasuk, Diluar, PecahanNota, Pembayaran, PembayaranRincian, Pengirim, TransaksiPengecer } from '../lib/types';
 import { hitungBelumLengkap } from '../lib/belumLengkap';
-import { formatAngka, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
+import { formatAngka, formatModalSingkat, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
 import {
   bayarTrx, buatAlokasi, buatLapakBayar, isLapak, rincianDiluar, sisaDiluar, sisaTrx, statusDiluar, statusTrx,
   totalDiluar, warnaPengirim, type Alokasi, type HasilAlokasi,
@@ -248,6 +248,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
   const versiData = pakaiVersiData();
   const adaDataRef = useRef(false);
   const urutanLoadRef = useRef(0);
+  const refsRef = useRef<unknown[] | null>(null);
   const load = useCallback(async (paksa = false) => {
     const urutan = ++urutanLoadRef.current;
     setLoading(paksa || !adaDataRef.current); setError(null);
@@ -263,6 +264,11 @@ export default function PenjualanScreen({ route, navigation }: any) {
       ]);
       if (urutan !== urutanLoadRef.current) return;
       adaDataRef.current = true;
+      // Tabel cache sama persis = tidak ada yang berubah; lewati
+      // setData agar pindah menu tidak render + hitung ulang.
+      const refs = [pengirim, barang, trx, diluar, pembayaran, rincian, pecahan];
+      if (!paksa && refsRef.current && refs.every((r, i) => refsRef.current![i] === r)) return;
+      refsRef.current = refs;
       setData({
         pengirim, barang, trx, diluar, pecahan, alok: buatAlokasi(pembayaran, trx, diluar),
         metodeByPay: new Map(pembayaran.map((p) => [p.id, normMetode(p.metode)])),
@@ -350,7 +356,9 @@ export default function PenjualanScreen({ route, navigation }: any) {
       .map((g) => ({ ...g, ongkos: g.centengan ? 0 : (Number(g.peng?.ongkos) || 0), total: g.rows.reduce((a, r) => a + (Number(r.t.total) || 0), 0) }))
       .sort((a, b) => Number(a.centengan) - Number(b.centengan) || a.nama.localeCompare(b.nama));
     const lapakOngkos = lapakGrup.reduce((a, g) => a + g.ongkos, 0);
-    const lapakTotal = lapakGrup.reduce((a, g) => a + g.total, 0) + lapakOngkos;
+    // Total Lapak TIDAK ditambah ongkos (Jamalul 17 Des 02:52); ongkos
+    // tetap tampil sendiri di kotak tengah strip.
+    const lapakTotal = lapakGrup.reduce((a, g) => a + g.total, 0);
     const diluarTotalHari = dayDiluar.reduce((a, x) => a + totalDiluar(x), 0);
     return { dayPengirim, dayBarang, dayTrx, dayDiluar, chips: [...chipMap.values()], ringkasan: { jual, bayar, sisa }, belumLengkap, lapakGrup, lapakTotal, lapakOngkos, diluarTotalHari };
   }, [data, tanggal]);
@@ -570,6 +578,8 @@ export default function PenjualanScreen({ route, navigation }: any) {
                           16:07 — sebelumnya belum berjalan). */}
                       <TouchableOpacity style={[s.bNama, s.namaPangkat]} activeOpacity={0.6} onPress={() => pilihNavigasi('barang-' + b.id)}>
                         <Text style={[s.td, { fontWeight: '700', color: '#0b2f5b' }]} numberOfLines={1}>{b.nama}</Text>
+                        {(b.hari || '') >= '2026-12-15' && (Number(b.modal_awal) || 0) > 0
+                          ? <Text style={s.modalPangkat}>{formatModalSingkat(b.modal_awal)}</Text> : null}
                       </TouchableOpacity>
                       <Text style={[s.td, s.bDus]}>{formatAngka(b.dus)}</Text>
                       <Text style={[s.td, s.bQty]}>{formatAngka(b.qty)}</Text>

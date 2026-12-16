@@ -73,6 +73,7 @@ export default function LabaScreen() {
   const versiData = pakaiVersiData();
   const adaDataRef = useRef(false);
   const urutanLoadRef = useRef(0);
+  const refsRef = useRef<unknown[] | null>(null);
   const load = useCallback(async (paksa = false) => {
     const urutan = ++urutanLoadRef.current;
     setLoading(paksa || !adaDataRef.current); setError(null);
@@ -90,6 +91,11 @@ export default function LabaScreen() {
       ]);
       if (urutan !== urutanLoadRef.current) return;
       adaDataRef.current = true;
+      // Tabel cache sama persis = tidak ada yang berubah; lewati
+      // setData agar pindah menu tidak render + hitung ulang.
+      const refs = [trx, barang, pengirim, diluar, pembayaran, makan, absen, rincian, pecahan];
+      if (!paksa && refsRef.current && refs.every((r, i) => refsRef.current![i] === r)) return;
+      refsRef.current = refs;
       setData({ trx, barang, pengirim, diluar, makan, absen, pecahan, alok: buatAlokasi(pembayaran, trx, diluar), lapakBayar: buatLapakBayar(rincian) });
     } catch (e: any) { if (urutan === urutanLoadRef.current) setError(e?.message ?? 'Gagal memuat'); }
     finally { if (urutan === urutanLoadRef.current) setLoading(false); }

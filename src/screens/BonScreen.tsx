@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Image, Modal, NativeModules, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import { useFocusEffect } from '@react-navigation/native';
@@ -92,6 +92,8 @@ interface DataBon {
   namaBarang: Map<string, string>; // id transaksi → nama barang
 }
 
+let bonCache: { refs: unknown[]; hasil: DataBon } | null = null;
+
 async function muatDataBon(paksa = false): Promise<DataBon> {
   const [trx, diluar, pembayaran, barang] = await Promise.all([
     ambilTabel<TransaksiPengecer>('transaksi_pengecer', 1500, { segar: paksa }),
@@ -99,6 +101,13 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
     ambilTabel<Pembayaran>('pembayaran', 1500, { segar: paksa }),
     ambilTabel<BarangMasuk>('barang_masuk', 800, { segar: paksa }),
   ]);
+  // Tabel yang sama persis (dari cache) = hasil turunan yang sama.
+  // Tanpa ini, tiap pindah menu Bon menghitung ulang alokasi +
+  // pengelompokan seluruh riwayat dan terasa berat (17 Des 02:52).
+  if (!paksa && bonCache && bonCache.refs[0] === trx && bonCache.refs[1] === diluar
+    && bonCache.refs[2] === pembayaran && bonCache.refs[3] === barang) {
+    return bonCache.hasil;
+  }
   const alok = buatAlokasi(pembayaran, trx, diluar);
   const barangById = new Map(barang.map((b) => [b.id, b]));
   const namaBarang = (t: TransaksiPengecer) => barangById.get(t.barang_masuk_id ?? '')?.nama || t.jenis || 'Barang';
@@ -184,7 +193,9 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
       .map((r) => ({ tanggal: formatTanggal(r.hari), kat: r.kat, detail: r.detail })),
   }));
   const namaBarangByTrx = new Map(trx.map((t) => [t.id, namaBarang(t)]));
-  return { alok, entri, pembayaranGrup, namaDikenal, trx, diluar, pembayaran, namaBarang: namaBarangByTrx };
+  const hasil: DataBon = { alok, entri, pembayaranGrup, namaDikenal, trx, diluar, pembayaran, namaBarang: namaBarangByTrx };
+  bonCache = { refs: [trx, diluar, pembayaran, barang], hasil };
+  return hasil;
 }
 
 // ============================================================================
@@ -215,6 +226,11 @@ function BonTagihan({ navigation }: any) {
   // Saringan metode pembayaran bon: semua / TF / Cash (11 Des 09:15).
   const [metodeB, setMetodeB] = useState<'semua' | 'Tf' | 'Cash'>('semua');
   const [tahunPopup, setTahunPopup] = useState(() => Number(hariIniISO().slice(0, 4)));
+  const [cariTunda, setCariTunda] = useState('');
+  const [cariBTunda, setCariBTunda] = useState('');
+  const [batasGrup, setBatasGrup] = useState(30);
+  useEffect(() => { const t = setTimeout(() => { setCariTunda(cari); setBatasGrup(30); }, 250); return () => clearTimeout(t); }, [cari]);
+  useEffect(() => { const t = setTimeout(() => { setCariBTunda(cariB); setBatasGrup(30); }, 250); return () => clearTimeout(t); }, [cariB]);
 
   const versiData = pakaiVersiData();
   const adaDataRef = useRef(false);
@@ -240,7 +256,7 @@ function BonTagihan({ navigation }: any) {
     const total = data.entri.reduce((a, e) => a + e.sisa, 0);
     const kunciPihak = (e: EntriTagihan) => e.nama.toLowerCase() === 'kontanan' ? 'kontanan::' + e.id : e.nama.toLowerCase();
     const pihak = new Set(data.entri.map(kunciPihak)).size;
-    const q = cari.trim().toLowerCase();
+    const q = cariTunda.trim().toLowerCase();
     const sumber = data.entri;
     const entri = sumber.filter((e) => !q || e.nama.toLowerCase().includes(q));
     const arah = urut === 'lama' ? 1 : -1;
@@ -297,7 +313,7 @@ function BonTagihan({ navigation }: any) {
       : data.pembayaranGrup.filter((g) => g.tgl.startsWith(bulanAktif)))
       .filter((g) => metodeB === 'semua' || g.metode.split(' & ').includes(metodeB));
     const totalBayar = grupPeriode.reduce((a, g) => a + g.jumlah, 0);
-    const qB = cariB.trim().toLowerCase();
+    const qB = cariBTunda.trim().toLowerCase();
     const grupBulan = grupPeriode.filter((g) => !qB || g.nama.toLowerCase().includes(qB));
     const arahB = urutB === 'lama' ? 1 : -1;
     const perOrangBRaw = new Map<string, { nama: string; items: typeof grupBulan; total: number }>();
@@ -328,7 +344,7 @@ function BonTagihan({ navigation }: any) {
       namaTagihan: [...new Set(data.entri.map((e) => e.nama))].sort((a, b) => a.localeCompare(b)),
       namaBayar: [...new Set(grupPeriode.map((g) => g.nama))].sort((a, b) => a.localeCompare(b)),
     };
-  }, [data, cari, urut, cariB, urutB, bulanBayar, rentangB, metodeB]);
+  }, [data, cariTunda, urut, cariBTunda, urutB, bulanBayar, rentangB, metodeB]);
 
   const toggleSemua = () => {
     const next = !semuaBuka;
@@ -472,12 +488,12 @@ function BonTagihan({ navigation }: any) {
           {toolbar(mode, setMode, urut, setUrut, toggleSemua, semuaBuka, cari, setCari, vm.namaTagihan)}
           {vm.perTanggal.length === 0 && vm.perOrang.length === 0 ? (
             <Card><Text style={s.kosong}>Tidak ada catatan belum bayar.</Text></Card>
-          ) : mode === 'tanggal' ? vm.perTanggal.map((g) => {
+          ) : mode === 'tanggal' ? vm.perTanggal.slice(0, batasGrup).map((g) => {
             const id = 't-' + g.hari;
-            const open = !!buka[id] || cari.trim() !== '';
+            const open = !!buka[id] || cariTunda.trim() !== '';
             return (
               <View key={id} style={s.grupCard}>
-                {grupHead(id, formatTanggal(g.hari), `${g.items.length} pihak belum bayar`, g.total, '#be123c', buka, setBuka, cari.trim() !== '')}
+                {grupHead(id, formatTanggal(g.hari), `${g.items.length} pihak belum bayar`, g.total, '#be123c', buka, setBuka, cariTunda.trim() !== '')}
                 {open ? g.items.map((it, i) => (
                   <View key={i} style={s.itemRow}>
                     <View style={{ flex: 1, minWidth: 0 }}>
@@ -503,12 +519,12 @@ function BonTagihan({ navigation }: any) {
                 )) : null}
               </View>
             );
-          }) : vm.perOrang.map((o) => {
+          }) : vm.perOrang.slice(0, batasGrup).map((o) => {
             const id = 'o-' + o.key;
-            const open = !!buka[id] || cari.trim() !== '';
+            const open = !!buka[id] || cariTunda.trim() !== '';
             return (
               <View key={id} style={s.grupCard}>
-                {grupHead(id, o.nama, `${o.items.length} transaksi belum lunas`, o.total, '#be123c', buka, setBuka, cari.trim() !== '')}
+                {grupHead(id, o.nama, `${o.items.length} transaksi belum lunas`, o.total, '#be123c', buka, setBuka, cariTunda.trim() !== '')}
                 {open ? (<>
                   {o.items.map((it, i) => (
                     <View key={i} style={s.itemRow}>
@@ -574,12 +590,12 @@ function BonTagihan({ navigation }: any) {
           </View>
           {vm.perOrangB.length === 0 ? (
             <Card><Text style={s.kosong}>{rentangB ? 'Tidak ada pembayaran pada rentang ini.' : 'Tidak ada pembayaran pada bulan ini.'}</Text></Card>
-          ) : modeB === 'orang' ? vm.perOrangB.map((o) => {
+          ) : modeB === 'orang' ? vm.perOrangB.slice(0, batasGrup).map((o) => {
             const id = 'bo-' + o.key;
-            const open = !!bukaB[id] || cariB.trim() !== '';
+            const open = !!bukaB[id] || cariBTunda.trim() !== '';
             return (
               <View key={id} style={s.grupCard}>
-                {grupHead(id, o.nama, `${o.items.length} pembayaran`, o.total, '#047857', bukaB, setBukaB, cariB.trim() !== '')}
+                {grupHead(id, o.nama, `${o.items.length} pembayaran`, o.total, '#047857', bukaB, setBukaB, cariBTunda.trim() !== '')}
                 {open ? o.items.map((g) => (
                   <View key={g.key} style={s.itemRow}>
                     <View style={{ flex: 1, minWidth: 0 }}>
@@ -599,12 +615,12 @@ function BonTagihan({ navigation }: any) {
                 )) : null}
               </View>
             );
-          }) : vm.perTglB.map((g) => {
+          }) : vm.perTglB.slice(0, batasGrup).map((g) => {
             const id = 'bt-' + g.tgl;
-            const open = !!bukaB[id] || cariB.trim() !== '';
+            const open = !!bukaB[id] || cariBTunda.trim() !== '';
             return (
               <View key={id} style={s.grupCard}>
-                {grupHead(id, formatTanggal(g.tgl), `${g.items.length} pembayaran`, g.total, '#047857', bukaB, setBukaB, cariB.trim() !== '')}
+                {grupHead(id, formatTanggal(g.tgl), `${g.items.length} pembayaran`, g.total, '#047857', bukaB, setBukaB, cariBTunda.trim() !== '')}
                 {open ? (<>
                   {g.items.map((it) => (
                     <View key={it.key} style={s.itemRow}>
@@ -632,6 +648,12 @@ function BonTagihan({ navigation }: any) {
             );
           })}
         </>
+      ) : null}
+      {vm && ((tab === 'belum' && (mode === 'tanggal' ? vm.perTanggal.length : vm.perOrang.length) > batasGrup)
+        || (tab === 'pembayaran' && (modeB === 'orang' ? vm.perOrangB.length : vm.perTglB.length) > batasGrup)) ? (
+        <TouchableOpacity style={s.lagiBtn} activeOpacity={0.8} onPress={() => setBatasGrup((b) => b + 30)}>
+          <Text style={s.lagiBtnText}>Tampilkan lagi</Text>
+        </TouchableOpacity>
       ) : null}
       </ScrollView>
       <Modal visible={bulanPopup} transparent animationType="fade" onRequestClose={() => setBulanPopup(false)}>
@@ -1199,6 +1221,8 @@ const s = StyleSheet.create({
   totalValRose: { fontFamily: theme.font.sansBlack, fontSize: 32, color: '#be123c', marginTop: 4, fontVariant: ['tabular-nums'] },
   totalValEmerald: { fontFamily: theme.font.sansBlack, fontSize: 32, color: '#047857', marginTop: 4, fontVariant: ['tabular-nums'] },
   totalSub: { fontSize: 13, color: '#64748b', marginTop: 3 },
+  lagiBtn: { alignSelf: 'center', backgroundColor: '#0b2f5b', borderRadius: 999, paddingHorizontal: 22, paddingVertical: 11, marginTop: 4, marginBottom: 18 },
+  lagiBtnText: { color: '#fff', fontWeight: '700', fontSize: 13.5 },
   kosong: { textAlign: 'center', color: '#94a3b8', fontStyle: 'italic', fontSize: 14, paddingVertical: 12 },
   toolbar: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   cariX: { fontSize: 13, color: '#94a3b8', fontWeight: '700', paddingHorizontal: 2 },
