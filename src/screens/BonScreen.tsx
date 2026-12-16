@@ -880,13 +880,10 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
   }
   // Tukar barang (Jamalul 17 Des 05:05): barang yang diambil dari
   // pembeli memotong tagihannya, tampil per barang di kaki bon.
+  // Barang centengan tampil sebagai baris bon sendiri (negatif,
+  // jarak satu baris kosong), bukan baris "TUKAR" di kaki
+  // (Jamalul 17 Des 05:20).
   const tukarValid = tukar.filter((t) => t.qty > 0 && t.harga > 0);
-  for (const t of tukarValid) {
-    out.push({
-      l: `TUKAR ${t.desk || 'Barang'}`,
-      v: '- ' + formatAngka(Math.round(t.qty * t.harga)), red: true, kecil: true,
-    });
-  }
   if (cicilanValid.length > 0 || tukarValid.length > 0) {
     const bayar = cicilan.reduce((s, c) => s + c.jumlah, 0);
     const pot = rowsTampil.reduce((s, r) => s + r.potongan, 0);
@@ -955,7 +952,7 @@ function CetakBon({ route }: any) {
   const footer = kakiBon(rowsTampil, manual ? [] : (auto?.cicilan ?? []), tukarBaris);
   // Baris kertas: tanggal hanya tampil pada baris pertama tanggal yang
   // sama (tglTampil web).
-  const barisKertas = rowsTampil.map((r, i) => ({
+  const barisKertasTagihan = rowsTampil.map((r, i) => ({
     // Tanggal kolom pertama DD/MM/YY — pakai tahun lagi (perintah
     // Jamalul 9 Des 20:39, membatalkan penyingkatan DD/MM 18:58;
     // kolom TGL diperlebar sedikit agar muat).
@@ -965,6 +962,18 @@ function CetakBon({ route }: any) {
     harga: r.harga ? formatAngka(r.harga) : '',
     total: totalBarisNota(r) ? formatAngka(totalBarisNota(r)) : '',
   }));
+  const barisTukarKertas = tukarItems
+    .filter((r) => keDesimal(r.qty) > 0 && (Number(r.harga) || 0) > 0)
+    .map((r) => ({
+      tgl: r.hari.length >= 10 ? `${r.hari.slice(8, 10)}/${r.hari.slice(5, 7)}/${r.hari.slice(2, 4)}` : formatTanggal(r.hari),
+      desk: r.deskripsi,
+      qty: formatAngka(keDesimal(r.qty)),
+      harga: formatAngka(Number(r.harga) || 0),
+      total: '- ' + formatAngka(Math.round(keDesimal(r.qty) * (Number(r.harga) || 0))),
+    }));
+  const barisKertas = barisTukarKertas.length
+    ? [...barisKertasTagihan, { tgl: '', desk: '', qty: '', harga: '', total: '' }, ...barisTukarKertas]
+    : barisKertasTagihan;
 
   // Saran nama dari daftar tagihan (datalist web): hanya nama yang masih
   // punya tagihan, disaring dari ketikan, hilang bila sudah sama persis.
@@ -1088,9 +1097,11 @@ function CetakBon({ route }: any) {
               </View>
             ) : null}
 
-            <TouchableOpacity style={[s.addBtn, { marginTop: 10, alignSelf: 'flex-start' }]} activeOpacity={0.85} onPress={() => setTukarOpen((o) => !o)}>
-              <Text style={s.addText}>{tukarOpen ? 'Tutup Tukar Barang' : '+ Tukar Barang'}</Text>
-            </TouchableOpacity>
+            {kepada.trim() && (data?.barangPengirim ?? []).some((b) => b.pengirim.trim().toLowerCase() === kepada.trim().toLowerCase()) ? (
+              <TouchableOpacity style={[s.addBtn, { marginTop: 10, alignSelf: 'flex-start' }]} activeOpacity={0.85} onPress={() => setTukarOpen((o) => !o)}>
+                <Text style={s.addText}>{tukarOpen ? 'Tutup Tukar Barang' : '+ Tukar Barang'}</Text>
+              </TouchableOpacity>
+            ) : null}
             {tukarOpen ? (
               <View style={s.panel}>
                 <Text style={s.panelTitle}>Tukar Barang</Text>
