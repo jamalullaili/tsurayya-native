@@ -30,11 +30,12 @@ export const USAHA = {
 };
 
 export interface BarisBonPdf { tgl: string; desk: string; qty: string; harga: string; total: string; }
-export interface EntriKaki { l: string; v: string; red?: boolean; kecil?: boolean; tebal?: boolean; }
+export interface EntriKaki { l: string; v: string; red?: boolean; kecil?: boolean; tebal?: boolean; baris?: BarisBonPdf; warna?: string; }
 
 export function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[]): string {
   const body = rows.map((r) => `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri">${escapeHtml(r.desk)}</td><td>${escapeHtml(r.qty)}</td><td class="kanan">${escapeHtml(r.harga)}</td><td class="kanan">${escapeHtml(r.total)}</td></tr>`).join('');
   const foot = footer.map((f) => {
+    if (f.baris) return `<tr style="color:${f.warna || '#b45309'}"><td>${escapeHtml(f.baris.tgl)}</td><td class="kiri">${escapeHtml(f.baris.desk)}</td><td>${escapeHtml(f.baris.qty)}</td><td class="kanan">${escapeHtml(f.baris.harga)}</td><td class="kanan">${escapeHtml(f.baris.total)}</td></tr>`;
     const gayaL = `text-align:right${f.red ? ';color:#b91c1c' : ''}${f.kecil ? ';font-size:7pt;font-weight:400' : ''}`;
     const gayaV = `text-align:right${f.red ? ';color:#b91c1c' : ''}`;
     return `<tr><td></td><td></td><td></td><td style="${gayaL}">${escapeHtml(f.l)}</td><td style="${gayaV}">${escapeHtml(f.v)}</td></tr>`;
@@ -856,7 +857,7 @@ function notaAktifBon(data: DataBon, nama: string, entriId?: string): { hasHisto
 // dikelompokkan per jenis (TF bila metode Tf, selain itu TU) + tanggal
 // bayar dengan nilai "- Rp X" merah kecil, lalu SISA; baris data + baris
 // kaki diisi baris kosong sampai total 13.
-interface BarisTukar { desk: string; qty: number; harga: number }
+interface BarisTukar { desk: string; qty: number; harga: number; hari?: string }
 function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[] = []): EntriKaki[] {
   const out: EntriKaki[] = [];
   const total = rowsTampil.reduce((s, r) => s + totalBarisNota(r), 0);
@@ -884,6 +885,20 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
   // jarak satu baris kosong), bukan baris "TUKAR" di kaki
   // (Jamalul 17 Des 05:20).
   const tukarValid = tukar.filter((t) => t.qty > 0 && t.harga > 0);
+  if (tukarValid.length) {
+    out.push({ l: '', v: '' });
+    for (const t of tukarValid) {
+      out.push({
+        l: '', v: '', warna: '#b45309',
+        baris: {
+          tgl: t.hari && t.hari.length >= 10 ? `${t.hari.slice(8, 10)}/${t.hari.slice(5, 7)}/${t.hari.slice(2, 4)}` : '',
+          desk: t.desk || 'Barang', qty: formatAngka(t.qty), harga: formatAngka(t.harga),
+          total: '- ' + formatAngka(Math.round(t.qty * t.harga)),
+        },
+      });
+    }
+    out.push({ l: 'CENTENGAN', v: '- ' + formatAngka(tukarValid.reduce((a, t) => a + Math.round(t.qty * t.harga), 0)), tebal: true, warna: '#b45309' });
+  }
   if (cicilanValid.length > 0 || tukarValid.length > 0) {
     const bayar = cicilan.reduce((s, c) => s + c.jumlah, 0);
     const pot = rowsTampil.reduce((s, r) => s + r.potongan, 0);
@@ -947,7 +962,7 @@ function CetakBon({ route }: any) {
   const rowsMentah: BarisNota[] = manual ?? (auto && !auto.allLunas ? auto.rows : []);
   const rowsTampil = rowsMentah.filter((_, i) => !keluar.includes(i));
   const tukarBaris: BarisTukar[] = tukarItems
-    .map((r) => ({ desk: r.deskripsi.trim(), qty: keDesimal(r.qty), harga: Number(r.harga) || 0 }))
+    .map((r) => ({ desk: r.deskripsi.trim(), qty: keDesimal(r.qty), harga: Number(r.harga) || 0, hari: r.hari }))
     .filter((r) => r.qty > 0 && r.harga > 0);
   const footer = kakiBon(rowsTampil, manual ? [] : (auto?.cicilan ?? []), tukarBaris);
   // Baris kertas: tanggal hanya tampil pada baris pertama tanggal yang
@@ -962,18 +977,7 @@ function CetakBon({ route }: any) {
     harga: r.harga ? formatAngka(r.harga) : '',
     total: totalBarisNota(r) ? formatAngka(totalBarisNota(r)) : '',
   }));
-  const barisTukarKertas = tukarItems
-    .filter((r) => keDesimal(r.qty) > 0 && (Number(r.harga) || 0) > 0)
-    .map((r) => ({
-      tgl: r.hari.length >= 10 ? `${r.hari.slice(8, 10)}/${r.hari.slice(5, 7)}/${r.hari.slice(2, 4)}` : formatTanggal(r.hari),
-      desk: r.deskripsi,
-      qty: formatAngka(keDesimal(r.qty)),
-      harga: formatAngka(Number(r.harga) || 0),
-      total: '- ' + formatAngka(Math.round(keDesimal(r.qty) * (Number(r.harga) || 0))),
-    }));
-  const barisKertas = barisTukarKertas.length
-    ? [...barisKertasTagihan, { tgl: '', desk: '', qty: '', harga: '', total: '' }, ...barisTukarKertas]
-    : barisKertasTagihan;
+  const barisKertas = barisKertasTagihan;
 
   // Saran nama dari daftar tagihan (datalist web): hanya nama yang masih
   // punya tagihan, disaring dari ketikan, hilang bila sudah sama persis.
@@ -1104,63 +1108,34 @@ function CetakBon({ route }: any) {
             ) : null}
             {tukarOpen ? (
               <View style={s.panel}>
-                <Text style={s.panelTitle}>Tukar Barang</Text>
-                <Text style={s.notePanel}>Pilih langsung dari barang masuk pengirim/centengan itu (mis. barang Salamon yang kamu ambil). Harganya mengikuti modal barangnya dan memotong SISA bon.</Text>
-                <TextInput style={[s.input, { marginTop: 10 }]} value={tukarCari}
-                  onChangeText={setTukarCari} placeholder={kepada.trim() ? `Cari pengirim (bawaan: ${kepada.trim()})` : 'Cari nama pengirim/centengan'}
-                  placeholderTextColor="#94a3b8" />
-                <ScrollView style={{ maxHeight: 240, marginTop: 8 }} keyboardShouldPersistTaps="handled">
-                  {(data?.barangPengirim ?? [])
-                    .filter((b) => {
-                      const q = (tukarCari.trim() || kepada.trim()).toLowerCase();
-                      return !q || b.pengirim.toLowerCase().includes(q);
-                    })
-                    .slice(0, 30)
-                    .map((b) => {
-                      const sudah = tukarItems.some((t) => t.id === b.id);
-                      return (
-                        <TouchableOpacity key={b.id} style={[s.kontananRow, sudah ? { opacity: 0.45 } : null]} activeOpacity={0.75} disabled={sudah}
-                          onPress={() => setTukarItems((arr) => [...arr, {
-                            id: b.id, pengirimId: b.pengirimId, pengirim: b.pengirim, deskripsi: b.nama, hari: b.hari,
+                <Text style={s.panelTitle}>Pilih Centengan {kepada.trim()}</Text>
+                <Text style={s.notePanel}>Ketuk barang centengannya untuk memasukkan ke bon, ketuk lagi untuk mengeluarkan. Qty dan harga mengikuti data centengan.</Text>
+                {(data?.barangPengirim ?? [])
+                  .filter((b) => b.pengirim.trim().toLowerCase() === kepada.trim().toLowerCase())
+                  .slice(0, 30)
+                  .map((b) => {
+                    const sudah = tukarItems.some((t) => t.id === b.id);
+                    return (
+                      <TouchableOpacity key={b.id} style={[s.kontananRow, sudah ? { borderColor: '#b45309', backgroundColor: '#fff7ed' } : null]} activeOpacity={0.75}
+                        onPress={() => setTukarItems((arr) => sudah
+                          ? arr.filter((t) => t.id !== b.id)
+                          : [...arr, {
+                            id: b.id, pengirimId: b.pengirimId, pengirim: b.pengirim,
+                            deskripsi: b.nama, hari: b.hari,
                             qty: b.qty ? String(b.qty).replace('.', ',') : '',
                             harga: b.modal ? String(Math.round(b.modal)) : '',
                           }])}>
-                          <View style={{ flex: 1, minWidth: 0 }}>
-                            <Text style={s.itemTgl}>{formatTanggal(b.hari)} · {b.pengirim}</Text>
-                            <Text style={s.rinciText}>{b.nama} · qty {formatAngka(b.qty)} · modal {formatRupiah(b.modal)}</Text>
-                          </View>
-                          <Text style={s.itemValEmerald}>{sudah ? '✓' : '+'}</Text>
-                        </TouchableOpacity>
-                      );
-                    })}
-                </ScrollView>
-                {tukarItems.map((r, i) => (
-                  <View key={r.id} style={{ marginTop: 10 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                      <Text style={{ flex: 1, fontWeight: '800', color: '#0b2f5b' }}>{r.deskripsi} <Text style={{ fontWeight: '600', color: '#64748b', fontSize: 12 }}>{formatTanggal(r.hari)}</Text></Text>
-                      <TouchableOpacity style={s.hapusBtn} onPress={() => setTukarItems((arr) => arr.filter((_, j) => j !== i))} activeOpacity={0.7}><Text style={s.hapusText}>×</Text></TouchableOpacity>
-                    </View>
-                    <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 6 }}>
-                      <View style={{ flex: 2 }}>
-                        <Text style={labelKolom}>Qty ambil</Text>
-                        <TextInput style={[s.input, { textAlign: 'center', marginTop: 4 }]} value={r.qty} onChangeText={(t) => setTukarItems((arr) => arr.map((x, j) => (j === i ? { ...x, qty: formatKetikDesimal(t) } : x)))} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" />
-                      </View>
-                      <View style={{ flex: 4 }}>
-                        <Text style={labelKolom}>Harga</Text>
-                        <TextInput style={[s.input, { marginTop: 4 }]} value={r.harga ? formatKetik(r.harga) : ''} onChangeText={(t) => setTukarItems((arr) => arr.map((x, j) => (j === i ? { ...x, harga: t.replace(/[^\d]/g, '') } : x)))} placeholder="Harga" placeholderTextColor="#94a3b8" keyboardType="numeric" />
-                      </View>
-                      <Text style={{ flex: 3, textAlign: 'right', fontWeight: '800', color: '#be123c' }}>
-                        - {formatRupiah(Math.round(keDesimal(r.qty) * (Number(r.harga) || 0)))}
-                      </Text>
-                    </View>
-                  </View>
-                ))}
-                {tukarItems.length ? (
-                  <Text style={{ textAlign: 'right', fontWeight: '800', color: '#be123c', marginTop: 10 }}>
-                    Total tukar - {formatRupiah(tukarBaris.reduce((a, t) => a + Math.round(t.qty * t.harga), 0))}
-                  </Text>
-                ) : null}
-                <Text style={s.notePanel}>Hanya untuk tampilan bon ini. Pembayarannya dicatat manual seperti biasanya (Bayar di Penjualan dan setoran di Nota).</Text>
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Text style={s.itemTgl}>{formatTanggal(b.hari)} · {b.pengirim}</Text>
+                          <Text style={s.rinciText}>{b.nama} · qty {formatAngka(b.qty)} · modal {formatRupiah(b.modal)}</Text>
+                        </View>
+                        <Text style={[s.itemValEmerald, sudah ? { color: '#b45309' } : null]}>
+                          {sudah ? '✓ ' : ''}- {formatRupiah(Math.round(b.qty * b.modal))}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                <Text style={s.notePanel}>Hanya untuk tampilan bon ini. Pembayarannya dicatat manual seperti biasanya.</Text>
               </View>
             ) : null}
 
@@ -1292,14 +1267,23 @@ function CetakBon({ route }: any) {
                 // ukuran wajar 15 untuk semua, pengaman 13 bila belasan.
                 const fsV = f.v.length <= 14 ? 15 : 13;
                 const fsL = f.kecil ? (f.l.length <= 9 ? 11.5 : f.l.length <= 11 ? 10 : 9.5) : (f.l.length <= 7 ? 14 : 12.5);
+                if (f.baris) return (
+                <View key={'f' + i} style={s.tr}>
+                  <Text style={[s.tdCell, { flex: 16.5, textAlign: 'center', fontSize: 11.5, color: f.warna }]} numberOfLines={1}>{f.baris.tgl}</Text>
+                  <Text style={[s.tdCell, { flex: 16.5, paddingLeft: 5, color: f.warna }]} numberOfLines={1}>{f.baris.desk}</Text>
+                  <Text style={[s.tdCell, { flex: 15.8, textAlign: 'center', color: f.warna }]} numberOfLines={1}>{f.baris.qty}</Text>
+                  <Text style={[s.tdCell, { flex: 19.5, textAlign: 'center', color: f.warna }]} numberOfLines={1}>{f.baris.harga}</Text>
+                  <Text style={[s.tdCell, { flex: 31.7, textAlign: 'right', paddingRight: 10, color: f.warna }]} numberOfLines={1}>{f.baris.total}</Text>
+                </View>
+                );
                 return (
                 <React.Fragment key={'f' + i}>
                 <View style={s.tr}>
                   <Text style={[s.tdCell, { flex: 16.5 }]}>{''}</Text>
                   <Text style={[s.tdCell, { flex: 16.5 }]}>{''}</Text>
                   <Text style={[s.tdCell, { flex: 15.8 }]}>{''}</Text>
-                  <Text style={[s.tdCell, s.footLabel, f.red ? { color: '#be123c' } : null, f.kecil ? { fontFamily: theme.font.sansSemi } : null, { fontSize: fsL, flex: 19.5 }]} numberOfLines={1}>{f.l}</Text>
-                  <Text style={[s.tdCell, s.footVal, f.red ? { color: '#be123c' } : null, next?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { fontSize: fsV, flex: 31.7, textAlign: 'right', paddingRight: 10 }]} numberOfLines={1}>{f.v}</Text>
+                  <Text style={[s.tdCell, s.footLabel, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, f.kecil ? { fontFamily: theme.font.sansSemi } : null, { fontSize: fsL, flex: 19.5 }]} numberOfLines={1}>{f.l}</Text>
+                  <Text style={[s.tdCell, s.footVal, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, next?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { fontSize: fsV, flex: 31.7, textAlign: 'right', paddingRight: 10 }]} numberOfLines={1}>{f.v}</Text>
                 </View>
                 </React.Fragment>
                 );
