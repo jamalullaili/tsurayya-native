@@ -1110,7 +1110,7 @@ function CetakBon({ route }: any) {
             {tukarOpen ? (
               <View style={s.panel}>
                 <Text style={s.panelTitle}>Pilih Centengan {kepada.trim()}</Text>
-                <Text style={s.notePanel}>Ketuk untuk memasukkan ke bon, ketuk lagi untuk mengeluarkan. Qty dan harga mengikuti data centengan.</Text>
+                <Text style={s.notePanel}>Ketuk untuk memilih.</Text>
                 <View style={[s.editorGrid, { marginTop: 10 }]}>
                   {(data?.barangPengirim ?? [])
                     .filter((b) => b.pengirim.trim().toLowerCase() === kepada.trim().toLowerCase())
@@ -1135,7 +1135,7 @@ function CetakBon({ route }: any) {
                       );
                     })}
                 </View>
-                <Text style={s.notePanel}>Hanya untuk tampilan bon ini. Pembayarannya dicatat manual seperti biasanya.</Text>
+                <Text style={s.notePanel}>Hanya tampilan bon, pembayaran dicatat manual.</Text>
               </View>
             ) : null}
 
