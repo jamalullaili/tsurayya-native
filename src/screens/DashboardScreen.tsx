@@ -99,6 +99,7 @@ export default function DashboardScreen({ navigation }: any) {
   const [driveFiles, setDriveFiles] = useState<DriveFile[]>([]);
   const [drivePilih, setDrivePilih] = useState('');
   const [driveBusy, setDriveBusy] = useState(false);
+  const [driveSemua, setDriveSemua] = useState(false);
   const driveSapaRef = useRef(false);
 
   const today = useMemo(() => new Date(), []);
@@ -444,13 +445,18 @@ export default function DashboardScreen({ navigation }: any) {
               </View>
               {driveFiles.length ? (
                 <View style={{ gap: 6, marginTop: 2 }}>
-                  {driveFiles.map((f) => (
+                  {(driveSemua ? driveFiles : driveFiles.slice(0, 3)).map((f) => (
                     <TouchableOpacity key={f.id} activeOpacity={0.75} onPress={() => setDrivePilih(f.id)}
                       style={[s.driveFile, drivePilih === f.id && s.driveFilePilih]}>
                       <Text style={s.driveFileNama} numberOfLines={1}>{f.name}</Text>
                       <Text style={s.driveFileTgl}>{f.createdTime ? new Date(f.createdTime).toLocaleString('id-ID') : ''}</Text>
                     </TouchableOpacity>
                   ))}
+                  {driveFiles.length > 3 ? (
+                    <TouchableOpacity style={[s.actBtn, s.actBtnLight]} activeOpacity={0.8} onPress={() => setDriveSemua((v) => !v)}>
+                      <Text style={s.actBtnTextDark}>{driveSemua ? 'Tampilkan 3 terbaru saja' : `Lihat semua ${driveFiles.length} cadangan`}</Text>
+                    </TouchableOpacity>
+                  ) : null}
                   <TouchableOpacity style={[s.actBtn, s.actBtnLight, (!drivePilih || driveBusy) && s.actBtnMati]} activeOpacity={0.8} disabled={!drivePilih || driveBusy} onPress={onDriveRestore}>
                     <Text style={s.actBtnTextDark}>Pulihkan dari Google Drive</Text>
                   </TouchableOpacity>

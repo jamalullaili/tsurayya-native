@@ -816,6 +816,17 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
     return { ...g, total };
   }), [grups, alokPenuh]);
   const riwayat = useMemo(() => {
+    if (k === 'kontanan') {
+      if (!target.fokus) return [];
+      const { side, id } = target.fokus;
+      const inti = new Set<string>();
+      for (const p of semua.pembayaran) {
+        if (kunciNama(p.nama) !== k || p.kind !== side) continue;
+        const ids = alokPenuh.perBayar.get(p.id) ?? [];
+        if (ids.includes(id) || (p.target_ids ?? []).includes(id)) inti.add(p.grup_id ?? p.id);
+      }
+      return grupsTampil.filter((g) => inti.has(g.gk));
+    }
     type Entri = { side: 'P' | 'D'; id: string; no: number | null; lunas: boolean };
     const entri: Entri[] = [];
     for (const t of semua.trx) {
