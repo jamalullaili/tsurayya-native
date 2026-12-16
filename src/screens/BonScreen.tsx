@@ -6,7 +6,7 @@ import { PhIcon } from '../components/icons';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { ambilTabel, pakaiVersiData } from '../lib/supabase';
-import type { BarangMasuk, BonItem, Diluar, Pembayaran, TransaksiPengecer } from '../lib/types';
+import type { BarangMasuk, BonItem, Diluar, Pembayaran, Pengirim, TransaksiPengecer } from '../lib/types';
 import { escapeHtml, formatAngka, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
 import { buatAlokasi, isLapak, rincianDiluar, sisaDiluar, sisaTrx, totalDiluar, type HasilAlokasi } from '../lib/hitung';
 import { AppHeader, Card, StateView, TabKartuDua, screenStyles } from '../components/common';
@@ -90,22 +90,25 @@ interface DataBon {
   diluar: Diluar[];
   pembayaran: Pembayaran[];
   namaBarang: Map<string, string>; // id transaksi → nama barang
+  // Barang masuk per pengirim/centengan untuk pilihan Tukar Barang.
+  barangPengirim: Array<{ id: string; pengirim: string; hari: string; nama: string; qty: number; modal: number }>;
 }
 
 let bonCache: { refs: unknown[]; hasil: DataBon } | null = null;
 
 async function muatDataBon(paksa = false): Promise<DataBon> {
-  const [trx, diluar, pembayaran, barang] = await Promise.all([
+  const [trx, diluar, pembayaran, barang, pengirim] = await Promise.all([
     ambilTabel<TransaksiPengecer>('transaksi_pengecer', 1500, { segar: paksa }),
     ambilTabel<Diluar>('diluar', 500, { segar: paksa }),
     ambilTabel<Pembayaran>('pembayaran', 1500, { segar: paksa }),
     ambilTabel<BarangMasuk>('barang_masuk', 800, { segar: paksa }),
+    ambilTabel<Pengirim>('pengirim', 400, { segar: paksa }),
   ]);
   // Tabel yang sama persis (dari cache) = hasil turunan yang sama.
   // Tanpa ini, tiap pindah menu Bon menghitung ulang alokasi +
   // pengelompokan seluruh riwayat dan terasa berat (17 Des 02:52).
   if (!paksa && bonCache && bonCache.refs[0] === trx && bonCache.refs[1] === diluar
-    && bonCache.refs[2] === pembayaran && bonCache.refs[3] === barang) {
+    && bonCache.refs[2] === pembayaran && bonCache.refs[3] === barang && bonCache.refs[4] === pengirim) {
     return bonCache.hasil;
   }
   const alok = buatAlokasi(pembayaran, trx, diluar);
@@ -209,8 +212,17 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
       .map((r) => ({ tanggal: formatTanggal(r.hari), kat: r.kat, detail: r.detail })),
   }));
   const namaBarangByTrx = new Map(trx.map((t) => [t.id, namaBarang(t)]));
-  const hasil: DataBon = { alok, entri, pembayaranGrup, namaDikenal, trx, diluar, pembayaran, namaBarang: namaBarangByTrx };
-  bonCache = { refs: [trx, diluar, pembayaran, barang], hasil };
+  const namaPengirimById = new Map(pengirim.map((x) => [x.id, x.nama || '']));
+  const barangPengirim = barang
+    .map((b) => ({
+      id: b.id, pengirim: namaPengirimById.get(b.pengirim_id ?? '') || '',
+      hari: b.hari || '', nama: b.nama || 'Barang',
+      qty: Number(b.qty) || 0, modal: Number(b.modal) || 0,
+    }))
+    .filter((b) => b.pengirim)
+    .sort((a, b) => b.hari.localeCompare(a.hari));
+  const hasil: DataBon = { alok, entri, pembayaranGrup, namaDikenal, trx, diluar, pembayaran, namaBarang: namaBarangByTrx, barangPengirim };
+  bonCache = { refs: [trx, diluar, pembayaran, barang, pengirim], hasil };
   return hasil;
 }
 
@@ -915,7 +927,8 @@ function CetakBon({ route }: any) {
   // Indeks baris yang dikeluarkan dari bon (editor Transaksi web).
   const [keluar, setKeluar] = useState<number[]>([]);
   const [tukarOpen, setTukarOpen] = useState(false);
-  const [tukarItems, setTukarItems] = useState<Array<{ deskripsi: string; qty: string; harga: string }>>([{ deskripsi: '', qty: '', harga: '' }]);
+  const [tukarItems, setTukarItems] = useState<Array<{ id: string; deskripsi: string; hari: string; qty: string; harga: string }>>([]);
+  const [tukarCari, setTukarCari] = useState('');
 
   const versiData = pakaiVersiData();
   const urutanMuatRef = useRef(0);
@@ -1032,7 +1045,7 @@ function CetakBon({ route }: any) {
               <TextInput
                 style={s.kepadaInput}
                 value={kepada}
-                onChangeText={(t) => { setKepada(t); setKontananId(undefined); setManual(null); setKeluar([]); setTukarItems([{ deskripsi: '', qty: '', harga: '' }]); }}
+                onChangeText={(t) => { setKepada(t); setKontananId(undefined); setManual(null); setKeluar([]); setTukarItems([]); setTukarCari(''); }}
                 placeholder="Ketik nama pembeli"
                 placeholderTextColor="#94a3b8"
               />
@@ -1081,31 +1094,61 @@ function CetakBon({ route }: any) {
             {tukarOpen ? (
               <View style={s.panel}>
                 <Text style={s.panelTitle}>Tukar Barang</Text>
-                <Text style={s.notePanel}>Barang yang kamu ambil dari pembeli ini memotong tagihannya di bon (mis. Salamon ambil barangmu, kamu ambil barang Salamon).</Text>
-                <View style={{ flexDirection: 'row', gap: 6, marginTop: 12 }}>
-                  <View style={{ flex: 5 }}><Text style={labelKolom}>Nama Barang</Text></View>
-                  <View style={{ flex: 2 }}><Text style={labelKolom}>Qty</Text></View>
-                  <View style={{ flex: 4 }}><Text style={labelKolom}>Harga</Text></View>
-                  <View style={{ width: 30 }} />
-                </View>
+                <Text style={s.notePanel}>Pilih langsung dari barang masuk pengirim/centengan itu (mis. barang Salamon yang kamu ambil). Harganya mengikuti modal barangnya dan memotong SISA bon.</Text>
+                <TextInput style={[s.input, { marginTop: 10 }]} value={tukarCari}
+                  onChangeText={setTukarCari} placeholder={kepada.trim() ? `Cari pengirim (bawaan: ${kepada.trim()})` : 'Cari nama pengirim/centengan'}
+                  placeholderTextColor="#94a3b8" />
+                <ScrollView style={{ maxHeight: 240, marginTop: 8 }} keyboardShouldPersistTaps="handled">
+                  {(data?.barangPengirim ?? [])
+                    .filter((b) => {
+                      const q = (tukarCari.trim() || kepada.trim()).toLowerCase();
+                      return !q || b.pengirim.toLowerCase().includes(q);
+                    })
+                    .slice(0, 30)
+                    .map((b) => {
+                      const sudah = tukarItems.some((t) => t.id === b.id);
+                      return (
+                        <TouchableOpacity key={b.id} style={[s.kontananRow, sudah ? { opacity: 0.45 } : null]} activeOpacity={0.75} disabled={sudah}
+                          onPress={() => setTukarItems((arr) => [...arr, {
+                            id: b.id, deskripsi: b.nama, hari: b.hari,
+                            qty: b.qty ? String(b.qty).replace('.', ',') : '',
+                            harga: b.modal ? String(Math.round(b.modal)) : '',
+                          }])}>
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <Text style={s.itemTgl}>{formatTanggal(b.hari)} · {b.pengirim}</Text>
+                            <Text style={s.rinciText}>{b.nama} · qty {formatAngka(b.qty)} · modal {formatRupiah(b.modal)}</Text>
+                          </View>
+                          <Text style={s.itemValEmerald}>{sudah ? '✓' : '+'}</Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                </ScrollView>
                 {tukarItems.map((r, i) => (
-                  <View key={i} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 8 }}>
-                    <TextInput style={[s.input, { flex: 5 }]} value={r.deskripsi} onChangeText={(t) => setTukarItems((arr) => arr.map((x, j) => (j === i ? { ...x, deskripsi: t } : x)))} placeholder="Nama barang" placeholderTextColor="#94a3b8" />
-                    <TextInput style={[s.input, { flex: 2, textAlign: 'center' }]} value={r.qty} onChangeText={(t) => setTukarItems((arr) => arr.map((x, j) => (j === i ? { ...x, qty: formatKetikDesimal(t) } : x)))} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" />
-                    <TextInput style={[s.input, { flex: 4 }]} value={r.harga ? formatKetik(r.harga) : ''} onChangeText={(t) => setTukarItems((arr) => arr.map((x, j) => (j === i ? { ...x, harga: t.replace(/[^\d]/g, '') } : x)))} placeholder="Harga" placeholderTextColor="#94a3b8" keyboardType="numeric" />
-                    {tukarItems.length > 1 ? (
+                  <View key={r.id} style={{ marginTop: 10 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                      <Text style={{ flex: 1, fontWeight: '800', color: '#0b2f5b' }}>{r.deskripsi} <Text style={{ fontWeight: '600', color: '#64748b', fontSize: 12 }}>{formatTanggal(r.hari)}</Text></Text>
                       <TouchableOpacity style={s.hapusBtn} onPress={() => setTukarItems((arr) => arr.filter((_, j) => j !== i))} activeOpacity={0.7}><Text style={s.hapusText}>×</Text></TouchableOpacity>
-                    ) : <View style={{ width: 30 }} />}
+                    </View>
+                    <View style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 6 }}>
+                      <View style={{ flex: 2 }}>
+                        <Text style={labelKolom}>Qty ambil</Text>
+                        <TextInput style={[s.input, { textAlign: 'center', marginTop: 4 }]} value={r.qty} onChangeText={(t) => setTukarItems((arr) => arr.map((x, j) => (j === i ? { ...x, qty: formatKetikDesimal(t) } : x)))} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" />
+                      </View>
+                      <View style={{ flex: 4 }}>
+                        <Text style={labelKolom}>Harga</Text>
+                        <TextInput style={[s.input, { marginTop: 4 }]} value={r.harga ? formatKetik(r.harga) : ''} onChangeText={(t) => setTukarItems((arr) => arr.map((x, j) => (j === i ? { ...x, harga: t.replace(/[^\d]/g, '') } : x)))} placeholder="Harga" placeholderTextColor="#94a3b8" keyboardType="numeric" />
+                      </View>
+                      <Text style={{ flex: 3, textAlign: 'right', fontWeight: '800', color: '#be123c' }}>
+                        - {formatRupiah(Math.round(keDesimal(r.qty) * (Number(r.harga) || 0)))}
+                      </Text>
+                    </View>
                   </View>
                 ))}
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12 }}>
-                  <TouchableOpacity style={s.addBtn} activeOpacity={0.85} onPress={() => setTukarItems((arr) => [...arr, { deskripsi: '', qty: '', harga: '' }])}>
-                    <Text style={s.addText}>+ Tambah Barang Tukar</Text>
-                  </TouchableOpacity>
-                  <Text style={{ flex: 1, textAlign: 'right', fontWeight: '800', color: '#be123c' }}>
-                    - {formatRupiah(tukarBaris.reduce((a, t) => a + Math.round(t.qty * t.harga), 0))}
+                {tukarItems.length ? (
+                  <Text style={{ textAlign: 'right', fontWeight: '800', color: '#be123c', marginTop: 10 }}>
+                    Total tukar - {formatRupiah(tukarBaris.reduce((a, t) => a + Math.round(t.qty * t.harga), 0))}
                   </Text>
-                </View>
+                ) : null}
                 <Text style={s.notePanel}>Hanya untuk tampilan bon ini. Tidak mengubah tagihan atau status pembayaran.</Text>
               </View>
             ) : null}
