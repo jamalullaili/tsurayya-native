@@ -969,7 +969,13 @@ function bonSiklus(data: DataBon, nama: string, payIds: string[]): { rows: Baris
   for (const pp of data.pembayaran) {
     if (paySet.has(pp.id)) (pp.target_ids ?? []).forEach((id) => targetIds.add(id));
   }
-  const items = semua.filter((it) => targetIds.has(it.id) || tersentuh.includes(it));
+  const adaPelunasan = data.pembayaran.some((pp) => paySet.has(pp.id) && pp.niat === 'Lunas');
+  // TU tanpa pelunasan: siklusnya masih terbuka, bon menampilkan
+  // semua transaksi siklus berjalan (yang tersentuh TU + yang belum
+  // lunas), JUMLAH totalnya, TU sebagai cicilan, SISA sisanya.
+  const items = adaPelunasan
+    ? semua.filter((it) => targetIds.has(it.id) || tersentuh.includes(it))
+    : semua.filter((it) => tersentuh.includes(it) || !(alokItem(it)?.lunas ?? false));
   const trxById = new Map(data.trx.map((t) => [t.id, t]));
   const dilById = new Map(data.diluar.map((x) => [x.id, x]));
   const rows: BarisNota[] = [];
