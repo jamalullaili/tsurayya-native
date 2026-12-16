@@ -1061,7 +1061,7 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
   // total disc harus pas = selisih; batas per item = sisa (item
   // bersisa) atau total (item tertutup TU). Selama selisih belum
   // tertutup disc, Simpan TIDAK aktif.
-  const discDi = (i: ItemBayar) => (i.sisa > 0 ? keAngka(disc[i.key] ?? '') : 0);
+  const discDi = (i: ItemBayar) => keAngka(disc[i.key] ?? '');
   const adaTuPenuh = terpilih.some((i) => i.sisa <= 0 && i.status === 'TU');
   const totalDisc = terpilih.reduce((a, i) => a + discDi(i), 0);
   const discSisa = terpilih.filter((i) => i.sisa > 0).reduce((a, i) => a + discDi(i), 0);
@@ -1070,11 +1070,11 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
   // Pas bila total disc semua item = selisih, ATAU disc item bersisa
   // saja = selisih (kasus edit pelunasan: disc item tertutup TU sudah
   // terbayar dari uang TU, tidak ikut menutup selisih Jumlah).
-  const discPas = discValid && st.selisih > 0 && discSisa === st.selisih;
+  const discPas = discValid && st.selisih > 0 && totalDisc === st.selisih;
   const stEfektif = discPas
     ? { ...st, teks: 'Lunas', ok: true }
     : st.selisih > 0 && jenis === 'Lunas' && terpilih.length > 0
-      ? { ...st, teks: discSisa > st.selisih ? 'Potongan melebihi selisih' : `Kurang ${formatRupiah(st.selisih - discSisa)}`, ok: false }
+      ? { ...st, teks: totalDisc > st.selisih ? 'Potongan melebihi selisih' : `Kurang ${formatRupiah(st.selisih - totalDisc)}`, ok: false }
       : st;
   // Pelunasan yang menyertakan item tertutup TU penuh selalu memakai
   // jalur pecah per transaksi (termasuk konversi tanpa potongan,
@@ -1123,8 +1123,14 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
       // mereklasifikasi selisihnya dari TU menjadi potongan); tanpa
       // disc, jumlah 0 sebagai penanda konversi TU -> Lunas.
       const grupId = idBaru();
+      // Potongan di transaksi tertutup TU tetap boleh (Jamalul
+      // 17 Des 06:49), tapi tidak mengurangi uang tunai: Jumlah
+      // yang diisi tersimpan persis. Beban potongan TU digeser ke
+      // transaksi bersisa terakhir saat menulis baris uangnya.
+      const discTu = terpilih.filter((i) => i.sisa <= 0).reduce((a, i) => a + discDi(i), 0);
+      const bersisaTerakhir = [...terpilih].reverse().find((i) => i.sisa > 0);
       for (const it of terpilih) {
-        const d = discDi(it);
+        const d = discDi(it) + (bersisaTerakhir && it.key === bersisaTerakhir.key ? discTu : 0);
         const tuPenuh = it.sisa <= 0 && it.status === 'TU';
         const bayarItem = tuPenuh ? it.total - d : it.sisa - d;
         if (!tuPenuh && bayarItem <= 0 && d <= 0) continue;
@@ -1248,7 +1254,7 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
                     ) : null}
                   </View>
                 </TouchableOpacity>
-                {on && bisaDisc && it.sisa > 0 ? (
+                {on && bisaDisc ? (
                   <View style={s.discBaris}>
                     <Text style={s.discLabel}>Potongan transaksi ini</Text>
                     <TextInput value={disc[it.key] ?? ''} onChangeText={(t) => setDisc((p) => ({ ...p, [it.key]: formatKetik(t) }))}
@@ -1291,7 +1297,7 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
         <View style={s.discInfo}>
           <Text style={s.discInfoTeks}>
             Potongan: <Text style={{ fontWeight: '800', color: discPas && totalDisc > 0 ? '#047857' : '#92400e' }}>{formatRupiah(totalDisc)}</Text>
-            {st.selisih > 0 ? (discPas ? ' — pas' : ` — kurang ${formatRupiah(Math.max(0, st.selisih - discSisa))} lagi`) : ''}
+            {st.selisih > 0 ? (discPas ? ' — pas' : ` — kurang ${formatRupiah(Math.max(0, st.selisih - totalDisc))} lagi`) : ''}
           </Text>
           {st.selisih > 0 ? (
             <TouchableOpacity onPress={taruhTerakhir} activeOpacity={0.7}>
