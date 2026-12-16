@@ -1551,8 +1551,8 @@ const s = StyleSheet.create({
     transform: [{ rotate: '-14deg' }], zIndex: 5,
   },
   stempelLunasT: {
-    fontFamily: theme.font.sansBlack, fontSize: 54, letterSpacing: 6, color: 'rgba(4,120,87,0.28)',
-    borderWidth: 5, borderColor: 'rgba(4,120,87,0.28)', borderRadius: 12,
+    fontFamily: theme.font.sansBlack, fontSize: 54, letterSpacing: 6, color: 'rgba(4,120,87,0.15)',
+    borderWidth: 5, borderColor: 'rgba(4,120,87,0.15)', borderRadius: 12,
     paddingHorizontal: 22, paddingVertical: 4, overflow: 'hidden',
   },
   kopRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
