@@ -549,7 +549,7 @@ export default function DashboardScreen({ navigation }: any) {
               </View>
               {card.payments.map((p) => (
                 <View key={p.id} style={s.setorFootTu}>
-                  <Text style={s.setorFootTuLabel}>{p.jenis === 'TU' ? 'TU - ' : ''}{formatTanggal(p.tanggal)}</Text>
+                  <Text style={s.setorFootTuLabel}>{p.jenis === 'TU' ? 'KU - ' : ''}{formatTanggal(p.tanggal)}</Text>
                   <Text style={s.setorFootTuVal}>{formatRupiah(p.jumlah)}</Text>
                 </View>
               ))}
@@ -589,7 +589,7 @@ export default function DashboardScreen({ navigation }: any) {
                       ? <Text style={s.setorModalKosong}>⚠ Modal kosong</Text>
                       : <Text style={s.setorNominal}>{formatRupiah(r.tagihan)}</Text>}
                     {r.tu.filter((t) => t.jenis === 'TU').map((t, i) => (
-                      <Text key={t.tgl + '-' + i} style={s.setorTuTxt}>TU - {formatTanggal(t.tgl)} · {formatRupiah(t.jumlah)}</Text>
+                      <Text key={t.tgl + '-' + i} style={s.setorTuTxt}>KU - {formatTanggal(t.tgl)} · {formatRupiah(t.jumlah)}</Text>
                     ))}
                     {r.tu.some((t) => t.jenis === 'TU') ? <Text style={s.setorSisaAbu}>sisa {formatRupiah(r.sisa)}</Text> : null}
                   </View>

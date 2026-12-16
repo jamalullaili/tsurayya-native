@@ -169,7 +169,23 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
       g = { key, nama, tgl: p.tgl, jumlah: 0, metodeSet: new Set(), jenisSet: new Set(), rinciMap: new Map() };
       grupMap.set(key, g);
     }
-    g.jumlah += Number(p.jumlah) || 0;
+    // Nominal yang tampil = uang SEBENARNYA, sama seperti riwayat
+    // Edit Bayar (Jamalul 17 Des 03:06: nominal di Pembayaran Bon
+    // berubah dari riwayatnya). Baris pelunasan transaksi tertutup TU
+    // yang dipasangi potongan menyimpan jumlah = total - potongan
+    // (pembukuan konversi TU), bukan uang tunai hari itu; yang
+    // terhitung hanya porsi yang benar-benar teralokasi darinya.
+    let jumlahTampil = Number(p.jumlah) || 0;
+    if (p.niat === 'Lunas' && (p.target_ids ?? []).length === 1) {
+      const a = ((p.kind || 'P') === 'D' ? alok.diluar : alok.trx).get((p.target_ids ?? [])[0]);
+      if (a && a.lunasPayId === p.id && a.rincian.some((x) => x.jenis === 'TU')) {
+        const teralokasi = a.rincian
+          .filter((x) => x.payId === p.id && x.jenis === 'Lunas')
+          .reduce((s2, x) => s2 + x.jumlah, 0);
+        if (teralokasi < jumlahTampil) jumlahTampil = teralokasi;
+      }
+    }
+    g.jumlah += jumlahTampil;
     g.metodeSet.add(p.metode || 'Cash');
     g.jenisSet.add(p.niat || 'TU');
     const sisiDiluar = (p.kind || 'P') === 'D';

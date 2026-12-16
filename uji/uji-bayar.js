@@ -372,5 +372,24 @@ console.log('=== Skenario N: edit TU -> transaksinya muncul untuk diganti Lunas 
   cek('Daftar edit TU memuat transaksinya', daftar.some((i) => i.rid === 'tn'), true);
   cek('Isian Jumlah edit TU', jumlahEdit([tu], semua), 3000000);
 }
+console.log('=== Skenario O: potongan dipasang di transaksi tertutup TU (H. SK 16 Des) ===');
+{
+  // Ori 5.520.000 tertutup TU penuh, lalu pelunasan memasang potongan
+  // 20.000 di transaksi itu: baris pelunasan menyimpan 5.500.000
+  // (total - potongan), tetapi uang tunai hari pelunasan = 0 untuk
+  // baris ini. Tampilan Pembayaran Bon & riwayat harus memakai uang
+  // sebenarnya (porsi teralokasi), bukan jumlah mentah barisnya.
+  const T = trx('to', 'H. SK', '2026-12-09', 5520000, 691, 'Ori');
+  const tu = pay('tuO', 'H. SK', '2026-12-13', 5520000, 'TU', 701);
+  const row = pay('gO-0', 'H. SK', '2026-12-16', 5500000, 'Lunas', 711, { target_ids: ['to'], grup_id: 'gO', potongan: true });
+  const alok = buatAlokasi([tu, row], [T], []);
+  const a = alok.trx.get('to');
+  cek('O lunas', a.lunas, true);
+  cek('O jumlah bayar tampil', a.jumlah, 5500000);
+  cek('O potongan', a.potongan, 20000);
+  const teralokasi = a.rincian.filter((x) => x.payId === 'gO-0' && x.jenis === 'Lunas')
+    .reduce((s2, x) => s2 + x.jumlah, 0);
+  cek('O uang sebenarnya baris pelunasan', teralokasi, 0);
+}
 console.log(gagal ? `\nHASIL: ${gagal} GAGAL` : '\nHASIL: SEMUA LULUS');
 process.exit(gagal ? 1 : 0);
