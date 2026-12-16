@@ -875,7 +875,11 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
   // Nilai kaki TANPA awalan "Rp" (perintah Jamalul 9 Des 19:21) agar
   // teks tidak perlu diperkecil demi muat kolom — ukuran font wajar.
   const potAwal = rowsTampil.reduce((s, r) => s + r.potongan, 0);
-  if (rowsTampil.length > 1) out.push({ l: 'JUMLAH', v: formatAngka(total - potAwal), tebal: true });
+  const bayarAwal = cicilan.filter((c) => c.jumlah > 0).reduce((s, c) => s + c.jumlah, 0);
+  // Bon lunas: JUMLAH langsung jumlah bayarnya (Jamalul 17 Des 06:24),
+  // potongan tidak ditampilkan, hanya warna total barisnya dibedakan.
+  const jumlahTampil = bayarAwal >= total - potAwal && bayarAwal > 0 ? bayarAwal : total - potAwal;
+  if (rowsTampil.length > 1) out.push({ l: 'JUMLAH', v: formatAngka(jumlahTampil), tebal: true });
   const cicilanValid = cicilan.filter((c) => c.jumlah > 0);
   const grup = new Map<string, number>();
   for (const c of cicilanValid) {
@@ -915,7 +919,7 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
     const bayar = cicilan.reduce((s, c) => s + c.jumlah, 0);
     const pot = rowsTampil.reduce((s, r) => s + r.potongan, 0);
     const tukarTotal = tukarValid.reduce((s, t) => s + Math.round(t.qty * t.harga), 0);
-    const sisaAkhir = total - bayar - pot - tukarTotal;
+    const sisaAkhir = jumlahTampil - bayar - tukarTotal;
     if (sisaAkhir === 0) out.push({ l: '', v: 'LUNAS', tebal: true, warna: '#047857' });
     else out.push({ l: 'SISA', v: formatAngka(sisaAkhir), tebal: true, ...(sisaAkhir < 0 ? { warna: '#be123c' } : {}) });
   }
