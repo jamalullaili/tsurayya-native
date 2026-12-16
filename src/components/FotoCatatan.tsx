@@ -18,12 +18,39 @@ import { idBaru, idLamaBaru, keAngka, keDesimal, formatKetik, formatKetikDesimal
 
 interface BarisE { nama: string; lapak: boolean; dus: string; qty: string; harga: string; totalTertulis: number | null; tanggalLain: string | null }
 interface BarangE { nama: string; dus: string; qtyTotal: string; pembeli: BarisE[] }
-interface PengirimE { nama: string; ongkos: string; barang: BarangE[] }
+interface PengirimE { nama: string; jenis: string; ongkos: string; barang: BarangE[] }
 interface DiluarE { nama: string; items: Array<{ nama: string; qty: string; harga: string }> }
 interface FotoPilih { uri: string; base64: string }
 
 const kunciNama = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 const rp = (n: number) => 'Rp ' + formatAngka(n);
+// Input nama dengan saran nama yang SUDAH ADA (Jamalul 17 Des 03:00):
+// mengetik memunculkan chip nama lama yang mirip, ketuk = pakai ejaan
+// persisnya, jadi tidak lahir nama ganda gara-gara spasi/titik/kapital.
+function NamaInput({ nilai, onUbah, daftar, placeholder, tebal }: {
+  nilai: string; onUbah: (v: string) => void; daftar: string[]; placeholder: string; tebal?: boolean;
+}) {
+  const q = kunciNama(nilai);
+  const saran = q
+    ? daftar.filter((n) => kunciNama(n).includes(q) && kunciNama(n) !== q).slice(0, 6)
+    : [];
+  return (
+    <View style={{ flex: 1, minWidth: 0 }}>
+      <TextInput value={nilai} onChangeText={onUbah} style={[s.input, tebal ? { fontWeight: '800' } : null]}
+        placeholder={placeholder} placeholderTextColor="#94a3b8" />
+      {saran.length ? (
+        <View style={s.saranRow}>
+          {saran.map((n) => (
+            <TouchableOpacity key={n} style={s.saranChip} activeOpacity={0.75} onPress={() => onUbah(n)}>
+              <Text style={s.saranChipTeks}>{n}</Text>
+            </TouchableOpacity>
+          ))}
+        </View>
+      ) : null}
+    </View>
+  );
+}
+
 const tglSingkat = (iso: string) => { const [, m, d] = iso.split('-'); return `${d}/${m}`; };
 
 export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
@@ -39,8 +66,32 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
   const [pengirim, setPengirim] = useState<PengirimE[]>([]);
   const [diluar, setDiluar] = useState<DiluarE[]>([]);
   const [dilewati, setDilewati] = useState<string[]>([]);
+  const [namaPengirimLama, setNamaPengirimLama] = useState<string[]>([]);
+  const [jenisPengirimLama, setJenisPengirimLama] = useState<Record<string, string>>({});
+  const [namaPembeliLama, setNamaPembeliLama] = useState<string[]>([]);
+  const [namaBarangLama, setNamaBarangLama] = useState<string[]>([]);
 
   useEffect(() => { (async () => { const k = await ambilKunciGemini(); setKunci(k); if (!k) setLangkah('kunci'); })(); }, []);
+  // Nama-nama yang sudah ada untuk saran + penyeragaman ejaan.
+  useEffect(() => { (async () => {
+    try {
+      const [peng, trx, dil, brg] = await Promise.all([
+        ambilTabel<any>('pengirim'), ambilTabel<any>('transaksi_pengecer'),
+        ambilTabel<any>('diluar'), ambilTabel<any>('barang_masuk'),
+      ]);
+      const unik = (arr: string[]) => [...new Set(arr.map((x) => String(x || '').trim()).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b));
+      setNamaPengirimLama(unik(peng.map((x) => x.nama)));
+      const jm: Record<string, string> = {};
+      for (const x of peng) if (x.nama) jm[kunciNama(String(x.nama))] = x.jenis || 'Pengirim';
+      setJenisPengirimLama(jm);
+      setNamaPembeliLama(unik([...trx.filter((x) => !String(x.jenis || '').startsWith('Lapak')).map((x) => x.pengecer), ...dil.map((x) => x.nama)]));
+      setNamaBarangLama(unik(brg.map((x) => x.nama)));
+    } catch { /* saran nama hanya bantuan; gagal muat tidak menghalangi */ }
+  })(); }, []);
+  // Ejaan lama yang sama bunyinya (beda spasi/titik/kapital) dipakai lagi.
+  const ejaanLama = (nama: string, daftar: string[]) =>
+    daftar.find((n) => kunciNama(n) === kunciNama(nama)) ?? nama.trim();
 
   const simpanKunci = async () => {
     if (kunciIsi.trim().length < 20) { Alert.alert('Kunci belum benar', 'Tempel kunci API dari Google AI Studio dulu.'); return; }
@@ -71,19 +122,21 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
       const hasil = await bacaFotoCatatan(kunci, foto.map((f) => f.base64), setStatusBaca);
       if (hasil.tanggal) setTanggal(hasil.tanggal);
       setPengirim(hasil.pengirim.map((p) => ({
-        nama: p.nama, ongkos: p.ongkos ? formatAngka(p.ongkos) : '',
+        nama: ejaanLama(p.nama, namaPengirimLama),
+        jenis: jenisPengirimLama[kunciNama(p.nama)] || 'Pengirim',
+        ongkos: p.ongkos ? formatAngka(p.ongkos) : '',
         barang: p.barang.map((b) => ({
-          nama: b.nama, dus: b.dus ? String(b.dus) : '', qtyTotal: b.qtyTotal ? formatAngka(b.qtyTotal) : '',
+          nama: ejaanLama(b.nama, namaBarangLama), dus: b.dus ? String(b.dus) : '', qtyTotal: b.qtyTotal ? formatAngka(b.qtyTotal) : '',
           pembeli: b.pembeli.map((x) => ({
-            nama: x.nama, lapak: x.lapak, dus: x.dus ? String(x.dus) : '',
+            nama: x.lapak ? x.nama : ejaanLama(x.nama, namaPembeliLama), lapak: x.lapak, dus: x.dus ? String(x.dus) : '',
             qty: x.qty ? formatAngka(x.qty) : '', harga: x.harga ? formatAngka(x.harga) : '',
             totalTertulis: x.totalTertulis, tanggalLain: x.tanggalLain,
           })),
         })),
       })));
       setDiluar(hasil.diluar.map((d) => ({
-        nama: d.nama,
-        items: d.items.map((it) => ({ nama: it.nama, qty: it.qty ? formatAngka(it.qty) : '', harga: it.harga ? formatAngka(it.harga) : '' })),
+        nama: ejaanLama(d.nama, namaPembeliLama),
+        items: d.items.map((it) => ({ nama: ejaanLama(it.nama, namaBarangLama), qty: it.qty ? formatAngka(it.qty) : '', harga: it.harga ? formatAngka(it.harga) : '' })),
       })));
       setDilewati(hasil.dilewati);
       setLangkah('periksa');
@@ -124,8 +177,8 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
         if (!barisP) {
           const contoh = semuaPengirim.find((x) => kunciNama(String(x.nama || '')) === kunciNama(p.nama));
           barisP = {
-            id: idBaru(), id_lama: idLamaBaru(), hari: tanggal, nama: p.nama.trim(),
-            jenis: contoh?.jenis || 'Pengirim', ongkos: keAngka(p.ongkos), dihapus: false,
+            id: idBaru(), id_lama: idLamaBaru(), hari: tanggal, nama: ejaanLama(p.nama, namaPengirimLama),
+            jenis: p.jenis || contoh?.jenis || 'Pengirim', ongkos: keAngka(p.ongkos), dihapus: false,
           };
           await lemparBilaGagal(supabase.from('pengirim').insert(barisP));
           semuaPengirim.push(barisP);
@@ -139,7 +192,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
           const idB = idBaru();
           await lemparBilaGagal(supabase.from('barang_masuk').insert({
             id: idB, id_lama: idLamaBaru(), pengirim_id: barisP.id, hari: tanggal,
-            nama: b.nama.trim(), dus: keAngka(b.dus), qty: qtyBarang, modal: 0, dihapus: false,
+            nama: ejaanLama(b.nama, namaBarangLama), dus: keAngka(b.dus), qty: qtyBarang, modal: 0, dihapus: false,
           }));
           nBarang++;
           for (const r of b.pembeli) {
@@ -158,7 +211,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
             // Jamalul 10 Des 21:21: "yang penting ga ada transaksi hantu".
             await lemparBilaGagal(supabase.from('transaksi_pengecer').insert({
               id: idBaru(), id_lama: idLamaBaru(), barang_masuk_id: idB, hari: tanggal,
-              jenis: r.lapak ? 'Lapak' : 'Lain', pengecer: r.lapak ? '' : (r.nama.trim() || 'Ss'),
+              jenis: r.lapak ? 'Lapak' : 'Lain', pengecer: r.lapak ? '' : (r.nama.trim() ? ejaanLama(r.nama, namaPembeliLama) : 'Ss'),
               qty, harga, total, dihapus: false,
             }));
             nTrx++;
@@ -167,10 +220,10 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
       }
       for (const d of diluar) {
         const items = d.items.filter((it) => it.nama.trim() && keDesimal(it.qty) > 0)
-          .map((it) => ({ nama: it.nama.trim(), berat: keDesimal(it.qty), harga: keAngka(it.harga) }));
+          .map((it) => ({ nama: ejaanLama(it.nama, namaBarangLama), berat: keDesimal(it.qty), harga: keAngka(it.harga) }));
         if (!d.nama.trim() || !items.length) continue;
         await lemparBilaGagal(supabase.from('diluar').insert({
-          id: idBaru(), id_lama: idLamaBaru(), hari: tanggal, nama: d.nama.trim(),
+          id: idBaru(), id_lama: idLamaBaru(), hari: tanggal, nama: ejaanLama(d.nama, namaPembeliLama),
           mode: 'rincian', nominal: 0, items, dihapus: false,
         }));
         nDiluar++;
@@ -249,9 +302,24 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                   {pengirim.map((p, i) => (
                     <View key={i} style={s.grup}>
                       <View style={s.baris}>
-                        <TextInput value={p.nama} onChangeText={(v) => setP(i, (x) => ({ ...x, nama: v }))} style={[s.input, { flex: 1, fontWeight: '800' }]} placeholder="Nama pengirim" placeholderTextColor="#94a3b8" />
-                        <TextInput value={p.ongkos} onChangeText={(v) => setP(i, (x) => ({ ...x, ongkos: formatKetik(v) }))} style={[s.input, s.kolomUang]} placeholder="Ongkos" placeholderTextColor="#94a3b8" keyboardType="numeric" />
+                        <NamaInput nilai={p.nama} daftar={namaPengirimLama} placeholder="Nama pengirim" tebal
+                          onUbah={(v) => setP(i, (x) => ({ ...x, nama: v, jenis: jenisPengirimLama[kunciNama(v)] || x.jenis }))} />
+                        {p.jenis !== 'Centengan' ? (
+                          <TextInput value={p.ongkos} onChangeText={(v) => setP(i, (x) => ({ ...x, ongkos: formatKetik(v) }))} style={[s.input, s.kolomUang]} placeholder="Ongkos" placeholderTextColor="#94a3b8" keyboardType="numeric" />
+                        ) : null}
                         <TouchableOpacity style={s.btnX} onPress={() => setPengirim((arr) => arr.filter((_, j) => j !== i))}><Text style={s.btnXTeks}>×</Text></TouchableOpacity>
+                      </View>
+                      <View style={s.jenisRow}>
+                        {(['Pengirim', 'Centengan'] as const).map((j) => (
+                          <TouchableOpacity key={j} activeOpacity={0.8}
+                            style={[s.jenisChip, p.jenis === j && s.jenisChipOn]}
+                            onPress={() => setP(i, (x) => ({ ...x, jenis: j }))}>
+                            <Text style={[s.jenisChipTeks, p.jenis === j && s.jenisChipTeksOn]}>{j}</Text>
+                          </TouchableOpacity>
+                        ))}
+                        <Text style={s.grupTotal}>
+                          {rp(p.barang.reduce((a, b) => a + b.pembeli.reduce((x, r) => x + (r.lapak && r.totalTertulis ? r.totalTertulis : Math.round(keDesimal(r.qty) * keAngka(r.harga))), 0), 0))}
+                        </Text>
                       </View>
                       {p.barang.map((b, k) => {
                         const jumlah = b.pembeli.reduce((a, r) => a + keDesimal(r.qty), 0);
@@ -260,12 +328,21 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                         return (
                           <View key={k} style={s.barang}>
                             <View style={s.baris}>
-                              <TextInput value={b.nama} onChangeText={(v) => setB(i, k, (x) => ({ ...x, nama: v }))} style={[s.input, { flex: 1, fontWeight: '700' }]} placeholder="Nama barang" placeholderTextColor="#94a3b8" />
+                              <NamaInput nilai={b.nama} daftar={namaBarangLama} placeholder="Nama barang" tebal
+                                onUbah={(v) => setB(i, k, (x) => ({ ...x, nama: v }))} />
                               <TextInput value={b.dus} onChangeText={(v) => setB(i, k, (x) => ({ ...x, dus: formatKetik(v) }))} style={[s.input, s.kolomKecil]} placeholder="Dus" placeholderTextColor="#94a3b8" keyboardType="numeric" />
                               <TextInput value={b.qtyTotal} onChangeText={(v) => setB(i, k, (x) => ({ ...x, qtyTotal: formatKetikDesimal(v) }))} style={[s.input, s.kolomKecil]} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" />
                               <TouchableOpacity style={s.btnX} onPress={() => setP(i, (x) => ({ ...x, barang: x.barang.filter((_, j) => j !== k) }))}><Text style={s.btnXTeks}>×</Text></TouchableOpacity>
                             </View>
                             {takKlop ? <Text style={s.ingat}>Jumlah pembeli {formatAngka(jumlah)} ≠ total buku {formatAngka(totalBuku)} — periksa lagi</Text> : null}
+                            {b.pembeli.length ? (
+                              <View style={s.labelKolomRow}>
+                                <Text style={[s.labelKolom, { flex: 1 }]}>Pembeli</Text>
+                                <Text style={[s.labelKolom, s.kolomKecil]}>Qty</Text>
+                                <Text style={[s.labelKolom, s.kolomUang]}>Harga</Text>
+                                <View style={{ width: 28 }} />
+                              </View>
+                            ) : null}
                             {b.pembeli.map((r, l) => {
                               const total = r.lapak && r.totalTertulis ? r.totalTertulis : Math.round(keDesimal(r.qty) * keAngka(r.harga));
                               const selisih = !r.lapak && r.totalTertulis && r.totalTertulis !== Math.round(keDesimal(r.qty) * keAngka(r.harga))
@@ -275,7 +352,8 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                                   <View style={s.baris}>
                                     {r.lapak
                                       ? <View style={[s.input, s.lapakKotak]}><Text style={s.lapakTeks}>Lapak</Text></View>
-                                      : <TextInput value={r.nama} onChangeText={(v) => setBaris(i, k, l, (x) => ({ ...x, nama: v }))} style={[s.input, { flex: 1 }]} placeholder="Pembeli" placeholderTextColor="#94a3b8" />}
+                                      : <NamaInput nilai={r.nama} daftar={namaPembeliLama} placeholder="Pembeli"
+                                          onUbah={(v) => setBaris(i, k, l, (x) => ({ ...x, nama: v }))} />}
                                     <TextInput value={r.qty} onChangeText={(v) => setBaris(i, k, l, (x) => ({ ...x, qty: formatKetikDesimal(v) }))} style={[s.input, s.kolomKecil]} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" />
                                     <TextInput value={r.harga} onChangeText={(v) => setBaris(i, k, l, (x) => ({ ...x, harga: formatKetik(v) }))} style={[s.input, s.kolomUang]} placeholder="Harga" placeholderTextColor="#94a3b8" keyboardType="numeric" />
                                     <TouchableOpacity style={s.btnX} onPress={() => setB(i, k, (x) => ({ ...x, pembeli: x.pembeli.filter((_, j) => j !== l) }))}><Text style={s.btnXTeks}>×</Text></TouchableOpacity>
@@ -306,7 +384,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                       </TouchableOpacity>
                     </View>
                   ))}
-                  <TouchableOpacity style={s.btnMini} onPress={() => setPengirim((arr) => [...arr, { nama: '', ongkos: '', barang: [] }])}>
+                  <TouchableOpacity style={s.btnMini} onPress={() => setPengirim((arr) => [...arr, { nama: '', jenis: 'Pengirim', ongkos: '', barang: [] }])}>
                     <Text style={s.btnMiniTeks}>+ Pengirim</Text>
                   </TouchableOpacity>
 
@@ -314,15 +392,33 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                     <View key={i} style={s.grup}>
                       <View style={s.baris}>
                         <Text style={s.grupLabel}>Diluar</Text>
-                        <TextInput value={d.nama} onChangeText={(v) => setD(i, (x) => ({ ...x, nama: v }))} style={[s.input, { flex: 1, fontWeight: '800' }]} placeholder="Nama pembeli Diluar" placeholderTextColor="#94a3b8" />
+                        <NamaInput nilai={d.nama} daftar={namaPembeliLama} placeholder="Nama pembeli Diluar" tebal
+                          onUbah={(v) => setD(i, (x) => ({ ...x, nama: v }))} />
                         <TouchableOpacity style={s.btnX} onPress={() => setDiluar((arr) => arr.filter((_, j) => j !== i))}><Text style={s.btnXTeks}>×</Text></TouchableOpacity>
                       </View>
+                      <View style={s.jenisRow}>
+                        <Text style={s.grupTotal}>
+                          {rp(d.items.reduce((a, it) => a + Math.round(keDesimal(it.qty) * keAngka(it.harga)), 0))}
+                        </Text>
+                      </View>
+                      {d.items.length ? (
+                        <View style={s.labelKolomRow}>
+                          <Text style={[s.labelKolom, { flex: 1 }]}>Barang</Text>
+                          <Text style={[s.labelKolom, s.kolomKecil]}>Qty</Text>
+                          <Text style={[s.labelKolom, s.kolomUang]}>Harga</Text>
+                          <View style={{ width: 28 }} />
+                        </View>
+                      ) : null}
                       {d.items.map((it, k) => (
-                        <View key={k} style={s.baris}>
-                          <TextInput value={it.nama} onChangeText={(v) => setD(i, (x) => ({ ...x, items: x.items.map((y, j) => (j === k ? { ...y, nama: v } : y)) }))} style={[s.input, { flex: 1 }]} placeholder="Barang" placeholderTextColor="#94a3b8" />
-                          <TextInput value={it.qty} onChangeText={(v) => setD(i, (x) => ({ ...x, items: x.items.map((y, j) => (j === k ? { ...y, qty: formatKetikDesimal(v) } : y)) }))} style={[s.input, s.kolomKecil]} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" />
-                          <TextInput value={it.harga} onChangeText={(v) => setD(i, (x) => ({ ...x, items: x.items.map((y, j) => (j === k ? { ...y, harga: formatKetik(v) } : y)) }))} style={[s.input, s.kolomUang]} placeholder="Harga" placeholderTextColor="#94a3b8" keyboardType="numeric" />
-                          <TouchableOpacity style={s.btnX} onPress={() => setD(i, (x) => ({ ...x, items: x.items.filter((_, j) => j !== k) }))}><Text style={s.btnXTeks}>×</Text></TouchableOpacity>
+                        <View key={k}>
+                          <View style={s.baris}>
+                            <NamaInput nilai={it.nama} daftar={namaBarangLama} placeholder="Barang"
+                              onUbah={(v) => setD(i, (x) => ({ ...x, items: x.items.map((y, j) => (j === k ? { ...y, nama: v } : y)) }))} />
+                            <TextInput value={it.qty} onChangeText={(v) => setD(i, (x) => ({ ...x, items: x.items.map((y, j) => (j === k ? { ...y, qty: formatKetikDesimal(v) } : y)) }))} style={[s.input, s.kolomKecil]} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" />
+                            <TextInput value={it.harga} onChangeText={(v) => setD(i, (x) => ({ ...x, items: x.items.map((y, j) => (j === k ? { ...y, harga: formatKetik(v) } : y)) }))} style={[s.input, s.kolomUang]} placeholder="Harga" placeholderTextColor="#94a3b8" keyboardType="numeric" />
+                            <TouchableOpacity style={s.btnX} onPress={() => setD(i, (x) => ({ ...x, items: x.items.filter((_, j) => j !== k) }))}><Text style={s.btnXTeks}>×</Text></TouchableOpacity>
+                          </View>
+                          <Text style={s.barisInfo}>= {rp(Math.round(keDesimal(it.qty) * keAngka(it.harga)))}</Text>
                         </View>
                       ))}
                       <TouchableOpacity style={s.btnMini} onPress={() => setD(i, (x) => ({ ...x, items: [...x.items, { nama: '', qty: '', harga: '' }] }))}>
@@ -406,6 +502,17 @@ const s = StyleSheet.create({
   lapakTeks: { fontSize: 13.5, fontWeight: '800', color: '#be185d' },
   btnX: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#fee2e2', alignItems: 'center', justifyContent: 'center' },
   btnXTeks: { color: '#dc2626', fontSize: 15, fontWeight: '800', lineHeight: 17 },
+  saranRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
+  saranChip: { backgroundColor: '#eef4fb', borderWidth: 1, borderColor: '#c7dbf5', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
+  saranChipTeks: { fontSize: 12.5, fontWeight: '700', color: '#0b2f5b' },
+  jenisRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
+  jenisChip: { borderRadius: 999, borderWidth: 1, borderColor: '#cbd5e1', backgroundColor: '#ffffff', paddingHorizontal: 12, paddingVertical: 5 },
+  jenisChipOn: { backgroundColor: '#0b2f5b', borderColor: '#0b2f5b' },
+  jenisChipTeks: { fontSize: 12, fontWeight: '700', color: '#475569' },
+  jenisChipTeksOn: { color: '#ffffff' },
+  grupTotal: { flex: 1, textAlign: 'right', fontSize: 13.5, fontWeight: '800', color: '#0b2f5b' },
+  labelKolomRow: { flexDirection: 'row', gap: 6, marginTop: 2, marginBottom: 4, paddingHorizontal: 2 },
+  labelKolom: { fontSize: 10.5, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', color: '#94a3b8', textAlign: 'center' },
   btnMini: { alignSelf: 'flex-start', marginTop: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: '#cbd5e1', backgroundColor: '#ffffff' },
   btnMiniTeks: { fontSize: 12.5, fontWeight: '700', color: '#334155' },
 });
