@@ -164,7 +164,7 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
   const trxById = new Map(trx.map((t) => [t.id, t]));
   const diluarById = new Map(diluar.map((x) => [x.id, x]));
   for (const p of pembayaran) {
-    if (!p.tgl || (Number(p.jumlah) || 0) <= 0) continue;
+    if (!p.tgl) continue; // baris Rp0 penanda konversi TU tetap masuk payIds siklus
     if (!((p.kind || 'P') === 'P' || p.kind === 'D')) continue;
     const nama = (p.nama || '-').trim();
     const key = nama.toLowerCase() + '|' + p.tgl + '|' + (p.metode || 'Cash');
@@ -207,7 +207,7 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
       }
     }
   }
-  const pembayaranGrup: DataBon['pembayaranGrup'] = [...grupMap.values()].map((g) => ({
+  const pembayaranGrup: DataBon['pembayaranGrup'] = [...grupMap.values()].filter((g) => g.jumlah > 0).map((g) => ({
     key: g.key, nama: g.nama, tgl: g.tgl, jumlah: g.jumlah, payIds: g.payIds,
     metode: [...g.metodeSet].join(' & '), jenis: [...g.jenisSet].join(' & '),
     rinci: [...g.rinciMap.values()].sort((a, b) => a.hari.localeCompare(b.hari))
