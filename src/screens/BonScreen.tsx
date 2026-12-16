@@ -910,6 +910,8 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
     }
     out.push({ l: 'JUMLAH', v: formatAngka(tukarValid.reduce((a, t) => a + Math.round(t.qty * t.harga), 0)), tebal: true, warna: '#047857' });
   }
+  const potTotal = rowsTampil.reduce((s, r) => s + r.potongan, 0);
+  if (potTotal > 0) out.push({ l: 'POTONGAN', v: '- ' + formatAngka(potTotal), red: true, kecil: true });
   if (cicilanValid.length > 0 || tukarValid.length > 0) {
     const bayar = cicilan.reduce((s, c) => s + c.jumlah, 0);
     const pot = rowsTampil.reduce((s, r) => s + r.potongan, 0);
@@ -982,10 +984,16 @@ function bonSiklus(data: DataBon, nama: string, payIds: string[]): { rows: Baris
   const payById = new Map(data.pembayaran.map((pp) => [pp.id, pp]));
   const cicilan: Cicilan[] = [];
   for (const it of items) {
-    for (const r of alokItem(it)?.rincian ?? []) {
+    const a = alokItem(it);
+    let potSisa = a?.potongan ?? 0;
+    for (const r of a?.rincian ?? []) {
       if (r.jumlah <= 0) continue;
       const pp = payById.get(r.payId);
-      cicilan.push({ tgl: pp?.tgl || '', metode: pp?.metode || 'Cash', jumlah: r.jumlah, jenis: r.jenis });
+      // Potongan tidak memotong uang TU (Jamalul 17 Des 06:15):
+      // porsi TU tampil penuh, potongan tampil baris sendiri.
+      const tambah = r.jenis === 'TU' && potSisa > 0 ? potSisa : 0;
+      if (tambah) potSisa = 0;
+      cicilan.push({ tgl: pp?.tgl || '', metode: pp?.metode || 'Cash', jumlah: r.jumlah + tambah, jenis: r.jenis });
     }
   }
   return { rows, cicilan };
