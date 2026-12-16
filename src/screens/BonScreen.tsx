@@ -828,7 +828,8 @@ function notaAktifBon(data: DataBon, nama: string, entriId?: string): { hasHisto
   const dilById = new Map(data.diluar.map((x) => [x.id, x]));
   const rows: BarisNota[] = [];
   for (const it of activeItems) {
-    if (it.kind === 'P' && it.lunas) continue;
+    // Seluruh transaksi siklus tampil, termasuk yang sudah tertutup
+    // TU/lunas sebagian (Jamalul 17 Des 06:28).
     if (it.kind === 'P') {
       const t = trxById.get(it.id);
       if (!t) continue;
@@ -854,13 +855,12 @@ function notaAktifBon(data: DataBon, nama: string, entriId?: string): { hasHisto
   // aplikasi yang target_ids TU-nya kosong).
   const porsi = new Map<string, number>();
   for (const it of activeItems) {
-    if (it.kind === 'P' && it.lunas) continue; // bukan baris bon
     const a = it.kind === 'P' ? alok.trx.get(it.id) : alok.diluar.get(it.id);
     for (const r of a?.rincian ?? []) if (r.jumlah > 0) porsi.set(r.payId, (porsi.get(r.payId) ?? 0) + r.jumlah);
   }
   const cicilan: Cicilan[] = activePayments
     .filter((c) => (porsi.get(c.id) ?? 0) > 0)
-    .map((c) => ({ tgl: c.tgl || '', metode: c.metode || 'Cash', jumlah: porsi.get(c.id) ?? 0 }));
+    .map((c) => ({ tgl: c.tgl || '', metode: c.metode || 'Cash', jumlah: c.niat === 'TU' ? (Number(c.jumlah) || 0) : (porsi.get(c.id) ?? 0), jenis: c.niat ?? undefined }));
   return { hasHistory: true, allLunas: false, rows, cicilan };
 }
 
