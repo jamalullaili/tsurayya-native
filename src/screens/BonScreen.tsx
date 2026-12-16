@@ -874,7 +874,8 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
   const total = rowsTampil.reduce((s, r) => s + totalBarisNota(r), 0);
   // Nilai kaki TANPA awalan "Rp" (perintah Jamalul 9 Des 19:21) agar
   // teks tidak perlu diperkecil demi muat kolom — ukuran font wajar.
-  if (rowsTampil.length > 1) out.push({ l: 'JUMLAH', v: formatAngka(total), tebal: true });
+  const potAwal = rowsTampil.reduce((s, r) => s + r.potongan, 0);
+  if (rowsTampil.length > 1) out.push({ l: 'JUMLAH', v: formatAngka(total - potAwal), tebal: true });
   const cicilanValid = cicilan.filter((c) => c.jumlah > 0);
   const grup = new Map<string, number>();
   for (const c of cicilanValid) {
@@ -910,8 +911,6 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
     }
     out.push({ l: 'JUMLAH', v: formatAngka(tukarValid.reduce((a, t) => a + Math.round(t.qty * t.harga), 0)), tebal: true, warna: '#047857' });
   }
-  const potTotal = rowsTampil.reduce((s, r) => s + r.potongan, 0);
-  if (potTotal > 0) out.push({ l: 'POTONGAN', v: '- ' + formatAngka(potTotal), red: true, kecil: true });
   if (cicilanValid.length > 0 || tukarValid.length > 0) {
     const bayar = cicilan.reduce((s, c) => s + c.jumlah, 0);
     const pot = rowsTampil.reduce((s, r) => s + r.potongan, 0);
@@ -1332,10 +1331,8 @@ function CetakBon({ route }: any) {
                   <Text style={[s.tdCell, { flex: 16.5, paddingLeft: 5 }]} numberOfLines={1}>{r.desk}</Text>
                   <Text style={[s.tdCell, { flex: 15.8, textAlign: 'center' }]} numberOfLines={1}>{r.qty}</Text>
                   <Text style={[s.tdCell, { flex: 19.5, textAlign: 'center' }]} numberOfLines={1}>{r.harga}</Text>
-                  <Text style={[s.tdCell, i === barisKertas.length - 1 && footer[0]?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { flex: 31.7, textAlign: 'right', paddingRight: 10 }]}>
-                    {r.total}
-                    {r.pot > 0 ? <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#be123c' }}>{'\n'}Disc {formatAngka(r.pot)}</Text> : null}
-                  </Text>
+                  <Text style={[s.tdCell, i === barisKertas.length - 1 && footer[0]?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { flex: 31.7, textAlign: 'right', paddingRight: 10 }, r.pot > 0 ? { color: '#be123c', fontWeight: '800' } : null]}>
+{r.total}</Text>
                 </View>
               ))}
               {footer.map((f, i) => {
