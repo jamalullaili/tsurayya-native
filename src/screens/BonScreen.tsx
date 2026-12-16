@@ -1084,7 +1084,7 @@ function CetakBon({ route }: any) {
     desk: r.desk,
     qty: r.qty ? formatAngka(r.qty) : '',
     harga: r.harga ? formatAngka(r.harga) : '',
-    total: totalBarisNota(r) ? formatAngka(totalBarisNota(r)) : '', pot: r.potongan || 0,
+    total: totalBarisNota(r) ? formatAngka(totalBarisNota(r) - (r.potongan || 0)) : '', pot: r.potongan || 0,
   }));
   const barisKertas = barisKertasTagihan;
 
