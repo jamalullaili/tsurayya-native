@@ -1012,8 +1012,8 @@ function CetakBon({ route }: any) {
     if (!nama) { Alert.alert('Tukar Barang', 'Isi nama pembeli (Kepada Yth) dulu.'); return; }
     if (!tukarItems.length || totalTukar <= 0) { Alert.alert('Tukar Barang', 'Pilih barang tukar dulu dan isi qty serta harganya.'); return; }
     const perPengirim = new Map<string, { nama: string; total: number; hari: string[] }>();
-    tukarItems.forEach((r, i) => {
-      const nilai = Math.round(tukarBaris[i] ? tukarBaris[i].qty * tukarBaris[i].harga : 0);
+    tukarItems.forEach((r) => {
+      const nilai = Math.round(keDesimal(r.qty) * (Number(r.harga) || 0));
       if (nilai <= 0) return;
       const g = perPengirim.get(r.pengirimId) ?? { nama: r.pengirim, total: 0, hari: [] };
       g.total += nilai;
