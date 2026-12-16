@@ -916,8 +916,7 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
     const bayar = cicilan.reduce((s, c) => s + c.jumlah, 0);
     const pot = rowsTampil.reduce((s, r) => s + r.potongan, 0);
     const tukarTotal = tukarValid.reduce((s, t) => s + Math.round(t.qty * t.harga), 0);
-    let sisaAkhir = total - bayar - pot - tukarTotal;
-    if (sisaAkhir < 0 && pot > 0 && bayar >= total - tukarTotal) sisaAkhir += pot;
+    const sisaAkhir = total - bayar - pot - tukarTotal;
     if (sisaAkhir === 0) out.push({ l: '', v: 'LUNAS', tebal: true, warna: '#047857' });
     else out.push({ l: 'SISA', v: formatAngka(sisaAkhir), tebal: true, ...(sisaAkhir < 0 ? { warna: '#be123c' } : {}) });
   }
@@ -985,19 +984,26 @@ function bonSiklus(data: DataBon, nama: string, payIds: string[]): { rows: Baris
   }
   const payById = new Map(data.pembayaran.map((pp) => [pp.id, pp]));
   const cicilan: Cicilan[] = [];
+  const tuTerhitung = new Set<string>();
+  const lunasPerPay = new Map<string, number>();
   for (const it of items) {
-    const a = alokItem(it);
-    let potSisa = a?.potongan ?? 0;
-    for (const r of a?.rincian ?? []) {
+    for (const r of alokItem(it)?.rincian ?? []) {
       if (r.jumlah <= 0) continue;
       const pp = payById.get(r.payId);
-      // Potongan tidak memotong uang TU (Jamalul 17 Des 06:15):
-      // porsi TU tampil penuh, potongan tampil baris sendiri.
-      const tambah = r.jenis === 'TU' && potSisa > 0 ? potSisa : 0;
-      if (tambah) potSisa = 0;
-      cicilan.push({ tgl: pp?.tgl || '', metode: pp?.metode || 'Cash', jumlah: r.jumlah + tambah, jenis: r.jenis });
+      if (r.jenis === 'TU') {
+        if (tuTerhitung.has(r.payId)) continue;
+        tuTerhitung.add(r.payId);
+        cicilan.push({ tgl: pp?.tgl || '', metode: pp?.metode || 'Cash', jumlah: Number(pp?.jumlah) || r.jumlah, jenis: 'TU' });
+      } else {
+        lunasPerPay.set(r.payId, (lunasPerPay.get(r.payId) ?? 0) + r.jumlah);
+      }
     }
   }
+  for (const [payId, jumlah] of lunasPerPay) {
+    const pp = payById.get(payId);
+    cicilan.push({ tgl: pp?.tgl || '', metode: pp?.metode || 'Cash', jumlah, jenis: 'Lunas' });
+  }
+  cicilan.sort((a, b) => a.tgl.localeCompare(b.tgl));
   return { rows, cicilan };
 }
 
@@ -1326,10 +1332,10 @@ function CetakBon({ route }: any) {
                   <Text style={[s.tdCell, { flex: 16.5, paddingLeft: 5 }]} numberOfLines={1}>{r.desk}</Text>
                   <Text style={[s.tdCell, { flex: 15.8, textAlign: 'center' }]} numberOfLines={1}>{r.qty}</Text>
                   <Text style={[s.tdCell, { flex: 19.5, textAlign: 'center' }]} numberOfLines={1}>{r.harga}</Text>
-                  <View style={{ flex: 31.7, alignItems: 'flex-end', paddingRight: 10 }}>
-                    <Text style={[s.tdCell, i === barisKertas.length - 1 && footer[0]?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { textAlign: 'right' }]} numberOfLines={1}>{r.total}</Text>
-                    {r.pot > 0 ? <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#be123c' }}>Disc {formatAngka(r.pot)}</Text> : null}
-                  </View>
+                  <Text style={[s.tdCell, i === barisKertas.length - 1 && footer[0]?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { flex: 31.7, textAlign: 'right', paddingRight: 10 }]}>
+                    {r.total}
+                    {r.pot > 0 ? <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#be123c' }}>{'\n'}Disc {formatAngka(r.pot)}</Text> : null}
+                  </Text>
                 </View>
               ))}
               {footer.map((f, i) => {
