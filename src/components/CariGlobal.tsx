@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { ambilTabel, pakaiVersiData } from '../lib/supabase';
 import { buatAlokasi, type HasilAlokasi } from '../lib/hitung';
@@ -133,7 +133,10 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
   return (
     <Modal visible={buka} transparent animationType="fade" onRequestClose={onTutup}>
       <View style={s.latar}>
-        <View style={s.panel}>
+        {/* Ketuk di mana saja di luar panel = tutup pencarian
+            (Jamalul 17 Des 05:03), tidak harus tombol silang. */}
+        <Pressable style={StyleSheet.absoluteFill} onPress={onTutup} />
+        <View style={s.panel} onStartShouldSetResponder={() => true}>
           {!pilih ? (
             <>
               <View style={s.cariRow}>
