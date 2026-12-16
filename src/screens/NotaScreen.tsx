@@ -338,15 +338,13 @@ export default function NotaScreen({ route }: any) {
       const tq = pcs.reduce((t, x) => t + (Number(x.qty) || 0), 0);
       if (tq > 0) modalBarang = pcs.reduce((t, x) => t + (Number(x.qty) || 0) * (Number(x.modal) || 0), 0) / tq;
     }
-    const barangLama = data.barang.find((b) => b.id === r.barangId);
-    const awalBaru = !(Number(barangLama?.modal_awal) || 0) && modalBarang > 0 ? modalBarang : null;
     const barangBaru = data.barang.map((b) => (b.id === r.barangId
-      ? { ...b, modal: modalBarang, ...(awalBaru ? { modal_awal: awalBaru } : null) } : b));
+      ? { ...b, modal: modalBarang } : b));
     terapkanLokal(barangBaru, pecahanBaru);
     try {
       const tulisan: Array<PromiseLike<{ error: { message: string } | null }>> = [
         supabase.from('barang_masuk')
-          .update(awalBaru ? { modal: modalBarang, modal_awal: awalBaru } : { modal: modalBarang })
+          .update({ modal: modalBarang })
           .eq('id', r.barangId),
       ];
       if (r.split && r.pcId) {
@@ -399,9 +397,8 @@ export default function NotaScreen({ route }: any) {
     const tq = baru.reduce((t, x) => t + x.qty, 0);
     const rata = tq > 0 ? baru.reduce((t, x) => t + x.qty * x.modal, 0) / tq : Number(b.modal) || 0;
     const pecahanBaru = [...data.pecahan.filter((pc) => pc.barang_masuk_id !== barangId), ...baru];
-    const awalBaru = !(Number(b.modal_awal) || 0) && rata > 0 ? rata : null;
     const barangBaru = data.barang.map((x) => (x.id === barangId
-      ? { ...x, modal: rata, ...(awalBaru ? { modal_awal: awalBaru } : null) } : x));
+      ? { ...x, modal: rata } : x));
     terapkanLokal(barangBaru, pecahanBaru);
     setPecahUntuk(null);
     try {
@@ -413,7 +410,7 @@ export default function NotaScreen({ route }: any) {
       }
       if (tq > 0) {
         const upd = await supabase.from('barang_masuk')
-          .update(awalBaru ? { modal: rata, modal_awal: awalBaru } : { modal: rata })
+          .update({ modal: rata })
           .eq('id', barangId);
         if (upd.error) throw new Error(upd.error.message);
       }
