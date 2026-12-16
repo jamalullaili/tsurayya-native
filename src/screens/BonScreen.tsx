@@ -1059,7 +1059,7 @@ function CetakBon({ route }: any) {
     desk: r.desk,
     qty: r.qty ? formatAngka(r.qty) : '',
     harga: r.harga ? formatAngka(r.harga) : '',
-    total: totalBarisNota(r) ? formatAngka(totalBarisNota(r)) : '',
+    total: totalBarisNota(r) ? formatAngka(totalBarisNota(r)) : '', pot: r.potongan || 0,
   }));
   const barisKertas = barisKertasTagihan;
 
@@ -1326,7 +1326,10 @@ function CetakBon({ route }: any) {
                   <Text style={[s.tdCell, { flex: 16.5, paddingLeft: 5 }]} numberOfLines={1}>{r.desk}</Text>
                   <Text style={[s.tdCell, { flex: 15.8, textAlign: 'center' }]} numberOfLines={1}>{r.qty}</Text>
                   <Text style={[s.tdCell, { flex: 19.5, textAlign: 'center' }]} numberOfLines={1}>{r.harga}</Text>
-                  <Text style={[s.tdCell, i === barisKertas.length - 1 && footer[0]?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { flex: 31.7, textAlign: 'right', paddingRight: 10 }]} numberOfLines={1}>{r.total}</Text>
+                  <View style={{ flex: 31.7, alignItems: 'flex-end', paddingRight: 10 }}>
+                    <Text style={[s.tdCell, i === barisKertas.length - 1 && footer[0]?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { textAlign: 'right' }]} numberOfLines={1}>{r.total}</Text>
+                    {r.pot > 0 ? <Text style={{ fontSize: 10.5, fontWeight: '700', color: '#be123c' }}>Disc {formatAngka(r.pot)}</Text> : null}
+                  </View>
                 </View>
               ))}
               {footer.map((f, i) => {
