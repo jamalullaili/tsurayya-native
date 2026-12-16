@@ -747,7 +747,7 @@ function BonTagihan({ navigation }: any) {
 // dengan kaki persis bpFooter() web, tombol WA melayang.
 // ============================================================================
 interface BarisNota { tgl: string; desk: string; qty: number | null; harga: number | null; nominal?: number; potongan: number }
-interface Cicilan { tgl: string; metode: string; jumlah: number }
+interface Cicilan { tgl: string; metode: string; jumlah: number; jenis?: string }
 
 const totalBarisNota = (r: BarisNota) => (r.nominal !== undefined ? r.nominal : (r.qty ?? 0) * (r.harga ?? 0));
 
@@ -878,7 +878,7 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
   const cicilanValid = cicilan.filter((c) => c.jumlah > 0);
   const grup = new Map<string, number>();
   for (const c of cicilanValid) {
-    const jenis = (c.metode || '').toLowerCase() === 'tukar' ? 'TUKAR' : (c.metode || '').toLowerCase() === 'tf' ? 'TF' : 'TU';
+    const jenis = c.jenis === 'Lunas' ? ((c.metode || '').toLowerCase() === 'tf' ? 'TF' : 'CASH') : (c.metode || '').toLowerCase() === 'tukar' ? 'TUKAR' : (c.metode || '').toLowerCase() === 'tf' ? 'TF' : 'TU';
     const k = jenis + '|' + c.tgl;
     grup.set(k, (grup.get(k) ?? 0) + c.jumlah);
   }
@@ -955,10 +955,15 @@ function bonSiklus(data: DataBon, nama: string, payIds: string[]): { rows: Baris
     const a = alokItem(it);
     return a && (a.rincian.some((r) => paySet.has(r.payId)) || (a.lunasPayId && paySet.has(a.lunasPayId)));
   });
-  const siklusNos = new Set(tersentuh.map((it) => alokItem(it)?.siklusNo).filter((x) => x != null));
-  const items = siklusNos.size
-    ? semua.filter((it) => { const no = alokItem(it)?.siklusNo; return no != null && siklusNos.has(no); })
-    : tersentuh;
+  // Satu siklus tutup saat ada pelunasan: isinya transaksi yang
+  // ditutup pelunasan itu (target_ids) plus yang tersentuh
+  // pembayarannya — bukan sebagian saja (screenshot Jamalul
+  // 17 Des 05:55: hanya 4 dari 9 transaksi H. SK yang tampil).
+  const targetIds = new Set<string>();
+  for (const pp of data.pembayaran) {
+    if (paySet.has(pp.id)) (pp.target_ids ?? []).forEach((id) => targetIds.add(id));
+  }
+  const items = semua.filter((it) => targetIds.has(it.id) || tersentuh.includes(it));
   const trxById = new Map(data.trx.map((t) => [t.id, t]));
   const dilById = new Map(data.diluar.map((x) => [x.id, x]));
   const rows: BarisNota[] = [];
@@ -980,7 +985,7 @@ function bonSiklus(data: DataBon, nama: string, payIds: string[]): { rows: Baris
     for (const r of alokItem(it)?.rincian ?? []) {
       if (r.jumlah <= 0) continue;
       const pp = payById.get(r.payId);
-      cicilan.push({ tgl: pp?.tgl || '', metode: pp?.metode || 'Cash', jumlah: r.jumlah });
+      cicilan.push({ tgl: pp?.tgl || '', metode: pp?.metode || 'Cash', jumlah: r.jumlah, jenis: r.jenis });
     }
   }
   return { rows, cicilan };
