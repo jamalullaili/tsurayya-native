@@ -84,7 +84,7 @@ interface EntriTagihan { lunas?: boolean;
 interface DataBon {
   alok: HasilAlokasi;
   entri: EntriTagihan[]; // hanya yang sisa > 0
-  pembayaranGrup: Array<{ key: string; nama: string; tgl: string; jumlah: number; metode: string; jenis: string; rinci: Array<{ tanggal: string; kat: string; detail: string[] }> }>;
+  pembayaranGrup: Array<{ key: string; nama: string; tgl: string; jumlah: number; metode: string; jenis: string; payIds: string[]; rinci: Array<{ tanggal: string; kat: string; detail: string[] }> }>;
   namaDikenal: Set<string>;
   // Bahan mentah untuk logika Cetak Bon (notaAktifData web):
   trx: TransaksiPengecer[];
@@ -158,7 +158,7 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
   interface GrupMentah {
     key: string; nama: string; tgl: string; jumlah: number;
     metodeSet: Set<string>; jenisSet: Set<string>;
-    rinciMap: Map<string, { hari: string; kat: string; detail: string[] }>;
+    rinciMap: Map<string, { hari: string; kat: string; detail: string[] }>; payIds: string[];
   }
   const grupMap = new Map<string, GrupMentah>();
   const trxById = new Map(trx.map((t) => [t.id, t]));
@@ -170,7 +170,7 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
     const key = nama.toLowerCase() + '|' + p.tgl + '|' + (p.metode || 'Cash');
     let g = grupMap.get(key);
     if (!g) {
-      g = { key, nama, tgl: p.tgl, jumlah: 0, metodeSet: new Set(), jenisSet: new Set(), rinciMap: new Map() };
+      g = { key, nama, tgl: p.tgl, jumlah: 0, metodeSet: new Set(), jenisSet: new Set(), rinciMap: new Map(), payIds: [] };
       grupMap.set(key, g);
     }
     // Nominal yang tampil = uang SEBENARNYA, sama seperti riwayat
@@ -190,6 +190,7 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
       }
     }
     g.jumlah += jumlahTampil;
+    g.payIds.push(p.id);
     g.metodeSet.add(p.metode || 'Cash');
     g.jenisSet.add(p.niat || 'TU');
     const sisiDiluar = (p.kind || 'P') === 'D';
@@ -207,7 +208,7 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
     }
   }
   const pembayaranGrup: DataBon['pembayaranGrup'] = [...grupMap.values()].map((g) => ({
-    key: g.key, nama: g.nama, tgl: g.tgl, jumlah: g.jumlah,
+    key: g.key, nama: g.nama, tgl: g.tgl, jumlah: g.jumlah, payIds: g.payIds,
     metode: [...g.metodeSet].join(' & '), jenis: [...g.jenisSet].join(' & '),
     rinci: [...g.rinciMap.values()].sort((a, b) => a.hari.localeCompare(b.hari))
       .map((r) => ({ tanggal: formatTanggal(r.hari), kat: r.kat, detail: r.detail })),
@@ -639,6 +640,11 @@ function BonTagihan({ navigation }: any) {
                       <Text style={s.itemValEmerald}>{formatRupiah(g.jumlah)}</Text>
                       <Text style={s.itemMeta}>{formatTanggal(g.tgl)}</Text>
                       <Text style={s.itemMeta}>{g.metode} · {g.jenis}</Text>
+                      <View style={s.btnBaris}>
+                        <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: g.nama, siklusPayIds: g.payIds })}>
+                          <Text style={s.cetakBtnText}>✉ Cetak Bon</Text>
+                        </TouchableOpacity>
+                      </View>
                     </View>
                   </View>
                 )) : null}
@@ -665,6 +671,11 @@ function BonTagihan({ navigation }: any) {
                       <View style={{ alignItems: 'flex-end' }}>
                         <Text style={s.itemValEmerald}>{formatRupiah(it.jumlah)}</Text>
                         <Text style={s.itemMeta}>{it.metode} · {it.jenis}</Text>
+                        <View style={s.btnBaris}>
+                          <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: it.nama, siklusPayIds: it.payIds })}>
+                            <Text style={s.cetakBtnText}>✉ Cetak Bon</Text>
+                          </TouchableOpacity>
+                        </View>
                       </View>
                     </View>
                   ))}
@@ -924,11 +935,64 @@ function ukuranNamaYth(nama: string): number {
   return 8;
 }
 
+// Bon per siklus dari tab Pembayaran (Jamalul 17 Des 05:48): hanya
+// lewat menu Bon Pembayaran, menampilkan transaksi siklus pembayaran
+// itu (termasuk yang sudah lunas) agar datanya bisa dilihat/dicetak,
+// berbeda dari bon Belum Bayar yang hanya sisa tagihan.
+function bonSiklus(data: DataBon, nama: string, payIds: string[]): { rows: BarisNota[]; cicilan: Cicilan[] } {
+  const nm = nama.trim().toLowerCase();
+  const paySet = new Set(payIds);
+  const { alok } = data;
+  type Item = { kind: 'P' | 'D'; id: string; hari: string };
+  const semua: Item[] = [
+    ...data.trx.filter((t) => !isLapak(t) && (t.pengecer || '').trim().toLowerCase() === nm)
+      .map((t) => ({ kind: 'P' as const, id: t.id, hari: t.hari || '' })),
+    ...data.diluar.filter((x) => (x.nama || '').trim().toLowerCase() === nm)
+      .map((x) => ({ kind: 'D' as const, id: x.id, hari: x.hari || '' })),
+  ].sort((a, b) => a.hari.localeCompare(b.hari));
+  const alokItem = (it: Item) => (it.kind === 'P' ? alok.trx.get(it.id) : alok.diluar.get(it.id));
+  const tersentuh = semua.filter((it) => {
+    const a = alokItem(it);
+    return a && (a.rincian.some((r) => paySet.has(r.payId)) || (a.lunasPayId && paySet.has(a.lunasPayId)));
+  });
+  const siklusNos = new Set(tersentuh.map((it) => alokItem(it)?.siklusNo).filter((x) => x != null));
+  const items = siklusNos.size
+    ? semua.filter((it) => { const no = alokItem(it)?.siklusNo; return no != null && siklusNos.has(no); })
+    : tersentuh;
+  const trxById = new Map(data.trx.map((t) => [t.id, t]));
+  const dilById = new Map(data.diluar.map((x) => [x.id, x]));
+  const rows: BarisNota[] = [];
+  for (const it of items) {
+    if (it.kind === 'P') {
+      const t = trxById.get(it.id);
+      if (t) rows.push({ tgl: it.hari, desk: data.namaBarang.get(it.id) || '', qty: Number(t.qty) || 0, harga: Number(t.harga) || 0, potongan: alok.trx.get(it.id)?.potongan ?? 0 });
+    } else {
+      const x = dilById.get(it.id);
+      if (!x) continue;
+      const pot = alok.diluar.get(it.id)?.potongan ?? 0;
+      if (x.mode === 'nominal') rows.push({ tgl: it.hari, desk: '', qty: null, harga: null, nominal: Number(x.nominal) || 0, potongan: pot });
+      else (x.items ?? []).forEach((sub, idx) => rows.push({ tgl: it.hari, desk: sub.nama || '', qty: Number(sub.berat ?? sub.qty) || 0, harga: Number(sub.harga) || 0, potongan: idx === 0 ? pot : 0 }));
+    }
+  }
+  const payById = new Map(data.pembayaran.map((pp) => [pp.id, pp]));
+  const cicilan: Cicilan[] = [];
+  for (const it of items) {
+    for (const r of alokItem(it)?.rincian ?? []) {
+      if (r.jumlah <= 0) continue;
+      const pp = payById.get(r.payId);
+      cicilan.push({ tgl: pp?.tgl || '', metode: pp?.metode || 'Cash', jumlah: r.jumlah });
+    }
+  }
+  return { rows, cicilan };
+}
+
 function CetakBon({ route }: any) {
   const kepadaParam: string | undefined = route?.params?.kepada;
   const entriParam: string | undefined = route?.params?.entriId;
+  const siklusParam: string[] | undefined = route?.params?.siklusPayIds;
   const [kepada, setKepada] = useState('');
   const [kontananId, setKontananId] = useState<string | undefined>(undefined);
+  const [siklusPayIds, setSiklusPayIds] = useState<string[] | undefined>(undefined);
   const [data, setData] = useState<DataBon | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
@@ -956,16 +1020,20 @@ function CetakBon({ route }: any) {
   }, [versiData]);
   useFocusEffect(useCallback(() => { void muat(); }, [muat]));
   React.useEffect(() => {
-    if (kepadaParam) { setKepada(kepadaParam); setKontananId(entriParam); setManual(null); setKeluar([]); setTukarItems([]); setTukarOpen(false); }
-  }, [kepadaParam, entriParam]);
+    if (kepadaParam) { setKepada(kepadaParam); setKontananId(entriParam); setSiklusPayIds(siklusParam); setManual(null); setKeluar([]); setTukarItems([]); setTukarOpen(false); }
+  }, [kepadaParam, entriParam, siklusParam]);
 
   const auto = useMemo(() => (data ? notaAktifBon(data, kepada, kontananId) : null), [data, kepada, kontananId]);
-  const rowsMentah: BarisNota[] = manual ?? (auto && !auto.allLunas ? auto.rows : []);
+  const siklus = useMemo(
+    () => (data && siklusPayIds?.length ? bonSiklus(data, kepada, siklusPayIds) : null),
+    [data, kepada, siklusPayIds],
+  );
+  const rowsMentah: BarisNota[] = manual ?? siklus?.rows ?? (auto && !auto.allLunas ? auto.rows : []);
   const rowsTampil = rowsMentah.filter((_, i) => !keluar.includes(i));
   const tukarBaris: BarisTukar[] = tukarItems
     .map((r) => ({ desk: r.deskripsi.trim(), qty: keDesimal(r.qty), harga: Number(r.harga) || 0, hari: r.hari }))
     .filter((r) => r.qty > 0 && r.harga > 0);
-  const footer = kakiBon(rowsTampil, manual ? [] : (auto?.cicilan ?? []), tukarBaris);
+  const footer = kakiBon(rowsTampil, manual ? [] : (siklus?.cicilan ?? auto?.cicilan ?? []), tukarBaris);
   // Baris kertas: tanggal hanya tampil pada baris pertama tanggal yang
   // sama (tglTampil web).
   const barisKertasTagihan = rowsTampil.map((r, i) => ({
@@ -1059,12 +1127,12 @@ function CetakBon({ route }: any) {
               <TextInput
                 style={s.kepadaInput}
                 value={kepada}
-                onChangeText={(t) => { setKepada(t); setKontananId(undefined); setManual(null); setKeluar([]); setTukarItems([]); setTukarCari(''); }}
+                onChangeText={(t) => { setKepada(t); setKontananId(undefined); setManual(null); setKeluar([]); setTukarItems([]); setTukarCari(''); setSiklusPayIds(undefined); }}
                 placeholder="Ketik nama pembeli"
                 placeholderTextColor="#94a3b8"
               />
               {kepada ? (
-                <TouchableOpacity style={s.kepadaX} activeOpacity={0.7} onPress={() => { setKepada(''); setKontananId(undefined); setManual(null); setKeluar([]); setTukarItems([]); setTukarOpen(false); }}>
+                <TouchableOpacity style={s.kepadaX} activeOpacity={0.7} onPress={() => { setKepada(''); setKontananId(undefined); setManual(null); setKeluar([]); setTukarItems([]); setTukarOpen(false); setSiklusPayIds(undefined); }}>
                   <Text style={s.kepadaXTeks}>×</Text>
                 </TouchableOpacity>
               ) : null}
@@ -1072,14 +1140,14 @@ function CetakBon({ route }: any) {
             {saranNama.length > 0 ? (
               <View style={s.saranRow}>
                 {saranNama.map((n) => (
-                  <TouchableOpacity key={n} style={s.saranChip} activeOpacity={0.8} onPress={() => { setKepada(n); setKontananId(undefined); setManual(null); setKeluar([]); setTukarItems([]); setTukarOpen(false); }}>
+                  <TouchableOpacity key={n} style={s.saranChip} activeOpacity={0.8} onPress={() => { setKepada(n); setKontananId(undefined); setManual(null); setKeluar([]); setTukarItems([]); setTukarOpen(false); setSiklusPayIds(undefined); }}>
                     <Text style={s.saranChipT}>{n}</Text>
                   </TouchableOpacity>
                 ))}
               </View>
             ) : null}
             <Text style={s.noteTop}>Tagihan belum lunas muncul otomatis. Untuk pembelian langsung, gunakan tombol Buat Bon.</Text>
-            {auto?.hasHistory && auto?.allLunas ? (
+            {!siklus && auto?.hasHistory && auto?.allLunas ? (
               <View style={s.lunasBox}><Text style={s.lunasText}>Semua transaksi sudah lunas.</Text></View>
             ) : null}
             {auto?.pilihKontanan && data ? (
