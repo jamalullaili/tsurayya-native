@@ -5,15 +5,14 @@ import { useFocusEffect } from '@react-navigation/native';
 import { PhIcon } from '../components/icons';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
-import { ambilTabel, invalidateCache, pakaiVersiData, supabase } from '../lib/supabase';
+import { ambilTabel, pakaiVersiData } from '../lib/supabase';
 import type { BarangMasuk, BonItem, Diluar, Pembayaran, Pengirim, TransaksiPengecer } from '../lib/types';
 import { escapeHtml, formatAngka, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
 import { buatAlokasi, isLapak, rincianDiluar, sisaDiluar, sisaTrx, totalDiluar, type HasilAlokasi } from '../lib/hitung';
 import { AppHeader, Card, StateView, TabKartuDua, screenStyles } from '../components/common';
 import { theme } from '../theme';
 import { setTanggalBersama } from '../lib/tanggalBersama';
-import { PemilihTanggal, formatKetik, idBaru, idLamaBaru, keDesimal, formatKetikDesimal, lemparBilaGagal } from '../components/CrudPenjualan';
-import { useAuth } from '../context/AuthContext';
+import { PemilihTanggal, formatKetik, keDesimal, formatKetikDesimal } from '../components/CrudPenjualan';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const LOGO = require('../../assets/logo-trim.png');
@@ -1003,63 +1002,6 @@ function CetakBon({ route }: any) {
     setPanelOpen(false);
   };
 
-  const { bacaSaja } = useAuth();
-  const [simpanTukarSibuk, setSimpanTukarSibuk] = useState(false);
-  const totalTukar = tukarBaris.reduce((a, t) => a + Math.round(t.qty * t.harga), 0);
-  const simpanTukar = () => {
-    const nama = kepada.trim();
-    if (bacaSaja) { Alert.alert('Tukar Barang', 'Akun hanya-lihat tidak bisa menyimpan.'); return; }
-    if (!nama) { Alert.alert('Tukar Barang', 'Isi nama pembeli (Kepada Yth) dulu.'); return; }
-    if (!tukarItems.length || totalTukar <= 0) { Alert.alert('Tukar Barang', 'Pilih barang tukar dulu dan isi qty serta harganya.'); return; }
-    const perPengirim = new Map<string, { nama: string; total: number; hari: string[] }>();
-    tukarItems.forEach((r) => {
-      const nilai = Math.round(keDesimal(r.qty) * (Number(r.harga) || 0));
-      if (nilai <= 0) return;
-      const g = perPengirim.get(r.pengirimId) ?? { nama: r.pengirim, total: 0, hari: [] };
-      g.total += nilai;
-      if (!g.hari.includes(r.hari)) g.hari.push(r.hari);
-      perPengirim.set(r.pengirimId, g);
-    });
-    const rincianSetoran = [...perPengirim.values()].map((g) => `setoran ${g.nama} terpotong ${formatRupiah(g.total)}`).join(', ');
-    Alert.alert(
-      'Simpan tukar barang?',
-      `Tagihan ${nama} terpotong ${formatRupiah(totalTukar)} seperti pembayaran biasa, dan ${rincianSetoran}.`,
-      [
-        { text: 'Batal', style: 'cancel' },
-        {
-          text: 'Simpan', onPress: async () => {
-            setSimpanTukarSibuk(true);
-            try {
-              const tgl = hariIniISO();
-              // Sisi pembeli: pembayaran biasa (TU) metode Tukar.
-              await lemparBilaGagal(supabase.from('pembayaran').insert({
-                id: idBaru(), id_lama: idLamaBaru(), grup_id: idBaru(), kind: 'P', nama,
-                tgl, jumlah: totalTukar, metode: 'Tukar', niat: 'TU', potongan: false,
-                target_ids: [], dihapus: false,
-              }));
-              // Sisi pengirim: setoran terpotong (KU) metode Tukar.
-              for (const [pengirimId, g] of perPengirim) {
-                await lemparBilaGagal(supabase.from('setoran_pengirim').insert({
-                  id: idBaru(), id_lama: idLamaBaru(), pengirim_id: pengirimId,
-                  hari: g.hari.slice().sort()[0] ?? tgl, tanggal: tgl, jumlah: g.total,
-                  metode: 'Tukar', niat: 'TU', potongan: false,
-                  tanggal_tagihan: g.hari.length ? g.hari : [tgl], dihapus: false,
-                }));
-              }
-              invalidateCache(['pembayaran', 'setoran_pengirim']);
-              setTukarItems([]);
-              setTukarOpen(false);
-              await muat(true);
-              Alert.alert('Tukar Barang', `Tersimpan. Tagihan ${nama} dan setoran pengirim sudah terpotong ${formatRupiah(totalTukar)}.`);
-            } catch (e) {
-              Alert.alert('Tukar Barang gagal', e instanceof Error ? e.message : 'Gagal menyimpan.');
-            } finally { setSimpanTukarSibuk(false); }
-          },
-        },
-      ],
-    );
-  };
-
   const buatPdf = async (): Promise<string | null> => {
     if (!kepada.trim() || rowsTampil.length === 0) { Alert.alert('Cetak Bon', 'Isi nama pembeli dulu sampai baris bonnya muncul.'); return null; }
     const html = bonHtml(kepada, barisKertas, footer);
@@ -1207,12 +1149,7 @@ function CetakBon({ route }: any) {
                     Total tukar - {formatRupiah(tukarBaris.reduce((a, t) => a + Math.round(t.qty * t.harga), 0))}
                   </Text>
                 ) : null}
-                {tukarItems.length ? (
-                  <TouchableOpacity style={[s.panelBuat, { marginTop: 12, alignSelf: 'stretch', alignItems: 'center' }]} activeOpacity={0.85} disabled={simpanTukarSibuk} onPress={simpanTukar}>
-                    <Text style={s.panelBuatText}>{simpanTukarSibuk ? 'Menyimpan...' : 'Simpan Tukar sebagai Pembayaran'}</Text>
-                  </TouchableOpacity>
-                ) : null}
-                <Text style={s.notePanel}>Disimpan sebagai pembayaran biasa: tagihan pembeli dan setoran pengirim sama-sama terpotong sebesar total tukar.</Text>
+                <Text style={s.notePanel}>Hanya untuk tampilan bon ini. Pembayarannya dicatat manual seperti biasanya (Bayar di Penjualan dan setoran di Nota).</Text>
               </View>
             ) : null}
 
