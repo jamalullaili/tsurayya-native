@@ -1017,7 +1017,7 @@ function bonSiklus(data: DataBon, nama: string, payIds: string[]): { rows: Baris
       const a = ((pp.kind || 'P') === 'D' ? alok.diluar : alok.trx).get((pp.target_ids ?? [])[0]);
       if (a && a.lunasPayId === pp.id && a.rincian.some((x) => x.jenis === 'TU')) {
         const teralokasi = a.rincian.filter((x) => x.payId === pp.id && x.jenis === 'Lunas').reduce((s2, x) => s2 + x.jumlah, 0);
-        tampil = Math.min(jumlah, teralokasi);
+        tampil = Math.min(Number(pp.jumlah) || 0, teralokasi);
       }
     }
     cicilan.push({ tgl: pp?.tgl || '', metode: pp?.metode || 'Cash', jumlah: tampil, jenis: 'Lunas' });
