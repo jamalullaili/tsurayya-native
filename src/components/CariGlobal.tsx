@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { ambilTabel, pakaiVersiData } from '../lib/supabase';
@@ -38,6 +38,7 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
   const [alok, setAlok] = useState<HasilAlokasi | null>(null);
 
   const versiData = pakaiVersiData();
+  const refsRef = useRef<unknown[] | null>(null);
   useEffect(() => {
     if (buka) { setQuery(''); setPilih(null); setLunasBuka(false); }
   }, [buka]);
@@ -51,33 +52,47 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
           ambilTabel<BarangMasuk>('barang_masuk', 1000),
           ambilTabel<Pembayaran>('pembayaran', 3000),
         ]);
+        // Tabel sama persis dengan bukaan sebelumnya: jangan hitung
+        // alokasi + render ulang, tombol Cari langsung terasa ringan.
+        const refs = [t, d, b, p];
+        if (refsRef.current && refs.every((r, i) => refsRef.current![i] === r)) return;
+        refsRef.current = refs;
         setTrx(t); setDiluar(d); setBarang(b);
         setAlok(buatAlokasi(p, t, d));
       } catch { /* pencarian tetap bisa ditutup; hasil kosong */ }
     })();
   }, [buka, versiData]);
 
+  // Indeks nama unik dihitung sekali per data, bukan tiap ketikan:
+  // dulu tiap huruf memindai seluruh transaksi sambil menormalkan
+  // nama satu-satu, itu yang membuat ketik di pencarian berat.
+  const daftarNama = useMemo(() => {
+    const map = new Map<string, Hasil & { kunci: string }>();
+    for (const t of trx) {
+      if (String(t.jenis || '').startsWith('Lapak')) continue;
+      const nama = (t.pengecer || '').trim();
+      const kunci = kunciNama(nama);
+      if (nama && !map.has(kunci)) {
+        map.set(kunci, { type: 'Pengecer', nama, info: 'Transaksi harian', hari: String(t.hari || ''), kunci });
+      }
+    }
+    for (const d of diluar) {
+      const nama = (d.nama || '').trim();
+      const kunci = kunciNama(nama);
+      if (nama && !map.has(kunci)) {
+        map.set(kunci, { type: 'Diluar', nama, info: 'Catatan Diluar', hari: String(d.hari || ''), kunci });
+      }
+    }
+    return [...map.values()];
+  }, [trx, diluar]);
+
   const hasil: Hasil[] = useMemo(() => {
     // Kunci nama sama seperti menu lain: beda titik/spasi/kapital
     // tidak memunculkan nama dobel dan tetap ketemu saat dicari.
     const q = kunciNama(query);
     if (!q) return [];
-    const map = new Map<string, Hasil>();
-    for (const t of trx) {
-      if (String(t.jenis || '').startsWith('Lapak')) continue;
-      const nama = (t.pengecer || '').trim();
-      if (nama && kunciNama(nama).includes(q) && !map.has(kunciNama(nama))) {
-        map.set(kunciNama(nama), { type: 'Pengecer', nama, info: 'Transaksi harian', hari: String(t.hari || '') });
-      }
-    }
-    for (const d of diluar) {
-      const nama = (d.nama || '').trim();
-      if (nama && kunciNama(nama).includes(q) && !map.has(kunciNama(nama))) {
-        map.set(kunciNama(nama), { type: 'Diluar', nama, info: 'Catatan Diluar', hari: String(d.hari || '') });
-      }
-    }
-    return [...map.values()].slice(0, 8);
-  }, [query, trx, diluar]);
+    return daftarNama.filter((h) => h.kunci.includes(q)).slice(0, 8);
+  }, [query, daftarNama]);
 
   const detail = useMemo(() => {
     if (!pilih || !alok) return null;

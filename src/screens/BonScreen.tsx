@@ -1102,7 +1102,7 @@ function CetakBon({ route }: any) {
     try {
       const hasil = await muatDataBon(paksa);
       if (urutan !== urutanMuatRef.current) return;
-      setData(hasil); setError(null);
+      setData((lama) => (lama === hasil ? lama : hasil)); setError(null);
     }
     catch (e) { if (urutan === urutanMuatRef.current) setError(e instanceof Error ? e.message : 'Gagal memuat data'); }
   }, [versiData]);

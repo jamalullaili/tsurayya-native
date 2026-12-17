@@ -75,7 +75,10 @@ export function UangMakanIsi() {
       ]);
       if (urutan !== urutanLoadRef.current) return;
       adaDataRef.current = true;
-      setAnak(a); setBayar(b); setAbsen(ab);
+      // Data sama persis = lewati setState agar tidak render ulang.
+      setAnak((lama) => (lama === a ? lama : a));
+      setBayar((lama) => (lama === b ? lama : b));
+      setAbsen((lama) => (lama === ab ? lama : ab));
     } catch (e: any) { if (urutan === urutanLoadRef.current) setError(e?.message ?? 'Gagal memuat'); }
     finally { if (urutan === urutanLoadRef.current) setLoading(false); }
   }, [versiData]);

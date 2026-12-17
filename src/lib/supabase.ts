@@ -73,7 +73,7 @@ function kabariDataBerubah() {
     timerKabar = null;
     versiData += 1;
     for (const fn of [...pendengarData]) fn();
-  }, 200);
+  }, 500);
 }
 function langgananData(fn: () => void) {
   pendengarData.add(fn);
@@ -162,13 +162,25 @@ async function muatTabel<T>(tabel: string): Promise<T[]> {
  *  disimpan agar tidak menimpa keadaan sesudah tulisan. */
 async function muatDanSimpan(tabel: string): Promise<unknown[]> {
   const generasi = generasiTabel.get(tabel) ?? 0;
-  const adaDataLama = !!cacheTabel.get(tabel)?.data;
+  const dataLama = cacheTabel.get(tabel)?.data;
   const data = await muatTabel(tabel);
   if ((generasiTabel.get(tabel) ?? 0) === generasi) {
     const at = Date.now();
+    // Isi sama persis dengan yang sudah tampil: pertahankan referensi
+    // lama dan jangan kabari layar. Dulu tiap penyegaran latar (tiap
+    // 90 detik) mengganti array dengan salinan baru walau tidak ada
+    // yang berubah, sehingga semua menu menghitung alokasi + menggambar
+    // ulang berulang-ulang — itu rasa lemot pindah menu/tab/tombol
+    // yang dilaporkan Jamalul 18 Des, bukan efek kaca. Web memuat
+    // sekali dan tidak mengganti data yang sama.
+    if (dataLama && dataLama.length === data.length
+      && JSON.stringify(dataLama) === JSON.stringify(data)) {
+      cacheTabel.set(tabel, { at, data: dataLama });
+      return dataLama;
+    }
     cacheTabel.set(tabel, { at, data });
     simpanCacheLokal(tabel, at, data);
-    if (adaDataLama) kabariDataBerubah();
+    if (dataLama) kabariDataBerubah();
   }
   return data;
 }
