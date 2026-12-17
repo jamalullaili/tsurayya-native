@@ -1338,8 +1338,7 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
         <View style={s.discInfo}>
           <Text style={s.discInfoTeks}>
             Potongan: <Text style={{ fontWeight: '800', color: discPas && totalDisc > 0 ? '#047857' : '#92400e' }}>{formatRupiah(totalDisc)}</Text>
-            {discTuForm > 0 && totalDisc > st.selisih ? ` — kelebihan ${formatRupiah(totalDisc - st.selisih)} jadi saldo transaksi berikutnya` : discTuForm > 0 ? ' — potongan TU menutup selisih' : ''}
-            {st.selisih > 0 ? (discPas ? ' — pas' : ` — kurang ${formatRupiah(Math.max(0, st.selisih - totalDisc))} lagi`) : ''}
+            {totalDisc > st.selisih ? ` · saldo ${formatRupiah(totalDisc - st.selisih)}` : discPas && totalDisc > 0 ? ' ✓' : st.selisih > totalDisc ? ` · kurang ${formatRupiah(st.selisih - totalDisc)}` : ''}
           </Text>
           {st.selisih > 0 ? (
             <TouchableOpacity onPress={taruhTerakhir} activeOpacity={0.7}>
