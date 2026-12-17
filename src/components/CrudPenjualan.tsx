@@ -125,30 +125,33 @@ function InputTeks({ value, onChangeText, placeholder, refInput, onEnter, enterT
 }
 
 function InputAngka({ value, onChangeText, placeholder, refInput, onEnter, enterTerakhir }: IsiProps) {
-  const [sel, setSel] = React.useState<{ start: number; end: number } | undefined>(undefined);
+  const [fokus, setFokus] = React.useState(false);
   return (
     <TextInput
       ref={refInput}
-      style={s.input} value={value} placeholder={placeholder} placeholderTextColor="#94a3b8"
-      selection={sel} caretHidden={false}
-      onFocus={() => setSel({ start: value.length, end: value.length })}
-      onSelectionChange={(e) => setSel(e.nativeEvent.selection)}
-      keyboardType="number-pad" onChangeText={(v) => { const f = formatKetik(v); onChangeText(f); setSel({ start: f.length, end: f.length }); }}
+      style={s.input} value={fokus ? value.replace(/\./g, '') : value} placeholder={placeholder} placeholderTextColor="#94a3b8"
+      onFocus={() => setFokus(true)} onBlur={() => setFokus(false)}
+      keyboardType="number-pad" onChangeText={(v) => onChangeText(formatKetik(v))}
       returnKeyType={onEnter ? (enterTerakhir ? 'done' : 'next') : undefined}
       onSubmitEditing={onEnter} blurOnSubmit={!onEnter || !!enterTerakhir}
     />
   );
 }
 
-/** Isian qty/berat berkoma (0,5 / 16,5): keyboard desimal + koma
- *  dipertahankan, persis inputmode="decimal" web. */
 function InputDisc({ value, onChangeText }: { value: string; onChangeText: (v: string) => void }) {
-  const [sel, setSel] = React.useState<{ start: number; end: number } | undefined>(undefined);
+  const [fokus, setFokus] = React.useState(false);
+  const [lokal, setLokal] = React.useState(value);
+  const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  React.useEffect(() => { if (!fokus) setLokal(value); }, [value, fokus]);
   return (
-    <TextInput value={value} caretHidden={false} selection={sel}
-      onFocus={() => setSel({ start: value.length, end: value.length })}
-      onSelectionChange={(e) => setSel(e.nativeEvent.selection)}
-      onChangeText={(t) => { const f = formatKetik(t); onChangeText(f); setSel({ start: f.length, end: f.length }); }}
+    <TextInput value={fokus ? lokal.replace(/\./g, '') : lokal}
+      onFocus={() => setFokus(true)}
+      onBlur={() => { setFokus(false); if (timer.current) clearTimeout(timer.current); onChangeText(formatKetik(lokal)); }}
+      onChangeText={(t) => {
+        setLokal(t);
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(() => onChangeText(formatKetik(t)), 250);
+      }}
       placeholder="Rp 0" placeholderTextColor="#a8a29e" keyboardType="number-pad" style={s.discInput} />
   );
 }
