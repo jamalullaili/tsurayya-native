@@ -125,11 +125,15 @@ function InputTeks({ value, onChangeText, placeholder, refInput, onEnter, enterT
 }
 
 function InputAngka({ value, onChangeText, placeholder, refInput, onEnter, enterTerakhir }: IsiProps) {
+  const [sel, setSel] = React.useState<{ start: number; end: number } | undefined>(undefined);
   return (
     <TextInput
       ref={refInput}
       style={s.input} value={value} placeholder={placeholder} placeholderTextColor="#94a3b8"
-      keyboardType="number-pad" onChangeText={(v) => onChangeText(formatKetik(v))}
+      selection={sel} caretHidden={false}
+      onFocus={() => setSel({ start: value.length, end: value.length })}
+      onSelectionChange={(e) => setSel(e.nativeEvent.selection)}
+      keyboardType="number-pad" onChangeText={(v) => { const f = formatKetik(v); onChangeText(f); setSel({ start: f.length, end: f.length }); }}
       returnKeyType={onEnter ? (enterTerakhir ? 'done' : 'next') : undefined}
       onSubmitEditing={onEnter} blurOnSubmit={!onEnter || !!enterTerakhir}
     />
@@ -138,6 +142,17 @@ function InputAngka({ value, onChangeText, placeholder, refInput, onEnter, enter
 
 /** Isian qty/berat berkoma (0,5 / 16,5): keyboard desimal + koma
  *  dipertahankan, persis inputmode="decimal" web. */
+function InputDisc({ value, onChangeText }: { value: string; onChangeText: (v: string) => void }) {
+  const [sel, setSel] = React.useState<{ start: number; end: number } | undefined>(undefined);
+  return (
+    <TextInput value={value} caretHidden={false} selection={sel}
+      onFocus={() => setSel({ start: value.length, end: value.length })}
+      onSelectionChange={(e) => setSel(e.nativeEvent.selection)}
+      onChangeText={(t) => { const f = formatKetik(t); onChangeText(f); setSel({ start: f.length, end: f.length }); }}
+      placeholder="Rp 0" placeholderTextColor="#a8a29e" keyboardType="number-pad" style={s.discInput} />
+  );
+}
+
 function InputDesimal({ value, onChangeText, placeholder, refInput, onEnter, enterTerakhir }: IsiProps) {
   return (
     <TextInput
@@ -1298,8 +1313,7 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
                 {on && bisaDisc ? (
                   <View style={s.discBaris}>
                     <Text style={s.discLabel}>Potongan transaksi ini</Text>
-                    <TextInput value={disc[it.key] ?? ''} onChangeText={(t) => setDisc((p) => ({ ...p, [it.key]: formatKetik(t) }))}
-                      placeholder="Rp 0" placeholderTextColor="#a8a29e" keyboardType="numeric" style={s.discInput} />
+                    <InputDisc value={disc[it.key] ?? ''} onChangeText={(t) => setDisc((p) => ({ ...p, [it.key]: t }))} />
                   </View>
                 ) : null}
               </View>
