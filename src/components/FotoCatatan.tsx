@@ -231,7 +231,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
         nDiluar++;
       }
       invalidateCache(['pengirim', 'barang_masuk', 'transaksi_pengecer', 'diluar']);
-      Alert.alert('Tersimpan', `${nBarang} barang masuk, ${nTrx} baris penjualan, ${nDiluar} Diluar untuk ${tanggal.split('-').reverse().join('/')} sudah masuk. Modal barang masih kosong — isi lewat menu Nota seperti biasa.`);
+      Alert.alert('Tersimpan', `${nBarang} barang masuk, ${nTrx} baris penjualan, ${nDiluar} Diluar untuk ${tanggal.split('-').reverse().join('/')} sudah masuk.`);
       onSaved();
     } catch (e: any) {
       Alert.alert('Gagal menyimpan', e?.message ?? 'Terjadi kesalahan');
