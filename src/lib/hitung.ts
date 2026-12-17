@@ -141,6 +141,7 @@ function alokasiIntiNama(items: ItemInti[], pays: PayNama[]): void {
     }
     const c = ev.c!;
     if (c.niat !== 'Lunas') {
+      if (c.jumlah <= 0) continue;
       // Pembayaran TU: menjadi saldo; seluruh siklus aktif berstatus TU.
       if (!aktif) bukaSiklus();
       aktif!.hasTU = true;
