@@ -221,7 +221,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
         }
       }
       for (const d of diluar) {
-        const items = d.items.filter((it) => it.nama.trim() && keDesimal(it.qty) > 0)
+        const items = d.items.filter((it) => keDesimal(it.qty) > 0)
           .map((it) => ({ nama: ejaanLama(it.nama, namaBarangLama), berat: keDesimal(it.qty), harga: keAngka(it.harga) }));
         if (!d.nama.trim() || !items.length) continue;
         await lemparBilaGagal(supabase.from('diluar').insert({
