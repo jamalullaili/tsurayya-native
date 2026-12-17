@@ -64,7 +64,8 @@ export const namaInduk = (n: string | null | undefined) => {
   const i = t.lastIndexOf('/');
   return i > 0 && t.slice(i + 1).trim() ? t.slice(i + 1).trim() : t;
 };
-export const kunciGrup = (n: string | null | undefined) => kunciNama(namaInduk(n));
+export const kunciGrup = (n: string | null | undefined) =>
+  namaInduk(n).toLowerCase().replace(/[^a-z0-9]+/g, '');
 export const isLapak = (t: TransaksiPengecer) => String(t.jenis || '').startsWith('Lapak');
 
 /** totalD() web: nominal langsung, atau Σ berat × harga item rincian. */
