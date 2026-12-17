@@ -768,7 +768,23 @@ function statusBayar(jenis: string, j: number, target: number, adaPilihan: boole
   return { teks: potongan ? 'Lunas' : `Kurang ${formatRupiah(selisih)}`, ok: potongan, bisaPotongan: true, selisih };
 }
 
-function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
+function FormBayar(props: {
+  target: Extract<CrudTarget, { jenis: 'bayar' }>; semua: DataSemua;
+  onClose: () => void; onSaved: () => void; onBerubah: () => void;
+}) {
+  const [siap, setSiap] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setSiap(true), 30); return () => clearTimeout(t); }, []);
+  if (!siap) {
+    return (
+      <Kerangka judul={`Pembayaran - ${props.target.nama}`} onClose={props.onClose} onSimpan={() => {}} simpanDisabled sibuk={false}>
+        <Text style={{ textAlign: 'center', color: '#64748b', paddingVertical: 24 }}>Memuat…</Text>
+      </Kerangka>
+    );
+  }
+  return <FormBayarIsi {...props} />;
+}
+
+function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
   target: Extract<CrudTarget, { jenis: 'bayar' }>; semua: DataSemua;
   onClose: () => void; onSaved: () => void; onBerubah: () => void;
 }) {
