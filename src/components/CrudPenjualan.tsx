@@ -1316,7 +1316,7 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
         <View style={{ flex: 1 }}>
           <View style={s.labelBaris}>
             <Label teks="Jumlah (Rp)" />
-            <TouchableOpacity onPress={() => setJumlah(formatAngka(Math.max(0, targetJumlah - discSisa)))} activeOpacity={0.7}>
+            <TouchableOpacity onPress={() => setJumlah(formatAngka(Math.max(0, targetJumlah - totalDisc)))} activeOpacity={0.7}>
               <Text style={s.isiSisa}>Isi sisa</Text>
             </TouchableOpacity>
           </View>
