@@ -962,9 +962,17 @@ function bonSiklus(data: DataBon, nama: string, payIds: string[]): { rows: Baris
       .map((x) => ({ kind: 'D' as const, id: x.id, hari: x.hari || '' })),
   ].sort((a, b) => a.hari.localeCompare(b.hari));
   const alokItem = (it: Item) => (it.kind === 'P' ? alok.trx.get(it.id) : alok.diluar.get(it.id));
+  // Baris TU se-grup pelunasan (saldo positif / penyeimbang negatif
+  // potongan TU) bukan pembayaran siklus ini: saldo positif yang
+  // menutup transaksi berikutnya tidak boleh menyeret transaksi
+  // itu masuk bon lunas siklus ini.
+  const grupPelunasan = new Set(data.pembayaran.filter((pp) => pp.niat === 'Lunas' && pp.grup_id).map((pp) => pp.grup_id));
+  const idSaldoTu = new Set(data.pembayaran
+    .filter((pp) => pp.niat === 'TU' && !!pp.grup_id && grupPelunasan.has(pp.grup_id))
+    .map((pp) => pp.id));
   const tersentuh = semua.filter((it) => {
     const a = alokItem(it);
-    return a && (a.rincian.some((r) => paySet.has(r.payId)) || (a.lunasPayId && paySet.has(a.lunasPayId)));
+    return a && (a.rincian.some((r) => paySet.has(r.payId) && !idSaldoTu.has(r.payId)) || (a.lunasPayId && paySet.has(a.lunasPayId)));
   });
   // Satu siklus tutup saat ada pelunasan: isinya transaksi yang
   // ditutup pelunasan itu (target_ids) plus yang tersentuh
@@ -1027,8 +1035,35 @@ function bonSiklus(data: DataBon, nama: string, payIds: string[]): { rows: Baris
     }
     cicilan.push({ tgl: pp?.tgl || '', metode: pp?.metode || 'Cash', jumlah: tampil, jenis: 'Lunas' });
   }
-  cicilan.sort((a, b) => a.tgl.localeCompare(b.tgl));
-  return { rows, cicilan };
+  // Penyeimbang negatif + saldo positif potongan TU (17 Des 12:42):
+  // Cash yang tampil harus uang tunai persis (baris Lunas bersisa
+  // dikurangi penyeimbang), dan TU yang tampil hanya yang terpakai
+  // di siklus ini (TU penuh dikurangi saldo yang mengalir ke
+  // transaksi berikutnya), agar JUMLAH = TU + Cash klop.
+  for (const pp of data.pembayaran) {
+    if (!paySet.has(pp.id) || !idSaldoTu.has(pp.id)) continue;
+    const jml = Number(pp.jumlah) || 0;
+    if (jml < 0) {
+      let sisaKurangi = -jml;
+      for (let i = cicilan.length - 1; i >= 0 && sisaKurangi > 0; i--) {
+        if (cicilan[i].jenis !== 'Lunas') continue;
+        const kurangi = Math.min(cicilan[i].jumlah, sisaKurangi);
+        cicilan[i] = { ...cicilan[i], jumlah: cicilan[i].jumlah - kurangi };
+        sisaKurangi -= kurangi;
+      }
+    } else if (jml > 0) {
+      let sisaKurangi = jml;
+      for (let i = cicilan.length - 1; i >= 0 && sisaKurangi > 0; i--) {
+        if (cicilan[i].jenis !== 'TU') continue;
+        const kurangi = Math.min(cicilan[i].jumlah, sisaKurangi);
+        cicilan[i] = { ...cicilan[i], jumlah: cicilan[i].jumlah - kurangi };
+        sisaKurangi -= kurangi;
+      }
+    }
+  }
+  const cicilanBersih = cicilan.filter((c) => c.jumlah > 0);
+  cicilanBersih.sort((a, b) => a.tgl.localeCompare(b.tgl));
+  return { rows, cicilan: cicilanBersih };
 }
 
 function CetakBon({ route }: any) {

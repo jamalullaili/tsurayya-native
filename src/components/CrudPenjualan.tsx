@@ -1020,8 +1020,11 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
     const adaLunas = rows.some((r) => r.niat === 'Lunas');
     const barisKonversi = (r: Pembayaran) => {
       const tIds = r.target_ids ?? [];
-      // TU saldo se-grup pelunasan bukan uang tunai grup ini.
-      if (r.niat === 'TU') return adaLunas;
+      // TU saldo positif se-grup pelunasan bukan uang tunai grup
+      // ini. Baris TU negatif adalah penyeimbang potongan TU yang
+      // menutup selisih Jumlah, jadi tetap dihitung agar isian
+      // Jumlah = uang tunai persis (kasus H. SK 17 Des 12:42).
+      if (r.niat === 'TU') return adaLunas && (Number(r.jumlah) || 0) > 0;
       if (tIds.length !== 1) return false;
       const side = r.kind === 'D' ? 'D' : 'P';
       const a = (side === 'P' ? alokEdit.trx : alokEdit.diluar).get(tIds[0]);
@@ -1081,12 +1084,11 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
   const discSisa = terpilih.filter((i) => i.sisa > 0).reduce((a, i) => a + discDi(i), 0);
   const discValid = terpilih.every((i) => discDi(i) <= (i.sisa > 0 ? i.sisa : i.total));
   const bisaDisc = jenis === 'Lunas' && terpilih.length > 0 && (st.bisaPotongan || adaTuPenuh);
-  // Model Jamalul 17 Des 07:03: potongan di transaksi tertutup TU
-  // TIDAK mengurangi Jumlah tunai hari ini — kelebihan uang TU-nya
-  // jadi saldo untuk transaksi berikutnya yang belum tertutup TU.
-  // Jadi yang harus pas dengan selisih (sisa - Jumlah) hanya
-  // potongan item bersisa; potongan item tertutup TU bebas di atas
-  // itu, termasuk saat Jumlah = sisa penuh (selisih 0).
+  // Model Jamalul 17 Des 07:03 + 12:42: potongan di transaksi
+  // tertutup TU pertama menutup selisih (sisa - Jumlah) bersama
+  // potongan item bersisa — tidak dobel. Kelebihan potongan di
+  // atas selisih barulah jadi saldo TU untuk transaksi berikutnya
+  // yang belum tertutup TU. Jumlah tunai tersimpan persis.
   const discTuForm = terpilih.filter((i) => i.sisa <= 0).reduce((a, i) => a + discDi(i), 0);
   const discPas = discValid && jenis === 'Lunas' && terpilih.length > 0
     && j <= targetJumlah && discSisa <= st.selisih && totalDisc >= st.selisih;
@@ -1172,12 +1174,19 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
       }
       const discSisaSimpan = terpilih.filter((i) => i.sisa > 0).reduce((a, i) => a + discDi(i), 0);
       const selisihSimpan = Math.max(0, targetJumlah - j);
-      const saldoBersih = Math.max(0, discSisaSimpan + discTu - selisihSimpan)
-        - Math.min(discTu, Math.max(0, selisihSimpan - discSisaSimpan));
-      if (saldoBersih !== 0) {
+      // Dua baris terpisah, JANGAN digabung jadi satu nominal bersih:
+      // (1) penyeimbang negatif sebesar potongan TU yang menutup
+      // selisih, agar nominal tampil = uang tunai persis;
+      // (2) saldo positif sebesar kelebihan potongan di atas
+      // selisih, mengalir ke transaksi berikutnya. Digabung bersih
+      // membuat kelebihan itu hilang (terbukti di simulasi Q).
+      const penyeimbang = Math.min(discTu, Math.max(0, selisihSimpan - discSisaSimpan));
+      const saldoBerikutnya = Math.max(0, discSisaSimpan + discTu - selisihSimpan);
+      for (const jumlahTu of [-penyeimbang, saldoBerikutnya]) {
+        if (jumlahTu === 0) continue;
         await lemparBilaGagal(supabase.from('pembayaran').insert({
           id: idBaru(), id_lama: idLamaBaru(), grup_id: grupId, kind: 'P', nama,
-          tgl, jumlah: saldoBersih, metode, niat: 'TU', potongan: false,
+          tgl, jumlah: jumlahTu, metode, niat: 'TU', potongan: false,
           target_ids: [], dihapus: false,
         }));
       }
@@ -1329,7 +1338,7 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
         <View style={s.discInfo}>
           <Text style={s.discInfoTeks}>
             Potongan: <Text style={{ fontWeight: '800', color: discPas && totalDisc > 0 ? '#047857' : '#92400e' }}>{formatRupiah(totalDisc)}</Text>
-            {discTuForm > 0 ? ` — ${formatRupiah(discTuForm)} dari TU jadi saldo transaksi berikutnya` : ''}
+            {discTuForm > 0 && totalDisc > st.selisih ? ` — kelebihan ${formatRupiah(totalDisc - st.selisih)} jadi saldo transaksi berikutnya` : discTuForm > 0 ? ' — potongan TU menutup selisih' : ''}
             {st.selisih > 0 ? (discPas ? ' — pas' : ` — kurang ${formatRupiah(Math.max(0, st.selisih - totalDisc))} lagi`) : ''}
           </Text>
           {st.selisih > 0 ? (
