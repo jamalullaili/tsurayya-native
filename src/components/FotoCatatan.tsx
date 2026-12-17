@@ -79,8 +79,14 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
         ambilTabel<any>('pengirim'), ambilTabel<any>('transaksi_pengecer'),
         ambilTabel<any>('diluar'), ambilTabel<any>('barang_masuk'),
       ]);
-      const unik = (arr: string[]) => [...new Set(arr.map((x) => String(x || '').trim()).filter(Boolean))]
-        .sort((a, b) => a.localeCompare(b));
+      const unik = (arr: string[]) => {
+        const set = new Map<string, string>();
+        for (const x of arr) {
+          const nm = String(x || '').trim();
+          if (nm && !set.has(kunciNama(nm))) set.set(kunciNama(nm), nm);
+        }
+        return [...set.values()].sort((a, b) => a.localeCompare(b));
+      };
       setNamaPengirimLama(unik(peng.map((x) => x.nama)));
       const jm: Record<string, string> = {};
       for (const x of peng) if (x.nama) jm[kunciNama(String(x.nama))] = x.jenis || 'Pengirim';
