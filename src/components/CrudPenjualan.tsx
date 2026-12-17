@@ -132,12 +132,12 @@ function InputAngka({ value, onChangeText, placeholder, refInput, onEnter, enter
   return (
     <TextInput
       ref={refInput}
-      style={s.input} value={fokus ? lokal.replace(/\./g, '') : lokal} placeholder={placeholder} placeholderTextColor="#94a3b8"
+      style={s.input} value={lokal} placeholder={placeholder} placeholderTextColor="#94a3b8"
       onFocus={() => setFokus(true)}
       onBlur={() => { setFokus(false); if (timer.current) clearTimeout(timer.current); onChangeText(formatKetik(lokal)); }}
       keyboardType="number-pad"
       onChangeText={(v) => {
-        setLokal(v);
+        setLokal(formatKetik(v));
         if (timer.current) clearTimeout(timer.current);
         timer.current = setTimeout(() => onChangeText(formatKetik(v)), 250);
       }}
@@ -167,11 +167,11 @@ function InputDisc({ value, onChangeText }: { value: string; onChangeText: (v: s
   React.useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const kirim = (t: string) => { const f = formatKetik(t); terkirim.current = f; onChangeText(f); };
   return (
-    <TextInput value={fokus ? lokal.replace(/\./g, '') : lokal}
+    <TextInput value={lokal}
       onFocus={() => setFokus(true)}
       onBlur={() => { setFokus(false); if (timer.current) { clearTimeout(timer.current); timer.current = null; } if (formatKetik(lokal) !== terkirim.current) kirim(lokal); }}
       onChangeText={(t) => {
-        setLokal(t);
+        setLokal(formatKetik(t));
         if (timer.current) clearTimeout(timer.current);
         timer.current = setTimeout(() => { timer.current = null; kirim(t); }, 250);
       }}
