@@ -611,6 +611,13 @@ export function hitungLabaPerBulan(
 export const PALET_PENGIRIM = ['#0369a1', '#047857', '#4338ca', '#475569', '#0f766e', '#6d28d9', '#9d174d', '#4d7c0f'];
 export function warnaPengirim(p: Pengirim, semua: Pengirim[]): string {
   if (p.jenis === 'Centengan') return '#b45309';
+  // Tiga pengirim tetap warnanya dikunci per nama, tidak ikut urutan
+  // kemunculan di data (urutan bisa berubah dan warna tertukar —
+  // keluhan Jamalul 18 Des: Karmidi dan Kayun tertukar).
+  const kn = kunciNama(p.nama);
+  if (kn.includes('imam')) return PALET_PENGIRIM[0];
+  if (kn.includes('karmidi')) return PALET_PENGIRIM[1];
+  if (kn.includes('kayun')) return PALET_PENGIRIM[2];
   const namaUnik: string[] = [];
   for (const x of semua) {
     if (x.jenis === 'Centengan') continue;
