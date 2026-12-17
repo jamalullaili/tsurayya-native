@@ -5,7 +5,7 @@ import { PhIcon } from '../components/icons';
 import { ambilTabel, gantiCacheTabel, pakaiVersiData, supabase } from '../lib/supabase';
 import { PopupBayarSetoran, type TargetBayarSetoran } from '../components/CrudNota';
 import { pakaiTanggalBersama } from '../lib/tanggalBersama';
-import { idBaru } from '../components/CrudPenjualan';
+import { formatKetikDesimal, idBaru } from '../components/CrudPenjualan';
 import type { BarangMasuk, Diluar, PecahanNota, Pembayaran, PembayaranRincian, Pengirim, SetoranPengirim, TransaksiPengecer } from '../lib/types';
 import { formatAngka, formatModalSingkat, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
 import { bayarTrx, buatAlokasi, buatLapakBayar, hitungUnitSetoran, isLapak, sisaTrx, warnaPengirim, type HasilAlokasi } from '../lib/hitung';
@@ -725,7 +725,7 @@ export default function NotaScreen({ route }: any) {
                                 style={s.pecahInput} value={r.qty} keyboardType="decimal-pad" placeholder="kg"
                                 returnKeyType="next" blurOnSubmit={false}
                                 onSubmitEditing={() => pecahRefs.current.get(`modal-${kk}`)?.focus()}
-                                onChangeText={(v) => setPecahRows((prev) => prev.map((x, i) => (i === kk ? { ...x, qty: v } : x)))} />
+                                onChangeText={(v) => setPecahRows((prev) => prev.map((x, i) => (i === kk ? { ...x, qty: formatKetikDesimal(v) } : x)))} />
                               <Text style={{ color: '#64748b', fontSize: 13 }}>kg ×</Text>
                               <TextInput ref={(el) => { pecahRefs.current.set(`modal-${kk}`, el); }}
                                 style={[s.pecahInput, { flex: 1.4 }]} value={r.modal} keyboardType="number-pad" placeholder="modal/kg"
