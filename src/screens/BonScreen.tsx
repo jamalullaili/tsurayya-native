@@ -161,6 +161,10 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
     rinciMap: Map<string, { hari: string; kat: string; detail: string[] }>; payIds: string[];
   }
   const grupMap = new Map<string, GrupMentah>();
+  // Grup pelunasan yang membawa baris TU saldo (kelebihan potongan
+  // transaksi tertutup TU): baris TU itu bukan uang tunai hari
+  // pelunasan, uangnya sudah masuk sebagai TU sebelumnya.
+  const grupLunas = new Set(pembayaran.filter((p) => p.niat === 'Lunas' && p.grup_id).map((p) => p.grup_id));
   const trxById = new Map(trx.map((t) => [t.id, t]));
   const diluarById = new Map(diluar.map((x) => [x.id, x]));
   for (const p of pembayaran) {
@@ -179,7 +183,8 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
     // yang dipasangi potongan menyimpan jumlah = total - potongan
     // (pembukuan konversi TU), bukan uang tunai hari itu; yang
     // terhitung hanya porsi yang benar-benar teralokasi darinya.
-    let jumlahTampil = Number(p.jumlah) || 0;
+    const saldoTu = p.niat === 'TU' && !!p.grup_id && grupLunas.has(p.grup_id);
+    let jumlahTampil = saldoTu ? 0 : Number(p.jumlah) || 0;
     if (p.niat === 'Lunas' && (p.target_ids ?? []).length === 1) {
       const a = ((p.kind || 'P') === 'D' ? alok.diluar : alok.trx).get((p.target_ids ?? [])[0]);
       if (a && a.lunasPayId === p.id && a.rincian.some((x) => x.jenis === 'TU')) {
@@ -192,7 +197,7 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
     g.jumlah += jumlahTampil;
     g.payIds.push(p.id);
     g.metodeSet.add(p.metode || 'Cash');
-    g.jenisSet.add(p.niat || 'TU');
+    if (!saldoTu) g.jenisSet.add(p.niat || 'TU');
     const sisiDiluar = (p.kind || 'P') === 'D';
     for (const idItem of p.target_ids ?? []) {
       const hari = sisiDiluar ? diluarById.get(idItem)?.hari : trxById.get(idItem)?.hari;

@@ -805,6 +805,13 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
   // terhitung sebesar uang yang benar-benar teralokasi darinya.
   const grupsTampil = useMemo(() => grups.map((g) => {
     let total = g.total;
+    // Baris TU saldo (kelebihan potongan transaksi tertutup TU,
+    // disimpan se-grup dengan pelunasannya) bukan uang tunai baru:
+    // uangnya sudah masuk sebagai TU sebelumnya, jadi tidak
+    // dihitung ke total grup yang tampil.
+    if (g.rows.some((r) => r.niat === 'Lunas')) {
+      for (const r of g.rows) if (r.niat === 'TU') total -= Number(r.jumlah) || 0;
+    }
     for (const r of g.rows) {
       if (r.niat !== 'Lunas' || (r.target_ids ?? []).length !== 1) continue;
       const a = (r.kind === 'D' ? alokPenuh.diluar : alokPenuh.trx).get((r.target_ids ?? [])[0]);
@@ -939,11 +946,15 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
     if (editIds) {
       const idSet = new Set(editIds);
       const grupRows = semua.pembayaran.filter((p) => idSet.has(p.id));
+      // Baris TU saldo se-grup pelunasan mengalir ke transaksi
+      // berikutnya; transaksi itu bukan subjek edit grup ini.
+      const saldoIds = new Set(grupRows.some((r) => r.niat === 'Lunas')
+        ? grupRows.filter((r) => r.niat === 'TU').map((r) => r.id) : []);
       const kunciGrup = new Set<string>();
       for (const r of grupRows) for (const tId of r.target_ids ?? []) kunciGrup.add((r.kind === 'D' ? 'D' : 'P') + tId);
       const pindai = (peta: Map<string, Alokasi>, side: 'P' | 'D') => peta.forEach((a, id) => {
         if (a.lunasPayId && idSet.has(a.lunasPayId)) kunciGrup.add(side + id);
-        if (a.rincian.some((x) => idSet.has(x.payId))) kunciGrup.add(side + id);
+        if (a.rincian.some((x) => idSet.has(x.payId) && !saldoIds.has(x.payId))) kunciGrup.add(side + id);
       });
       pindai(alokPenuh.trx, 'P'); pindai(alokPenuh.diluar, 'D');
       const adaKunci = new Set(hasil.map((i) => i.key));
@@ -973,7 +984,7 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
       // siklus itemnya akan menyeret transaksi siklus lain masuk
       // daftar edit (terbukti di uji simulasi pola Haryanto).
       const siklusGrup = new Set<number>();
-      for (const id of editIds) for (const no of alokPenuh.siklusBayar.get(id) ?? []) siklusGrup.add(no);
+      for (const id of editIds) { if (saldoIds.has(id)) continue; for (const no of alokPenuh.siklusBayar.get(id) ?? []) siklusGrup.add(no); }
       const sesiklus = siklusGrup.size ? hasil.filter((i) => {
         const a = (i.side === 'P' ? alokPenuh.trx : alokPenuh.diluar).get(i.rid);
         return !!a && a.siklusNo != null && siklusGrup.has(a.siklusNo);
@@ -993,7 +1004,7 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
   };
 
   const masukEdit = (rows: Pembayaran[]) => {
-    const first = rows[0];
+    const first = rows.find((r) => r.niat === 'Lunas') ?? rows[0];
     setEditIds(rows.map((r) => r.id));
     setTgl(first.tgl ?? hariIniISO());
     const idsRows = new Set(rows.map((r) => r.id));
@@ -1006,9 +1017,12 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
     // punya rincian TU" keliru melewatkan baris uang seperti itu
     // sehingga isian Jumlah bisa kurang/kosong.
     const alokEdit = buatAlokasi(semua.pembayaran.filter((p) => !idsRows.has(p.id)), semua.trx, semua.diluar);
+    const adaLunas = rows.some((r) => r.niat === 'Lunas');
     const barisKonversi = (r: Pembayaran) => {
       const tIds = r.target_ids ?? [];
-      if (r.niat === 'TU' || tIds.length !== 1) return false;
+      // TU saldo se-grup pelunasan bukan uang tunai grup ini.
+      if (r.niat === 'TU') return adaLunas;
+      if (tIds.length !== 1) return false;
       const side = r.kind === 'D' ? 'D' : 'P';
       const a = (side === 'P' ? alokEdit.trx : alokEdit.diluar).get(tIds[0]);
       if (!a || a.status !== 'TU') return false;
@@ -1019,7 +1033,7 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
     };
     setJumlah(formatAngka(rows.reduce((a, r) => (barisKonversi(r) ? a : a + (Number(r.jumlah) || 0)), 0)));
     setMetode(first.metode === 'Tf' ? 'Tf' : 'Cash');
-    setJenis(first.niat === 'TU' ? 'TU' : 'Lunas');
+    setJenis(rows.some((r) => r.niat === 'Lunas') ? 'Lunas' : 'TU');
     setPotongan(!!first.potongan);
     setPilih(new Set(rows.flatMap((r) => (r.target_ids ?? []).map((id) => (r.kind || 'P') + id))));
     // Isi ulang potongan per transaksi dari hasil alokasi grup ini
@@ -1067,14 +1081,19 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
   const discSisa = terpilih.filter((i) => i.sisa > 0).reduce((a, i) => a + discDi(i), 0);
   const discValid = terpilih.every((i) => discDi(i) <= (i.sisa > 0 ? i.sisa : i.total));
   const bisaDisc = jenis === 'Lunas' && terpilih.length > 0 && (st.bisaPotongan || adaTuPenuh);
-  // Pas bila total disc semua item = selisih, ATAU disc item bersisa
-  // saja = selisih (kasus edit pelunasan: disc item tertutup TU sudah
-  // terbayar dari uang TU, tidak ikut menutup selisih Jumlah).
-  const discPas = discValid && st.selisih > 0 && totalDisc === st.selisih;
-  const stEfektif = discPas
+  // Model Jamalul 17 Des 07:03: potongan di transaksi tertutup TU
+  // TIDAK mengurangi Jumlah tunai hari ini — kelebihan uang TU-nya
+  // jadi saldo untuk transaksi berikutnya yang belum tertutup TU.
+  // Jadi yang harus pas dengan selisih (sisa - Jumlah) hanya
+  // potongan item bersisa; potongan item tertutup TU bebas di atas
+  // itu, termasuk saat Jumlah = sisa penuh (selisih 0).
+  const discTuForm = terpilih.filter((i) => i.sisa <= 0).reduce((a, i) => a + discDi(i), 0);
+  const discPas = discValid && jenis === 'Lunas' && terpilih.length > 0
+    && j <= targetJumlah && discSisa === st.selisih;
+  const stEfektif = discPas && totalDisc > 0
     ? { ...st, teks: 'Lunas', ok: true }
     : st.selisih > 0 && jenis === 'Lunas' && terpilih.length > 0
-      ? { ...st, teks: totalDisc > st.selisih ? 'Potongan melebihi selisih' : `Kurang ${formatRupiah(st.selisih - totalDisc)}`, ok: false }
+      ? { ...st, teks: discSisa > st.selisih ? 'Potongan melebihi selisih' : `Kurang ${formatRupiah(st.selisih - discSisa)}`, ok: false }
       : st;
   // Pelunasan yang menyertakan item tertutup TU penuh selalu memakai
   // jalur pecah per transaksi (termasuk konversi tanpa potongan,
@@ -1085,6 +1104,9 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
     const bersisa = terpilih.filter((i) => i.sisa > 0);
     const terakhir = bersisa[bersisa.length - 1] ?? terpilih[terpilih.length - 1];
     const d1: Record<string, string> = {};
+    // Potongan transaksi tertutup TU dipertahankan: itu saldo
+    // berikutnya, bukan bagian selisih Jumlah.
+    for (const i of terpilih) if (i.sisa <= 0 && discDi(i) > 0) d1[i.key] = disc[i.key];
     d1[terakhir.key] = formatAngka(st.selisih);
     setDisc(d1);
   };
@@ -1283,7 +1305,7 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
         <View style={{ flex: 1 }}>
           <View style={s.labelBaris}>
             <Label teks="Jumlah (Rp)" />
-            <TouchableOpacity onPress={() => setJumlah(formatAngka(Math.max(0, targetJumlah - totalDisc)))} activeOpacity={0.7}>
+            <TouchableOpacity onPress={() => setJumlah(formatAngka(Math.max(0, targetJumlah - discSisa)))} activeOpacity={0.7}>
               <Text style={s.isiSisa}>Isi sisa</Text>
             </TouchableOpacity>
           </View>
@@ -1305,7 +1327,8 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
         <View style={s.discInfo}>
           <Text style={s.discInfoTeks}>
             Potongan: <Text style={{ fontWeight: '800', color: discPas && totalDisc > 0 ? '#047857' : '#92400e' }}>{formatRupiah(totalDisc)}</Text>
-            {st.selisih > 0 ? (discPas ? ' — pas' : ` — kurang ${formatRupiah(Math.max(0, st.selisih - totalDisc))} lagi`) : ''}
+            {discTuForm > 0 ? ` — ${formatRupiah(discTuForm)} dari TU jadi saldo transaksi berikutnya` : ''}
+            {st.selisih > 0 ? (discPas ? ' — pas' : ` — kurang ${formatRupiah(Math.max(0, st.selisih - discSisa))} lagi`) : ''}
           </Text>
           {st.selisih > 0 ? (
             <TouchableOpacity onPress={taruhTerakhir} activeOpacity={0.7}>
@@ -1320,7 +1343,7 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
           <Text style={s.cekJudul}>Riwayat pembayaran</Text>
           {riwayat.map((g) => {
             const sedang = editIds ? g.rows.some((r) => editIds.includes(r.id)) : false;
-            const first = g.rows[0];
+            const first = g.rows.find((r) => r.niat === 'Lunas') ?? g.rows[0];
             return (
               <View key={g.gk} style={[s.riwayatBaris, sedang ? { backgroundColor: '#eef2ff' } : null]}>
                 <View style={{ flex: 1, minWidth: 0 }}>

@@ -18,6 +18,10 @@ const pay = (id, nama, tgl, jumlah, niat, idLama, ekstra = {}) => ({ id, nama, k
 // --- Replika: total grup yang ditampilkan di riwayat (grupsTampil) ---
 function totalTampil(rows, alokPenuh) {
   let total = rows.reduce((a, r) => a + (Number(r.jumlah) || 0), 0);
+  // TU saldo se-grup pelunasan bukan uang tunai grup itu.
+  if (rows.some((r) => r.niat === 'Lunas')) {
+    for (const r of rows) if (r.niat === 'TU') total -= Number(r.jumlah) || 0;
+  }
   for (const r of rows) {
     if (r.niat !== 'Lunas' || (r.target_ids ?? []).length !== 1) continue;
     const a = (r.kind === 'D' ? alokPenuh.diluar : alokPenuh.trx).get((r.target_ids ?? [])[0]);
@@ -32,9 +36,11 @@ function totalTampil(rows, alokPenuh) {
 function jumlahEdit(rows, semua) {
   const idsRows = new Set(rows.map((r) => r.id));
   const alokEdit = buatAlokasi(semua.pembayaran.filter((p) => !idsRows.has(p.id)), semua.trx, semua.diluar);
+  const adaLunas = rows.some((r) => r.niat === 'Lunas');
   const barisKonversi = (r) => {
     const tIds = r.target_ids ?? [];
-    if (r.niat === 'TU' || tIds.length !== 1) return false;
+    if (r.niat === 'TU') return adaLunas;
+    if (tIds.length !== 1) return false;
     const side = r.kind === 'D' ? 'D' : 'P';
     const a = (side === 'P' ? alokEdit.trx : alokEdit.diluar).get(tIds[0]);
     if (!a || a.status !== 'TU') return false;
@@ -59,11 +65,13 @@ function daftarEdit(rows, semua) {
     if (sisa <= 0 && a.status !== 'TU') continue;
     base.push({ key: 'P' + t.id, rid: t.id, side: 'P', sisa, total: Number(t.total) || 0, status: a.status });
   }
+  const saldoIds = new Set(rows.some((r) => r.niat === 'Lunas')
+    ? rows.filter((r) => r.niat === 'TU').map((r) => r.id) : []);
   const kunciGrup = new Set();
   for (const r of rows) for (const tId of r.target_ids ?? []) kunciGrup.add((r.kind === 'D' ? 'D' : 'P') + tId);
   const pindai = (peta, side) => peta.forEach((a, id) => {
     if (a.lunasPayId && idSet.has(a.lunasPayId)) kunciGrup.add(side + id);
-    if (a.rincian.some((x) => idSet.has(x.payId))) kunciGrup.add(side + id);
+    if (a.rincian.some((x) => idSet.has(x.payId) && !saldoIds.has(x.payId))) kunciGrup.add(side + id);
   });
   pindai(alokPenuh.trx, 'P'); pindai(alokPenuh.diluar, 'D');
   const adaKunci = new Set(base.map((i) => i.key));
@@ -77,7 +85,7 @@ function daftarEdit(rows, semua) {
     milik.push({ key, rid, side: 'P', sisa: sisaTrx(t, alok), total: Number(t.total) || 0, status: a.status });
   }
   const siklusGrup = new Set();
-  for (const id of editIds) for (const no of alokPenuh.siklusBayar.get(id) ?? []) siklusGrup.add(no);
+  for (const id of editIds) { if (saldoIds.has(id)) continue; for (const no of alokPenuh.siklusBayar.get(id) ?? []) siklusGrup.add(no); }
   const sesiklus = siklusGrup.size ? base.filter((i) => {
     const a = alokPenuh.trx.get(i.rid);
     return !!a && a.siklusNo != null && siklusGrup.has(a.siklusNo);
@@ -88,12 +96,17 @@ function daftarEdit(rows, semua) {
 }
 // --- Replika: simpan pecah per transaksi (jalur split popup) ---
 function simpanPecah(nama, tgl, terpilih, discMap, grupId) {
-  return terpilih.map((it, i) => {
+  const rows = terpilih.map((it, i) => {
     const d = discMap[it.key] || 0;
     const tuPenuh = it.sisa <= 0 && it.status === 'TU';
     const bayarItem = tuPenuh ? it.total - d : it.sisa - d;
     return pay(grupId + '-' + i, nama, tgl, bayarItem, 'Lunas', 900 + i, { potongan: d > 0, target_ids: [it.rid], grup_id: grupId });
   });
+  // Kelebihan potongan transaksi tertutup TU disimpan sebagai TU
+  // saldo se-grup, mengalir ke transaksi berikutnya (17 Des 07:03).
+  const discTu = terpilih.filter((i) => i.sisa <= 0).reduce((a, i) => a + (discMap[i.key] || 0), 0);
+  if (discTu > 0) rows.push(pay(grupId + '-saldo', nama, tgl, discTu, 'TU', 990, { grup_id: grupId }));
+  return rows;
 }
 
 console.log('=== Skenario A: pola Haryanto (2 TU + pelunasan pecah, ada siklus baru) ===');
@@ -390,6 +403,50 @@ console.log('=== Skenario O: potongan dipasang di transaksi tertutup TU (H. SK 1
   const teralokasi = a.rincian.filter((x) => x.payId === 'gO-0' && x.jenis === 'Lunas')
     .reduce((s2, x) => s2 + x.jumlah, 0);
   cek('O uang sebenarnya baris pelunasan', teralokasi, 0);
+}
+console.log('=== Skenario P: potongan TU jadi saldo transaksi berikutnya (17 Des 07:03) ===');
+{
+  // A 1.000.000 tertutup TU penuh, B 500.000 bersisa, C 300.000
+  // transaksi berikutnya. Jamalul mengisi Jumlah = sisa penuh B
+  // (500.000) dan memasang potongan 20.000 di A: potongan menempel
+  // di A (tidak pindah ke B), uang tunai tersimpan persis 500.000,
+  // kelebihan TU 20.000 jadi saldo menutup C sebagian.
+  const A = trx('pa', 'H. SK', '2026-12-10', 1000000, 801, 'Ori');
+  const B = trx('pb', 'H. SK', '2026-12-11', 500000, 802, 'Spa');
+  const C = trx('pc', 'H. SK', '2026-12-15', 300000, 803, 'Sp');
+  const tu = pay('tuP', 'H. SK', '2026-12-12', 1000000, 'TU', 811);
+  const terpilih = [
+    { key: 'Ppa', rid: 'pa', side: 'P', sisa: 0, total: 1000000, status: 'TU' },
+    { key: 'Ppb', rid: 'pb', side: 'P', sisa: 500000, total: 500000, status: 'Belum' },
+  ];
+  const grup = simpanPecah('H. SK', '2026-12-16', terpilih, { Ppa: 20000, Ppb: 0 }, 'gP');
+  const semua = { pembayaran: [tu, ...grup], trx: [A, B, C], diluar: [] };
+  const penuh = buatAlokasi(semua.pembayaran.slice(), semua.trx.slice(), []);
+  cek('P A lunas', penuh.trx.get('pa').lunas, true);
+  cek('P potongan menempel di A', penuh.trx.get('pa').potongan, 20000);
+  cek('P B lunas', penuh.trx.get('pb').lunas, true);
+  cek('P potongan TIDAK pindah ke B', penuh.trx.get('pb').potongan, 0);
+  cek('P C sisa setelah saldo TU', sisaTrx(C, penuh), 280000);
+  cek('P C status TU', penuh.trx.get('pc').status, 'TU');
+  cek('P riwayat tampil = uang tunai persis', totalTampil(grup, penuh), 500000);
+  cek('P isian Jumlah edit = uang tunai persis', jumlahEdit(grup, semua), 500000);
+  const daftar = daftarEdit(grup, semua);
+  cek('P daftar edit memuat A', daftar.some((i) => i.rid === 'pa'), true);
+  cek('P daftar edit memuat B', daftar.some((i) => i.rid === 'pb'), true);
+  cek('P daftar edit TIDAK menyeret C', daftar.some((i) => i.rid === 'pc'), false);
+  // Hapus grup pelunasan: saldo ikut hilang, C utuh lagi.
+  const sesudahHapus = buatAlokasi([tu], [A, B, C], []);
+  cek('P hapus grup: C sisa utuh lagi', sisaTrx(C, sesudahHapus), 300000);
+  cek('P hapus grup: B sisa kembali', sisaTrx(B, sesudahHapus), 500000);
+  // Campuran: potongan B 10.000 mengurangi tunai (Jumlah 490.000),
+  // potongan A 20.000 tetap jadi saldo C.
+  const grup2 = simpanPecah('H. SK', '2026-12-16', terpilih, { Ppa: 20000, Ppb: 10000 }, 'gP2');
+  const semua2 = { pembayaran: [tu, ...grup2], trx: [A, B, C], diluar: [] };
+  const penuh2 = buatAlokasi(semua2.pembayaran.slice(), semua2.trx.slice(), []);
+  cek('P2 potongan B tetap di B', penuh2.trx.get('pb').potongan, 10000);
+  cek('P2 riwayat tampil = 490.000', totalTampil(grup2, penuh2), 490000);
+  cek('P2 isian Jumlah edit = 490.000', jumlahEdit(grup2, semua2), 490000);
+  cek('P2 C sisa setelah saldo TU', sisaTrx(C, penuh2), 280000);
 }
 console.log(gagal ? `\nHASIL: ${gagal} GAGAL` : '\nHASIL: SEMUA LULUS');
 process.exit(gagal ? 1 : 0);
