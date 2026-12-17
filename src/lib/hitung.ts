@@ -770,6 +770,7 @@ export function hitungUnitSetoran(
       }
       const c = ev.c!;
       if (c.niat !== 'Lunas') {
+        if (c.jumlah <= 0) continue;
         if (!aktif) bukaSiklus();
         aktif!.hasTU = true;
         if (!c.siklusNos.includes(aktif!.no)) c.siklusNos.push(aktif!.no);
