@@ -117,6 +117,7 @@ export default function DashboardScreen({ navigation }: any) {
   const versiData = pakaiVersiData();
   const adaDataRef = useRef(false);
   const urutanLoadRef = useRef(0);
+  const refsRef = useRef<unknown[] | null>(null);
   const load = useCallback(async (paksa = false) => {
     const urutan = ++urutanLoadRef.current;
     // Spinner hanya untuk muat pertama / tarik-sengaja: sesudah ada data,
@@ -137,6 +138,9 @@ export default function DashboardScreen({ navigation }: any) {
       ]);
       if (urutan !== urutanLoadRef.current) return;
       adaDataRef.current = true;
+      const refs = [trx, barang, pengirim, diluar, pembayaran, makan, absen, setoran, pecahan, rincian];
+      if (!paksa && refsRef.current && refs.every((r, i) => refsRef.current![i] === r)) return;
+      refsRef.current = refs;
       // Titik hijau kalender dari data yang sama (dulu 3 query terpisah
       // tiap Dashboard difokuskan): tanggal ada barang/diluar/pengirim.
       setAdaSet(new Set([

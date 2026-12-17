@@ -285,7 +285,7 @@ function BonTagihan({ navigation }: any) {
       const hasil = await muatDataBon(paksa);
       if (urutan !== urutanLoadRef.current) return;
       adaDataRef.current = true;
-      setData(hasil);
+      setData((lama) => (lama === hasil ? lama : hasil));
     }
     catch (e: any) { if (urutan === urutanLoadRef.current) setError(e?.message ?? 'Gagal memuat'); }
     finally { if (urutan === urutanLoadRef.current) setLoading(false); }
