@@ -17,7 +17,7 @@ import { idBaru, idLamaBaru, keAngka, keDesimal, formatKetik, formatKetikDesimal
 // bisa diedit lewat popup CRUD seperti biasa.
 
 interface BarisE { nama: string; lapak: boolean; dus: string; qty: string; harga: string; totalTertulis: number | null; tanggalLain: string | null }
-interface BarangE { nama: string; dus: string; qtyTotal: string; pembeli: BarisE[] }
+interface BarangE { nama: string; dus: string; qtyTotal: string; modal: string; pembeli: BarisE[] }
 interface PengirimE { nama: string; jenis: string; ongkos: string; barang: BarangE[] }
 interface DiluarE { nama: string; items: Array<{ nama: string; qty: string; harga: string }> }
 interface FotoPilih { uri: string; base64: string }
@@ -32,7 +32,7 @@ function NamaInput({ nilai, onUbah, daftar, placeholder, tebal }: {
 }) {
   const q = kunciNama(nilai);
   const saran = q
-    ? daftar.filter((n) => kunciNama(n).includes(q) && kunciNama(n) !== q).slice(0, 6)
+    ? daftar.filter((n) => kunciNama(n).includes(q) && n !== nilai).slice(0, 6)
     : [];
   return (
     <View style={{ flex: 1, minWidth: 0 }}>
@@ -128,7 +128,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
         jenis: jenisPengirimLama[kunciNama(p.nama)] || 'Pengirim',
         ongkos: p.ongkos ? formatAngka(p.ongkos) : '',
         barang: p.barang.map((b) => ({
-          nama: ejaanLama(b.nama, namaBarangLama), dus: b.dus ? String(b.dus) : '', qtyTotal: b.qtyTotal ? formatAngka(b.qtyTotal) : '',
+          nama: ejaanLama(b.nama, namaBarangLama), dus: b.dus ? String(b.dus) : '', qtyTotal: b.qtyTotal ? formatAngka(b.qtyTotal) : '', modal: '',
           pembeli: b.pembeli.map((x) => ({
             nama: x.lapak ? x.nama : ejaanLama(x.nama, namaPembeliLama), lapak: x.lapak, dus: x.dus ? String(x.dus) : '',
             qty: x.qty ? formatAngka(x.qty) : '', harga: x.harga ? formatAngka(x.harga) : '',
@@ -194,7 +194,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
           const idB = idBaru();
           await lemparBilaGagal(supabase.from('barang_masuk').insert({
             id: idB, id_lama: idLamaBaru(), pengirim_id: barisP.id, hari: tanggal,
-            nama: ejaanLama(b.nama, namaBarangLama), dus: keAngka(b.dus), qty: qtyBarang, modal: 0, dihapus: false,
+            nama: ejaanLama(b.nama, namaBarangLama), dus: keAngka(b.dus), qty: qtyBarang, modal: keAngka(b.modal), modal_awal: keAngka(b.modal) > 0 ? keAngka(b.modal) : null, dihapus: false,
           }));
           nBarang++;
           for (const r of b.pembeli) {
@@ -334,6 +334,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                                 onUbah={(v) => setB(i, k, (x) => ({ ...x, nama: v }))} />
                               <TextInput value={b.dus} onChangeText={(v) => setB(i, k, (x) => ({ ...x, dus: formatKetik(v) }))} style={[s.input, s.kolomKecil]} placeholder="Dus" placeholderTextColor="#94a3b8" keyboardType="numeric" />
                               <TextInput value={b.qtyTotal} onChangeText={(v) => setB(i, k, (x) => ({ ...x, qtyTotal: formatKetikDesimal(v) }))} style={[s.input, s.kolomKecil]} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" />
+                              <TextInput value={b.modal} onChangeText={(v) => setB(i, k, (x) => ({ ...x, modal: formatKetik(v) }))} style={[s.input, s.kolomUang]} placeholder="Modal/kg" placeholderTextColor="#94a3b8" keyboardType="numeric" />
                               <TouchableOpacity style={s.btnX} onPress={() => setP(i, (x) => ({ ...x, barang: x.barang.filter((_, j) => j !== k) }))}><Text style={s.btnXTeks}>×</Text></TouchableOpacity>
                             </View>
                             {takKlop ? <Text style={s.ingat}>Jumlah pembeli {formatAngka(jumlah)} ≠ total buku {formatAngka(totalBuku)} — periksa lagi</Text> : null}
@@ -381,7 +382,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                           </View>
                         );
                       })}
-                      <TouchableOpacity style={s.btnMini} onPress={() => setP(i, (x) => ({ ...x, barang: [...x.barang, { nama: '', dus: '', qtyTotal: '', pembeli: [] }] }))}>
+                      <TouchableOpacity style={s.btnMini} onPress={() => setP(i, (x) => ({ ...x, barang: [...x.barang, { nama: '', dus: '', qtyTotal: '', modal: '', pembeli: [] }] }))}>
                         <Text style={s.btnMiniTeks}>+ Barang</Text>
                       </TouchableOpacity>
                     </View>
