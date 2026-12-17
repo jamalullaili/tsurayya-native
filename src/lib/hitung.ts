@@ -55,7 +55,7 @@ export interface HasilAlokasi {
   siklusBayar: Map<string, number[]>;
 }
 
-export const kunciNama = (n: string | null | undefined) => (n || '').trim().toLowerCase();
+export const kunciNama = (n: string | null | undefined) => (n || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 
 /** Nama induk bon: "Klowor/Hj. NN" dan "Tibi/Hj. NN" satu bon
  *  dengan "Hj. NN" (Jamalul 18 Des). Tanpa garis miring, namanya sendiri. */

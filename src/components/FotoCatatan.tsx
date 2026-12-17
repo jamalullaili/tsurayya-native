@@ -22,7 +22,7 @@ interface PengirimE { nama: string; jenis: string; ongkos: string; barang: Baran
 interface DiluarE { nama: string; items: Array<{ nama: string; qty: string; harga: string }> }
 interface FotoPilih { uri: string; base64: string }
 
-const kunciNama = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+const kunciNama = (n: string | null | undefined) => (n || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 const rp = (n: number) => 'Rp ' + formatAngka(n);
 // Input nama dengan saran nama yang SUDAH ADA (Jamalul 17 Des 03:00):
 // mengetik memunculkan chip nama lama yang mirip, ketuk = pakai ejaan

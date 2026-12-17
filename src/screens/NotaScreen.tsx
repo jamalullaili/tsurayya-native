@@ -13,7 +13,7 @@ import { AppHeader, BannerTanggal, Card, GlassCard, StateView, TabKartuDua, scre
 import { useAuth } from '../context/AuthContext';
 import { theme } from '../theme';
 
-const kunciNama = (n: string | null | undefined) => (n || '').trim().toLowerCase();
+const kunciNama = (n: string | null | undefined) => (n || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 
 // Ukuran pasti nilai strip dari panjang teks (aturan yang sama dengan
 // Dashboard & Penjualan — tanpa adjustsFontSizeToFit).
