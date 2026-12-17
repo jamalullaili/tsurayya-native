@@ -576,12 +576,11 @@ export default function DashboardScreen({ navigation }: any) {
               {setorBelum.centenganCard.rows.map((r) => (
                 <TouchableOpacity key={r.nama + '-' + r.hari + '-' + r.pId} style={s.setorRow} activeOpacity={0.7}
                   onPress={() => navigation.navigate('Nota', { tanggal: r.hari })}>
-                  <View style={{ width: 78, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                  <View style={{ width: 78 }}>
                     <Text style={s.setorTgl}>{formatTanggal(r.hari)}</Text>
-                    {modalKosongSet.has(r.pId) ? <Text style={s.calWarn}>⚠</Text> : null}
                   </View>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={s.setorNama}>{r.nama}</Text>
+                    <Text style={s.setorNama}>{r.nama}{modalKosongSet.has(r.pId) ? <Text style={s.calWarn}> ⚠</Text> : null}</Text>
                     {r.ket ? <Text style={s.setorKet}>{r.ket}</Text> : null}
                   </View>
                   <View style={{ flex: 1, alignItems: 'flex-end' }}>
