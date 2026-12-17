@@ -126,12 +126,21 @@ function InputTeks({ value, onChangeText, placeholder, refInput, onEnter, enterT
 
 function InputAngka({ value, onChangeText, placeholder, refInput, onEnter, enterTerakhir }: IsiProps) {
   const [fokus, setFokus] = React.useState(false);
+  const [lokal, setLokal] = React.useState(value);
+  const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  React.useEffect(() => { if (!fokus) setLokal(value); }, [value, fokus]);
   return (
     <TextInput
       ref={refInput}
-      style={s.input} value={fokus ? value.replace(/\./g, '') : value} placeholder={placeholder} placeholderTextColor="#94a3b8"
-      onFocus={() => setFokus(true)} onBlur={() => setFokus(false)}
-      keyboardType="number-pad" onChangeText={(v) => onChangeText(formatKetik(v))}
+      style={s.input} value={fokus ? lokal.replace(/\./g, '') : lokal} placeholder={placeholder} placeholderTextColor="#94a3b8"
+      onFocus={() => setFokus(true)}
+      onBlur={() => { setFokus(false); if (timer.current) clearTimeout(timer.current); onChangeText(formatKetik(lokal)); }}
+      keyboardType="number-pad"
+      onChangeText={(v) => {
+        setLokal(v);
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(() => onChangeText(formatKetik(v)), 250);
+      }}
       returnKeyType={onEnter ? (enterTerakhir ? 'done' : 'next') : undefined}
       onSubmitEditing={onEnter} blurOnSubmit={!onEnter || !!enterTerakhir}
     />
