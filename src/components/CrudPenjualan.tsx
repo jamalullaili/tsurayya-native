@@ -4,7 +4,7 @@ import * as Crypto from 'expo-crypto';
 import { ambilTabel, invalidateCache, supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import type { BarangMasuk, Diluar, Pembayaran, Pengirim, TransaksiPengecer } from '../lib/types';
-import { buatAlokasi, isLapak, kunciNama, sisaDiluar, sisaTrx, totalDiluar, type Alokasi } from '../lib/hitung';
+import { buatAlokasi, isLapak, kunciGrup, kunciNama, namaInduk, sisaDiluar, sisaTrx, totalDiluar, type Alokasi } from '../lib/hitung';
 import { formatAngka, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
 import { PopupKalender } from './common';
 
@@ -830,8 +830,8 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
   target: Extract<CrudTarget, { jenis: 'bayar' }>; semua: DataSemua;
   onClose: () => void; onSaved: () => void; onBerubah: () => void;
 }) {
-  const nama = target.nama;
-  const k = kunciNama(nama);
+  const nama = namaInduk(target.nama);
+  const k = kunciGrup(nama);
   const { sibuk, jalankan, lanjut } = pakaiSimpan(onSaved, onBerubah, ['pembayaran', 'pembayaran_rincian']);
 
   const [editIds, setEditIds] = useState<string[] | null>(null);
@@ -850,7 +850,7 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
   const grups = useMemo(() => {
     const map = new Map<string, Pembayaran[]>();
     for (const p of semua.pembayaran) {
-      if (kunciNama(p.nama) !== k) continue;
+      if (kunciGrup(p.nama) !== k) continue;
       if (p.kind !== 'P' && p.kind !== 'D') continue;
       const gk = p.grup_id ?? p.id;
       if (!map.has(gk)) map.set(gk, []);
@@ -904,7 +904,7 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
       const { side, id } = target.fokus;
       const inti = new Set<string>();
       for (const p of semua.pembayaran) {
-        if (kunciNama(p.nama) !== k || p.kind !== side) continue;
+        if (kunciGrup(p.nama) !== k || p.kind !== side) continue;
         const ids = alokPenuh.perBayar.get(p.id) ?? [];
         if (ids.includes(id) || (p.target_ids ?? []).includes(id)) inti.add(p.grup_id ?? p.id);
       }
@@ -913,12 +913,12 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
     type Entri = { side: 'P' | 'D'; id: string; no: number | null; lunas: boolean };
     const entri: Entri[] = [];
     for (const t of semua.trx) {
-      if (kunciNama(t.pengecer) !== k || isLapak(t)) continue;
+      if (kunciGrup(t.pengecer) !== k || isLapak(t)) continue;
       const a = alokPenuh.trx.get(t.id);
       if (a) entri.push({ side: 'P', id: t.id, no: a.siklusNo, lunas: a.lunas });
     }
     for (const x of semua.diluar) {
-      if (kunciNama(x.nama) !== k) continue;
+      if (kunciGrup(x.nama) !== k) continue;
       const a = alokPenuh.diluar.get(x.id);
       if (a) entri.push({ side: 'D', id: x.id, no: a.siklusNo, lunas: a.lunas });
     }
@@ -937,7 +937,7 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
     const idSiklus = new Set(entri.filter((e) => e.side === side && e.no === no).map((e) => e.id));
     const inti = new Set<string>();
     for (const p of semua.pembayaran) {
-      if (kunciNama(p.nama) !== k || p.kind !== side) continue;
+      if (kunciGrup(p.nama) !== k || p.kind !== side) continue;
       const nos = alokPenuh.siklusBayar.get(p.id) ?? [];
       const ids = alokPenuh.perBayar.get(p.id) ?? [];
       if (nos.includes(no) || ids.some((id) => idSiklus.has(id))) inti.add(p.grup_id ?? p.id);
@@ -951,7 +951,7 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
     // itu. Pembayaran lain yang mengalokasikan ke transaksi yang
     // sama dengan pembayaran inti, dalam rentang tanggal yang sama,
     // adalah rangkaian pelunasan yang sama dan ikut ditampilkan.
-    const intiPays = semua.pembayaran.filter((p) => kunciNama(p.nama) === k && p.kind === side && inti.has(p.grup_id ?? p.id));
+    const intiPays = semua.pembayaran.filter((p) => kunciGrup(p.nama) === k && p.kind === side && inti.has(p.grup_id ?? p.id));
     if (intiPays.length) {
       const tglMax = intiPays.reduce((a, p) => ((p.tgl ?? '') > a ? (p.tgl ?? '') : a), '');
       const itemSentuh = new Set<string>();
@@ -959,7 +959,7 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
       const hariById = new Map<string, string>([...semua.trx.map((t) => [t.id, t.hari || ''] as const), ...semua.diluar.map((x) => [x.id, x.hari || ''] as const)]);
       const hariItem = (id: string) => hariById.get(id) ?? '';
       for (const p of semua.pembayaran) {
-        if (kunciNama(p.nama) !== k || p.kind !== side) continue;
+        if (kunciGrup(p.nama) !== k || p.kind !== side) continue;
         const gk = p.grup_id ?? p.id;
         if (inti.has(gk)) continue;
         if (tglMax && (p.tgl ?? '') > tglMax) continue;
@@ -988,7 +988,7 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
     const hariTrx = (t: (typeof semua.trx)[number]) => hariBarang.get(t.barang_masuk_id ?? '') || t.hari || '';
     const out: ItemBayar[] = [];
     for (const t of semua.trx) {
-      if (kunciNama(t.pengecer) !== k || isLapak(t)) continue;
+      if (kunciGrup(t.pengecer) !== k || isLapak(t)) continue;
       const a = alok.trx.get(t.id);
       if (!a || a.lunas) continue;
       const sisa = sisaTrx(t, alok);
@@ -997,7 +997,7 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
       out.push({ key: 'P' + t.id, side: 'P', rid: t.id, hari: hariTrx(t), sisa, total: Number(t.total) || 0, status: a.status, label: `${formatTanggal(hariTrx(t))} · ${bNama}` });
     }
     for (const x of semua.diluar) {
-      if (kunciNama(x.nama) !== k) continue;
+      if (kunciGrup(x.nama) !== k) continue;
       const a = alok.diluar.get(x.id);
       if (!a || a.lunas) continue;
       const sisa = sisaDiluar(x, alok);
@@ -1026,16 +1026,16 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
       // berikutnya; transaksi itu bukan subjek edit grup ini.
       const saldoIds = new Set(grupRows.some((r) => r.niat === 'Lunas')
         ? grupRows.filter((r) => r.niat === 'TU').map((r) => r.id) : []);
-      const kunciGrup = new Set<string>();
-      for (const r of grupRows) for (const tId of r.target_ids ?? []) kunciGrup.add((r.kind === 'D' ? 'D' : 'P') + tId);
+      const kunciItem = new Set<string>();
+      for (const r of grupRows) for (const tId of r.target_ids ?? []) kunciItem.add((r.kind === 'D' ? 'D' : 'P') + tId);
       const pindai = (peta: Map<string, Alokasi>, side: 'P' | 'D') => peta.forEach((a, id) => {
-        if (a.lunasPayId && idSet.has(a.lunasPayId)) kunciGrup.add(side + id);
-        if (a.rincian.some((x) => idSet.has(x.payId) && !saldoIds.has(x.payId))) kunciGrup.add(side + id);
+        if (a.lunasPayId && idSet.has(a.lunasPayId)) kunciItem.add(side + id);
+        if (a.rincian.some((x) => idSet.has(x.payId) && !saldoIds.has(x.payId))) kunciItem.add(side + id);
       });
       pindai(alokPenuh.trx, 'P'); pindai(alokPenuh.diluar, 'D');
       const adaKunci = new Set(hasil.map((i) => i.key));
       const milik: ItemBayar[] = [];
-      for (const key of kunciGrup) {
+      for (const key of kunciItem) {
         if (adaKunci.has(key)) continue;
         const side = key.slice(0, 1) as 'P' | 'D';
         const rid = key.slice(1);
@@ -1065,8 +1065,8 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
         const a = (i.side === 'P' ? alokPenuh.trx : alokPenuh.diluar).get(i.rid);
         return !!a && a.siklusNo != null && siklusGrup.has(a.siklusNo);
       }) : [];
-      const gabung = [...milik, ...hasil.filter((i) => kunciGrup.has(i.key))];
-      const tambahan = sesiklus.length ? sesiklus.filter((i) => !kunciGrup.has(i.key)) : (gabung.length ? [] : hasil);
+      const gabung = [...milik, ...hasil.filter((i) => kunciItem.has(i.key))];
+      const tambahan = sesiklus.length ? sesiklus.filter((i) => !kunciItem.has(i.key)) : (gabung.length ? [] : hasil);
       return [...gabung, ...tambahan].sort((a, b) => (a.hari || '').localeCompare(b.hari || ''));
     }
     return hasil;

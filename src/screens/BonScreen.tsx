@@ -8,7 +8,7 @@ import * as Sharing from 'expo-sharing';
 import { ambilTabel, pakaiVersiData } from '../lib/supabase';
 import type { BarangMasuk, BonItem, Diluar, Pembayaran, Pengirim, TransaksiPengecer } from '../lib/types';
 import { escapeHtml, formatAngka, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
-import { buatAlokasi, isLapak, rincianDiluar, sisaDiluar, sisaTrx, totalDiluar, type HasilAlokasi } from '../lib/hitung';
+import { buatAlokasi, isLapak, kunciGrup, namaInduk, rincianDiluar, sisaDiluar, sisaTrx, totalDiluar, type HasilAlokasi } from '../lib/hitung';
 import { AppHeader, Card, StateView, TabKartuDua, screenStyles } from '../components/common';
 import { theme } from '../theme';
 import { setTanggalBersama } from '../lib/tanggalBersama';
@@ -171,10 +171,10 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
     if (!p.tgl) continue; // baris Rp0 penanda konversi TU tetap masuk payIds siklus
     if (!((p.kind || 'P') === 'P' || p.kind === 'D')) continue;
     const nama = (p.nama || '-').trim();
-    const key = nama.toLowerCase() + '|' + p.tgl + '|' + (p.metode || 'Cash');
+    const key = kunciGrup(nama) + '|' + p.tgl + '|' + (p.metode || 'Cash');
     let g = grupMap.get(key);
     if (!g) {
-      g = { key, nama, tgl: p.tgl, jumlah: 0, metodeSet: new Set(), jenisSet: new Set(), rinciMap: new Map(), payIds: [] };
+      g = { key, nama: namaInduk(nama), tgl: p.tgl, jumlah: 0, metodeSet: new Set(), jenisSet: new Set(), rinciMap: new Map(), payIds: [] };
       grupMap.set(key, g);
     }
     // Nominal yang tampil = uang SEBENARNYA, sama seperti riwayat
@@ -289,7 +289,7 @@ function BonTagihan({ navigation }: any) {
     // Total & pihak dari SEMUA tagihan (tagihanTotal/tagihanList web tidak
     // tersaring pencarian; pencarian hanya menyaring tampilan per grup).
     const total = data.entri.reduce((a, e) => a + e.sisa, 0);
-    const kunciPihak = (e: EntriTagihan) => e.nama.toLowerCase() === 'kontanan' ? 'kontanan::' + e.id : e.nama.toLowerCase();
+    const kunciPihak = (e: EntriTagihan) => e.nama.toLowerCase() === 'kontanan' ? 'kontanan::' + e.id : kunciGrup(e.nama);
     const pihak = new Set(data.entri.map(kunciPihak)).size;
     const q = cariTunda.trim().toLowerCase();
     const sumber = data.entri;
@@ -305,7 +305,7 @@ function BonTagihan({ navigation }: any) {
       if (!perTglMap.has(e.hari)) perTglMap.set(e.hari, new Map());
       const m = perTglMap.get(e.hari)!;
       const k = kunciPihak(e);
-      const g = m.get(k) ?? { k, nama: e.nama, kat: '', kats: new Set<string>(), sisa: 0, total: 0, lunas: true, tu: false, rinci: [], entriId: e.nama.toLowerCase() === 'kontanan' ? e.id : undefined };
+      const g = m.get(k) ?? { k, nama: namaInduk(e.nama), kat: '', kats: new Set<string>(), sisa: 0, total: 0, lunas: true, tu: false, rinci: [], entriId: e.nama.toLowerCase() === 'kontanan' ? e.id : undefined };
       g.sisa += e.sisa; g.total += e.total; g.lunas = g.lunas && !!e.lunas; g.tu = g.tu || e.tu; g.kats.add(e.kat);
       for (const r of e.rinci) if (!g.rinci.includes(r)) g.rinci.push(r);
       m.set(k, g);
@@ -353,8 +353,8 @@ function BonTagihan({ navigation }: any) {
     const arahB = urutB === 'lama' ? 1 : -1;
     const perOrangBRaw = new Map<string, { nama: string; items: typeof grupBulan; total: number }>();
     for (const g of grupBulan) {
-      const k = g.nama.toLowerCase();
-      if (!perOrangBRaw.has(k)) perOrangBRaw.set(k, { nama: g.nama, items: [], total: 0 });
+      const k = kunciGrup(g.nama);
+      if (!perOrangBRaw.has(k)) perOrangBRaw.set(k, { nama: namaInduk(g.nama), items: [], total: 0 });
       perOrangBRaw.get(k)!.items.push(g); perOrangBRaw.get(k)!.total += g.jumlah;
     }
     const perOrangB = [...perOrangBRaw.entries()].map(([key, v]) => {
@@ -410,7 +410,7 @@ function BonTagihan({ navigation }: any) {
     if (entriId) target = data.entri.find((e) => e.id === entriId);
     if (!target) {
       const milik = data.entri
-        .filter((e) => e.nama.toLowerCase() === nama.trim().toLowerCase())
+        .filter((e) => kunciGrup(e.nama) === kunciGrup(nama))
         .sort((a, b) => a.hari.localeCompare(b.hari));
       target = milik.find((e) => e.kat === 'Pengecer') ?? milik[0];
     }
@@ -763,7 +763,7 @@ const totalBarisNota = (r: BarisNota) => (r.nominal !== undefined ? r.nominal : 
 // pembayaran Diluar + pembayaran Pengecer yang menyentuh item terbuka.
 function notaAktifBon(data: DataBon, nama: string, entriId?: string): { hasHistory: boolean; allLunas: boolean; rows: BarisNota[]; cicilan: Cicilan[]; pilihKontanan?: boolean } {
   const kosong = { hasHistory: false, allLunas: false, rows: [] as BarisNota[], cicilan: [] as Cicilan[] };
-  const nm = nama.trim().toLowerCase();
+  const nm = kunciGrup(nama);
   if (!nm) return kosong;
   // Kontanan BUKAN satu orang (keputusan Jamalul 8 Des 16:19): bonnya
   // per transaksi, tidak boleh menggabungkan transaksi orang berbeda
@@ -792,8 +792,8 @@ function notaAktifBon(data: DataBon, nama: string, entriId?: string): { hasHisto
     return { hasHistory: true, allLunas: false, rows, cicilan };
   }
   const { alok } = data;
-  const allTrx = data.trx.filter((t) => !isLapak(t) && (t.pengecer || '').trim().toLowerCase() === nm);
-  const allDil = data.diluar.filter((x) => (x.nama || '').trim().toLowerCase() === nm);
+  const allTrx = data.trx.filter((t) => !isLapak(t) && kunciGrup(t.pengecer) === nm);
+  const allDil = data.diluar.filter((x) => kunciGrup(x.nama) === nm);
   const hasHistory = allTrx.length > 0 || allDil.length > 0;
   if (!hasHistory) return kosong;
   const hasUnpaid = allTrx.some((t) => sisaTrx(t, alok) > 0) || allDil.some((x) => sisaDiluar(x, alok) > 0);
@@ -805,7 +805,7 @@ function notaAktifBon(data: DataBon, nama: string, entriId?: string): { hasHisto
     ...allDil.map((x) => ({ kind: 'D' as const, id: x.id, hari: x.hari || '', lunas: alok.diluar.get(x.id)?.lunas ?? false })),
   ].sort((a, b) => a.hari.localeCompare(b.hari));
   const allPays = data.pembayaran
-    .filter((p) => (p.nama || '').trim().toLowerCase() === nm)
+    .filter((p) => kunciGrup(p.nama) === nm)
     .sort((a, b) => (a.tgl || '').localeCompare(b.tgl || ''));
 
   const includedKeys = new Set<string>();
@@ -951,14 +951,14 @@ function ukuranNamaYth(nama: string): number {
 // itu (termasuk yang sudah lunas) agar datanya bisa dilihat/dicetak,
 // berbeda dari bon Belum Bayar yang hanya sisa tagihan.
 function bonSiklus(data: DataBon, nama: string, payIds: string[]): { rows: BarisNota[]; cicilan: Cicilan[] } {
-  const nm = nama.trim().toLowerCase();
+  const nm = kunciGrup(nama);
   const paySet = new Set(payIds);
   const { alok } = data;
   type Item = { kind: 'P' | 'D'; id: string; hari: string };
   const semua: Item[] = [
-    ...data.trx.filter((t) => !isLapak(t) && (t.pengecer || '').trim().toLowerCase() === nm)
+    ...data.trx.filter((t) => !isLapak(t) && kunciGrup(t.pengecer) === nm)
       .map((t) => ({ kind: 'P' as const, id: t.id, hari: t.hari || '' })),
-    ...data.diluar.filter((x) => (x.nama || '').trim().toLowerCase() === nm)
+    ...data.diluar.filter((x) => kunciGrup(x.nama) === nm)
       .map((x) => ({ kind: 'D' as const, id: x.id, hari: x.hari || '' })),
   ].sort((a, b) => a.hari.localeCompare(b.hari));
   const alokItem = (it: Item) => (it.kind === 'P' ? alok.trx.get(it.id) : alok.diluar.get(it.id));

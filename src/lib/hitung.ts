@@ -56,6 +56,15 @@ export interface HasilAlokasi {
 }
 
 export const kunciNama = (n: string | null | undefined) => (n || '').trim().toLowerCase();
+
+/** Nama induk bon: "Klowor/Hj. NN" dan "Tibi/Hj. NN" satu bon
+ *  dengan "Hj. NN" (Jamalul 18 Des). Tanpa garis miring, namanya sendiri. */
+export const namaInduk = (n: string | null | undefined) => {
+  const t = (n || '').trim();
+  const i = t.lastIndexOf('/');
+  return i > 0 && t.slice(i + 1).trim() ? t.slice(i + 1).trim() : t;
+};
+export const kunciGrup = (n: string | null | undefined) => kunciNama(namaInduk(n));
 export const isLapak = (t: TransaksiPengecer) => String(t.jenis || '').startsWith('Lapak');
 
 /** totalD() web: nominal langsung, atau Σ berat × harga item rincian. */
@@ -282,7 +291,7 @@ function buatAlokasiInti(
     const kind = p.kind || 'P';
     if (kind === 'L') return;
     if (kind !== 'P' && kind !== 'D') return;
-    const k = kunciNama(p.nama);
+    const k = kunciGrup(p.nama);
     if (!k) return;
     const niat: 'TU' | 'Lunas' = p.niat === 'Lunas' ? 'Lunas' : 'TU';
     const targetSet = kind === 'D' ? itemDil : itemTrx;
@@ -304,8 +313,8 @@ function buatAlokasiInti(
 
   // alokasiNama() web per nama: gabungan P + D diurutkan hari lalu id_lama.
   const namaSet = new Set<string>([...paysByNama.keys()]);
-  for (const t of trx) { const k = kunciNama(t.pengecer); if (k && !isLapak(t)) namaSet.add(k); }
-  for (const x of diluar) { const k = kunciNama(x.nama); if (k) namaSet.add(k); }
+  for (const t of trx) { const k = kunciGrup(t.pengecer); if (k && !isLapak(t)) namaSet.add(k); }
+  for (const x of diluar) { const k = kunciGrup(x.nama); if (k) namaSet.add(k); }
   for (const k of namaSet) {
     // PERLAKUAN KHUSUS "Kontanan" (keputusan Jamalul 8 Des 16:19):
     // Kontanan BUKAN satu orang — orangnya berbeda-beda tiap transaksi.
@@ -362,11 +371,11 @@ function buatAlokasiInti(
     const gab: ItemInti[] = [
       ...[...itemTrx.values()].filter((t) => {
         const src = trx.find((x) => x.id === t.id);
-        return src && kunciNama(src.pengecer) === k;
+        return src && kunciGrup(src.pengecer) === k;
       }),
       ...[...itemDil.values()].filter((t) => {
         const src = diluar.find((x) => x.id === t.id);
-        return src && kunciNama(src.nama) === k;
+        return src && kunciGrup(src.nama) === k;
       }),
     ].sort((a, b) => a.hari.localeCompare(b.hari) || a.idNum - b.idNum);
     if (gab.length) alokasiIntiNama(gab, paysByNama.get(k) ?? []);
