@@ -938,7 +938,7 @@ export function hitungSetoranBelum(
   for (const p of pengirim) {
     const nm = (p.nama || '').trim();
     if (!nm) continue;
-    const k = nm.toLowerCase();
+    const k = kunciNama(nm);
     if (!infoByKey.has(k)) infoByKey.set(k, { nama: nm, jenis: p.jenis || 'Pengirim' });
     else if (p.jenis === 'Centengan') infoByKey.get(k)!.jenis = 'Centengan';
   }
