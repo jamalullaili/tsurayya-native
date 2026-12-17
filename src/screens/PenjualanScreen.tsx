@@ -8,7 +8,7 @@ import { hitungBelumLengkap } from '../lib/belumLengkap';
 import { formatAngka, formatModalSingkat, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
 import {
   bayarTrx, buatAlokasi, buatLapakBayar, isLapak, rincianDiluar, sisaDiluar, sisaTrx, statusDiluar, statusTrx,
-  totalDiluar, warnaPengirim, type Alokasi, type HasilAlokasi,
+  kunciGrup, namaInduk, totalDiluar, warnaPengirim, type Alokasi, type HasilAlokasi,
 } from '../lib/hitung';
 import { AppHeader, BannerTanggal, Card, GlassCard, StateView, TabKartuDua, screenStyles } from '../components/common';
 import { PenjualanCrudModal, type CrudTarget } from '../components/CrudPenjualan';
@@ -316,17 +316,17 @@ export default function PenjualanScreen({ route, navigation }: any) {
     for (const t of data.trx) {
       if (!trxHariIni(t) || isLapak(t)) continue;
       if (sisaTrx(t, data.alok) > 0 && t.pengecer) {
-        const key = t.pengecer.trim().toLowerCase();
+        const key = kunciGrup(t.pengecer);
         if (!chipMap.has(key)) {
           const b = data.barang.find((bb) => bb.id === t.barang_masuk_id);
-          chipMap.set(key, { nama: t.pengecer.trim(), target: b ? 'pengirim-' + b.pengirim_id : 'section-diluar' });
+          chipMap.set(key, { nama: namaInduk(t.pengecer), target: b ? 'pengirim-' + b.pengirim_id : 'section-diluar' });
         }
       }
     }
     for (const x of dayDiluar) {
       if (sisaDiluar(x, data.alok) > 0 && x.nama) {
-        const key = x.nama.trim().toLowerCase();
-        if (!chipMap.has(key)) chipMap.set(key, { nama: x.nama.trim(), target: 'section-diluar' });
+        const key = kunciGrup(x.nama);
+        if (!chipMap.has(key)) chipMap.set(key, { nama: namaInduk(x.nama), target: 'section-diluar' });
       }
     }
     // Ringkasan hari terpilih untuk strip 3 angka (unsur Opsi 2).

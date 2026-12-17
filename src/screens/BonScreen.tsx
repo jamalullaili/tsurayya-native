@@ -8,7 +8,7 @@ import * as Sharing from 'expo-sharing';
 import { ambilTabel, pakaiVersiData } from '../lib/supabase';
 import type { BarangMasuk, BonItem, Diluar, Pembayaran, Pengirim, TransaksiPengecer } from '../lib/types';
 import { escapeHtml, formatAngka, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
-import { buatAlokasi, isLapak, kunciGrup, namaInduk, rincianDiluar, sisaDiluar, sisaTrx, totalDiluar, type HasilAlokasi } from '../lib/hitung';
+import { buatAlokasi, isLapak, kunciGrup, kunciNama, namaInduk, rincianDiluar, sisaDiluar, sisaTrx, totalDiluar, type HasilAlokasi } from '../lib/hitung';
 import { AppHeader, Card, StateView, TabKartuDua, screenStyles } from '../components/common';
 import { theme } from '../theme';
 import { setTanggalBersama } from '../lib/tanggalBersama';
@@ -134,7 +134,7 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
   const entri: EntriTagihan[] = [];
   const namaDikenal = new Set<string>();
   for (const t of trx) {
-    if (t.pengecer) namaDikenal.add(t.pengecer.trim().toLowerCase());
+    if (t.pengecer) namaDikenal.add(kunciGrup(t.pengecer));
     if (isLapak(t)) continue;
     const sisa = sisaTrx(t, alok);
     if (!t.pengecer) continue;
@@ -149,7 +149,7 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
     });
   }
   for (const x of diluar) {
-    if (x.nama) namaDikenal.add(x.nama.trim().toLowerCase());
+    if (x.nama) namaDikenal.add(kunciGrup(x.nama));
     const sisa = sisaDiluar(x, alok);
     if (!x.nama) continue;
     const a = alok.diluar.get(x.id);
@@ -1258,7 +1258,7 @@ function CetakBon({ route }: any) {
               </View>
             ) : null}
 
-            {kepada.trim() && (data?.barangPengirim ?? []).some((b) => b.pengirim.trim().toLowerCase() === kepada.trim().toLowerCase()) ? (
+            {kepada.trim() && (data?.barangPengirim ?? []).some((b) => kunciNama(b.pengirim) === kunciNama(kepada)) ? (
               <TouchableOpacity style={[s.addBtn, { marginTop: 10, alignSelf: 'flex-start' }]} activeOpacity={0.85} onPress={() => setTukarOpen((o) => !o)}>
                 <Text style={s.addText}>{tukarOpen ? 'Tutup Tukar Barang' : '+ Tukar Barang'}</Text>
               </TouchableOpacity>
@@ -1269,7 +1269,7 @@ function CetakBon({ route }: any) {
                 <Text style={s.notePanel}>Ketuk untuk memilih.</Text>
                 <View style={[s.editorGrid, { marginTop: 10 }]}>
                   {(data?.barangPengirim ?? [])
-                    .filter((b) => b.pengirim.trim().toLowerCase() === kepada.trim().toLowerCase())
+                    .filter((b) => kunciNama(b.pengirim) === kunciNama(kepada))
                     .slice(0, 30)
                     .map((b) => {
                       const sudah = tukarItems.some((t) => t.id === b.id);
