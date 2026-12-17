@@ -17,6 +17,14 @@ import { PemilihTanggal, formatKetik, keDesimal, formatKetikDesimal } from '../c
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const LOGO = require('../../assets/logo-trim.png');
 
+// Nama pengambil tetap tampil di baris tagihan bon (Jamalul 18 Des):
+// "Klowor/Hj. Nani" bonnya atas Hj. Nani, barisnya bertanda Klowor.
+const tandaPengambil = (nama: string | null | undefined, desk: string) => {
+  const t = (nama || '').trim();
+  const i = t.lastIndexOf('/');
+  return i > 0 ? `${t.slice(0, i).trim()} · ${desk}` : desk;
+};
+
 // Kop & kontak diambil persis dari konstanta USAHA + template #bon-cetak di index.html web.
 export const USAHA = {
   nama: 'ATS-TSURAYYA',
@@ -135,7 +143,7 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
       id: t.id,
       nama: t.pengecer.trim(), kat: 'Pengecer', hari: t.hari || '', sisa, tu: a?.status === 'TU',
       hariBarang: barangById.get(t.barang_masuk_id ?? '')?.hari || t.hari || '',
-      rinci: [rinciTrxWeb(t)],
+      rinci: [tandaPengambil(t.pengecer, rinciTrxWeb(t))],
       desk: namaBarang(t), qty: Number(t.qty) || 0, harga: Number(t.harga) || 0,
       total: Number(t.total) || 0, bayar: a?.jumlah ?? 0,
     });
@@ -148,7 +156,7 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
     if (sisa > 0) entri.push({
       id: x.id,
       nama: x.nama.trim(), kat: 'Diluar', hari: x.hari || '', sisa, tu: a?.status === 'TU',
-      rinci: [detailDiluarWeb(x).join(', ')],
+      rinci: [tandaPengambil(x.nama, detailDiluarWeb(x).join(', '))],
       desk: rincianDiluar(x), qty: null, harga: null, total: totalDiluar(x), bayar: a?.jumlah ?? 0,
     });
   }
@@ -838,7 +846,7 @@ function notaAktifBon(data: DataBon, nama: string, entriId?: string): { hasHisto
     if (it.kind === 'P') {
       const t = trxById.get(it.id);
       if (!t) continue;
-      rows.push({ tgl: it.hari, desk: data.namaBarang.get(it.id) || '', qty: Number(t.qty) || 0, harga: Number(t.harga) || 0, potongan: alok.trx.get(it.id)?.potongan ?? 0 });
+      rows.push({ tgl: it.hari, desk: tandaPengambil(t.pengecer, data.namaBarang.get(it.id) || ''), qty: Number(t.qty) || 0, harga: Number(t.harga) || 0, potongan: alok.trx.get(it.id)?.potongan ?? 0 });
     } else {
       const x = dilById.get(it.id);
       if (!x) continue;
@@ -995,7 +1003,7 @@ function bonSiklus(data: DataBon, nama: string, payIds: string[]): { rows: Baris
   for (const it of items) {
     if (it.kind === 'P') {
       const t = trxById.get(it.id);
-      if (t) rows.push({ tgl: it.hari, desk: data.namaBarang.get(it.id) || '', qty: Number(t.qty) || 0, harga: Number(t.harga) || 0, potongan: alok.trx.get(it.id)?.potongan ?? 0 });
+      if (t) rows.push({ tgl: it.hari, desk: tandaPengambil(t.pengecer, data.namaBarang.get(it.id) || ''), qty: Number(t.qty) || 0, harga: Number(t.harga) || 0, potongan: alok.trx.get(it.id)?.potongan ?? 0 });
     } else {
       const x = dilById.get(it.id);
       if (!x) continue;
