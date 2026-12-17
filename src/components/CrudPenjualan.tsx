@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, KeyboardAvoidingView, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
-import { invalidateCache, supabase } from '../lib/supabase';
+import { ambilTabel, invalidateCache, supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import type { BarangMasuk, Diluar, Pembayaran, Pengirim, TransaksiPengecer } from '../lib/types';
 import { buatAlokasi, isLapak, kunciNama, sisaDiluar, sisaTrx, totalDiluar, type Alokasi } from '../lib/hitung';
@@ -385,11 +385,30 @@ function FormPengirim({ target, tanggal, onClose, onSaved, onBerubah }: {
   const [ongkos, setOngkos] = useState(d ? formatAngka(Number(d.ongkos) || 0) : '');
   const namaRef = useRef<TextInput>(null);
   const ongkosRef = useRef<TextInput>(null);
+  const [centenganLama, setCentenganLama] = useState<string[]>([]);
+  useEffect(() => {
+    let hidup = true;
+    ambilTabel('pengirim').then((rows: any[]) => {
+      if (!hidup) return;
+      const set = new Map<string, string>();
+      for (const x of rows) {
+        const nm = String(x.nama || '').trim();
+        if (x.jenis === 'Centengan' && nm && !set.has(kunciNama(nm))) set.set(kunciNama(nm), nm);
+      }
+      setCentenganLama([...set.values()].sort((a, c) => a.localeCompare(c)));
+    }).catch(() => {});
+    return () => { hidup = false; };
+  }, []);
+  const saranCentengan = useMemo(() => {
+    const q = kunciNama(nama);
+    if (!q) return [];
+    return centenganLama.filter((nm) => kunciNama(nm).includes(q) && nm !== nama);
+  }, [centenganLama, nama]);
   const { sibuk, jalankan, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah, ['pengirim', 'barang_masuk', 'transaksi_pengecer']);
 
   const simpan = jalankan(async () => {
     if (!nama.trim()) throw new Error('Nama pengirim belum diisi.');
-    const nilai = { nama: ejaanNama(nama, PENGIRIM_TETAP), jenis, ongkos: jenis === 'Centengan' ? 0 : keAngka(ongkos) };
+    const nilai = { nama: ejaanNama(nama, [...PENGIRIM_TETAP, ...centenganLama]), jenis, ongkos: jenis === 'Centengan' ? 0 : keAngka(ongkos) };
     if (d) await lemparBilaGagal(supabase.from('pengirim').update(nilai).eq('id', d.id));
     else await lemparBilaGagal(supabase.from('pengirim').insert({ id: idBaru(), id_lama: idLamaBaru(), hari: tanggal, ...nilai, dihapus: false }));
   });
@@ -413,7 +432,7 @@ function FormPengirim({ target, tanggal, onClose, onSaved, onBerubah }: {
       />
       <Label teks="Nama" />
       <InputTeks value={nama} onChangeText={setNama} placeholder="Contoh: P. Imam Kbm" refInput={namaRef} enterTerakhir={jenis === 'Centengan'} onEnter={() => { if (jenis === 'Centengan') simpan(); else ongkosRef.current?.focus(); }} />
-      {jenis !== 'Centengan' ? <SaranNama daftar={PENGIRIM_TETAP} nilai={nama} onPilih={setNama} rata /> : null}
+      {jenis !== 'Centengan' ? <SaranNama daftar={PENGIRIM_TETAP} nilai={nama} onPilih={setNama} rata /> : saranCentengan.length ? <SaranNama daftar={saranCentengan} nilai={nama} onPilih={setNama} grid kolom={3} /> : null}
       {jenis !== 'Centengan' ? (<>
         <Label teks="Ongkos (Rp)" />
         <InputAngka value={ongkos} onChangeText={setOngkos} placeholder="0" refInput={ongkosRef} enterTerakhir onEnter={simpan} />
@@ -556,7 +575,7 @@ function FormPengecer({ target, semua, onClose, onSaved, onBerubah }: {
   const saranTampil = useMemo(() => {
     const q = kunciNama(nama);
     if (!q) return [];
-    return saranNama.filter((nm) => kunciNama(nm).includes(q) && kunciNama(nm) !== q);
+    return saranNama.filter((nm) => kunciNama(nm).includes(q) && nm !== nama);
   }, [saranNama, nama]);
 
   const ubahQty = (v: string) => { setQty(v); setTotal(formatKetik(String(Math.round(keDesimal(v) * keAngka(harga))))); };
@@ -682,7 +701,7 @@ function FormDiluar({ target, tanggal, semua, onClose, onSaved, onBerubah }: {
   const saranTampil = useMemo(() => {
     const q = kunciNama(nama);
     if (!q) return [];
-    return saranNama.filter((nm) => kunciNama(nm).includes(q) && kunciNama(nm) !== q);
+    return saranNama.filter((nm) => kunciNama(nm).includes(q) && nm !== nama);
   }, [saranNama, nama]);
 
   const ubahItem = (i: number, k: keyof ItemForm, v: string) =>
@@ -695,7 +714,7 @@ function FormDiluar({ target, tanggal, semua, onClose, onSaved, onBerubah }: {
       ? { nama: ejaanNama(nama, saranNama), mode: 'nominal', nominal: keAngka(nominal), items: [] as any[] }
       : {
           nama: ejaanNama(nama, saranNama), mode: 'rincian', nominal: 0,
-          items: items.filter((it) => it.nama.trim()).map((it) => ({ nama: it.nama.trim(), berat: keDesimal(it.berat), harga: keAngka(it.harga) })),
+          items: items.filter((it) => it.nama.trim() || keDesimal(it.berat) > 0 || keAngka(it.harga) > 0).map((it) => ({ nama: it.nama.trim(), berat: keDesimal(it.berat), harga: keAngka(it.harga) })),
         };
     if (nilai.mode === 'rincian' && !nilai.items.length) throw new Error('Isi minimal satu barang rincian.');
     if (d) await lemparBilaGagal(supabase.from('diluar').update(nilai).eq('id', d.id));
