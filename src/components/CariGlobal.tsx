@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { ambilTabel, pakaiVersiData } from '../lib/supabase';
-import { buatAlokasi, type HasilAlokasi } from '../lib/hitung';
+import { buatAlokasi, kunciNama, type HasilAlokasi } from '../lib/hitung';
 import { formatRupiah, formatTanggal } from '../lib/format';
 import type { BarangMasuk, Diluar, Pembayaran, TransaksiPengecer } from '../lib/types';
 import { theme } from '../theme';
@@ -58,20 +58,22 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
   }, [buka, versiData]);
 
   const hasil: Hasil[] = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    // Kunci nama sama seperti menu lain: beda titik/spasi/kapital
+    // tidak memunculkan nama dobel dan tetap ketemu saat dicari.
+    const q = kunciNama(query);
     if (!q) return [];
     const map = new Map<string, Hasil>();
     for (const t of trx) {
       if (String(t.jenis || '').startsWith('Lapak')) continue;
       const nama = (t.pengecer || '').trim();
-      if (nama && nama.toLowerCase().includes(q) && !map.has(nama.toLowerCase())) {
-        map.set(nama.toLowerCase(), { type: 'Pengecer', nama, info: 'Transaksi harian', hari: String(t.hari || '') });
+      if (nama && kunciNama(nama).includes(q) && !map.has(kunciNama(nama))) {
+        map.set(kunciNama(nama), { type: 'Pengecer', nama, info: 'Transaksi harian', hari: String(t.hari || '') });
       }
     }
     for (const d of diluar) {
       const nama = (d.nama || '').trim();
-      if (nama && nama.toLowerCase().includes(q) && !map.has(nama.toLowerCase())) {
-        map.set(nama.toLowerCase(), { type: 'Diluar', nama, info: 'Catatan Diluar', hari: String(d.hari || '') });
+      if (nama && kunciNama(nama).includes(q) && !map.has(kunciNama(nama))) {
+        map.set(kunciNama(nama), { type: 'Diluar', nama, info: 'Catatan Diluar', hari: String(d.hari || '') });
       }
     }
     return [...map.values()].slice(0, 8);
@@ -79,7 +81,7 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
 
   const detail = useMemo(() => {
     if (!pilih || !alok) return null;
-    const k = pilih.nama.trim().toLowerCase();
+    const k = kunciNama(pilih.nama);
     const namaBarang = new Map(barang.map((b) => [b.id, b.nama || '-']));
     const hariBarang = new Map(barang.map((b) => [b.id, b.hari]));
     const rows: BarisPopup[] = [];
@@ -89,7 +91,7 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
     };
     for (const t of trx) {
       if (String(t.jenis || '').startsWith('Lapak')) continue;
-      if ((t.pengecer || '').trim().toLowerCase() !== k) continue;
+      if (kunciNama(t.pengecer) !== k) continue;
       const total = Number(t.total) || 0;
       rows.push({
         // Tanggal barang, bukan tanggal ambil: tombol Buka lompat ke
@@ -100,7 +102,7 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
       });
     }
     for (const d of diluar) {
-      if ((d.nama || '').trim().toLowerCase() !== k) continue;
+      if (kunciNama(d.nama) !== k) continue;
       const total = totalDiluar(d);
       rows.push({
         tipe: 'Diluar', kat: 'Diluar', id: d.id, hari: String(d.hari || ''),

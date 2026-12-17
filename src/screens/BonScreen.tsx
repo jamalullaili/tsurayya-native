@@ -297,11 +297,11 @@ function BonTagihan({ navigation }: any) {
     // Total & pihak dari SEMUA tagihan (tagihanTotal/tagihanList web tidak
     // tersaring pencarian; pencarian hanya menyaring tampilan per grup).
     const total = data.entri.reduce((a, e) => a + e.sisa, 0);
-    const kunciPihak = (e: EntriTagihan) => e.nama.toLowerCase() === 'kontanan' ? 'kontanan::' + e.id : kunciGrup(e.nama);
+    const kunciPihak = (e: EntriTagihan) => kunciNama(e.nama) === 'kontanan' ? 'kontanan::' + e.id : kunciGrup(e.nama);
     const pihak = new Set(data.entri.map(kunciPihak)).size;
-    const q = cariTunda.trim().toLowerCase();
+    const q = kunciNama(cariTunda);
     const sumber = data.entri;
-    const entri = sumber.filter((e) => !q || e.nama.toLowerCase().includes(q));
+    const entri = sumber.filter((e) => !q || kunciNama(e.nama).includes(q));
     const arah = urut === 'lama' ? 1 : -1;
     // Per tanggal — _tagihanPerTanggalRaw web: per tanggal dikelompokkan
     // PER NAMA (Pengecer & Diluar nama sama jadi satu baris, kat digabung
@@ -313,7 +313,7 @@ function BonTagihan({ navigation }: any) {
       if (!perTglMap.has(e.hari)) perTglMap.set(e.hari, new Map());
       const m = perTglMap.get(e.hari)!;
       const k = kunciPihak(e);
-      const g = m.get(k) ?? { k, nama: namaInduk(e.nama), kat: '', kats: new Set<string>(), sisa: 0, total: 0, lunas: true, tu: false, rinci: [], entriId: e.nama.toLowerCase() === 'kontanan' ? e.id : undefined };
+      const g = m.get(k) ?? { k, nama: namaInduk(e.nama), kat: '', kats: new Set<string>(), sisa: 0, total: 0, lunas: true, tu: false, rinci: [], entriId: kunciNama(e.nama) === 'kontanan' ? e.id : undefined };
       g.sisa += e.sisa; g.total += e.total; g.lunas = g.lunas && !!e.lunas; g.tu = g.tu || e.tu; g.kats.add(e.kat);
       for (const r of e.rinci) if (!g.rinci.includes(r)) g.rinci.push(r);
       m.set(k, g);
@@ -356,8 +356,8 @@ function BonTagihan({ navigation }: any) {
       : data.pembayaranGrup.filter((g) => g.tgl.startsWith(bulanAktif)))
       .filter((g) => metodeB === 'semua' || g.metode.split(' & ').includes(metodeB));
     const totalBayar = grupPeriode.reduce((a, g) => a + g.jumlah, 0);
-    const qB = cariBTunda.trim().toLowerCase();
-    const grupBulan = grupPeriode.filter((g) => !qB || g.nama.toLowerCase().includes(qB));
+    const qB = kunciNama(cariBTunda);
+    const grupBulan = grupPeriode.filter((g) => !qB || kunciNama(g.nama).includes(qB));
     const arahB = urutB === 'lama' ? 1 : -1;
     const perOrangBRaw = new Map<string, { nama: string; items: typeof grupBulan; total: number }>();
     for (const g of grupBulan) {
@@ -449,8 +449,8 @@ function BonTagihan({ navigation }: any) {
   ) => {
     // Saran nama hanya tampil saat mengetik (pola popup Pengecer): disaring
     // dari ketikan, hilang bila sudah sama persis dengan nama yang ada.
-    const q = nilaiCari.trim().toLowerCase();
-    const saran = q ? namaSaran.filter((n) => n.toLowerCase().includes(q) && n.toLowerCase() !== q).slice(0, 8) : [];
+    const q = kunciNama(nilaiCari);
+    const saran = q ? namaSaran.filter((n) => kunciNama(n).includes(q) && kunciNama(n) !== q).slice(0, 8) : [];
     return (
       <View style={{ marginBottom: 12 }}>
         <View style={s.toolbar}>
@@ -1140,9 +1140,10 @@ function CetakBon({ route }: any) {
   // punya tagihan, disaring dari ketikan, hilang bila sudah sama persis.
   const saranNama = useMemo(() => {
     if (!data || !kepada.trim()) return [];
-    const k = kepada.trim().toLowerCase();
-    const unik = [...new Set(data.entri.map((e) => e.nama))];
-    return unik.filter((n) => n.toLowerCase().includes(k) && n.toLowerCase() !== k).slice(0, 8);
+    const k = kunciNama(kepada);
+    const unikMap = new Map<string, string>();
+    for (const e of data.entri) if (!unikMap.has(kunciNama(e.nama))) unikMap.set(kunciNama(e.nama), e.nama);
+    return [...unikMap.values()].filter((n) => kunciNama(n).includes(k) && kunciNama(n) !== k).slice(0, 8);
   }, [data, kepada]);
 
   // Alur Enter panel Buat Bon (perintah Jamalul 9 Des 20:51, pola yang
@@ -1242,9 +1243,9 @@ function CetakBon({ route }: any) {
               <View style={s.panel}>
                 <Text style={s.panelTitle}>Pilih transaksi Kontanan</Text>
                 <Text style={s.notePanel}>Kontanan bukan satu orang — bon dibuat per transaksi. Ketuk transaksi yang mau dicetak:</Text>
-                {data.entri.filter((e) => e.nama.toLowerCase() === 'kontanan').length === 0 ? (
+                {data.entri.filter((e) => kunciNama(e.nama) === 'kontanan').length === 0 ? (
                   <Text style={s.kosong}>Tidak ada transaksi Kontanan yang belum lunas.</Text>
-                ) : data.entri.filter((e) => e.nama.toLowerCase() === 'kontanan')
+                ) : data.entri.filter((e) => kunciNama(e.nama) === 'kontanan')
                   .sort((a, b) => a.hari.localeCompare(b.hari)).map((e) => (
                     <TouchableOpacity key={e.id} style={s.kontananRow} activeOpacity={0.75}
                       onPress={() => { setKontananId(e.id); setManual(null); setKeluar([]); }}>
