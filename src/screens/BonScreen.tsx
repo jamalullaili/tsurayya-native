@@ -183,7 +183,7 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
     // yang dipasangi potongan menyimpan jumlah = total - potongan
     // (pembukuan konversi TU), bukan uang tunai hari itu; yang
     // terhitung hanya porsi yang benar-benar teralokasi darinya.
-    const saldoTu = p.niat === 'TU' && !!p.grup_id && grupLunas.has(p.grup_id);
+    const saldoTu = p.niat === 'TU' && (Number(p.jumlah) || 0) > 0 && !!p.grup_id && grupLunas.has(p.grup_id);
     let jumlahTampil = saldoTu ? 0 : Number(p.jumlah) || 0;
     if (p.niat === 'Lunas' && (p.target_ids ?? []).length === 1) {
       const a = ((p.kind || 'P') === 'D' ? alok.diluar : alok.trx).get((p.target_ids ?? [])[0]);
