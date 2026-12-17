@@ -142,15 +142,29 @@ function InputDisc({ value, onChangeText }: { value: string; onChangeText: (v: s
   const [fokus, setFokus] = React.useState(false);
   const [lokal, setLokal] = React.useState(value);
   const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  React.useEffect(() => { if (!fokus) setLokal(value); }, [value, fokus]);
+  // Nilai terakhir yang dikirim komponen ini ke induk. Perubahan `value`
+  // yang BUKAN dari kiriman sendiri berarti induk mengubahnya dari luar
+  // (Taruh semua di transaksi terakhir, masuk Edit riwayat, reset form):
+  // ikuti nilai baru itu dan batalkan kiriman tertunda, supaya ketikan
+  // lama tidak menimpa nilai baru saat timer/blur jalan.
+  const terkirim = React.useRef(value);
+  React.useEffect(() => {
+    if (value !== terkirim.current) {
+      terkirim.current = value;
+      if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+      setLokal(value);
+    }
+  }, [value]);
+  React.useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  const kirim = (t: string) => { const f = formatKetik(t); terkirim.current = f; onChangeText(f); };
   return (
     <TextInput value={fokus ? lokal.replace(/\./g, '') : lokal}
       onFocus={() => setFokus(true)}
-      onBlur={() => { setFokus(false); if (timer.current) clearTimeout(timer.current); onChangeText(formatKetik(lokal)); }}
+      onBlur={() => { setFokus(false); if (timer.current) { clearTimeout(timer.current); timer.current = null; } if (formatKetik(lokal) !== terkirim.current) kirim(lokal); }}
       onChangeText={(t) => {
         setLokal(t);
         if (timer.current) clearTimeout(timer.current);
-        timer.current = setTimeout(() => onChangeText(formatKetik(t)), 250);
+        timer.current = setTimeout(() => { timer.current = null; kirim(t); }, 250);
       }}
       placeholder="Rp 0" placeholderTextColor="#a8a29e" keyboardType="number-pad" style={s.discInput} />
   );
@@ -266,13 +280,13 @@ export function Kerangka({ judul, onClose, onSimpan, onSimpanLagi, onHapus, onBa
   // menonjol; "Batal edit" teks kecil di atas baris itu. Pola ini satu
   // untuk SEMUA popup CRUD agar seragam.
   return (
-    <Modal transparent animationType="fade" onRequestClose={onClose}>
+    <Modal transparent animationType="none" onRequestClose={onClose}>
       {/* behavior=padding: di Android tepi-ke-tepi jendela tidak menyusut
           saat keyboard naik, jadi tanpa ini bagian bawah popup (kolom
           terakhir + tombol Simpan) tertutup keyboard (keluhan Jamalul
           10 Des 20:32, sama seperti Login). Area tampil menyusut sebesar
           tinggi keyboard dan kartu tetap terlihat utuh di atasnya. */}
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="height">
       <View style={s.latar}>
         <View style={s.kartu}>
           <View style={s.kepala}>
@@ -1409,7 +1423,10 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
 
 // ---------- Komponen utama ----------
 
-export function PenjualanCrudModal({ target, tanggal, semua, onClose, onSaved, onBerubah }: {
+// React.memo: layar Penjualan di belakang popup render ulang tidak
+// boleh menyeret popup ikut render + hitung ulang selama props sama
+// (semuaCrud stabil, callback stabil dari PenjualanScreen).
+export const PenjualanCrudModal = React.memo(function PenjualanCrudModal({ target, tanggal, semua, onClose, onSaved, onBerubah }: {
   target: CrudTarget; tanggal: string; semua: DataSemua;
   onClose: () => void; onSaved: () => void; onBerubah: () => void;
 }) {
@@ -1423,7 +1440,7 @@ export function PenjualanCrudModal({ target, tanggal, semua, onClose, onSaved, o
     case 'diluar': return <FormDiluar target={target} tanggal={tanggal} semua={semua} onClose={onClose} onSaved={onSaved} onBerubah={onBerubah} />;
     case 'bayar': return <FormBayar target={target} semua={semua} onClose={onClose} onSaved={onSaved} onBerubah={onBerubah} />;
   }
-}
+});
 
 const s = StyleSheet.create({
   latar: { flex: 1, backgroundColor: 'rgba(15,23,42,0.35)', justifyContent: 'center', padding: 16 },

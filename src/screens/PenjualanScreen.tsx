@@ -217,6 +217,14 @@ export default function PenjualanScreen({ route, navigation }: any) {
   // membuka popup form di CrudPenjualan.tsx dan menyimpan ke Supabase.
   // (Sebelumnya, 8 Des 01:21, tombol-tombol ini baru tampilan saja.)
   const [crud, setCrud] = useState<CrudTarget | null>(null);
+  // Identitas objek `semua` untuk popup harus stabil selama data sama:
+  // objek baru tiap render membuat memo popup Bayar (alokasi penuh,
+  // riwayat, daftar centang) menghitung ulang seluruh riwayat tiap
+  // layar ini render — terasa lemot saat klik +Bayar/Edit Bayar.
+  const semuaCrud = useMemo(
+    () => (data ? { trx: data.trx, diluar: data.diluar, pembayaran: data.pembayaran, barang: data.barang } : null),
+    [data],
+  );
   // Tab Lapak (permintaan Jamalul 12 Des 01:10): semua transaksi
   // pengecer atas nama Lapak terkumpul di tab ini, per tanggal.
   const [tabP, setTabP] = useState<'penjualan' | 'lapak'>('penjualan');
@@ -279,6 +287,9 @@ export default function PenjualanScreen({ route, navigation }: any) {
     finally { if (urutan === urutanLoadRef.current) setLoading(false); }
   }, [versiData]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
+  // Callback popup stabil agar React.memo PenjualanCrudModal bekerja.
+  const tutupCrud = useCallback(() => setCrud(null), []);
+  const simpanCrud = useCallback(() => { setCrud(null); load(); }, [load]);
 
   const vm = useMemo(() => {
     if (!data) return null;
@@ -769,12 +780,12 @@ export default function PenjualanScreen({ route, navigation }: any) {
       </>) : null}
       </View>
       </ScrollView>
-      {crud && data ? (
+      {crud && semuaCrud ? (
         <PenjualanCrudModal
           target={crud} tanggal={tanggal}
-          semua={{ trx: data.trx, diluar: data.diluar, pembayaran: data.pembayaran, barang: data.barang }}
-          onClose={() => setCrud(null)}
-          onSaved={() => { setCrud(null); load(); }}
+          semua={semuaCrud}
+          onClose={tutupCrud}
+          onSaved={simpanCrud}
           onBerubah={load}
         />
       ) : null}
