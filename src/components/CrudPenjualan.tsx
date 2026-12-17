@@ -1125,12 +1125,11 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
       const grupId = idBaru();
       // Potongan di transaksi tertutup TU tetap boleh (Jamalul
       // 17 Des 06:49), tapi tidak mengurangi uang tunai: Jumlah
-      // yang diisi tersimpan persis. Beban potongan TU digeser ke
-      // transaksi bersisa terakhir saat menulis baris uangnya.
+      // yang diisi tersimpan persis, tanpa menggeser potongan ke
+      // transaksi lain.
       const discTu = terpilih.filter((i) => i.sisa <= 0).reduce((a, i) => a + discDi(i), 0);
-      const bersisaTerakhir = [...terpilih].reverse().find((i) => i.sisa > 0);
       for (const it of terpilih) {
-        const d = discDi(it) + (bersisaTerakhir && it.key === bersisaTerakhir.key ? discTu : 0);
+        const d = discDi(it);
         const tuPenuh = it.sisa <= 0 && it.status === 'TU';
         const bayarItem = tuPenuh ? it.total - d : it.sisa - d;
         if (!tuPenuh && bayarItem <= 0 && d <= 0) continue;
@@ -1148,6 +1147,15 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
             pembayaran_id: payId, transaksi_id: it.rid, jenis_transaksi: it.side, jumlah: jumlahTulis,
           }));
         }
+      }
+      if (discTu > 0) {
+        // Kelebihan tunai sebesar potongan TU disimpan sebagai TU
+        // saldo berikutnya, bukan potongan transaksi lain.
+        await lemparBilaGagal(supabase.from('pembayaran').insert({
+          id: idBaru(), id_lama: idLamaBaru(), grup_id: grupId, kind: 'P', nama,
+          tgl, jumlah: discTu, metode, niat: 'TU', potongan: false,
+          target_ids: [], dihapus: false,
+        }));
       }
       await hapusLama();
       return;
