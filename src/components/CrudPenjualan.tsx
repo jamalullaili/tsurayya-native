@@ -1091,11 +1091,11 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
   // yang belum tertutup TU. Jumlah tunai tersimpan persis.
   const discTuForm = terpilih.filter((i) => i.sisa <= 0).reduce((a, i) => a + discDi(i), 0);
   const discPas = discValid && jenis === 'Lunas' && terpilih.length > 0
-    && j <= targetJumlah && discSisa <= st.selisih && totalDisc >= st.selisih;
+    && j <= targetJumlah && totalDisc === st.selisih;
   const stEfektif = discPas && totalDisc > 0
     ? { ...st, teks: 'Lunas', ok: true }
     : st.selisih > 0 && jenis === 'Lunas' && terpilih.length > 0
-      ? { ...st, teks: discSisa > st.selisih ? 'Potongan melebihi selisih' : `Kurang ${formatRupiah(st.selisih - totalDisc)}`, ok: false }
+      ? { ...st, teks: totalDisc > st.selisih ? `Lebih ${formatRupiah(totalDisc - st.selisih)}` : `Kurang ${formatRupiah(st.selisih - totalDisc)}`, ok: false }
       : st;
   // Pelunasan yang menyertakan item tertutup TU penuh selalu memakai
   // jalur pecah per transaksi (termasuk konversi tanpa potongan,
@@ -1338,7 +1338,7 @@ function FormBayar({ target, semua, onClose, onSaved, onBerubah }: {
         <View style={s.discInfo}>
           <Text style={s.discInfoTeks}>
             Potongan: <Text style={{ fontWeight: '800', color: discPas && totalDisc > 0 ? '#047857' : '#92400e' }}>{formatRupiah(totalDisc)}</Text>
-            {totalDisc > st.selisih ? ` · saldo ${formatRupiah(totalDisc - st.selisih)}` : discPas && totalDisc > 0 ? ' ✓' : st.selisih > totalDisc ? ` · kurang ${formatRupiah(st.selisih - totalDisc)}` : ''}
+            {totalDisc > st.selisih ? ` · lebih ${formatRupiah(totalDisc - st.selisih)}` : discPas && totalDisc > 0 ? ' ✓' : st.selisih > totalDisc ? ` · kurang ${formatRupiah(st.selisih - totalDisc)}` : ''}
           </Text>
           {st.selisih > 0 ? (
             <TouchableOpacity onPress={taruhTerakhir} activeOpacity={0.7}>
