@@ -120,7 +120,9 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
     setStatusBaca('');
     try {
       const hasil = await bacaFotoCatatan(kunci, foto.map((f) => f.base64), setStatusBaca);
-      if (hasil.tanggal) setTanggal(hasil.tanggal);
+      // Tanggal TIDAK diambil dari bacaan foto (sering salah baca, mis.
+      // 17 terbaca 14): tetap tanggal terpilih Penjualan, bisa diganti
+      // manual di pemilih tanggal layar Periksa.
       setPengirim(hasil.pengirim.map((p) => ({
         nama: ejaanLama(p.nama, namaPengirimLama),
         jenis: jenisPengirimLama[kunciNama(p.nama)] || 'Pengirim',
