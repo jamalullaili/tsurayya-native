@@ -141,7 +141,15 @@ function alokasiIntiNama(items: ItemInti[], pays: PayNama[]): void {
     }
     const c = ev.c!;
     if (c.niat !== 'Lunas') {
-      if (c.jumlah <= 0) continue;
+      if (c.jumlah < 0) {
+        let kurang = -c.jumlah;
+        for (let i = lots.length - 1; i >= 0 && kurang > 0; i--) {
+          const p = Math.min(lots[i].sisa, kurang);
+          lots[i].sisa -= p; kurang -= p;
+        }
+        continue;
+      }
+      if (c.jumlah === 0) continue;
       // Pembayaran TU: menjadi saldo; seluruh siklus aktif berstatus TU.
       if (!aktif) bukaSiklus();
       aktif!.hasTU = true;
@@ -771,7 +779,15 @@ export function hitungUnitSetoran(
       }
       const c = ev.c!;
       if (c.niat !== 'Lunas') {
-        if (c.jumlah <= 0) continue;
+        if (c.jumlah < 0) {
+          let kurang = -c.jumlah;
+          for (let i = lots.length - 1; i >= 0 && kurang > 0; i--) {
+            const p = Math.min(lots[i].sisa, kurang);
+            lots[i].sisa -= p; kurang -= p;
+          }
+          continue;
+        }
+        if (c.jumlah === 0) continue;
         if (!aktif) bukaSiklus();
         aktif!.hasTU = true;
         if (!c.siklusNos.includes(aktif!.no)) c.siklusNos.push(aktif!.no);
