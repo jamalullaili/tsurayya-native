@@ -348,6 +348,27 @@ export default function PenjualanScreen({ route, navigation }: any) {
     const belumLengkap = hitungBelumLengkap(
       data.pengirim, data.barang, data.trx, data.diluar, data.pecahan, hariIniISO(),
     ).get(tanggal) ?? [];
+    // Dua keterangan terpisah (Jamalul 18 Des): modal vs penjualan.
+    const belumModal = belumLengkap.filter((t) => t.endsWith('modal kosong'))
+      .map((t) => t.replace(/ modal kosong$/, ''));
+    const belumJual = belumLengkap.filter((t) => !t.endsWith('modal kosong'));
+    // Tanda ⚠ di header pengirim/centengan yang datanya belum lengkap.
+    const pengirimWarn = new Set<string>();
+    for (const p of dayPengirim) {
+      const bs = dayBarang(p);
+      const ada = bs.some((b) => {
+        const pcs = data.pecahan.filter((pc) => pc.barang_masuk_id === b.id);
+        const modalKosong = pcs.length
+          ? pcs.some((pc) => (Number(pc.qty) || 0) > 0 && (Number(pc.modal) || 0) <= 0)
+          : (Number(b.modal) || 0) <= 0;
+        const terjual = dayTrx(b).reduce((a, t) => a + (Number(t.qty) || 0), 0);
+        const qtyTakKlop = (Number(b.qty) || 0) > 0 && (terjual - (Number(b.qty) || 0) > 0.001
+          || ((Number(b.qty) || 0) - terjual > 0.001 && tanggal < hariIniISO()));
+        const hargaNol = dayTrx(b).some((t) => (Number(t.qty) || 0) > 0 && ((Number(t.harga) || 0) <= 0 || (Number(t.total) || 0) <= 0));
+        return modalKosong || qtyTakKlop || hargaNol;
+      });
+      if (ada) pengirimWarn.add(p.id);
+    }
     // Tab Lapak: transaksi Lapak tanggal terpilih saja (koreksi Jamalul
     // 12 Des 01:14 — awalnya semua tanggal, ternyata enakan hari itu).
     const barangById = new Map(data.barang.map((b) => [b.id, b]));
@@ -371,7 +392,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
     // tetap tampil sendiri di kotak tengah strip.
     const lapakTotal = lapakGrup.reduce((a, g) => a + g.total, 0);
     const diluarTotalHari = dayDiluar.reduce((a, x) => a + totalDiluar(x), 0);
-    return { dayPengirim, dayBarang, dayTrx, dayDiluar, chips: [...chipMap.values()], ringkasan: { jual, bayar, sisa }, belumLengkap, lapakGrup, lapakTotal, lapakOngkos, diluarTotalHari };
+    return { dayPengirim, dayBarang, dayTrx, dayDiluar, chips: [...chipMap.values()], ringkasan: { jual, bayar, sisa }, belumLengkap, belumModal, belumJual, pengirimWarn, lapakGrup, lapakTotal, lapakOngkos, diluarTotalHari };
   }, [data, tanggal]);
 
   return (
@@ -398,7 +419,8 @@ export default function PenjualanScreen({ route, navigation }: any) {
           "Belum Bayar & TU" terpisah yang sebelumnya ada di atas. */}
       {tabP === 'penjualan' && vm && vm.belumLengkap.length > 0 ? (
         <View style={s.warnStrip}>
-          <Text style={s.warnStripText}>⚠ Belum lengkap: {vm.belumLengkap.slice(0, 3).join(' · ')}{vm.belumLengkap.length > 3 ? ` · +${vm.belumLengkap.length - 3} lagi` : ''}</Text>
+          {vm.belumModal.length ? <Text style={s.warnStripText}>⚠ Modal belum lengkap: {vm.belumModal.slice(0, 3).join(' · ')}{vm.belumModal.length > 3 ? ` · +${vm.belumModal.length - 3} lagi` : ''}</Text> : null}
+          {vm.belumJual.length ? <Text style={s.warnStripText}>⚠ Penjualan belum lengkap: {vm.belumJual.slice(0, 3).join(' · ')}{vm.belumJual.length > 3 ? ` · +${vm.belumJual.length - 3} lagi` : ''}</Text> : null}
         </View>
       ) : null}
       {tabP === 'penjualan' && vm ? (
@@ -553,7 +575,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
               <View key={p.id} ref={(r) => { cardRefs.current['pengirim-' + p.id] = r; }} onLayout={catatPosisi('pengirim-' + p.id)} style={s.pengirimCard}>
                 <View style={[s.pengirimHead, { backgroundColor: warna }]}>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={s.pengirimNama} numberOfLines={1}>{p.nama}</Text>
+                    <Text style={s.pengirimNama} numberOfLines={1}>{p.nama}{vm.pengirimWarn.has(p.id) ? ' ⚠' : ''}</Text>
                     {p.jenis === 'Centengan'
                       ? <Text style={s.centenganBadge}>CENTENGAN</Text>
                       : (<>
