@@ -671,7 +671,7 @@ export default function NotaScreen({ route }: any) {
                         <View style={s.thRow}>
                           <Text style={[s.th, s.cNo]}>No</Text><Text style={[s.th, s.cBarang]}>Barang</Text>
                           <Text style={[s.th, s.cQty]}>Qty</Text><Text style={[s.th, s.cModalKg]}>Modal / kg</Text>
-                          <Text style={[s.th, s.cModalTot, { textAlign: 'right' }]}>Modal total</Text><Text style={[s.th, s.cJual, { textAlign: 'right' }]}>Hasil penjualan</Text>
+                          <Text style={[s.th, s.cModalTot]}>Modal total</Text><Text style={[s.th, s.cJual]}>Hasil penjualan</Text>
                         </View>
                         {rows.length === 0 ? <Text style={s.emptyCell}>Belum ada barang masuk.</Text> : (() => { let no = 0; return rows.map((r, ri) => { if (r.primer) no += 1; return (
                           <View key={r.id} style={s.tdRow}>
@@ -695,7 +695,7 @@ export default function NotaScreen({ route }: any) {
                             </View>
                             <Text style={[s.td, s.cModalTot]}>{formatRupiah(r.modalTotal)}</Text>
                             <View style={s.cJual}>
-                              <Text style={[s.td, { fontWeight: '600', textAlign: 'right' }]}>{formatRupiah(r.jual)}</Text>
+                              <Text style={[s.td, { fontWeight: '600' }]}>{formatRupiah(r.jual)}</Text>
                               {(() => {
                                 // Laba per barang kecil di bawah Hasil (Jamalul
                                 // 19 Des): hijau lunas, kuning omset, merah rugi.
@@ -738,8 +738,8 @@ export default function NotaScreen({ route }: any) {
                             <Text style={[s.tfLabel, { width: 28 + 86 }]}>Total</Text>
                             <Text style={[s.td, s.cQty, { fontWeight: '700' }]}>{formatAngka(rows.reduce((a, r) => a + r.masuk, 0))}</Text>
                             <Text style={[s.td, s.cModalKg]}>{''}</Text>
-                            <Text style={[s.td, s.cModalTot, { fontWeight: '700', textAlign: 'right' }]}>{formatRupiah(vm.modalP(p))}</Text>
-                            <Text style={[s.td, s.cJual, { fontWeight: '700', textAlign: 'right' }]}>{formatRupiah(vm.jualP(p))}</Text>
+                            <Text style={[s.td, s.cModalTot, { fontWeight: '700' }]}>{formatRupiah(vm.modalP(p))}</Text>
+                            <Text style={[s.td, s.cJual, { fontWeight: '700' }]}>{formatRupiah(vm.jualP(p))}</Text>
                           </View>
                         ) : null}
                       </View>
@@ -1069,8 +1069,8 @@ const s = StyleSheet.create({
   cBarang: { width: 86 },
   cQty: { width: 48 },
   cModalKg: { width: 88 },
-  cModalTot: { width: 118, textAlign: 'right' },
-  labaBarang: { fontSize: 12.5, fontWeight: '800', textAlign: 'right', fontVariant: ['tabular-nums'], marginTop: 2 },
+  cModalTot: { width: 118 },
+  labaBarang: { fontSize: 12.5, fontWeight: '800', textAlign: 'left', fontVariant: ['tabular-nums'], marginTop: 2 },
   cJual: { width: 118 },
   emptyCell: { fontSize: 13.5, fontStyle: 'italic', color: '#94a3b8', textAlign: 'center', paddingVertical: 10, paddingHorizontal: 16 },
   tagihanBox: { marginHorizontal: 16, marginTop: 12, borderWidth: 1, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 13 },
