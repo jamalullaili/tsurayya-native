@@ -699,7 +699,11 @@ export default function NotaScreen({ route }: any) {
                               {(() => {
                                 // Laba per barang kecil di bawah Hasil (Jamalul
                                 // 19 Des): hijau lunas, kuning omset, merah rugi.
-                                const laba = r.jual - r.modalTotal;
+                                // Ongkos pengirim dibagi per kg ke tiap barang
+                                // (Jamalul 19 Des), centengan tanpa ongkos.
+                                const totalQty = rows.reduce((a, x) => a + x.masuk, 0);
+                                const ongkosBarang = p.jenis === 'Centengan' || totalQty <= 0 ? 0 : (Number(p.ongkos) || 0) * r.masuk / totalQty;
+                                const laba = Math.round(r.jual - r.modalTotal - ongkosBarang);
                                 const trxB = data!.trx.filter((t) => t.barang_masuk_id === r.barangId);
                                 const lunas = trxB.length > 0 && trxB.every((t) => sisaTrx(t, data!.alok) <= 0);
                                 const warna = laba < 0 ? '#dc2626' : lunas ? '#047857' : '#d97706';
