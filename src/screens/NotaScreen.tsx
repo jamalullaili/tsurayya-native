@@ -701,16 +701,34 @@ export default function NotaScreen({ route }: any) {
                                 // 19 Des): hijau lunas, kuning omset, merah rugi.
                                 // Ongkos pengirim dibagi per kg ke tiap barang
                                 // (Jamalul 19 Des), centengan tanpa ongkos.
-                                const totalQty = rows.reduce((a, x) => a + x.masuk, 0);
-                                const ongkosBarang = p.jenis === 'Centengan' || totalQty <= 0 ? 0 : (Number(p.ongkos) || 0) * r.masuk / totalQty;
-                                const laba = Math.round(r.jual - r.modalTotal - ongkosBarang);
+                                // Jumlah laba semua barang harus sama persis
+                                // Laba/Omset kepala kartu: basis mengikuti
+                                // kepala (lunas semua = uang bayar sebenarnya
+                                // sesudah potongan, belum = Hasil), ongkos
+                                // dibulatkan per barang, selisih pembulatan
+                                // di barang terakhir.
                                 const trxB = data!.trx.filter((t) => t.barang_masuk_id === r.barangId);
-                                const lunas = trxB.length > 0 && trxB.every((t) => sisaTrx(t, data!.alok) <= 0);
+                                // Belum ada penjualan / modal belum diisi:
+                                // jangan tampil Rugi/Laba palsu.
+                                if (trxB.length === 0 || (r.masuk > 0 && (Number(r.modalKg) || 0) <= 0)) return null;
+                                const totalQty = rows.reduce((a, x) => a + x.masuk, 0);
+                                const ongkosTot = p.jenis === 'Centengan' ? 0 : (Number(p.ongkos) || 0);
+                                const ongkosPer = rows.map((x) => totalQty > 0 ? Math.round(ongkosTot * x.masuk / totalQty) : 0);
+                                if (ongkosPer.length) ongkosPer[ongkosPer.length - 1] += ongkosTot - ongkosPer.reduce((a, x) => a + x, 0);
+                                const ongkosBarang = ongkosPer[ri] || 0;
+                                const bayarB = trxB.reduce((a, t) => a + bayarTrx(t, data!.alok, data!.lapakBayar), 0);
+                                const jualB = rows.filter((x) => x.barangId === r.barangId).reduce((a, x) => a + x.jual, 0);
+                                const saudara = rows.filter((x) => x.barangId === r.barangId);
+                                const hasilPer = saudara.map((x) => lunasP ? (jualB > 0 ? Math.round(bayarB * x.jual / jualB) : 0) : x.jual);
+                                if (lunasP && hasilPer.length) hasilPer[hasilPer.length - 1] += Math.round(bayarB) - hasilPer.reduce((a, x) => a + x, 0);
+                                const hasil = hasilPer[saudara.findIndex((x) => x.id === r.id)] || 0;
+                                const laba = Math.round(hasil - r.modalTotal - ongkosBarang);
+                                const lunas = trxB.every((t) => sisaTrx(t, data!.alok) <= 0);
                                 const warna = laba < 0 ? '#dc2626' : lunas ? '#047857' : '#b45309';
                                 const latar = laba < 0 ? '#fef2f2' : lunas ? '#ecfdf5' : '#fffbeb';
                                 return (
                                   <View style={[s.labaPill, { backgroundColor: latar }]}>
-                                    <Text style={[s.labaBarang, { color: warna }]} numberOfLines={1}>{laba < 0 ? 'Rugi ' : lunas ? 'Laba ' : 'Omset '}{formatRupiah(laba)}</Text>
+                                    <Text style={[s.labaBarang, { color: warna }]} numberOfLines={1}>{laba < 0 ? 'Rugi ' : lunas ? 'Laba ' : 'Omset '}{formatRupiah(Math.abs(laba))}</Text>
                                   </View>
                                 );
                               })()}
