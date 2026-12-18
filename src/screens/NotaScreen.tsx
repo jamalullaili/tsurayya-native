@@ -725,10 +725,10 @@ export default function NotaScreen({ route }: any) {
                                 const laba = Math.round(hasil - r.modalTotal - ongkosBarang);
                                 const lunas = trxB.every((t) => sisaTrx(t, data!.alok) <= 0);
                                 const warna = laba < 0 ? '#dc2626' : lunas ? '#047857' : '#b45309';
-                                const latar = laba < 0 ? '#fef2f2' : lunas ? '#ecfdf5' : '#fffbeb';
                                 return (
-                                  <View style={[s.labaPill, { backgroundColor: latar }]}>
-                                    <Text style={[s.labaBarang, { color: warna }]} numberOfLines={1}>{laba < 0 ? 'Rugi ' : lunas ? 'Laba ' : 'Omset '}{formatRupiah(Math.abs(laba))}</Text>
+                                  <View style={s.labaBaris}>
+                                    <Text style={[s.labaLabel, { color: warna }]}>{laba < 0 ? 'Rugi' : lunas ? 'Laba' : 'Omset'}</Text>
+                                    <Text style={[s.labaBarang, { color: warna }]} numberOfLines={1}>{formatRupiah(Math.abs(laba))}</Text>
                                   </View>
                                 );
                               })()}
@@ -1072,8 +1072,9 @@ const s = StyleSheet.create({
   cQty: { width: 48 },
   cModalKg: { width: 88 },
   cModalTot: { width: 124 },
-  labaPill: { alignSelf: 'flex-end', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, marginTop: 3 },
-  labaBarang: { fontSize: 11.5, fontWeight: '700', textAlign: 'right' },
+  labaBaris: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 2 },
+  labaLabel: { fontSize: 10.5, fontWeight: '700', letterSpacing: 0.4, textTransform: 'uppercase' },
+  labaBarang: { fontSize: 12.5, fontWeight: '800', textAlign: 'right', fontVariant: ['tabular-nums'] },
   cJual: { width: 124 },
   emptyCell: { fontSize: 13.5, fontStyle: 'italic', color: '#94a3b8', textAlign: 'center', paddingVertical: 10, paddingHorizontal: 16 },
   tagihanBox: { marginHorizontal: 16, marginTop: 12, borderWidth: 1, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 13 },
