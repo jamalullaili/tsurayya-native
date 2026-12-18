@@ -694,7 +694,18 @@ export default function NotaScreen({ route }: any) {
                               onEnter={() => { const nx = rows[ri + 1]; if (nx) modalRefs.current.get(nx.id)?.focus(); }} />
                             </View>
                             <Text style={[s.td, s.cModalTot]}>{formatRupiah(r.modalTotal)}</Text>
-                            <Text style={[s.td, s.cJual, { fontWeight: '600' }]}>{formatRupiah(r.jual)}</Text>
+                            <View style={s.cJual}>
+                              <Text style={[s.td, { fontWeight: '600' }]}>{formatRupiah(r.jual)}</Text>
+                              {(() => {
+                                // Laba per barang kecil di bawah Hasil (Jamalul
+                                // 19 Des): hijau lunas, kuning omset, merah rugi.
+                                const laba = r.jual - r.modalTotal;
+                                const trxB = data!.trx.filter((t) => t.barang_masuk_id === r.barangId);
+                                const lunas = trxB.length > 0 && trxB.every((t) => sisaTrx(t, data!.alok) <= 0);
+                                const warna = laba < 0 ? '#dc2626' : lunas ? '#047857' : '#d97706';
+                                return <Text style={[s.labaBarang, { color: warna }]}>{laba < 0 ? 'Rugi ' : lunas ? 'Laba ' : 'Omset '}{formatRupiah(laba)}</Text>;
+                              })()}
+                            </View>
                           </View>
                         ); }); })()}
                         {rows.length > 0 ? (
@@ -1034,6 +1045,7 @@ const s = StyleSheet.create({
   cQty: { width: 48 },
   cModalKg: { width: 88 },
   cModalTot: { width: 124 },
+  labaBarang: { fontSize: 11.5, fontWeight: '700', textAlign: 'right', marginTop: 1 },
   cJual: { width: 124 },
   emptyCell: { fontSize: 13.5, fontStyle: 'italic', color: '#94a3b8', textAlign: 'center', paddingVertical: 10, paddingHorizontal: 16 },
   tagihanBox: { marginHorizontal: 16, marginTop: 12, borderWidth: 1, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 13 },
