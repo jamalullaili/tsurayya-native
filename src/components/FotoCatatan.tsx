@@ -30,10 +30,20 @@ const rp = (n: number) => 'Rp ' + formatAngka(n);
 function NamaInput({ nilai, onUbah, daftar, placeholder, tebal }: {
   nilai: string; onUbah: (v: string) => void; daftar: string[]; placeholder: string; tebal?: boolean;
 }) {
-  const q = kunciNama(nilai);
-  const saran = q
-    ? daftar.filter((n) => kunciNama(n).includes(q) && n !== nilai).slice(0, 6)
-    : [];
+  const kurung = nilai.match(/^(.+?)\s*\(([^()]*)$/);
+  const q = kunciNama(kurung ? kurung[2] : nilai);
+  const saran = kurung
+    ? [...new Map(daftar.map((n) => {
+        const m = n.match(/\(([^()]+)\)\s*$/);
+        const bos = m && n.slice(0, m.index).trim() ? m[1].trim() : n;
+        return [kunciNama(bos), bos] as const;
+      })).values()]
+      .filter((bos) => !q || kunciNama(bos).includes(q))
+      .map((bos) => `${kurung[1].trim()} (${bos})`)
+      .filter((n) => n !== nilai).slice(0, 6)
+    : q
+      ? daftar.filter((n) => kunciNama(n).includes(q) && n !== nilai).slice(0, 6)
+      : [];
   return (
     <View style={{ flex: 1, minWidth: 0 }}>
       <TextInput value={nilai} onChangeText={onUbah} style={[s.input, tebal ? { fontWeight: '800' } : null]}

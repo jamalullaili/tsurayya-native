@@ -573,6 +573,21 @@ function FormPengecer({ target, semua, onClose, onSaved, onBerubah }: {
   // tetap SATU nama untuk orang yang sama karena nama adalah kunci
   // penghubung pembayaran, bon, dan setoran.
   const saranTampil = useMemo(() => {
+    // Ketik "Klowor (hj" -> saran nama bos yang sudah ada, ketuk jadi
+    // "Klowor (Hj. Nani)" (Jamalul 18 Des).
+    const kurung = nama.match(/^(.+?)\s*\(([^()]*)$/);
+    if (kurung) {
+      const q = kunciNama(kurung[2]);
+      const bosSet = new Map<string, string>();
+      for (const nm of saranNama) {
+        const bos = namaInduk(nm);
+        if (!bosSet.has(kunciNama(bos))) bosSet.set(kunciNama(bos), bos);
+      }
+      return [...bosSet.values()]
+        .filter((bos) => !q || kunciNama(bos).includes(q))
+        .map((bos) => `${kurung[1].trim()} (${bos})`)
+        .filter((nm) => nm !== nama);
+    }
     const q = kunciNama(nama);
     if (!q) return [];
     return saranNama.filter((nm) => kunciNama(nm).includes(q) && nm !== nama);
@@ -699,6 +714,21 @@ function FormDiluar({ target, tanggal, semua, onClose, onSaved, onBerubah }: {
 
   // Sama seperti popup Pengecer: saran disaring dari ketikan (datalist web).
   const saranTampil = useMemo(() => {
+    // Ketik "Klowor (hj" -> saran nama bos yang sudah ada, ketuk jadi
+    // "Klowor (Hj. Nani)" (Jamalul 18 Des).
+    const kurung = nama.match(/^(.+?)\s*\(([^()]*)$/);
+    if (kurung) {
+      const q = kunciNama(kurung[2]);
+      const bosSet = new Map<string, string>();
+      for (const nm of saranNama) {
+        const bos = namaInduk(nm);
+        if (!bosSet.has(kunciNama(bos))) bosSet.set(kunciNama(bos), bos);
+      }
+      return [...bosSet.values()]
+        .filter((bos) => !q || kunciNama(bos).includes(q))
+        .map((bos) => `${kurung[1].trim()} (${bos})`)
+        .filter((nm) => nm !== nama);
+    }
     const q = kunciNama(nama);
     if (!q) return [];
     return saranNama.filter((nm) => kunciNama(nm).includes(q) && nm !== nama);
