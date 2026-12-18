@@ -19,7 +19,7 @@ const ukuranStrip = (n: number) => {
 const NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const bulanLabel = (key: string) => `${NAMA_BULAN[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`;
 
-interface HariRow { key: string; jual: number; modal: number; ongkos: number; makan: number; bayar: number; kurang: number; untung: number; }
+interface HariRow { key: string; jual: number; modal: number; ongkos: number; makan: number; bayar: number; kurang: number; untung: number; semuaLunas: boolean; }
 interface BulanRow { key: string; label: string; hari: number; untung: number; }
 interface Data {
   trx: TransaksiPengecer[]; barang: BarangMasuk[]; pengirim: Pengirim[]; diluar: Diluar[];
@@ -131,7 +131,7 @@ export default function LabaScreen() {
       const kurang = t.reduce((a, x) => a + sisaTrx(x, data.alok), 0);
       const makan = makanMap.get(d) ?? 0;
       const semuaLunas = t.length > 0 && t.every((x) => sisaTrx(x, data.alok) <= 0);
-      return { key: d, jual, modal, ongkos, makan, bayar, kurang, untung: (semuaLunas ? bayar : jual) - modal - ongkos - makan };
+      return { key: d, jual, modal, ongkos, makan, bayar, kurang, semuaLunas, untung: (semuaLunas ? bayar : jual) - modal - ongkos - makan };
     };
     const hariDetail = (m: string): HariRow[] => {
       const days = new Set<string>();
@@ -279,7 +279,7 @@ export default function LabaScreen() {
                 <Text style={[s.td, s.cOngkos]}>{formatRupiah(h.makan)}</Text>
                 <Text style={[s.td, s.cNum, { color: '#047857' }]}>{formatRupiah(h.bayar)}</Text>
                 <Text style={[s.td, s.cNum, { color: '#be123c' }]}>{formatRupiah(h.kurang)}</Text>
-                <Text style={[s.tdLaba, s.cNum, { color: labaColor(h.untung) }]}>{formatRupiah(h.untung)}</Text>
+                <Text style={[s.tdLaba, s.cNum, { color: h.semuaLunas ? labaColor(h.untung) : '#d97706' }]}>{formatRupiah(h.untung)}</Text>
               </View>
             ))}
             {bulanAktif ? (
