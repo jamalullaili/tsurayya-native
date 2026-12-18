@@ -23,7 +23,7 @@ const tandaPengambil = (nama: string | null | undefined, desk: string) => {
   const t = (nama || '').trim();
   const m = t.match(/\(([^()]+)\)\s*$/);
   const pengambil = m ? t.slice(0, m.index).trim() : '';
-  return pengambil ? `${pengambil} · ${desk}` : desk;
+  return pengambil ? (desk ? `${pengambil} · ${desk}` : pengambil) : desk;
 };
 
 // Kop & kontak diambil persis dari konstanta USAHA + template #bon-cetak di index.html web.
@@ -853,10 +853,10 @@ function notaAktifBon(data: DataBon, nama: string, entriId?: string): { hasHisto
       if (!x) continue;
       const pot = alok.diluar.get(it.id)?.potongan ?? 0;
       if (x.mode === 'nominal') {
-        rows.push({ tgl: it.hari, desk: '', qty: null, harga: null, nominal: Number(x.nominal) || 0, potongan: pot });
+        rows.push({ tgl: it.hari, desk: tandaPengambil(x.nama, ''), qty: null, harga: null, nominal: Number(x.nominal) || 0, potongan: pot });
       } else {
         (x.items ?? []).forEach((sub, idx) => {
-          rows.push({ tgl: it.hari, desk: sub.nama || '', qty: Number(sub.berat ?? sub.qty) || 0, harga: Number(sub.harga) || 0, potongan: idx === 0 ? pot : 0 });
+          rows.push({ tgl: it.hari, desk: tandaPengambil(x.nama, sub.nama || ''), qty: Number(sub.berat ?? sub.qty) || 0, harga: Number(sub.harga) || 0, potongan: idx === 0 ? pot : 0 });
         });
       }
     }
@@ -1009,8 +1009,8 @@ function bonSiklus(data: DataBon, nama: string, payIds: string[]): { rows: Baris
       const x = dilById.get(it.id);
       if (!x) continue;
       const pot = alok.diluar.get(it.id)?.potongan ?? 0;
-      if (x.mode === 'nominal') rows.push({ tgl: it.hari, desk: '', qty: null, harga: null, nominal: Number(x.nominal) || 0, potongan: pot });
-      else (x.items ?? []).forEach((sub, idx) => rows.push({ tgl: it.hari, desk: sub.nama || '', qty: Number(sub.berat ?? sub.qty) || 0, harga: Number(sub.harga) || 0, potongan: idx === 0 ? pot : 0 }));
+      if (x.mode === 'nominal') rows.push({ tgl: it.hari, desk: tandaPengambil(x.nama, ''), qty: null, harga: null, nominal: Number(x.nominal) || 0, potongan: pot });
+      else (x.items ?? []).forEach((sub, idx) => rows.push({ tgl: it.hari, desk: tandaPengambil(x.nama, sub.nama || ''), qty: Number(sub.berat ?? sub.qty) || 0, harga: Number(sub.harga) || 0, potongan: idx === 0 ? pot : 0 }));
     }
   }
   const payById = new Map(data.pembayaran.map((pp) => [pp.id, pp]));
