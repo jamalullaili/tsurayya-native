@@ -57,12 +57,14 @@ export interface HasilAlokasi {
 
 export const kunciNama = (n: string | null | undefined) => (n || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 
-/** Nama induk bon: "Klowor/Hj. NN" dan "Tibi/Hj. NN" satu bon
- *  dengan "Hj. NN" (Jamalul 18 Des). Tanpa garis miring, namanya sendiri. */
+/** Nama induk bon: "Klowor (Hj. NN)" dan "Tibi (Hj. NN)" satu bon
+ *  dengan "Hj. NN" (Jamalul 18 Des; kurung, bukan garis miring, karena
+ *  ada nama asli bergaris miring seperti "B. Mar / P. De").
+ *  Tanpa kurung di akhir, namanya sendiri. */
 export const namaInduk = (n: string | null | undefined) => {
   const t = (n || '').trim();
-  const i = t.lastIndexOf('/');
-  return i > 0 && t.slice(i + 1).trim() ? t.slice(i + 1).trim() : t;
+  const m = t.match(/\(([^()]+)\)\s*$/);
+  return m && t.slice(0, m.index).trim() ? m[1].trim() : t;
 };
 export const kunciGrup = (n: string | null | undefined) =>
   namaInduk(n).toLowerCase().replace(/[^a-z0-9]+/g, '');

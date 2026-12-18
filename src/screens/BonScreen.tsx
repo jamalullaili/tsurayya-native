@@ -18,11 +18,12 @@ import { PemilihTanggal, formatKetik, keDesimal, formatKetikDesimal } from '../c
 const LOGO = require('../../assets/logo-trim.png');
 
 // Nama pengambil tetap tampil di baris tagihan bon (Jamalul 18 Des):
-// "Klowor/Hj. Nani" bonnya atas Hj. Nani, barisnya bertanda Klowor.
+// "Klowor (Hj. Nani)" bonnya atas Hj. Nani, barisnya bertanda Klowor.
 const tandaPengambil = (nama: string | null | undefined, desk: string) => {
   const t = (nama || '').trim();
-  const i = t.lastIndexOf('/');
-  return i > 0 ? `${t.slice(0, i).trim()} · ${desk}` : desk;
+  const m = t.match(/\(([^()]+)\)\s*$/);
+  const pengambil = m ? t.slice(0, m.index).trim() : '';
+  return pengambil ? `${pengambil} · ${desk}` : desk;
 };
 
 // Kop & kontak diambil persis dari konstanta USAHA + template #bon-cetak di index.html web.

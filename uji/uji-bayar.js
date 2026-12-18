@@ -525,3 +525,13 @@ console.log('=== Skenario Q: potongan TU pas selisih, tidak dobel (H. SK 17 Des 
 }
 console.log(gagal ? `\nHASIL: ${gagal} GAGAL` : '\nHASIL: SEMUA LULUS');
 process.exit(gagal ? 1 : 0);
+
+// Skenario R: satu bon format kurung (Jamalul 18 Des sore) — nama asli
+// bergaris miring tidak ikut menyatu.
+{
+  const { namaInduk, kunciGrup } = require('./hitung');
+  cek('R1 Klowor (Hj. Nani) induk Hj. Nani', namaInduk('Klowor (Hj. Nani)') === 'Hj. Nani');
+  cek('R2 Tibi (hj.nani) satu bon', kunciGrup('Tibi (hj.nani)') === kunciGrup('HJ NANI'));
+  cek('R3 B. Mar / P. De nama sendiri', namaInduk('B. Mar / P. De') === 'B. Mar / P. De');
+  cek('R4 tanpa kurung nama sendiri', namaInduk('Hj. Nani') === 'Hj. Nani');
+}
