@@ -21,6 +21,9 @@ export function hitungBelumLengkap(
   diluar: Diluar[],
   pecahan: PecahanNota[],
   hariIni: string,
+  // Kalender Dashboard tidak menandai modal kosong (Jamalul 19 Des:
+  // cukup tanda di pengirim Dashboard); strip Penjualan tetap.
+  abaikanModal = false,
 ): Map<string, string[]> {
   const hasil = new Map<string, string[]>();
   const tambah = (tanggal: string | null | undefined, teks: string) => {
@@ -60,7 +63,7 @@ export function hitungBelumLengkap(
     const modalKosong = pcs.length
       ? pcs.some((pc) => (Number(pc.qty) || 0) > 0 && (Number(pc.modal) || 0) <= 0)
       : (Number(b.modal) || 0) <= 0;
-    if (modalKosong) tambah(b.hari, `${label} modal kosong`);
+    if (modalKosong && !abaikanModal) tambah(b.hari, `${label} modal kosong`);
   }
 
   for (const t of trx) {

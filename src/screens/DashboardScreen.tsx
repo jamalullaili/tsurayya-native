@@ -148,7 +148,7 @@ export default function DashboardScreen({ navigation }: any) {
       ].filter(Boolean) as string[]));
       // Tanda ⚠ tanggal yang datanya belum lengkap (qty tak klop,
       // harga/Lapak kosong, modal kosong) — Jamalul 15 Des 23:47.
-      setBelumLengkapSet(new Set(hitungBelumLengkap(pengirim, barang, trx, diluar, pecahan, hariIniISO()).keys()));
+      setBelumLengkapSet(new Set(hitungBelumLengkap(pengirim, barang, trx, diluar, pecahan, hariIniISO(), true).keys()));
       // Pengirim (per tanggal) yang masih punya barang modal kosong —
       // untuk tanda ⚠ di samping tanggal pada kartu Setoran Belum Lunas
       // (perintah Jamalul 9 Des 20:15). Barang terpecah nota dihitung
