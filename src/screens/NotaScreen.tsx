@@ -706,8 +706,13 @@ export default function NotaScreen({ route }: any) {
                                 const laba = Math.round(r.jual - r.modalTotal - ongkosBarang);
                                 const trxB = data!.trx.filter((t) => t.barang_masuk_id === r.barangId);
                                 const lunas = trxB.length > 0 && trxB.every((t) => sisaTrx(t, data!.alok) <= 0);
-                                const warna = laba < 0 ? '#dc2626' : lunas ? '#047857' : '#d97706';
-                                return <Text style={[s.labaBarang, { color: warna }]}>{laba < 0 ? 'Rugi ' : lunas ? 'Laba ' : 'Omset '}{formatRupiah(laba)}</Text>;
+                                const warna = laba < 0 ? '#dc2626' : lunas ? '#047857' : '#b45309';
+                                const latar = laba < 0 ? '#fef2f2' : lunas ? '#ecfdf5' : '#fffbeb';
+                                return (
+                                  <View style={[s.labaPill, { backgroundColor: latar }]}>
+                                    <Text style={[s.labaBarang, { color: warna }]} numberOfLines={1}>{laba < 0 ? 'Rugi ' : lunas ? 'Laba ' : 'Omset '}{formatRupiah(laba)}</Text>
+                                  </View>
+                                );
                               })()}
                             </View>
                           </View>
@@ -1049,7 +1054,8 @@ const s = StyleSheet.create({
   cQty: { width: 48 },
   cModalKg: { width: 88 },
   cModalTot: { width: 124 },
-  labaBarang: { fontSize: 11.5, fontWeight: '700', textAlign: 'right', marginTop: 1 },
+  labaPill: { alignSelf: 'flex-end', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, marginTop: 3 },
+  labaBarang: { fontSize: 11.5, fontWeight: '700', textAlign: 'right' },
   cJual: { width: 124 },
   emptyCell: { fontSize: 13.5, fontStyle: 'italic', color: '#94a3b8', textAlign: 'center', paddingVertical: 10, paddingHorizontal: 16 },
   tagihanBox: { marginHorizontal: 16, marginTop: 12, borderWidth: 1, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 13 },
