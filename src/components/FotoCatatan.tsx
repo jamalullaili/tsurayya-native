@@ -348,10 +348,17 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                             <View style={s.baris}>
                               <NamaInput nilai={b.nama} daftar={namaBarangLama} placeholder="Nama barang" tebal
                                 onUbah={(v) => setB(i, k, (x) => ({ ...x, nama: v }))} />
-                              <TextInput value={b.dus} onChangeText={(v) => setB(i, k, (x) => ({ ...x, dus: formatKetik(v) }))} style={[s.input, s.kolomKecil]} placeholder="Dus" placeholderTextColor="#94a3b8" keyboardType="numeric" />
-                              <TextInput value={b.qtyTotal} onChangeText={(v) => setB(i, k, (x) => ({ ...x, qtyTotal: formatKetikDesimal(v) }))} style={[s.input, s.kolomKecil]} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" />
-                              <TextInput value={b.modal} onChangeText={(v) => setB(i, k, (x) => ({ ...x, modal: formatKetik(v) }))} style={[s.input, s.kolomUang]} placeholder="Modal/kg" placeholderTextColor="#94a3b8" keyboardType="numeric" />
                               <TouchableOpacity style={s.btnX} onPress={() => setP(i, (x) => ({ ...x, barang: x.barang.filter((_, j) => j !== k) }))}><Text style={s.btnXTeks}>×</Text></TouchableOpacity>
+                            </View>
+                            <View style={s.labelKolomRow}>
+                              <Text style={[s.labelKolom, { flex: 1 }]}>Dus</Text>
+                              <Text style={[s.labelKolom, { flex: 1 }]}>Qty total</Text>
+                              <Text style={[s.labelKolom, { flex: 1.4 }]}>Modal/kg</Text>
+                            </View>
+                            <View style={s.baris}>
+                              <TextInput value={b.dus} onChangeText={(v) => setB(i, k, (x) => ({ ...x, dus: formatKetik(v) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Dus" placeholderTextColor="#94a3b8" keyboardType="numeric" />
+                              <TextInput value={b.qtyTotal} onChangeText={(v) => setB(i, k, (x) => ({ ...x, qtyTotal: formatKetikDesimal(v) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" />
+                              <TextInput value={b.modal} onChangeText={(v) => setB(i, k, (x) => ({ ...x, modal: formatKetik(v) }))} style={[s.input, { flex: 1.4 }]} placeholder="Modal/kg" placeholderTextColor="#94a3b8" keyboardType="numeric" />
                             </View>
                             {takKlop ? <Text style={s.ingat}>Jumlah pembeli {formatAngka(jumlah)} ≠ total buku {formatAngka(totalBuku)} — periksa lagi</Text> : null}
                             {b.pembeli.length ? (
