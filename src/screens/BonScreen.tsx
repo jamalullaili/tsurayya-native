@@ -22,7 +22,15 @@ const LOGO = require('../../assets/logo-trim.png');
 // Menu Bon menampilkan nama sesuai aslinya, bukan hanya bosnya
 // (Jamalul 18 Des): grup satu bon berisi Klowor (Hj. Nani) dan
 // Tibi (Hj. Nani) tampil kedua nama lengkapnya.
-const gabungNama = (daftar: Iterable<string>) => [...new Set(daftar)].join(' · ');
+const gabungNama = (daftar: Iterable<string>) => {
+  const terlihat = new Set<string>(); const hasil: string[] = [];
+  for (const n of daftar) {
+    const k = kunciNama(n);
+    if (!k || terlihat.has(k)) continue;
+    terlihat.add(k); hasil.push(n);
+  }
+  return hasil.join(' · ');
+};
 const tandaPengambil = (nama: string | null | undefined, desk: string) => {
   const t = (nama || '').trim();
   const m = t.match(/\(([^()]+)\)\s*$/);
@@ -171,7 +179,7 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
   interface GrupMentah {
     key: string; nama: string; tgl: string; jumlah: number;
     metodeSet: Set<string>; jenisSet: Set<string>;
-    rinciMap: Map<string, { hari: string; kat: string; detail: string[] }>; payIds: string[]; namaLengkap: Set<string>;
+    rinciMap: Map<string, { hari: string; kat: string; detail: string[] }>; payIds: string[]; namaLengkap: Set<string>; namaTarget: Set<string>;
   }
   const grupMap = new Map<string, GrupMentah>();
   // Grup pelunasan yang membawa baris TU saldo (kelebihan potongan
@@ -186,21 +194,14 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
     const nama = (p.nama || '-').trim();
     const key = kunciGrup(nama) + '|' + p.tgl + '|' + (p.metode || 'Cash');
     let g = grupMap.get(key);
-    if (g) {
-      g.namaLengkap.add(nama);
-      for (const id of p.target_ids ?? []) {
-        const tn = trxById.get(id)?.pengecer || diluarById.get(id)?.nama;
-        if (tn) g.namaLengkap.add(tn.trim());
-      }
-    }
     if (!g) {
-      g = { key, nama: namaInduk(nama), tgl: p.tgl, jumlah: 0, metodeSet: new Set(), jenisSet: new Set(), rinciMap: new Map(), payIds: [], namaLengkap: new Set() };
-      g.namaLengkap.add(nama);
-      for (const id of p.target_ids ?? []) {
-        const tn = trxById.get(id)?.pengecer || diluarById.get(id)?.nama;
-        if (tn) g.namaLengkap.add(tn.trim());
-      }
+      g = { key, nama: namaInduk(nama), tgl: p.tgl, jumlah: 0, metodeSet: new Set(), jenisSet: new Set(), rinciMap: new Map(), payIds: [], namaLengkap: new Set(), namaTarget: new Set() };
       grupMap.set(key, g);
+    }
+    g.namaLengkap.add(nama);
+    for (const id of p.target_ids ?? []) {
+      const tn = trxById.get(id)?.pengecer || diluarById.get(id)?.nama;
+      if (tn) { g.namaLengkap.add(tn.trim()); g.namaTarget.add(tn.trim()); }
     }
     // Nominal yang tampil = uang SEBENARNYA, sama seperti riwayat
     // Edit Bayar (Jamalul 17 Des 03:06: nominal di Pembayaran Bon
@@ -238,7 +239,10 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
     }
   }
   const pembayaranGrup: DataBon['pembayaranGrup'] = [...grupMap.values()].filter((g) => g.jumlah > 0).map((g) => ({
-    key: g.key, nama: gabungNama([...g.namaLengkap].filter((n) => n !== g.nama).length ? [...g.namaLengkap].filter((n) => n !== g.nama) : [g.nama]), tgl: g.tgl, jumlah: g.jumlah, payIds: g.payIds,
+    // Nama tampil sesuai transaksi yang dibayar: bos yang ikut ambil
+    // sendiri tetap tampil namanya, bukan hilang tertelan nama anak
+    // buahnya. Tanpa target (data lama), pakai nama pembayaran.
+    key: g.key, nama: gabungNama(g.namaTarget.size ? g.namaTarget : ([...g.namaLengkap].filter((n) => n !== g.nama).length ? [...g.namaLengkap].filter((n) => n !== g.nama) : [g.nama])), tgl: g.tgl, jumlah: g.jumlah, payIds: g.payIds,
     metode: [...g.metodeSet].join(' & '), jenis: [...g.jenisSet].join(' & '),
     rinci: [...g.rinciMap.values()].sort((a, b) => a.hari.localeCompare(b.hari))
       .map((r) => ({ tanggal: formatTanggal(r.hari), kat: r.kat, detail: r.detail })),
@@ -381,7 +385,9 @@ function BonTagihan({ navigation }: any) {
     const arahB = urutB === 'lama' ? 1 : -1;
     const perOrangBRaw = new Map<string, { nama: string; namaSet: Set<string>; items: typeof grupBulan; total: number }>();
     for (const g of grupBulan) {
-      const k = kunciGrup(g.nama);
+      // Kunci orang dari key grup, bukan dari nama tampil gabungan
+      // ("Klowor (Hj. Nani) · Hj. Nani" tidak boleh jadi orang lain).
+      const k = g.key.split('|')[0];
       if (!perOrangBRaw.has(k)) perOrangBRaw.set(k, { nama: g.nama, namaSet: new Set(), items: [], total: 0 });
       for (const n of g.nama.split(' · ')) perOrangBRaw.get(k)!.namaSet.add(n);
       perOrangBRaw.get(k)!.nama = gabungNama(perOrangBRaw.get(k)!.namaSet);
@@ -407,7 +413,7 @@ function BonTagihan({ navigation }: any) {
       jumlahGrupBulan: grupPeriode.length,
       // Saran nama untuk kolom pencarian (nama yang benar-benar ada).
       namaTagihan: [...new Set(data.entri.map((e) => e.nama))].sort((a, b) => a.localeCompare(b)),
-      namaBayar: [...new Set(grupPeriode.map((g) => g.nama))].sort((a, b) => a.localeCompare(b)),
+      namaBayar: [...new Set(grupPeriode.flatMap((g) => g.nama.split(' · ')))].sort((a, b) => a.localeCompare(b)),
     };
   }, [data, cariTunda, urut, cariBTunda, urutB, bulanBayar, rentangB, metodeB]);
 
