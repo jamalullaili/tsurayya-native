@@ -312,21 +312,25 @@ export default function PenjualanScreen({ route, navigation }: any) {
     // Tiap nama membawa target loncat (kartu pengirim pemiliknya, atau
     // Diluar) karena chip nama Belum Bayar bisa diketuk untuk loncat ke
     // kartunya — permintaan Jamalul 8 Des 01:06.
-    const chipMap = new Map<string, { nama: string; target: string }>();
+    const chipMap = new Map<string, { nama: string; namaSet: Set<string>; target: string }>();
     for (const t of data.trx) {
       if (!trxHariIni(t) || isLapak(t)) continue;
       if (sisaTrx(t, data.alok) > 0 && t.pengecer) {
         const key = kunciGrup(t.pengecer);
         if (!chipMap.has(key)) {
           const b = data.barang.find((bb) => bb.id === t.barang_masuk_id);
-          chipMap.set(key, { nama: namaInduk(t.pengecer), target: b ? 'pengirim-' + b.pengirim_id : 'section-diluar' });
+          chipMap.set(key, { nama: t.pengecer.trim(), namaSet: new Set(), target: b ? 'pengirim-' + b.pengirim_id : 'section-diluar' });
         }
+        chipMap.get(key)!.namaSet.add(t.pengecer.trim());
+        chipMap.get(key)!.nama = [...chipMap.get(key)!.namaSet].join(' · ');
       }
     }
     for (const x of dayDiluar) {
       if (sisaDiluar(x, data.alok) > 0 && x.nama) {
         const key = kunciGrup(x.nama);
-        if (!chipMap.has(key)) chipMap.set(key, { nama: namaInduk(x.nama), target: 'section-diluar' });
+        if (!chipMap.has(key)) chipMap.set(key, { nama: x.nama.trim(), namaSet: new Set(), target: 'section-diluar' });
+        chipMap.get(key)!.namaSet.add(x.nama.trim());
+        chipMap.get(key)!.nama = [...chipMap.get(key)!.namaSet].join(' · ');
       }
     }
     // Ringkasan hari terpilih untuk strip 3 angka (unsur Opsi 2).
