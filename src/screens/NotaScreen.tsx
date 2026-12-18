@@ -735,7 +735,7 @@ export default function NotaScreen({ route }: any) {
                         ); }); })()}
                         {rows.length > 0 ? (
                           <View style={[s.tdRow, s.tfRow]}>
-                            <Text style={[s.tfLabel, { width: 34 + 86 }]}>Total</Text>
+                            <Text style={[s.tfLabel, { width: 28 + 86 }]}>Total</Text>
                             <Text style={[s.td, s.cQty, { fontWeight: '700' }]}>{formatAngka(rows.reduce((a, r) => a + r.masuk, 0))}</Text>
                             <Text style={[s.td, s.cModalKg]}>{''}</Text>
                             <Text style={[s.td, s.cModalTot, { fontWeight: '700' }]}>{formatRupiah(vm.modalP(p))}</Text>
@@ -1070,8 +1070,6 @@ const s = StyleSheet.create({
   cQty: { width: 48 },
   cModalKg: { width: 88 },
   cModalTot: { width: 124 },
-  labaBaris: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 2 },
-  labaLabel: { fontSize: 10.5, fontWeight: '700', letterSpacing: 0.4, textTransform: 'uppercase' },
   labaBarang: { fontSize: 12.5, fontWeight: '800', textAlign: 'right', fontVariant: ['tabular-nums'], marginTop: 2 },
   cJual: { width: 124 },
   emptyCell: { fontSize: 13.5, fontStyle: 'italic', color: '#94a3b8', textAlign: 'center', paddingVertical: 10, paddingHorizontal: 16 },
