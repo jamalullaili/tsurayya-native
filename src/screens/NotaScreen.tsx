@@ -695,7 +695,7 @@ export default function NotaScreen({ route }: any) {
                             </View>
                             <Text style={[s.td, s.cModalTot]}>{formatRupiah(r.modalTotal)}</Text>
                             <View style={s.cJual}>
-                              <Text style={[s.td, { fontWeight: '600' }]}>{formatRupiah(r.jual)}</Text>
+                              <Text style={[s.td, { fontWeight: '600', textAlign: 'right' }]}>{formatRupiah(r.jual)}</Text>
                               {(() => {
                                 // Laba per barang kecil di bawah Hasil (Jamalul
                                 // 19 Des): hijau lunas, kuning omset, merah rugi.
