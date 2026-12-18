@@ -671,7 +671,7 @@ export default function NotaScreen({ route }: any) {
                         <View style={s.thRow}>
                           <Text style={[s.th, s.cNo]}>No</Text><Text style={[s.th, s.cBarang]}>Barang</Text>
                           <Text style={[s.th, s.cQty]}>Qty</Text><Text style={[s.th, s.cModalKg]}>Modal / kg</Text>
-                          <Text style={[s.th, s.cModalTot]}>Modal total</Text><Text style={[s.th, s.cJual]}>Hasil penjualan</Text>
+                          <Text style={[s.th, s.cModalTot]}>Modal total</Text><Text style={[s.th, s.cJual, { textAlign: 'right' }]}>Hasil penjualan</Text>
                         </View>
                         {rows.length === 0 ? <Text style={s.emptyCell}>Belum ada barang masuk.</Text> : (() => { let no = 0; return rows.map((r, ri) => { if (r.primer) no += 1; return (
                           <View key={r.id} style={s.tdRow}>
@@ -725,12 +725,10 @@ export default function NotaScreen({ route }: any) {
                                 const laba = Math.round(hasil - r.modalTotal - ongkosBarang);
                                 const lunas = trxB.every((t) => sisaTrx(t, data!.alok) <= 0);
                                 const warna = laba < 0 ? '#dc2626' : lunas ? '#047857' : '#b45309';
-                                return (
-                                  <View style={s.labaBaris}>
-                                    <Text style={[s.labaLabel, { color: warna }]}>{laba < 0 ? 'Rugi' : lunas ? 'Laba' : 'Omset'}</Text>
-                                    <Text style={[s.labaBarang, { color: warna }]} numberOfLines={1}>{formatRupiah(Math.abs(laba))}</Text>
-                                  </View>
-                                );
+                                // Tanpa teks label (Jamalul 19 Des): warna saja
+                                // yang membedakan, nominal rata kanan lurus
+                                // dengan header Hasil Penjualan.
+                                return <Text style={[s.labaBarang, { color: warna }]} numberOfLines={1}>{laba < 0 ? '-' : ''}{formatRupiah(Math.abs(laba))}</Text>;
                               })()}
                             </View>
                           </View>
@@ -741,7 +739,7 @@ export default function NotaScreen({ route }: any) {
                             <Text style={[s.td, s.cQty, { fontWeight: '700' }]}>{formatAngka(rows.reduce((a, r) => a + r.masuk, 0))}</Text>
                             <Text style={[s.td, s.cModalKg]}>{''}</Text>
                             <Text style={[s.td, s.cModalTot, { fontWeight: '700' }]}>{formatRupiah(vm.modalP(p))}</Text>
-                            <Text style={[s.td, s.cJual, { fontWeight: '700' }]}>{formatRupiah(vm.jualP(p))}</Text>
+                            <Text style={[s.td, s.cJual, { fontWeight: '700', textAlign: 'right' }]}>{formatRupiah(vm.jualP(p))}</Text>
                           </View>
                         ) : null}
                       </View>
@@ -1074,7 +1072,7 @@ const s = StyleSheet.create({
   cModalTot: { width: 124 },
   labaBaris: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 2 },
   labaLabel: { fontSize: 10.5, fontWeight: '700', letterSpacing: 0.4, textTransform: 'uppercase' },
-  labaBarang: { fontSize: 12.5, fontWeight: '800', textAlign: 'right', fontVariant: ['tabular-nums'] },
+  labaBarang: { fontSize: 12.5, fontWeight: '800', textAlign: 'right', fontVariant: ['tabular-nums'], marginTop: 2 },
   cJual: { width: 124 },
   emptyCell: { fontSize: 13.5, fontStyle: 'italic', color: '#94a3b8', textAlign: 'center', paddingVertical: 10, paddingHorizontal: 16 },
   tagihanBox: { marginHorizontal: 16, marginTop: 12, borderWidth: 1, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 13 },
