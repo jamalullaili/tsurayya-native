@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { FaIcon } from './icons';
 import { Alert, KeyboardAvoidingView, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { ambilTabel, invalidateCache, supabase } from '../lib/supabase';
@@ -1468,8 +1469,8 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
                 <View style={[s.lencana, first.niat === 'TU' ? s.lencanaTU : s.lencanaLunas]}>
                   <Text style={[s.lencanaTeks, first.niat === 'TU' ? { color: '#9a3412' } : { color: '#065f46' }]}>{first.niat === 'TU' ? 'TU' : 'Lunas'}</Text>
                 </View>
-                <TouchableOpacity style={s.riwayatBtn} onPress={() => masukEdit(g.rows)} activeOpacity={0.7}><Text style={s.riwayatAksi}>Edit</Text></TouchableOpacity>
-                <TouchableOpacity style={s.riwayatBtnHapus} onPress={() => hapusGrup(g.rows, g.total)} activeOpacity={0.7}><Text style={[s.riwayatAksi, { color: '#e11d48' }]}>Hapus</Text></TouchableOpacity>
+                <TouchableOpacity style={s.riwayatBtn} onPress={() => masukEdit(g.rows)} activeOpacity={0.7}><FaIcon name="pen" size={12} color="#0b2f5b" /></TouchableOpacity>
+                <TouchableOpacity style={s.riwayatBtnHapus} onPress={() => hapusGrup(g.rows, g.total)} activeOpacity={0.7}><FaIcon name="trash" size={12} color="#e11d48" /></TouchableOpacity>
               </View>
             );
           })}

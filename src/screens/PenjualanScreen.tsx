@@ -501,7 +501,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
                   <Text style={s.lapakNilai}>{formatRupiah(t.total)}</Text>
                   {b && !bacaSaja ? (
                     <TouchableOpacity style={s.aksiEdit} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'pengecer', barang: b, data: t })}>
-                      <Text style={s.aksiEditText}>Edit</Text>
+                      <FaIcon name="pen" size={12} color="#0b2f5b" />
                     </TouchableOpacity>
                   ) : null}
                 </View>
@@ -588,7 +588,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
                       </>)}
                   </View>
                   <TouchableOpacity style={s.btnHeader} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'pengirim', data: p })}>
-                    <Text style={s.btnHeaderText}>Edit</Text>
+                    <FaIcon name="pen" size={13} color="#ffffff" />
                   </TouchableOpacity>
                 </View>
 
@@ -622,7 +622,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
                       <Text style={[s.td, s.bQty]}>{formatAngka(b.qty)}</Text>
                       <Text style={[s.td, s.bModal]}>{formatRupiah(b.modal)}</Text>
                       <View style={[s.bAksi, s.aksiRow]}>
-                        <TouchableOpacity style={s.aksiEdit} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'barang', pengirim: p, data: b })}><Text style={s.aksiEditText}>Edit</Text></TouchableOpacity>
+                        <TouchableOpacity style={s.aksiEdit} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'barang', pengirim: p, data: b })}><FaIcon name="pen" size={12} color="#0b2f5b" /></TouchableOpacity>
                       </View>
                     </View>
                   ))}
@@ -698,7 +698,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
                                   </>)}
                                 </View>
                                 <View style={[s.cAksi, s.aksiRow]}>
-                                  <TouchableOpacity style={s.aksiEdit} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'pengecer', barang: b, data: t })}><Text style={s.aksiEditText}>Edit</Text></TouchableOpacity>
+                                  <TouchableOpacity style={s.aksiEdit} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'pengecer', barang: b, data: t })}><FaIcon name="pen" size={12} color="#0b2f5b" /></TouchableOpacity>
                                 </View>
                               </View>
                             );
@@ -784,7 +784,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
                         {a?.tgl ? <Text style={s.bayarSubBawah} numberOfLines={1}>{formatTanggal(a.tgl)}{met ? ` · ${met}` : ''}</Text> : null}
                       </View>
                       <View style={[s.cAksi, s.aksiRow]}>
-                        <TouchableOpacity style={s.aksiEdit} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'diluar', data: x })}><Text style={s.aksiEditText}>Edit</Text></TouchableOpacity>
+                        <TouchableOpacity style={s.aksiEdit} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'diluar', data: x })}><FaIcon name="pen" size={12} color="#0b2f5b" /></TouchableOpacity>
                       </View>
                     </View>
                   );
@@ -883,7 +883,7 @@ const s = StyleSheet.create({
   subHeadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 16, paddingRight: 12, marginTop: 14, marginBottom: 6 },
   subHeadText: { fontSize: 13, fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.6 },
   aksiRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  aksiEdit: { backgroundColor: '#e2e8f0', borderRadius: 7, paddingHorizontal: 8, paddingVertical: 4 },
+  aksiEdit: { backgroundColor: '#eef4fb', borderWidth: 1, borderColor: '#c7dbf5', borderRadius: 9, width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
   aksiEditText: { fontSize: 11, fontWeight: '700', color: '#334155' },
   btnBayar: { alignSelf: 'flex-start', backgroundColor: '#047857', borderRadius: 7, paddingHorizontal: 9, paddingVertical: 4 },
   btnBayarText: { color: '#fff', fontSize: 11.5, fontWeight: '700' },

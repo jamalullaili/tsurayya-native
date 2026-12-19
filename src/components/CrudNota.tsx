@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { FaIcon } from './icons';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';

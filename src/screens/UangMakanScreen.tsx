@@ -1,4 +1,5 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
+import { FaIcon } from '../components/icons';
 import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { ambilTabel, invalidateCache, pakaiVersiData, supabase } from '../lib/supabase';
@@ -392,10 +393,10 @@ export function UangMakanIsi() {
                           <>
                             <TouchableOpacity activeOpacity={0.7}
                               onPress={() => { const prev = bayarOrang(a.id).filter((x) => x.id !== b.id && String(x.tanggal) < String(b.tanggal)).slice(-1)[0]; setForm({ anakId: a.id, tanggal: String(b.tanggal), jumlah: formatKetik(String(Number(b.jumlah) || '')), editId: b.id, mulai: prev ? isoDari(new Date(new Date(String(prev.tanggal) + 'T12:00:00').getTime() + 86400000)) : awalAnak(a.id) }); }}>
-                              <Text style={s.editTxt}>Edit</Text>
+                              <FaIcon name="pen" size={13} color="#0b2f5b" />
                             </TouchableOpacity>
                             <TouchableOpacity activeOpacity={0.7} onPress={() => hapusBayar(b)}>
-                              <Text style={s.hapusTxt}>Hapus</Text>
+                              <FaIcon name="trash" size={13} color="#e11d48" />
                             </TouchableOpacity>
                           </>
                         ) : null}
