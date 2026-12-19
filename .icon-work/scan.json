@@ -1,0 +1,77 @@
+{
+  "root": "/home/hatch/workspace/ATS-TSURAYYA-App",
+  "tokens": {
+    "color": [],
+    "radius": [],
+    "border": [],
+    "font": [],
+    "shadow": [],
+    "icon": []
+  },
+  "darkMode": {
+    "strategy": null,
+    "evidence": []
+  },
+  "tailwind": {
+    "version": null,
+    "configs": [],
+    "themeBlocks": []
+  },
+  "themes": [],
+  "tokenFiles": [],
+  "iconLibraries": {
+    "Expo vector icons (mixed sets)": {
+      "packages": [
+        "@expo/vector-icons"
+      ],
+      "imports": 0,
+      "files": 0,
+      "rendering": "mixed",
+      "defaultStroke": null
+    }
+  },
+  "iconUsage": {
+    "sizes": {
+      "19": 15,
+      "17": 10,
+      "12": 8,
+      "13": 5,
+      "21": 3,
+      "24": 3,
+      "20": 2,
+      "15": 2
+    },
+    "tailwindSizeClasses": {},
+    "strokeWidths": {},
+    "weights": {},
+    "topIcons": {}
+  },
+  "customSvg": {
+    "files": 0,
+    "inline": 0,
+    "fill": 0,
+    "stroke": 0,
+    "strokeWidths": {},
+    "viewBoxes": {},
+    "currentColor": 0,
+    "hexColors": 0,
+    "examples": []
+  },
+  "fonts": [],
+  "shape": {
+    "roundedClasses": {
+      "": 2
+    },
+    "shadowUses": 8,
+    "gradientUses": 0,
+    "borderUses": 13,
+    "typicalRadiusPx": 4
+  },
+  "packages": {},
+  "shadcn": null,
+  "gaps": [
+    "no color tokens found: ask for the brand colors (hex, a screenshot or the brand site)",
+    "no dark mode found: ask if the icons need a dark theme",
+    "no font found: typography cannot guide the shape language"
+  ]
+}

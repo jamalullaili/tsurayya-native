@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { FaIcon, RiIcon } from './icons';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { ambilTabel, pakaiVersiData } from '../lib/supabase';
@@ -157,7 +158,7 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
           {!pilih ? (
             <>
               <View style={s.cariRow}>
-                <Text style={{ fontSize: 14 }}>🔍</Text>
+                <FaIcon name="cari" size={14} color="#64748b" />
                 <TextInput style={s.input} value={query} onChangeText={setQuery} autoFocus
                   placeholder="Cari pengecer, centengan..." placeholderTextColor="#94a3b8" />
                 {query ? (
@@ -220,7 +221,7 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
               <View style={s.kakiRow}>
                 <TouchableOpacity style={s.btnNavy} activeOpacity={0.85}
                   onPress={() => { onTutup(); navigation.navigate('CetakBon', { kepada: pilih.nama }); }}>
-                  <Text style={s.btnNavyT}>✉ Cetak Bon</Text>
+                  <RiIcon name="printer-fill" size={15} color="#ffffff" /><Text style={s.btnNavyT}>Cetak Bon</Text>
                 </TouchableOpacity>
                 <View style={{ flex: 1 }} />
                 <TouchableOpacity style={s.btnLight} activeOpacity={0.85} onPress={() => setPilih(null)}>
@@ -272,7 +273,7 @@ const s = StyleSheet.create({
   lunasHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10 },
   lunasHeadT: { fontSize: 13, fontWeight: '600', color: '#44403c' },
   kakiRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, borderTopWidth: 1, borderTopColor: '#f1f5f9', paddingTop: 12 },
-  btnNavy: { backgroundColor: theme.colors.navy, borderRadius: 10, paddingHorizontal: 13, paddingVertical: 8 },
+  btnNavy: { backgroundColor: theme.colors.navy, borderRadius: 10, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 6 },
   btnNavyT: { color: '#fff', fontSize: 12, fontWeight: '700' },
   btnLight: { backgroundColor: '#f1f5f9', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 },
   btnLightT: { fontSize: 12, fontWeight: '700', color: '#334155' },

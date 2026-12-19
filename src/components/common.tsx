@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { FaIcon, PhIcon } from './icons';
 import { ActivityIndicator, Image, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
@@ -57,12 +58,12 @@ export function AppHeader({ onSearchPress, sticky, tanggal }: { onSearchPress?: 
       {/* Pill tanggal bisa diketuk: mengubah tanggal Penjualan & Nota
           dari header menu mana pun (Jamalul 12 Des 01:39). */}
       <TouchableOpacity style={s.pill} onPress={() => setKalBuka(true)} activeOpacity={0.7}>
-        <Text style={s.pillIcon}>📅</Text>
+        <PhIcon name="calendar-blank" size={15} color="#0b2f5b" />
         <Text style={s.pillText}>{teksTanggal}</Text>
       </TouchableOpacity>
       {kalBuka ? <PopupKalender tanggal={tanggalAktif} onPilih={(iso) => { setTanggalBersama(iso); setKalBuka(false); }} onTutup={() => setKalBuka(false)} /> : null}
       <TouchableOpacity style={[s.pill, s.searchPill]} onPress={() => setCariBuka(true)} activeOpacity={0.7}>
-        <Text style={s.pillIcon}>🔍</Text>
+        <FaIcon name="cari" size={13} color="#0b2f5b" />
         <Text style={s.searchText} numberOfLines={1}>Cari pengecer, centengan...</Text>
       </TouchableOpacity>
       <CariGlobal buka={cariBuka} onTutup={() => setCariBuka(false)} />
@@ -97,7 +98,7 @@ export function ScreenHeader({ title }: { title: string }) {
       <Image source={LOGO} style={s.headerLogo} resizeMode="contain" />
       <Text style={[s.headerBrand, { fontSize: 17 }]} numberOfLines={1}>{title}</Text>
       <View style={s.pill}>
-        <Text style={s.pillIcon}>📅</Text>
+        <PhIcon name="calendar-blank" size={15} color="#0b2f5b" />
         <Text style={s.pillText}>{formatTanggalPill()}</Text>
       </View>
     </View>

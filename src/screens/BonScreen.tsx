@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Image, Modal, NativeModules, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import { useFocusEffect } from '@react-navigation/native';
-import { PhIcon } from '../components/icons';
+import { FaIcon, PhIcon, RiIcon } from '../components/icons';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { ambilTabel, pakaiVersiData } from '../lib/supabase';
@@ -497,7 +497,7 @@ function BonTagihan({ navigation }: any) {
             <PhIcon name={semua ? 'arrows-in-simple' : 'arrows-out-simple'} size={19} color="#334155" />
           </TouchableOpacity>
           <View style={s.cariBox}>
-            <Text style={{ fontSize: 10 }}>🔍</Text>
+            <FaIcon name="cari" size={12} color="#64748b" />
             <TextInput style={s.cariInput} value={nilaiCari} onChangeText={setNilaiCari} placeholder="Cari nama..." placeholderTextColor="#94a3b8" />
             {nilaiCari ? (
               <TouchableOpacity onPress={() => setNilaiCari('')} activeOpacity={0.7} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
@@ -582,7 +582,7 @@ function BonTagihan({ navigation }: any) {
                             <Text style={s.cetakBtnText}>Bayar</Text>
                           </TouchableOpacity>
                         <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: it.nama, entriId: it.entriId })}>
-                          <Text style={s.cetakBtnText}>✉ Cetak Bon</Text>
+                          <RiIcon name="printer-fill" size={14} color="#ffffff" /><Text style={s.cetakBtnText}>Cetak Bon</Text>
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -612,7 +612,7 @@ function BonTagihan({ navigation }: any) {
                             <Text style={s.cetakBtnText}>Bayar</Text>
                           </TouchableOpacity>
                           <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: o.nama, entriId: it.entriId })}>
-                            <Text style={s.cetakBtnText}>✉ Cetak Bon</Text>
+                            <RiIcon name="printer-fill" size={14} color="#ffffff" /><Text style={s.cetakBtnText}>Cetak Bon</Text>
                           </TouchableOpacity>
                         </View>
                       </View>
@@ -683,7 +683,7 @@ function BonTagihan({ navigation }: any) {
                       <Text style={s.itemMeta}>{g.metode} · {g.jenis}</Text>
                       <View style={s.btnBaris}>
                         <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: g.nama, siklusPayIds: g.payIds })}>
-                          <Text style={s.cetakBtnText}>✉ Cetak Bon</Text>
+                          <RiIcon name="printer-fill" size={14} color="#ffffff" /><Text style={s.cetakBtnText}>Cetak Bon</Text>
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -714,7 +714,7 @@ function BonTagihan({ navigation }: any) {
                         <Text style={s.itemMeta}>{it.metode} · {it.jenis}</Text>
                         <View style={s.btnBaris}>
                           <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: it.nama, siklusPayIds: it.payIds })}>
-                            <Text style={s.cetakBtnText}>✉ Cetak Bon</Text>
+                            <RiIcon name="printer-fill" size={14} color="#ffffff" /><Text style={s.cetakBtnText}>Cetak Bon</Text>
                           </TouchableOpacity>
                         </View>
                       </View>
@@ -1569,7 +1569,7 @@ const s = StyleSheet.create({
   itemValRose: { fontFamily: theme.font.sansBlack, fontSize: 16.5, color: '#be123c', fontVariant: ['tabular-nums'] },
   itemValEmerald: { fontFamily: theme.font.sansBlack, fontSize: 16.5, color: '#047857', fontVariant: ['tabular-nums'] },
   itemMeta: { fontSize: 12.5, color: '#64748b', marginTop: 2 },
-  cetakBtn: { backgroundColor: theme.colors.navy, borderRadius: 8, paddingHorizontal: 11, paddingVertical: 7 },
+  cetakBtn: { backgroundColor: theme.colors.navy, borderRadius: 8, paddingHorizontal: 11, paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 6 },
   cetakBtnText: { color: '#fff', fontSize: 13, fontWeight: '700' },
   bulanBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 7, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 12, height: 40, paddingHorizontal: 11, ...theme.shadowCard },
   bulanTeks: { fontSize: 13, fontWeight: '600', color: '#334155' },
