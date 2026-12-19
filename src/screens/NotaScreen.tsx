@@ -556,7 +556,7 @@ export default function NotaScreen({ route }: any) {
             {!u.lunas && u.alloc > 0 ? (
               <View style={s.unitSisaBox}>
                 <View style={s.unitRow}><Text style={s.unitItem}>Dibayar</Text><Text style={s.unitItemVal}>{formatRupiah(u.alloc)}</Text></View>
-                <View style={s.unitRow}><Text style={[s.unitItem, { fontWeight: '700', color: '#be123c' }]}>Sisa</Text><Text style={[s.unitItemVal, { color: '#be123c', fontWeight: '700' }]}>{formatRupiah(sisa)}</Text></View>
+                <View style={s.unitRow}><Text style={[s.unitItem, { fontFamily: theme.font.sansBold, color: '#be123c' }]}>Sisa</Text><Text style={[s.unitItemVal, { color: '#be123c', fontFamily: theme.font.sansBold }]}>{formatRupiah(sisa)}</Text></View>
               </View>
             ) : null}
           </View>
@@ -638,8 +638,8 @@ export default function NotaScreen({ route }: any) {
                 const labaP = (lunasP ? bayarP : vm.jualP(p)) - vm.modalP(p) - (p.jenis === 'Centengan' ? 0 : (Number(p.ongkos) || 0));
                 const u = vm.unitHari(p);
                 const stTagihan = !u || u.total <= 0 ? '-' : u.lunas ? 'Lunas' : (u.aktif || u.alloc > 0) ? 'TU' : 'Belum';
-                const boxBg = stTagihan === 'Lunas' ? ['#ecfdf5', '#6ee7b7'] : stTagihan === 'TU' ? ['#fff7ed', '#fdba74'] : stTagihan === 'Belum' ? ['#fff1f2', '#fda4af'] : ['#fafaf9', '#e7e5e4'];
-                const badgeBg = stTagihan === 'Lunas' ? ['#d1fae5', '#065f46'] : stTagihan === 'TU' ? ['#ffedd5', '#9a3412'] : stTagihan === 'Belum' ? ['#ffe4e6', '#9f1239'] : ['#f5f5f4', '#78716c'];
+                const boxBg = stTagihan === 'Lunas' ? ['#ecfdf5', '#6ee7b7'] : stTagihan === 'TU' ? ['#fff7ed', '#fdba74'] : stTagihan === 'Belum' ? ['#fff1f2', '#fda4af'] : ['#fafaf9', '#e2e8f0'];
+                const badgeBg = stTagihan === 'Lunas' ? ['#d1fae5', '#065f46'] : stTagihan === 'TU' ? ['#ffedd5', '#9a3412'] : stTagihan === 'Belum' ? ['#ffe4e6', '#9f1239'] : ['#f1f5f9', '#64748b'];
                 return (
                   <View key={p.id} style={[s.pengirimCard, sorotNyala.includes(kunciNama(p.nama)) && s.kartuSorot]}
                     ref={(r) => { if (r) cardRefs.current.set(kunciNama(p.nama), r); }}>
@@ -678,10 +678,10 @@ export default function NotaScreen({ route }: any) {
                             {/* Baris pecahan nota: No & nama tidak ditulis ulang
                                 (perintah Jamalul 11 Des 09:00; web hanya
                                 mengosongkan namanya, nomornya tetap jalan). */}
-                            <Text style={[s.td, s.cNo, { color: '#64748b', fontSize: 14.5 }]}>{r.primer ? no : ''}</Text>
+                            <Text style={[s.td, s.cNo, { color: '#64748b', fontSize: 15 }]}>{r.primer ? no : ''}</Text>
                             {r.primer ? (
                               <TouchableOpacity style={[s.cBarang, s.namaPangkat]} activeOpacity={0.7} onPress={() => bukaPecah(r.barangId)}>
-                                <Text style={[s.td, { fontWeight: '600', textDecorationLine: 'underline', textDecorationStyle: 'dotted' }]}>{r.nama}</Text>
+                                <Text style={[s.td, { fontFamily: theme.font.sansSemi, textDecorationLine: 'underline', textDecorationStyle: 'dotted' }]}>{r.nama}</Text>
                                 {tanggal >= '2026-12-15' && r.modalAwal > 0 ? <Text style={s.modalPangkat}>{formatModalSingkat(r.modalAwal)}</Text> : null}
                               </TouchableOpacity>
                             ) : (
@@ -695,7 +695,7 @@ export default function NotaScreen({ route }: any) {
                             </View>
                             <Text style={[s.td, s.cModalTot]}>{formatRupiah(r.modalTotal)}</Text>
                             <View style={s.cJual}>
-                              <Text style={[s.td, { fontWeight: '600' }]}>{formatRupiah(r.jual)}</Text>
+                              <Text style={[s.td, { fontFamily: theme.font.sansSemi }]}>{formatRupiah(r.jual)}</Text>
                               {(() => {
                                 // Laba per barang kecil di bawah Hasil (Jamalul
                                 // 19 Des): hijau lunas, kuning omset, merah rugi.
@@ -736,10 +736,10 @@ export default function NotaScreen({ route }: any) {
                         {rows.length > 0 ? (
                           <View style={[s.tdRow, s.tfRow]}>
                             <Text style={[s.tfLabel, { width: 28 + 86 }]}>Total</Text>
-                            <Text style={[s.td, s.cQty, { fontWeight: '700' }]}>{formatAngka(rows.reduce((a, r) => a + r.masuk, 0))}</Text>
+                            <Text style={[s.td, s.cQty, { fontFamily: theme.font.sansBold }]}>{formatAngka(rows.reduce((a, r) => a + r.masuk, 0))}</Text>
                             <Text style={[s.td, s.cModalKg]}>{''}</Text>
-                            <Text style={[s.td, s.cModalTot, { fontWeight: '700' }]}>{formatRupiah(vm.modalP(p))}</Text>
-                            <Text style={[s.td, s.cJual, { fontWeight: '700' }]}>{formatRupiah(vm.jualP(p))}</Text>
+                            <Text style={[s.td, s.cModalTot, { fontFamily: theme.font.sansBold }]}>{formatRupiah(vm.modalP(p))}</Text>
+                            <Text style={[s.td, s.cJual, { fontFamily: theme.font.sansBold }]}>{formatRupiah(vm.jualP(p))}</Text>
                           </View>
                         ) : null}
                       </View>
@@ -751,7 +751,7 @@ export default function NotaScreen({ route }: any) {
                       return (
                         <View style={s.pecahPanel}>
                           <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-                            <Text style={s.pecahJudul}>Pisah nota · {bPecah.nama} <Text style={{ color: '#64748b', fontWeight: '400' }}>({formatAngka(Number(bPecah.qty) || 0)} kg)</Text></Text>
+                            <Text style={s.pecahJudul}>Pisah nota · {bPecah.nama} <Text style={{ color: '#64748b', }}>({formatAngka(Number(bPecah.qty) || 0)} kg)</Text></Text>
                             <TouchableOpacity onPress={() => setPecahUntuk(null)} activeOpacity={0.7}><Text style={{ fontSize: 18, color: '#94a3b8', lineHeight: 20 }}>×</Text></TouchableOpacity>
                           </View>
                           {pecahRows.map((r, kk) => (
@@ -807,7 +807,7 @@ export default function NotaScreen({ route }: any) {
                             <Text style={s.tagihanLabel}>Tagihan</Text>
                             <Text style={[s.badge, { backgroundColor: badgeBg[0], color: badgeBg[1] }]}>{stTagihan === 'TU' ? 'KU' : stTagihan}</Text>
                             {p.jenis === 'Centengan' ? (
-                              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+                              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                                 {[...new Set(data!.setoran
                                   .filter((x) => x.hari === tanggal && kunciNama(data!.pengirim.find((pp) => pp.id === x.pengirim_id)?.nama) === kunciNama(p.nama))
                                   .map((x) => (x.metode === 'Cash' ? 'Cash' : 'Tf')))].map((ket) => (
@@ -953,7 +953,7 @@ export default function NotaScreen({ route }: any) {
                             const sisa = Math.max(0, e.u.total - e.u.alloc - e.u.potongan);
                             return (
                               <View key={i} style={{ paddingVertical: 5 }}>
-                                <View style={s.unitRow}><Text style={[s.unitItem, { fontWeight: '700', color: '#0f172a' }]}>{e.nama}</Text><Text style={s.unitItemVal}>{formatRupiah(e.u.total)}</Text></View>
+                                <View style={s.unitRow}><Text style={[s.unitItem, { fontFamily: theme.font.sansBold, color: '#0f172a' }]}>{e.nama}</Text><Text style={s.unitItemVal}>{formatRupiah(e.u.total)}</Text></View>
                                 {e.u.items.map((it, j) => (
                                   <View key={j} style={s.unitRow}><Text style={s.unitItem}>{it.nama} ({formatAngka(it.qty)} × {formatRupiah(it.harga)})</Text><Text style={s.unitItemVal}>{formatRupiah(it.total)}</Text></View>
                                 ))}
@@ -962,8 +962,8 @@ export default function NotaScreen({ route }: any) {
                                 ))}
                                 {e.u.alloc > 0 ? (
                                   <View style={s.unitRow}>
-                                    <Text style={[s.unitItem, { fontWeight: '700', color: sisa > 0 ? '#be123c' : '#047857' }]}>{sisa > 0 ? 'Sisa' : 'Lunas'}</Text>
-                                    {sisa > 0 ? <Text style={[s.unitItemVal, { color: '#be123c', fontWeight: '700' }]}>{formatRupiah(sisa)}</Text> : null}
+                                    <Text style={[s.unitItem, { fontFamily: theme.font.sansBold, color: sisa > 0 ? '#be123c' : '#047857' }]}>{sisa > 0 ? 'Sisa' : 'Lunas'}</Text>
+                                    {sisa > 0 ? <Text style={[s.unitItemVal, { color: '#be123c', fontFamily: theme.font.sansBold }]}>{formatRupiah(sisa)}</Text> : null}
                                   </View>
                                 ) : null}
                               </View>
@@ -990,12 +990,12 @@ export default function NotaScreen({ route }: any) {
             <TouchableOpacity activeOpacity={0.75} style={[s.bulanOpsi, rekapBulan === '' && s.bulanOpsiOn]}
               onPress={() => { setRekapBulan(''); setRekapAktif(''); setBulanPopup(false); }}>
               <Text style={[s.bulanOpsiT, rekapBulan === '' && { color: '#fff' }]}>Semua bulan</Text>
-              {rekapBulan === '' ? <Text style={{ color: '#fff', fontWeight: '800', fontSize: 14 }}>✓</Text> : null}
+              {rekapBulan === '' ? <Text style={{ color: '#fff', fontFamily: theme.font.sansBlack, fontSize: 14 }}>✓</Text> : null}
             </TouchableOpacity>
             <TouchableOpacity activeOpacity={0.75} style={[s.bulanOpsi, rekapLunas && s.bulanOpsiOn]}
               onPress={() => setRekapLunas((v) => !v)}>
               <Text style={[s.bulanOpsiT, rekapLunas && { color: '#fff' }]}>Tampilkan yang sudah lunas</Text>
-              {rekapLunas ? <Text style={{ color: '#fff', fontWeight: '800', fontSize: 14 }}>✓</Text> : null}
+              {rekapLunas ? <Text style={{ color: '#fff', fontFamily: theme.font.sansBlack, fontSize: 14 }}>✓</Text> : null}
             </TouchableOpacity>
             <View style={s.tahunRow}>
               <TouchableOpacity style={s.tahunBtn} activeOpacity={0.7} onPress={() => setTahunPopup((t) => t - 1)}><Text style={s.tahunBtnT}>‹</Text></TouchableOpacity>
@@ -1036,124 +1036,124 @@ export default function NotaScreen({ route }: any) {
 const s = StyleSheet.create({
   stripRow: { flexDirection: 'row', alignItems: 'stretch' },
   stripCell: { flex: 1, alignItems: 'center', paddingHorizontal: 4 },
-  stripLabel: { fontSize: 10.5, fontWeight: '600', color: '#64748b', marginTop: 5, textAlign: 'center', lineHeight: 13 },
-  stripVal: { fontWeight: '900', marginTop: 3, fontVariant: ['tabular-nums'], textAlign: 'center', letterSpacing: -0.3 },
+  stripLabel: { fontSize: 11, fontFamily: theme.font.sansSemi, color: '#64748b', marginTop: 5, textAlign: 'center', lineHeight: 13 },
+  stripVal: { fontFamily: theme.font.sansBlack, marginTop: 3, fontVariant: ['tabular-nums'], textAlign: 'center', letterSpacing: -0.3 },
   stripDivider: { width: 1, backgroundColor: 'rgba(11,47,91,0.10)', marginVertical: 2 },
   stripGarisH: { height: 1, backgroundColor: 'rgba(11,47,91,0.10)', marginHorizontal: 14, marginVertical: 10 },
   labaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 12 },
-  labaRowLabel: { fontSize: 11, fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.6 },
-  labaRowVal: { fontSize: 19, fontWeight: '900' },
+  labaRowLabel: { fontSize: 11, fontFamily: theme.font.sansBold, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.6 },
+  labaRowVal: { fontSize: 19, fontFamily: theme.font.sansBlack },
   warnStrip: { marginTop: 10, marginHorizontal: 10, backgroundColor: 'rgba(254,243,199,0.8)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7 },
-  warnStripText: { fontSize: 12, fontWeight: '700', color: '#92400e', textAlign: 'center' },
-  avatar: { width: 46, height: 46, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: '#fff', fontWeight: '800', fontSize: 19 },
+  warnStripText: { fontSize: 12, fontFamily: theme.font.sansBold, color: '#92400e', textAlign: 'center' },
+  avatar: { width: 46, height: 46, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: '#fff', fontFamily: theme.font.sansBlack, fontSize: 19 },
   ongkosLine: { color: '#bae6fd', fontSize: 14, marginTop: 2 },
-  ongkosVal: { color: '#fff', fontWeight: '600' },
-  kosongBesar: { textAlign: 'center', color: '#94a3b8', fontSize: 14.5, lineHeight: 21 },
+  ongkosVal: { color: '#fff', fontFamily: theme.font.sansSemi },
+  kosongBesar: { textAlign: 'center', color: '#94a3b8', fontSize: 15, lineHeight: 21 },
   kosong: { textAlign: 'center', color: '#94a3b8', fontStyle: 'italic', fontSize: 13 },
   pengirimCard: { backgroundColor: theme.colors.card, borderRadius: theme.radius.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', marginBottom: 16, overflow: 'hidden', ...theme.shadowCard, paddingBottom: 14 },
   pengirimHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 15 },
-  pengirimNama: { color: '#fff', fontWeight: '800', fontSize: 21 },
-  centenganBadge: { alignSelf: 'flex-start', backgroundColor: '#fcd34d', color: '#78350f', fontSize: 9.5, fontWeight: '800', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden', marginTop: 3 },
-  headLabaLabel: { fontSize: 10.5, fontWeight: '600', color: '#ffffff', textTransform: 'uppercase', letterSpacing: 0.8 },
+  pengirimNama: { color: '#fff', fontFamily: theme.font.sansBlack, fontSize: 21 },
+  centenganBadge: { alignSelf: 'flex-start', backgroundColor: '#fcd34d', color: '#78350f', fontSize: 10, fontFamily: theme.font.sansBlack, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden', marginTop: 3 },
+  headLabaLabel: { fontSize: 11, fontFamily: theme.font.sansSemi, color: '#ffffff', textTransform: 'uppercase', letterSpacing: 0.8 },
   headLabaVal: { fontFamily: theme.font.sansBlack, fontSize: 15, color: '#ffffff', fontVariant: ['tabular-nums'], marginTop: 1 },
   thRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 9, backgroundColor: 'rgba(255,255,255,0.42)', borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.05)' },
   subHeadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 16, paddingRight: 12, marginTop: 14, marginBottom: 6 },
-  subHeadText: { fontSize: 13, fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.6 },
-  th: { fontSize: 12.5, fontWeight: '700', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 },
+  subHeadText: { fontSize: 13, fontFamily: theme.font.sansBold, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.6 },
+  th: { fontSize: 13, fontFamily: theme.font.sansBold, color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 },
   tdRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 11, borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.05)' },
-  td: { fontSize: 15.5, color: '#1e293b', fontVariant: ['tabular-nums'] },
+  td: { fontSize: 16, color: '#1e293b', fontVariant: ['tabular-nums'] },
   tfRow: { backgroundColor: 'rgba(248,250,252,0.85)' },
-  tfLabel: { fontSize: 13, fontWeight: '700', color: '#64748b', textTransform: 'uppercase', textAlign: 'right', paddingRight: 10 },
+  tfLabel: { fontSize: 13, fontFamily: theme.font.sansBold, color: '#64748b', textTransform: 'uppercase', textAlign: 'right', paddingRight: 10 },
   cNo: { width: 28, textAlign: 'center' },
   cBarang: { width: 86 },
   cQty: { width: 48 },
   cModalKg: { width: 88 },
   cModalTot: { width: 118 },
-  labaBarang: { fontSize: 12.5, fontWeight: '800', textAlign: 'left', fontVariant: ['tabular-nums'], marginTop: 2 },
+  labaBarang: { fontSize: 13, fontFamily: theme.font.sansBlack, textAlign: 'left', fontVariant: ['tabular-nums'], marginTop: 2 },
   cJual: { width: 118 },
-  emptyCell: { fontSize: 13.5, fontStyle: 'italic', color: '#94a3b8', textAlign: 'center', paddingVertical: 10, paddingHorizontal: 16 },
+  emptyCell: { fontSize: 14, fontStyle: 'italic', color: '#94a3b8', textAlign: 'center', paddingVertical: 10, paddingHorizontal: 16 },
   tagihanBox: { marginHorizontal: 16, marginTop: 12, borderWidth: 1, borderRadius: 14, paddingHorizontal: 16, paddingVertical: 13 },
   tagihanHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  tagihanLabel: { fontSize: 12.5, fontWeight: '700', color: '#57534e', textTransform: 'uppercase', letterSpacing: 0.7 },
-  badge: { fontSize: 10.5, fontWeight: '700', paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: 'hidden' },
-  tagihanVal: { fontSize: 26, fontWeight: '800', color: '#1c1917', marginTop: 3, fontVariant: ['tabular-nums'] },
-  tagihanSisa: { fontSize: 13, fontWeight: '600', color: '#c2410c', marginTop: 2 },
-  tagihanDetail: { fontSize: 12.5, color: '#57534e', marginTop: 2 },
-  rekapLabel: { fontSize: 11, fontWeight: '600', color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.8 },
-  rekapTotal: { fontSize: 26, fontWeight: '800', color: '#be123c', marginTop: 4, fontVariant: ['tabular-nums'] },
+  tagihanLabel: { fontSize: 13, fontFamily: theme.font.sansBold, color: '#57534e', textTransform: 'uppercase', letterSpacing: 0.7 },
+  badge: { fontSize: 11, fontFamily: theme.font.sansBold, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, overflow: 'hidden' },
+  tagihanVal: { fontSize: 26, fontFamily: theme.font.sansBlack, color: '#0f172a', marginTop: 3, fontVariant: ['tabular-nums'] },
+  tagihanSisa: { fontSize: 13, fontFamily: theme.font.sansSemi, color: '#c2410c', marginTop: 2 },
+  tagihanDetail: { fontSize: 13, color: '#57534e', marginTop: 2 },
+  rekapLabel: { fontSize: 11, fontFamily: theme.font.sansSemi, color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.8 },
+  rekapTotal: { fontSize: 26, fontFamily: theme.font.sansBlack, color: '#be123c', marginTop: 4, fontVariant: ['tabular-nums'] },
   rekapSub: { fontSize: 12, color: '#64748b', marginTop: 5 },
-  rekapSubB: { fontWeight: '800', color: '#0f172a' },
+  rekapSubB: { fontFamily: theme.font.sansBlack, color: '#0f172a' },
   waBtn: { width: 44, height: 44, borderRadius: 999, backgroundColor: '#059669', alignItems: 'center', justifyContent: 'center', ...theme.shadowCard },
   grupHead: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14, marginBottom: 8, paddingHorizontal: 2 },
-  grupHeadT: { fontSize: 12.5, fontWeight: '800', color: '#0b2f5b', textTransform: 'uppercase', letterSpacing: 0.6 },
+  grupHeadT: { fontSize: 13, fontFamily: theme.font.sansBlack, color: '#0b2f5b', textTransform: 'uppercase', letterSpacing: 0.6 },
   grupHeadGaris: { flex: 1, height: 1, backgroundColor: 'rgba(11,47,91,0.12)' },
-  grupHeadSisa: { fontSize: 11.5, fontWeight: '700', color: '#be123c' },
+  grupHeadSisa: { fontSize: 12, fontFamily: theme.font.sansBold, color: '#be123c' },
   kartuSorot: { borderColor: '#f59e0b', borderWidth: 2.5, backgroundColor: '#fffbeb' },
   lompatBtn: { alignSelf: 'flex-start', backgroundColor: '#eef4fb', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 7, marginTop: 8 },
-  lompatBtnT: { fontSize: 12.5, fontWeight: '800', color: '#0b2f5b' },
+  lompatBtnT: { fontSize: 13, fontFamily: theme.font.sansBlack, color: '#0b2f5b' },
   popupLatar: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', alignItems: 'center', justifyContent: 'center', padding: 22 },
   popupPanel: { backgroundColor: '#ffffff', borderRadius: 28, padding: 20, width: '100%', maxWidth: 380 },
   popupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  popupJudul: { fontSize: 19, fontWeight: '800', color: '#0b2f5b' },
+  popupJudul: { fontSize: 19, fontFamily: theme.font.sansBlack, color: '#0b2f5b' },
   popupX: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  popupXT: { fontSize: 16, color: '#94a3b8', fontWeight: '700' },
+  popupXT: { fontSize: 16, color: '#94a3b8', fontFamily: theme.font.sansBold },
   tahunRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, paddingHorizontal: 2 },
   tahunBtn: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center' },
-  tahunBtnT: { fontSize: 19, color: '#334155', fontWeight: '700' },
-  tahunTeks: { fontSize: 17, fontWeight: '800', color: '#0b2f5b' },
+  tahunBtnT: { fontSize: 19, color: '#334155', fontFamily: theme.font.sansBold },
+  tahunTeks: { fontSize: 17, fontFamily: theme.font.sansBlack, color: '#0b2f5b' },
   blnGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   blnSel: { width: '31.5%', backgroundColor: '#f1f5f9', borderRadius: 14, paddingTop: 11, paddingBottom: 8, alignItems: 'center', marginBottom: 8 },
-  blnSelT: { fontSize: 14.5, fontWeight: '700', color: '#1e293b' },
-  titik: { width: 5, height: 5, borderRadius: 99, marginTop: 3 },
+  blnSelT: { fontSize: 15, fontFamily: theme.font.sansBold, color: '#1e293b' },
+  titik: { width: 5, height: 5, borderRadius: 999, marginTop: 3 },
   bulanOpsi: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#f1f5f9', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 8 },
   bulanOpsiOn: { backgroundColor: '#334155' },
-  bulanOpsiT: { fontSize: 15, fontWeight: '700', color: '#1e293b' },
-  toolbar: { flexDirection: 'row', alignItems: 'center', gap: 7, marginBottom: 6 },
+  bulanOpsiT: { fontSize: 15, fontFamily: theme.font.sansBold, color: '#1e293b' },
+  toolbar: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
   segment: { flex: 1, flexDirection: 'row', backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 999, padding: 3, height: 38, ...theme.shadowCard },
   segmentBtn: { flex: 1, borderRadius: 999, alignItems: 'center', justifyContent: 'center' },
   segmentBtnOn: { backgroundColor: '#334155' },
-  segmentText: { fontSize: 13, fontWeight: '700', color: '#475569' },
+  segmentText: { fontSize: 13, fontFamily: theme.font.sansBold, color: '#475569' },
   toolBtn: { width: 38, height: 38, borderRadius: 12, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', alignItems: 'center', justifyContent: 'center', ...theme.shadowCard },
   bulanBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 12, height: 38, width: 122, paddingHorizontal: 2, ...theme.shadowCard },
   bulanBtn: { width: 30, height: 34, alignItems: 'center', justifyContent: 'center' },
-  bulanBtnT: { fontSize: 16, fontWeight: '700', color: '#334155' },
-  bulanTeks: { fontSize: 13, fontWeight: '600', color: '#334155' },
-  bulanNama: { fontSize: 12, fontWeight: '600', color: '#64748b', textAlign: 'center', marginTop: 2, marginBottom: 12 },
-  chipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 12 },
+  bulanBtnT: { fontSize: 16, fontFamily: theme.font.sansBold, color: '#334155' },
+  bulanTeks: { fontSize: 13, fontFamily: theme.font.sansSemi, color: '#334155' },
+  bulanNama: { fontSize: 12, fontFamily: theme.font.sansSemi, color: '#64748b', textAlign: 'center', marginTop: 2, marginBottom: 12 },
+  chipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
   namaChip: { width: '31.5%', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.6)', borderWidth: 1, borderColor: 'rgba(11,47,91,0.08)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 9 },
-  chipAvatar: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  chipAvatarText: { color: '#fff', fontSize: 12.5, fontWeight: '800' },
+  chipAvatar: { width: 26, height: 26, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  chipAvatarText: { color: '#fff', fontSize: 13, fontFamily: theme.font.sansBlack },
   namaChipOn: { backgroundColor: '#334155', borderColor: '#334155' },
-  namaChipText: { fontSize: 13, fontWeight: '700', color: '#1e293b', textAlign: 'center' },
-  petunjuk: { fontSize: 12.5, fontStyle: 'italic', color: '#64748b', textAlign: 'center', paddingVertical: 6 },
+  namaChipText: { fontSize: 13, fontFamily: theme.font.sansBold, color: '#1e293b', textAlign: 'center' },
+  petunjuk: { fontSize: 13, fontStyle: 'italic', color: '#64748b', textAlign: 'center', paddingVertical: 6 },
   unitCard: { backgroundColor: theme.colors.card, borderRadius: theme.radius.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', marginBottom: 10, overflow: 'hidden', ...theme.shadowCard },
-  unitHead: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: 'rgba(248,250,252,0.85)', paddingHorizontal: 15, paddingVertical: 11 },
+  unitHead: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(248,250,252,0.85)', paddingHorizontal: 15, paddingVertical: 11 },
   unitPanah: { fontSize: 10, color: '#64748b' },
-  unitTgl: { fontSize: 14, fontWeight: '800', color: '#0b2f5b' },
-  unitStatus: { fontSize: 11.5, marginTop: 1 },
-  unitStatus2: { fontSize: 11.5, color: '#64748b', marginTop: 1 },
-  unitTotal: { fontSize: 15, fontWeight: '800', color: '#0f172a', fontVariant: ['tabular-nums'] },
+  unitTgl: { fontSize: 14, fontFamily: theme.font.sansBlack, color: '#0b2f5b' },
+  unitStatus: { fontSize: 12, marginTop: 1 },
+  unitStatus2: { fontSize: 12, color: '#64748b', marginTop: 1 },
+  unitTotal: { fontSize: 15, fontFamily: theme.font.sansBlack, color: '#0f172a', fontVariant: ['tabular-nums'] },
   unitBody: { paddingHorizontal: 15, paddingVertical: 9, borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.07)' },
   unitRow: { flexDirection: 'row', justifyContent: 'space-between', gap: 10, paddingVertical: 2.5 },
-  unitItem: { flex: 1, fontSize: 11.5, color: '#334155' },
-  unitItemVal: { fontSize: 11.5, fontWeight: '600', color: '#0f172a', fontVariant: ['tabular-nums'] },
-  unitBayar: { flex: 1, fontSize: 11.5, color: '#047857' },
-  inputModal: { backgroundColor: '#f1f5f9', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 5, fontSize: 14.5, fontWeight: '600', color: '#1e293b', width: 78 },
+  unitItem: { flex: 1, fontSize: 12, color: '#334155' },
+  unitItemVal: { fontSize: 12, fontFamily: theme.font.sansSemi, color: '#0f172a', fontVariant: ['tabular-nums'] },
+  unitBayar: { flex: 1, fontSize: 12, color: '#047857' },
+  inputModal: { backgroundColor: '#f1f5f9', borderRadius: 8, paddingHorizontal: 7, paddingVertical: 5, fontSize: 15, fontFamily: theme.font.sansSemi, color: '#1e293b', width: 78 },
   inputModalKunci: { backgroundColor: 'transparent', textAlign: 'left', paddingHorizontal: 0 },
   namaPangkat: { flexDirection: 'row', alignItems: 'flex-start' },
-  modalPangkat: { fontSize: 10, fontWeight: '700', color: '#94a3b8', lineHeight: 12, marginLeft: 2, marginTop: 1 },
+  modalPangkat: { fontSize: 10, fontFamily: theme.font.sansBold, color: '#94a3b8', lineHeight: 12, marginLeft: 2, marginTop: 1 },
   btnBayarNota: { backgroundColor: '#0b2f5b', borderRadius: 999, paddingHorizontal: 13, paddingVertical: 7, shadowColor: '#0b2f5b', shadowOpacity: 0.3, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
-  btnBayarNotaTeks: { color: '#ffffff', fontSize: 12.5, fontWeight: '800' },
-  ketBadge: { backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#d6d3d1', color: '#292524', fontSize: 11, fontWeight: '700', paddingHorizontal: 7, paddingVertical: 2, borderRadius: 7, overflow: 'hidden' },
-  pecahPanel: { marginHorizontal: 16, marginTop: 12, borderWidth: 1, borderColor: '#e2e8f0', backgroundColor: '#f8fafc', borderRadius: 14, padding: 14, gap: 9 },
-  pecahJudul: { fontSize: 14, fontWeight: '800', color: '#0f172a' },
+  btnBayarNotaTeks: { color: '#ffffff', fontSize: 13, fontFamily: theme.font.sansBlack },
+  ketBadge: { backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#d6d3d1', color: '#292524', fontSize: 11, fontFamily: theme.font.sansBold, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8, overflow: 'hidden' },
+  pecahPanel: { marginHorizontal: 16, marginTop: 12, borderWidth: 1, borderColor: '#e2e8f0', backgroundColor: '#f8fafc', borderRadius: 14, padding: 14, gap: 8 },
+  pecahJudul: { fontSize: 14, fontFamily: theme.font.sansBlack, color: '#0f172a' },
   pecahBaris: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   pecahLabel: { width: 52, fontSize: 13, color: '#475569' },
-  pecahInput: { flex: 1, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7, fontSize: 13.5, color: '#0f172a' },
+  pecahInput: { flex: 1, backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7, fontSize: 14, color: '#0f172a' },
   pecahBtn: { backgroundColor: '#ffffff', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8 },
   pecahBtnNavy: { backgroundColor: '#0b2f5b', borderRadius: 999, paddingHorizontal: 13, paddingVertical: 8 },
-  pecahBtnTeks: { fontSize: 12.5, fontWeight: '700', color: '#334155' },
+  pecahBtnTeks: { fontSize: 13, fontFamily: theme.font.sansBold, color: '#334155' },
   pecahPeringatan: { fontSize: 12, color: '#b45309' },
   unitSisaBox: { borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.07)', marginTop: 5, paddingTop: 5 },
 });

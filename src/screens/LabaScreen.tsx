@@ -272,7 +272,7 @@ export default function LabaScreen() {
             </View>
             {hariRows.length === 0 ? <Text style={[s.emptyData, { paddingHorizontal: 20, textAlign: 'left' }]}>Belum ada data di periode ini.</Text> : hariRows.map((h) => (
               <View key={h.key} style={[s.tdRow, { paddingHorizontal: 20 }]}>
-                <Text style={[s.td, s.cTgl, { fontWeight: '600' }]}>{formatTanggal(h.key)}</Text>
+                <Text style={[s.td, s.cTgl, { fontFamily: theme.font.sansSemi }]}>{formatTanggal(h.key)}</Text>
                 <Text style={[s.td, s.cNum]}>{formatRupiah(h.jual)}</Text>
                 <Text style={[s.td, s.cNum]}>{formatRupiah(h.modal)}</Text>
                 <Text style={[s.td, s.cOngkos]}>{formatRupiah(h.ongkos)}</Text>
@@ -315,7 +315,7 @@ export default function LabaScreen() {
                 <TouchableOpacity key={k} activeOpacity={0.75} style={[s.bulanOpsi, on && s.bulanOpsiOn]}
                   onPress={() => { setBulanPilih(k); setBulanPopup(false); }}>
                   <Text style={[s.bulanOpsiT, on && { color: '#fff' }]}>{lb}</Text>
-                  {on ? <Text style={{ color: '#fff', fontWeight: '800', fontSize: 14 }}>✓</Text> : null}
+                  {on ? <Text style={{ color: '#fff', fontFamily: theme.font.sansBlack, fontSize: 14 }}>✓</Text> : null}
                 </TouchableOpacity>
               );
             })}
@@ -348,28 +348,28 @@ export default function LabaScreen() {
 const s = StyleSheet.create({
   tabWrap: { paddingHorizontal: 16, paddingTop: 16 },
   periodeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingBottom: 10 },
-  periodeLabel: { fontSize: 15, fontWeight: '800', color: theme.colors.navy },
-  periodeHari: { fontSize: 12.5, color: '#64748b', fontWeight: '600' },
+  periodeLabel: { fontSize: 15, fontFamily: theme.font.sansBlack, color: theme.colors.navy },
+  periodeHari: { fontSize: 13, color: '#64748b', fontFamily: theme.font.sansSemi },
   stripRow: { flexDirection: 'row', alignItems: 'stretch' },
   stripCell: { flex: 1, alignItems: 'center', paddingHorizontal: 2 },
   stripDivider: { width: 1, backgroundColor: 'rgba(11,47,91,0.10)', marginVertical: 2 },
-  stripLabel: { fontSize: 10.5, fontWeight: '600', color: '#64748b', marginTop: 5, textAlign: 'center', lineHeight: 13 },
+  stripLabel: { fontSize: 11, fontFamily: theme.font.sansSemi, color: '#64748b', marginTop: 5, textAlign: 'center', lineHeight: 13 },
   stripVal: { fontFamily: theme.font.sansBlack, marginTop: 3, fontVariant: ['tabular-nums'], textAlign: 'center', letterSpacing: -0.3 },
-  cardTitle: { fontSize: 15.5, fontWeight: '800', color: '#0f172a', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10 },
-  cardTitle2: { fontSize: 15.5, fontWeight: '800', color: '#0f172a' },
+  cardTitle: { fontSize: 16, fontFamily: theme.font.sansBlack, color: '#0f172a', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10 },
+  cardTitle2: { fontSize: 16, fontFamily: theme.font.sansBlack, color: '#0f172a' },
   rinciHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10 },
-  bulanBox: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 12, height: 38, paddingHorizontal: 12, ...theme.shadowCard },
-  bulanTeks: { fontSize: 13, fontWeight: '700', color: '#1e293b' },
-  bulanCaret: { fontSize: 12, fontWeight: '700', color: '#64748b' },
+  bulanBox: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 12, height: 38, paddingHorizontal: 12, ...theme.shadowCard },
+  bulanTeks: { fontSize: 13, fontFamily: theme.font.sansBold, color: '#1e293b' },
+  bulanCaret: { fontSize: 12, fontFamily: theme.font.sansBold, color: '#64748b' },
   thRow: { flexDirection: 'row', paddingHorizontal: 20, paddingVertical: 8, backgroundColor: 'rgba(255,255,255,0.42)' },
-  th: { fontSize: 11, fontWeight: '700', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 },
+  th: { fontSize: 11, fontFamily: theme.font.sansBold, color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 },
   tdRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 10, borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.05)' },
   tdRowAktif: { backgroundColor: 'rgba(51,65,85,0.08)' },
   totalRow: { borderTopWidth: 2, borderTopColor: 'rgba(11,47,91,0.15)', backgroundColor: 'rgba(255,255,255,0.5)' },
   td: { fontSize: 13, color: '#334155', fontVariant: ['tabular-nums'] },
-  tdBulan: { fontSize: 13.5, fontWeight: '600', color: theme.colors.ink, fontVariant: ['tabular-nums'] },
+  tdBulan: { fontSize: 14, fontFamily: theme.font.sansSemi, color: theme.colors.ink, fontVariant: ['tabular-nums'] },
   tdLaba: { fontFamily: theme.font.sansBlack, fontSize: 14, fontVariant: ['tabular-nums'] },
-  tfLabel: { fontSize: 11, fontWeight: '700', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 },
+  tfLabel: { fontSize: 11, fontFamily: theme.font.sansBold, color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 },
   cTgl: { width: 64 },
   // Semua kolom rincian RATA KIRI persis web (perintah Jamalul 9 Des 11:33).
   cNum: { width: 102, textAlign: 'left' },
@@ -379,18 +379,18 @@ const s = StyleSheet.create({
   popupLatar: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', alignItems: 'center', justifyContent: 'center', padding: 22 },
   popupPanel: { backgroundColor: '#ffffff', borderRadius: 28, padding: 20, width: '100%', maxWidth: 380 },
   popupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  popupJudul: { fontSize: 19, fontWeight: '800', color: '#0b2f5b' },
+  popupJudul: { fontSize: 19, fontFamily: theme.font.sansBlack, color: '#0b2f5b' },
   popupX: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  popupXT: { fontSize: 16, color: '#94a3b8', fontWeight: '700' },
+  popupXT: { fontSize: 16, color: '#94a3b8', fontFamily: theme.font.sansBold },
   bulanOpsi: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#f1f5f9', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 8 },
   bulanOpsiOn: { backgroundColor: '#334155' },
-  bulanOpsiT: { fontSize: 15, fontWeight: '700', color: '#1e293b' },
+  bulanOpsiT: { fontSize: 15, fontFamily: theme.font.sansBold, color: '#1e293b' },
   tahunRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, paddingHorizontal: 2 },
   tahunBtn: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center' },
-  tahunBtnT: { fontSize: 19, color: '#334155', fontWeight: '700' },
-  tahunTeks: { fontSize: 17, fontWeight: '800', color: '#0b2f5b' },
+  tahunBtnT: { fontSize: 19, color: '#334155', fontFamily: theme.font.sansBold },
+  tahunTeks: { fontSize: 17, fontFamily: theme.font.sansBlack, color: '#0b2f5b' },
   blnGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
   blnSel: { width: '31.5%', backgroundColor: '#f1f5f9', borderRadius: 14, paddingVertical: 12, alignItems: 'center', marginBottom: 8 },
   blnSelOn: { backgroundColor: '#334155' },
-  blnSelT: { fontSize: 14.5, fontWeight: '700', color: '#1e293b' },
+  blnSelT: { fontSize: 15, fontFamily: theme.font.sansBold, color: '#1e293b' },
 });
