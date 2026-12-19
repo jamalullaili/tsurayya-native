@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Linking, Modal, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { PhIcon } from '../components/icons';
+import { FaIcon, PhIcon } from '../components/icons';
 import { ambilTabel, gantiCacheTabel, pakaiVersiData, supabase } from '../lib/supabase';
 import { PopupBayarSetoran, type TargetBayarSetoran } from '../components/CrudNota';
 import { pakaiTanggalBersama } from '../lib/tanggalBersama';
@@ -774,7 +774,7 @@ export default function NotaScreen({ route }: any) {
                                 onChangeText={(v) => setPecahRows((prev) => prev.map((x, i) => (i === kk ? { ...x, modal: v.replace(/[^\d]/g, '') ? formatAngka(Number(v.replace(/[^\d]/g, ''))) : '' } : x)))} />
                               {pecahRows.length > 2 ? (
                                 <TouchableOpacity onPress={() => setPecahRows((prev) => prev.filter((_, i) => i !== kk))} activeOpacity={0.7}>
-                                  <Text style={{ color: '#e11d48', fontWeight: '700', fontSize: 12.5 }}>Hapus</Text>
+                                  <FaIcon name="trash" size={13} color="#e11d48" />
                                 </TouchableOpacity>
                               ) : null}
                             </View>

@@ -331,10 +331,10 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
                 </Text>
               </View>
               <TouchableOpacity style={s.riwayatBtn} activeOpacity={0.8} onPress={() => masukEdit(r)}>
-                <Text style={s.riwayatAksi}>Edit</Text>
+                <FaIcon name="pen" size={12} color="#0b2f5b" />
               </TouchableOpacity>
               <TouchableOpacity style={s.riwayatBtnHapus} activeOpacity={0.8} onPress={() => hapusBaris(r)}>
-                <Text style={[s.riwayatAksi, { color: '#e11d48' }]}>Hapus</Text>
+                <FaIcon name="trash" size={12} color="#e11d48" />
               </TouchableOpacity>
             </View>
           ))}

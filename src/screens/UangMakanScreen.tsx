@@ -302,7 +302,7 @@ export function UangMakanIsi() {
                   </TouchableOpacity>
                   {a.nyata ? (
                     <TouchableOpacity activeOpacity={0.7} onPress={() => hapusAnak(a)}>
-                      <Text style={s.hapusTxt}>Hapus</Text>
+                      <FaIcon name="trash" size={13} color="#e11d48" />
                     </TouchableOpacity>
                   ) : null}
                 </View>
