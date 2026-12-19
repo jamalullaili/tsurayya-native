@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { theme } from '../theme';
 import {
   ActivityIndicator, Alert, Image, Linking, Modal, ScrollView, StyleSheet,
   Text, TextInput, TouchableOpacity, View,
@@ -46,7 +47,7 @@ function NamaInput({ nilai, onUbah, daftar, placeholder, tebal }: {
       : [];
   return (
     <View style={{ flex: 1, minWidth: 0 }}>
-      <TextInput value={nilai} onChangeText={onUbah} style={[s.input, tebal ? { fontWeight: '800' } : null]}
+      <TextInput value={nilai} onChangeText={onUbah} style={[s.input, tebal ? { fontFamily: theme.font.sansBlack } : null]}
         placeholder={placeholder} placeholderTextColor="#94a3b8" />
       {saran.length ? (
         <View style={s.saranRow}>
@@ -268,7 +269,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
             <View style={s.isi}>
               {langkah === 'kunci' ? (
                 <>
-                  <Text style={s.teks}>Fitur ini membaca foto buku catatanmu memakai AI gambar Gemini. Masukkan <Text style={{ fontWeight: '800' }}>kunci API Gemini punyamu</Text> (gratis) — tersimpan hanya di HP ini, tidak dikirim ke mana-mana selain ke Google saat membaca foto.</Text>
+                  <Text style={s.teks}>Fitur ini membaca foto buku catatanmu memakai AI gambar Gemini. Masukkan <Text style={{ fontFamily: theme.font.sansBlack }}>kunci API Gemini punyamu</Text> (gratis) — tersimpan hanya di HP ini, tidak dikirim ke mana-mana selain ke Google saat membaca foto.</Text>
                   <Text style={s.label}>Kunci API Gemini</Text>
                   <TextInput value={kunciIsi} onChangeText={setKunciIsi} placeholder="Tempel kunci (diawali AIza…)" placeholderTextColor="#94a3b8" style={s.input} autoCapitalize="none" autoCorrect={false} />
                   <TouchableOpacity style={s.btnUtama} activeOpacity={0.85} onPress={() => Linking.openURL('https://aistudio.google.com/apikey')}>
@@ -489,54 +490,54 @@ const s = StyleSheet.create({
   latar: { flex: 1, backgroundColor: 'rgba(15,23,42,0.35)', justifyContent: 'center', padding: 16 },
   kartu: { backgroundColor: '#ffffff', borderRadius: 28, maxHeight: '94%', shadowColor: '#0f172a', shadowOpacity: 0.28, shadowRadius: 28, shadowOffset: { width: 0, height: 14 }, elevation: 12 },
   kepala: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 22, paddingTop: 20, paddingBottom: 4 },
-  judul: { fontSize: 19, fontWeight: '800', color: '#0f172a', flex: 1 },
+  judul: { fontSize: 19, fontFamily: theme.font.sansBlack, color: '#0f172a', flex: 1 },
   tutup: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   tutupTeks: { fontSize: 24, color: '#94a3b8', lineHeight: 26 },
   isi: { paddingHorizontal: 22, paddingTop: 2, paddingBottom: 14 },
-  label: { fontSize: 12, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase', color: '#94a3b8', marginTop: 14, marginBottom: 7 },
+  label: { fontSize: 12, fontFamily: theme.font.sansBold, letterSpacing: 0.8, textTransform: 'uppercase', color: '#94a3b8', marginTop: 14, marginBottom: 7 },
   teks: { fontSize: 14, lineHeight: 20, color: '#334155', marginTop: 8 },
   teksKecil: { fontSize: 12, lineHeight: 17, color: '#64748b', marginTop: 8 },
   input: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: '#0f172a', backgroundColor: '#f1f5f9' },
   kolomKecil: { width: 62, textAlign: 'center' },
   kolomUang: { width: 104 },
   btnUtama: { marginTop: 14, backgroundColor: '#0b2f5b', borderRadius: 14, paddingVertical: 13, alignItems: 'center' },
-  btnUtamaTeks: { color: '#ffffff', fontSize: 15, fontWeight: '800' },
+  btnUtamaTeks: { color: '#ffffff', fontSize: 15, fontFamily: theme.font.sansBlack },
   btnPilih: { marginTop: 12, backgroundColor: '#eef4fb', borderRadius: 14, paddingVertical: 13, alignItems: 'center', borderWidth: 1, borderColor: '#c7dbf5' },
-  btnPilihTeks: { color: '#0b2f5b', fontSize: 15, fontWeight: '800' },
-  tautan: { marginTop: 14, fontSize: 13, fontWeight: '700', color: '#4338ca', textDecorationLine: 'underline' },
+  btnPilihTeks: { color: '#0b2f5b', fontSize: 15, fontFamily: theme.font.sansBlack },
+  tautan: { marginTop: 14, fontSize: 13, fontFamily: theme.font.sansBold, color: '#4338ca', textDecorationLine: 'underline' },
   fotoBaris: { flexDirection: 'row', gap: 10, marginTop: 12, flexWrap: 'wrap' },
   fotoBungkus: { position: 'relative' },
   foto: { width: 92, height: 120, borderRadius: 12, backgroundColor: '#e2e8f0' },
   fotoHapus: { position: 'absolute', top: -7, right: -7, width: 24, height: 24, borderRadius: 12, backgroundColor: '#dc2626', alignItems: 'center', justifyContent: 'center' },
-  fotoHapusTeks: { color: '#ffffff', fontSize: 15, fontWeight: '800', lineHeight: 17 },
+  fotoHapusTeks: { color: '#ffffff', fontSize: 15, fontFamily: theme.font.sansBlack, lineHeight: 17 },
   kaki: { flexDirection: 'row', gap: 10, paddingHorizontal: 22, paddingTop: 10, paddingBottom: 18 },
   btnBatal: { paddingHorizontal: 20, paddingVertical: 13, borderRadius: 999, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center' },
-  btnBatalTeks: { fontSize: 15, fontWeight: '700', color: '#475569' },
+  btnBatalTeks: { fontSize: 15, fontFamily: theme.font.sansBold, color: '#475569' },
   btnSimpan: { flex: 1, paddingVertical: 13, borderRadius: 999, backgroundColor: '#0b2f5b', alignItems: 'center', justifyContent: 'center' },
-  btnSimpanTeks: { fontSize: 15, fontWeight: '800', color: '#ffffff' },
+  btnSimpanTeks: { fontSize: 15, fontFamily: theme.font.sansBlack, color: '#ffffff' },
   grup: { backgroundColor: '#f8fafc', borderRadius: 16, padding: 12, marginTop: 14 },
-  grupLabel: { fontSize: 12, fontWeight: '800', color: '#64748b', alignSelf: 'center' },
+  grupLabel: { fontSize: 12, fontFamily: theme.font.sansBlack, color: '#64748b', alignSelf: 'center' },
   barang: { backgroundColor: '#ffffff', borderRadius: 14, padding: 10, marginTop: 10 },
   baris: { flexDirection: 'row', gap: 6, alignItems: 'center', marginBottom: 6 },
   barisInfo: { fontSize: 12, color: '#64748b', marginLeft: 4, marginBottom: 7 },
-  ingat: { fontSize: 12, fontWeight: '700', color: '#dc2626', marginBottom: 7 },
-  potonganInfo: { fontSize: 12, fontWeight: '600', color: '#b45309', marginLeft: 4, marginTop: -5, marginBottom: 7 },
+  ingat: { fontSize: 12, fontFamily: theme.font.sansBold, color: '#dc2626', marginBottom: 7 },
+  potonganInfo: { fontSize: 12, fontFamily: theme.font.sansSemi, color: '#b45309', marginLeft: 4, marginTop: -5, marginBottom: 7 },
   lapakKotak: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fdf2f8' },
-  lapakTeks: { fontSize: 14, fontWeight: '800', color: '#be185d' },
+  lapakTeks: { fontSize: 14, fontFamily: theme.font.sansBlack, color: '#be185d' },
   btnX: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#fee2e2', alignItems: 'center', justifyContent: 'center' },
-  btnXTeks: { color: '#dc2626', fontSize: 15, fontWeight: '800', lineHeight: 17 },
+  btnXTeks: { color: '#dc2626', fontSize: 15, fontFamily: theme.font.sansBlack, lineHeight: 17 },
   saranRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
   saranChip: { backgroundColor: '#eef4fb', borderWidth: 1, borderColor: '#c7dbf5', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
-  saranChipTeks: { fontSize: 13, fontWeight: '700', color: '#0b2f5b' },
+  saranChipTeks: { fontSize: 13, fontFamily: theme.font.sansBold, color: '#0b2f5b' },
   jenisRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
   jenisChip: { borderRadius: 999, borderWidth: 1, borderColor: '#cbd5e1', backgroundColor: '#ffffff', paddingHorizontal: 12, paddingVertical: 5 },
   jenisChipOn: { backgroundColor: '#0b2f5b', borderColor: '#0b2f5b' },
-  jenisChipTeks: { fontSize: 12, fontWeight: '700', color: '#475569' },
+  jenisChipTeks: { fontSize: 12, fontFamily: theme.font.sansBold, color: '#475569' },
   jenisChipTeksOn: { color: '#ffffff' },
-  grupTotal: { flex: 1, textAlign: 'right', fontSize: 14, fontWeight: '800', color: '#0b2f5b' },
-  kolomLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 0.5, textTransform: 'uppercase', color: '#94a3b8', width: 52 },
+  grupTotal: { flex: 1, textAlign: 'right', fontSize: 14, fontFamily: theme.font.sansBlack, color: '#0b2f5b' },
+  kolomLabel: { fontSize: 11, fontFamily: theme.font.sansBold, letterSpacing: 0.5, textTransform: 'uppercase', color: '#94a3b8', width: 52 },
   labelKolomRow: { flexDirection: 'row', gap: 6, marginTop: 2, marginBottom: 4, paddingHorizontal: 2 },
-  labelKolom: { fontSize: 11, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', color: '#94a3b8', textAlign: 'center' },
+  labelKolom: { fontSize: 11, fontFamily: theme.font.sansBold, letterSpacing: 0.6, textTransform: 'uppercase', color: '#94a3b8', textAlign: 'center' },
   btnMini: { alignSelf: 'flex-start', marginTop: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: '#cbd5e1', backgroundColor: '#ffffff' },
-  btnMiniTeks: { fontSize: 13, fontWeight: '700', color: '#334155' },
+  btnMiniTeks: { fontSize: 13, fontFamily: theme.font.sansBold, color: '#334155' },
 });
