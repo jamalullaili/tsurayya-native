@@ -137,7 +137,7 @@ export function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: Bari
   // Satu cicilan yang melunasi tanpa tukar disembunyikan; dua TU
   // tanggal sama tetap dua cicilan walau tergabung satu baris grup
   // (audit 21 Des: dulu grup.size===1 menyembunyikannya).
-  const sembunyikanCicilan = lunasPenuh && cicilanValid.length === 1 && tukarValid.length === 0;
+  const sembunyikanCicilan = lunasPenuh && grup.size === 1 && [...grup.keys()][0].startsWith('CASH|') || lunasPenuh && grup.size === 1 && [...grup.keys()][0].startsWith('TF|') ? tukarValid.length === 0 : lunasPenuh && cicilanValid.length === 1 && tukarValid.length === 0;
   if (!sembunyikanCicilan) {
     for (const [k, jml] of grup) {
       const [jenis, tgl] = k.split('|');
