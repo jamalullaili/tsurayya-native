@@ -57,7 +57,7 @@ export const USAHA = {
 };
 
 export interface BarisBonPdf { tgl: string; desk: string; qty: string; harga: string; total: string; pot?: number; bayar?: string; }
-export interface EntriKaki { l: string; v: string; red?: boolean; kecil?: boolean; tebal?: boolean; baris?: BarisBonPdf; warna?: string; }
+export interface EntriKaki { l: string; v: string; red?: boolean; kecil?: boolean; tebal?: boolean; baris?: BarisBonPdf; warna?: string; lingkaran?: boolean; }
 
 export function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[]): string {
   // Warna kertas cetak sama dengan layar: total baris kena potongan
@@ -69,7 +69,7 @@ export function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[]
     const warnaKaki = f.warna || (f.red ? '#b91c1c' : '');
     const gayaL = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}${f.kecil ? ';font-size:7pt;font-weight:400' : ''}`;
     const gayaV = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}`;
-    return `<tr><td></td><td></td><td></td><td style="${gayaL}">${escapeHtml(f.l)}</td><td style="${gayaV}">${escapeHtml(f.v)}</td></tr>`;
+    return `<tr><td></td><td></td><td></td><td style="${gayaL}">${escapeHtml(f.l)}</td><td style="${gayaV}">${f.lingkaran ? `<span style="border:1.5pt solid #047857;border-radius:50%;padding:1pt 6pt">${escapeHtml(f.v)}</span>` : escapeHtml(f.v)}</td></tr>`;
   }).join('');
   // Ukuran A6 105x148mm seperti @page di bon-cetak-css web.
   return `<!doctype html><html><head><meta charset="utf-8"><style>
@@ -998,7 +998,7 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
     const pot = rowsTampil.reduce((s, r) => s + r.potongan, 0);
     const tukarTotal = tukarValid.reduce((s, t) => s + Math.round(t.qty * t.harga), 0);
     const sisaAkhir = jumlahTampil - bayar - tukarTotal;
-    if (sisaAkhir === 0) out.push({ l: 'LUNAS', v: formatAngka(bayar + tukarTotal), tebal: true, warna: '#047857' });
+    if (sisaAkhir === 0) out.push({ l: 'LUNAS', v: formatAngka(bayar + tukarTotal), tebal: true, warna: '#047857', lingkaran: total - (bayar + tukarTotal) <= 0 });
     else out.push({ l: 'SISA', v: formatAngka(sisaAkhir), tebal: true, ...(sisaAkhir < 0 ? { warna: '#be123c' } : {}) });
     // Potongan yang tampil harus ketemu: JUMLAH asli - LUNAS.
     const potTampil = sisaAkhir === 0 ? total - (bayar + tukarTotal) : pot;
@@ -1565,7 +1565,15 @@ function CetakBon({ route }: any) {
                   <Text style={[s.tdCell, { flex: 16.5 }]}>{''}</Text>
                   <Text style={[s.tdCell, { flex: 15.8 }]}>{''}</Text>
                   <Text style={[s.tdCell, s.footLabel, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, f.kecil ? { fontFamily: theme.font.sansSemi } : null, { fontSize: fsL, flex: 19.5 }]} numberOfLines={1}>{f.l}</Text>
+                  {f.lingkaran ? (
+                  <View style={[s.tdCell, { flex: 31.7, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 4 }]}>
+                    <View style={{ borderWidth: 2.5, borderColor: '#047857', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 1, transform: [{ rotate: '-2deg' }] }}>
+                      <Text style={[s.footVal, { color: '#047857', fontSize: fsV }]} numberOfLines={1}>{f.v}</Text>
+                    </View>
+                  </View>
+                  ) : (
                   <Text style={[s.tdCell, s.footVal, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, next?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { fontSize: fsV, flex: 31.7, textAlign: 'right', paddingRight: 10 }]} numberOfLines={1}>{f.v}</Text>
+                  )}
                 </View>
                 </React.Fragment>
                 );
