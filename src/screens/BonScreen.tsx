@@ -1533,7 +1533,7 @@ function CetakBon({ route }: any) {
                   <View style={[s.tdCell, { flex: 19.5, flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start' }]}><Text style={{ fontSize: 13, color: '#0b2f5b' }}>{r.harga}</Text>{r.bayar ? <Text style={{ fontSize: 10, color: '#047857', fontFamily: theme.font.sansBlack, lineHeight: 12, marginLeft: 2, marginTop: 1 }}>{r.bayar}</Text> : null}</View>
                   {r.lingkaran ? (
                   <View style={[s.tdCell, { flex: 31.7, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 4 }]}>
-                    <View style={{ borderTopWidth: 2, borderBottomWidth: 3, borderLeftWidth: 2.5, borderRightWidth: 3.5, borderColor: 'rgba(4,120,87,0.85)', borderRadius: 999, paddingHorizontal: 20, paddingVertical: 7, marginVertical: -11, marginRight: -14, transform: [{ rotate: '-4deg' }] }}>
+                    <View style={{ borderTopWidth: 2, borderBottomWidth: 3, borderLeftWidth: 2.5, borderRightWidth: 3.5, borderColor: 'rgba(4,120,87,0.9)', borderRadius: 999, paddingHorizontal: 20, paddingVertical: 7, shadowColor: '#047857', shadowOffset: { width: 2, height: 2 }, shadowOpacity: 0.45, shadowRadius: 0, marginVertical: -11, marginRight: -14, transform: [{ rotate: '-4deg' }] }}>
                       <Text style={{ color: '#1e293b', fontFamily: theme.font.sansSemi, fontSize: 13.5, transform: [{ rotate: '4deg' }] }} numberOfLines={1}>{r.total}</Text>
                     </View>
                   </View>
@@ -1581,7 +1581,7 @@ function CetakBon({ route }: any) {
                   <Text style={[s.tdCell, s.footLabel, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, f.kecil ? { fontFamily: theme.font.sansSemi } : null, { fontSize: fsL, flex: 19.5 }]} numberOfLines={1}>{f.l}</Text>
                   {f.lingkaran ? (
                   <View style={[s.tdCell, { flex: 31.7, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 4 }]}>
-                    <View style={{ borderTopWidth: 2, borderBottomWidth: 3, borderLeftWidth: 2.5, borderRightWidth: 3.5, borderColor: 'rgba(4,120,87,0.85)', borderRadius: 999, paddingHorizontal: 20, paddingVertical: 7, marginVertical: -11, marginRight: -14, transform: [{ rotate: '-4deg' }] }}>
+                    <View style={{ borderTopWidth: 2, borderBottomWidth: 3, borderLeftWidth: 2.5, borderRightWidth: 3.5, borderColor: 'rgba(4,120,87,0.9)', borderRadius: 999, paddingHorizontal: 20, paddingVertical: 7, shadowColor: '#047857', shadowOffset: { width: 2, height: 2 }, shadowOpacity: 0.45, shadowRadius: 0, marginVertical: -11, marginRight: -14, transform: [{ rotate: '-4deg' }] }}>
                       <Text style={[s.footVal, { color: '#1e293b', fontSize: fsV, transform: [{ rotate: '4deg' }] }]} numberOfLines={1}>{f.v}</Text>
                     </View>
                   </View>
