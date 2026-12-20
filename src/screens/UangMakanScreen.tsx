@@ -361,8 +361,8 @@ export function UangMakanIsi() {
                   return (
                     <TouchableOpacity key={d} activeOpacity={0.75} onPress={() => toggleAbsen(d, a)}
                       style={[s.chip, tidak ? s.chipTidak : s.chipHadir]}>
-                      <Text style={[s.chipTgl, { color: tidak ? '#9f1239' : '#065f46' }]}>{tglSingkat(d)}</Text>
-                      <Text style={[s.chipStatus, { color: tidak ? '#9f1239' : '#065f46' }]}>{tidak ? 'Tidak' : 'Hadir'}</Text>
+                      <Text style={[s.chipTgl, { color: tidak ? theme.colors.rose800 : theme.colors.emerald800 }]}>{tglSingkat(d)}</Text>
+                      <Text style={[s.chipStatus, { color: tidak ? theme.colors.rose800 : theme.colors.emerald800 }]}>{tidak ? 'Tidak' : 'Hadir'}</Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -408,7 +408,7 @@ export function UangMakanIsi() {
                             return (
                               <TouchableOpacity key={d} activeOpacity={0.75} onPress={() => toggleAbsen(d, a)}
                                 style={[s.chip, tidak ? s.chipTidak : s.chipHadir]}>
-                                <Text style={[s.chipTgl, { color: tidak ? '#9f1239' : '#065f46' }]}>{tglSingkat(d)}</Text>
+                                <Text style={[s.chipTgl, { color: tidak ? theme.colors.rose800 : theme.colors.emerald800 }]}>{tglSingkat(d)}</Text>
                               </TouchableOpacity>
                             );
                           })}
@@ -444,8 +444,8 @@ export default function UangMakanScreen() {
 
 const s = StyleSheet.create({
   cardTitle: { fontSize: 19, fontFamily: theme.font.sansBlack, color: theme.colors.navy },
-  penjelasan: { fontSize: 13, color: '#64748b', marginTop: 6, lineHeight: 18 },
-  kosong: { fontSize: 13, color: '#94a3b8', fontStyle: 'italic', marginTop: 8 },
+  penjelasan: { fontSize: 13, color: theme.colors.slate500, marginTop: 6, lineHeight: 18 },
+  kosong: { fontSize: 13, color: theme.colors.slate400, fontStyle: 'italic', marginTop: 8 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 },
   // Rekap per nama TETAP berkotak agar rapi (perintah Jamalul 9 Des
   // 20:48) — tapi satu kotak saja per nama: kotak lembut tanpa garis
@@ -459,40 +459,40 @@ const s = StyleSheet.create({
   miniCard: { flexBasis: '30%', flexGrow: 1, backgroundColor: 'rgba(255,255,255,0.55)', borderRadius: 16, padding: 10, gap: 8 },
   namaPill: { alignSelf: 'stretch', textAlign: 'center', paddingVertical: 2, fontSize: 14, fontFamily: theme.font.sansBold, color: theme.colors.navy, overflow: 'hidden' },
   kotakRow: { flexDirection: 'row', gap: 6 },
-  kotakHadir: { flex: 1, backgroundColor: '#ecfdf5', borderWidth: 1, borderColor: '#a7f3d7', borderRadius: 10, paddingVertical: 8, alignItems: 'center' },
-  kotakHadirTxt: { fontSize: 14, fontFamily: theme.font.sansBold, color: '#047857', fontVariant: ['tabular-nums'] },
-  kotakTidak: { flex: 1, backgroundColor: '#fff1f2', borderWidth: 1, borderColor: '#fecdd3', borderRadius: 10, paddingVertical: 8, alignItems: 'center' },
-  kotakTidakTxt: { fontSize: 14, fontFamily: theme.font.sansBold, color: '#be123c', fontVariant: ['tabular-nums'] },
+  kotakHadir: { flex: 1, backgroundColor: theme.colors.emerald50, borderWidth: 1, borderColor: theme.colors.ca7f3d7, borderRadius: 10, paddingVertical: 8, alignItems: 'center' },
+  kotakHadirTxt: { fontSize: 14, fontFamily: theme.font.sansBold, color: theme.colors.emerald700, fontVariant: ['tabular-nums'] },
+  kotakTidak: { flex: 1, backgroundColor: theme.colors.rose50, borderWidth: 1, borderColor: theme.colors.cfecdd3, borderRadius: 10, paddingVertical: 8, alignItems: 'center' },
+  kotakTidakTxt: { fontSize: 14, fontFamily: theme.font.sansBold, color: theme.colors.rose700, fontVariant: ['tabular-nums'] },
   kepalaRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
   namaBesar: { fontSize: 18, fontFamily: theme.font.sansBold, color: theme.colors.navy },
-  subJudul: { fontSize: 12, color: '#64748b', marginTop: 3, lineHeight: 16 },
+  subJudul: { fontSize: 12, color: theme.colors.slate500, marginTop: 3, lineHeight: 16 },
   kepalaBtn: { alignItems: 'flex-end', gap: 8 },
   btnNavy: { backgroundColor: theme.colors.navy, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 9, alignItems: 'center' },
   btnNavyTxt: { color: '#fff', fontSize: 13, fontFamily: theme.font.sansBold },
-  hapusTxt: { color: '#e11d48', fontSize: 12, fontFamily: theme.font.sansSemi },
-  editTxt: { color: '#4338ca', fontSize: 12, fontFamily: theme.font.sansSemi },
-  formBox: { backgroundColor: 'rgba(248,250,252,0.85)', borderRadius: 14, padding: 13, marginTop: 13, gap: 10 },
-  formJudul: { fontSize: 12, fontFamily: theme.font.sansSemi, color: '#475569' },
-  label: { fontSize: 12, fontFamily: theme.font.sansSemi, color: '#475569', marginBottom: 5 },
-  input: { backgroundColor: '#f1f5f9', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: theme.colors.navy },
-  previewTxt: { fontSize: 12, color: '#57534e' },
-  btnLight: { backgroundColor: '#e2e8f0', borderRadius: 12, paddingHorizontal: 16, paddingVertical: 9, alignItems: 'center' },
-  btnLightTxt: { color: '#334155', fontSize: 13, fontFamily: theme.font.sansBold },
-  terakhirLabel: { fontSize: 13, fontFamily: theme.font.sansBold, color: '#475569', marginTop: 14 },
-  terakhirSub: { color: '#94a3b8' },
+  hapusTxt: { color: theme.colors.rose600, fontSize: 12, fontFamily: theme.font.sansSemi },
+  editTxt: { color: theme.colors.indigo700, fontSize: 12, fontFamily: theme.font.sansSemi },
+  formBox: { backgroundColor: 'rgba(248,250,252,0.85)', borderRadius: theme.radius.input, padding: 13, marginTop: 13, gap: 10 },
+  formJudul: { fontSize: 12, fontFamily: theme.font.sansSemi, color: theme.colors.slate600 },
+  label: { fontSize: 12, fontFamily: theme.font.sansSemi, color: theme.colors.slate600, marginBottom: 5 },
+  input: { backgroundColor: theme.colors.slate100, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14, color: theme.colors.navy },
+  previewTxt: { fontSize: 12, color: theme.colors.c57534e },
+  btnLight: { backgroundColor: theme.colors.slate200, borderRadius: 12, paddingHorizontal: 16, paddingVertical: 9, alignItems: 'center' },
+  btnLightTxt: { color: theme.colors.slate700, fontSize: 13, fontFamily: theme.font.sansBold },
+  terakhirLabel: { fontSize: 13, fontFamily: theme.font.sansBold, color: theme.colors.slate600, marginTop: 14 },
+  terakhirSub: { color: theme.colors.slate400 },
   chipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
   chip: { flexBasis: '18%', flexGrow: 0, borderRadius: 10, borderWidth: 1, paddingVertical: 6, alignItems: 'center' },
-  chipHadir: { backgroundColor: '#ecfdf5', borderColor: '#a7f3d7' },
-  chipTidak: { backgroundColor: '#ffe4e6', borderColor: '#fda4af' },
+  chipHadir: { backgroundColor: theme.colors.emerald50, borderColor: theme.colors.ca7f3d7 },
+  chipTidak: { backgroundColor: theme.colors.rose100, borderColor: theme.colors.rose300 },
   chipTgl: { fontSize: 12, fontFamily: theme.font.sansBold, fontVariant: ['tabular-nums'] },
   chipStatus: { fontSize: 9, fontFamily: theme.font.sansSemi },
-  riwayatBox: { borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 14, marginTop: 14, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.55)' },
+  riwayatBox: { borderWidth: 1, borderColor: theme.colors.slate200, borderRadius: theme.radius.input, marginTop: 14, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.55)' },
   riwayatHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 9 },
-  riwayatHeadTxt: { fontSize: 12, fontFamily: theme.font.sansSemi, color: '#475569' },
-  riwayatRow: { borderTopWidth: 1, borderTopColor: '#f1f5f9', paddingHorizontal: 12, paddingVertical: 9 },
+  riwayatHeadTxt: { fontSize: 12, fontFamily: theme.font.sansSemi, color: theme.colors.slate600 },
+  riwayatRow: { borderTopWidth: 1, borderTopColor: theme.colors.slate100, paddingHorizontal: 12, paddingVertical: 9 },
   riwayatMain: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   riwayatJumlah: { fontSize: 14, fontFamily: theme.font.sansSemi, color: theme.colors.navy, fontVariant: ['tabular-nums'] },
-  riwayatSub: { fontSize: 11, color: '#64748b', marginTop: 2 },
-  lihatSemuaBtn: { paddingVertical: 9, alignItems: 'center', borderTopWidth: 1, borderTopColor: '#f1f5f9' },
-  lihatSemuaTxt: { fontSize: 12, fontFamily: theme.font.sansSemi, color: '#4338ca' },
+  riwayatSub: { fontSize: 11, color: theme.colors.slate500, marginTop: 2 },
+  lihatSemuaBtn: { paddingVertical: 9, alignItems: 'center', borderTopWidth: 1, borderTopColor: theme.colors.slate100 },
+  lihatSemuaTxt: { fontSize: 12, fontFamily: theme.font.sansSemi, color: theme.colors.indigo700 },
 });

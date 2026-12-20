@@ -141,7 +141,7 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
         <Text style={s.barisBarang} numberOfLines={1}>{r.barang}</Text>
         <Text style={s.barisInfo}>{formatTanggal(r.hari)} · {r.tipe} · total {formatRupiah(r.total)}</Text>
       </View>
-      <Text style={[s.barisSisa, { color: lunas ? '#047857' : '#be123c' }]}>{lunas ? 'Lunas' : `Sisa ${formatRupiah(r.sisa)}`}</Text>
+      <Text style={[s.barisSisa, { color: lunas ? theme.colors.emerald700 : theme.colors.rose700 }]}>{lunas ? 'Lunas' : `Sisa ${formatRupiah(r.sisa)}`}</Text>
       <TouchableOpacity style={s.bukaBtn} activeOpacity={0.8} onPress={() => bukaBaris(r)}>
         <Text style={s.bukaBtnT}>Buka</Text>
       </TouchableOpacity>
@@ -176,7 +176,7 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
                       <Text style={s.hasilInfo}>{h.info}</Text>
                     </View>
                     <View style={[s.lencana, h.type === 'Pengecer' ? s.lencanaBiru : s.lencanaAbu]}>
-                      <Text style={[s.lencanaT, { color: h.type === 'Pengecer' ? '#0369a1' : '#44403c' }]}>{h.type}</Text>
+                      <Text style={[s.lencanaT, { color: h.type === 'Pengecer' ? theme.colors.c0369a1 : theme.colors.stone700 }]}>{h.type}</Text>
                     </View>
                   </TouchableOpacity>
                 ))}
@@ -191,7 +191,7 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
                   <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                     <Text style={s.detailNama} numberOfLines={1}>{pilih.nama}</Text>
                     <View style={[s.lencana, pilih.type === 'Pengecer' ? s.lencanaBiru : s.lencanaAbu]}>
-                      <Text style={[s.lencanaT, { color: pilih.type === 'Pengecer' ? '#0369a1' : '#44403c' }]}>{pilih.type}</Text>
+                      <Text style={[s.lencanaT, { color: pilih.type === 'Pengecer' ? theme.colors.c0369a1 : theme.colors.stone700 }]}>{pilih.type}</Text>
                     </View>
                   </View>
                   <Text style={s.detailSub}>Transaksi yang belum dibayar, dan 3 transaksi lunas terakhir. Ketuk Buka untuk langsung ke tanggalnya.</Text>
@@ -241,40 +241,40 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
 
 const s = StyleSheet.create({
   latar: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', justifyContent: 'flex-start', paddingHorizontal: 14, paddingTop: 64 },
-  panel: { backgroundColor: '#fff', borderRadius: 22, padding: 16, maxWidth: 560, width: '100%', alignSelf: 'center', ...theme.shadowCard },
-  cariRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: '#f1f5f9', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 4 },
+  panel: { backgroundColor: '#fff', borderRadius: theme.radius.card, padding: 16, maxWidth: 560, width: '100%', alignSelf: 'center', ...theme.shadowCard },
+  cariRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.colors.slate100, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 4 },
   input: { flex: 1, fontSize: 14, color: theme.colors.navy, paddingVertical: 8 },
-  x: { fontSize: 15, color: '#94a3b8', fontFamily: theme.font.sansBold, paddingHorizontal: 4 },
-  hasilJudul: { fontSize: 11, fontFamily: theme.font.sansBold, letterSpacing: 0.8, color: '#64748b', marginTop: 12, marginBottom: 4, textTransform: 'uppercase' },
-  hasilRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9, borderTopWidth: 1, borderTopColor: '#f1f5f9' },
+  x: { fontSize: 15, color: theme.colors.slate400, fontFamily: theme.font.sansBold, paddingHorizontal: 4 },
+  hasilJudul: { fontSize: 11, fontFamily: theme.font.sansBold, letterSpacing: 0.8, color: theme.colors.slate500, marginTop: 12, marginBottom: 4, textTransform: 'uppercase' },
+  hasilRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9, borderTopWidth: 1, borderTopColor: theme.colors.slate100 },
   hasilNama: { fontSize: 14, fontFamily: theme.font.sansBold, color: theme.colors.navy },
-  hasilInfo: { fontSize: 11, color: '#94a3b8', marginTop: 1 },
-  lencana: { borderRadius: 999, paddingHorizontal: 9, paddingVertical: 3 },
+  hasilInfo: { fontSize: 11, color: theme.colors.slate400, marginTop: 1 },
+  lencana: { borderRadius: theme.radius.pill, paddingHorizontal: 9, paddingVertical: 3 },
   lencanaBiru: { backgroundColor: '#e0f2fe' },
-  lencanaAbu: { backgroundColor: '#f1f5f9' },
+  lencanaAbu: { backgroundColor: theme.colors.slate100 },
   lencanaT: { fontSize: 11, fontFamily: theme.font.sansBold },
-  kosong: { fontSize: 13, color: '#94a3b8', fontStyle: 'italic', paddingVertical: 12 },
-  detailHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderBottomWidth: 1, borderBottomColor: '#e2e8f0', paddingBottom: 10, marginBottom: 10 },
+  kosong: { fontSize: 13, color: theme.colors.slate400, fontStyle: 'italic', paddingVertical: 12 },
+  detailHead: { flexDirection: 'row', alignItems: 'flex-start', gap: 8, borderBottomWidth: 1, borderBottomColor: theme.colors.slate200, paddingBottom: 10, marginBottom: 10 },
   detailNama: { fontSize: 19, fontFamily: theme.font.sansBlack, color: theme.colors.navy },
-  detailSub: { fontSize: 12, color: '#64748b', marginTop: 3, lineHeight: 16 },
-  ringkasBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#fff1f2', borderWidth: 1, borderColor: '#fecdd3', borderRadius: 12, paddingHorizontal: 13, paddingVertical: 9 },
-  ringkasT: { fontSize: 12, fontFamily: theme.font.sansSemi, color: '#9f1239' },
-  ringkasV: { fontSize: 14, fontFamily: theme.font.sansBlack, color: '#be123c', fontVariant: ['tabular-nums'] },
-  grupLabel: { fontSize: 12, fontFamily: theme.font.sansSemi, color: '#475569', marginTop: 12, marginBottom: 5 },
-  grupLabelSub: { color: '#94a3b8' },
-  grupBox: { borderWidth: 1, borderColor: '#f1f5f9', borderRadius: 12, paddingHorizontal: 10 },
-  baris: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#f8fafc' },
+  detailSub: { fontSize: 12, color: theme.colors.slate500, marginTop: 3, lineHeight: 16 },
+  ringkasBar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: theme.colors.rose50, borderWidth: 1, borderColor: theme.colors.cfecdd3, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 9 },
+  ringkasT: { fontSize: 12, fontFamily: theme.font.sansSemi, color: theme.colors.rose800 },
+  ringkasV: { fontSize: 14, fontFamily: theme.font.sansBlack, color: theme.colors.rose700, fontVariant: ['tabular-nums'] },
+  grupLabel: { fontSize: 12, fontFamily: theme.font.sansSemi, color: theme.colors.slate600, marginTop: 12, marginBottom: 5 },
+  grupLabelSub: { color: theme.colors.slate400 },
+  grupBox: { borderWidth: 1, borderColor: theme.colors.slate100, borderRadius: 12, paddingHorizontal: 10 },
+  baris: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 8, borderTopWidth: 1, borderTopColor: theme.colors.slate50 },
   barisBarang: { fontSize: 13, fontFamily: theme.font.sansSemi, color: theme.colors.navy },
-  barisInfo: { fontSize: 11, color: '#64748b', marginTop: 1 },
+  barisInfo: { fontSize: 11, color: theme.colors.slate500, marginTop: 1 },
   barisSisa: { fontSize: 12, fontFamily: theme.font.sansBold, fontVariant: ['tabular-nums'] },
-  bukaBtn: { backgroundColor: '#f1f5f9', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5 },
-  bukaBtnT: { fontSize: 12, fontFamily: theme.font.sansBold, color: '#334155' },
-  lunasBox: { borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 12, marginTop: 12, paddingHorizontal: 10, paddingBottom: 4 },
+  bukaBtn: { backgroundColor: theme.colors.slate100, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 5 },
+  bukaBtnT: { fontSize: 12, fontFamily: theme.font.sansBold, color: theme.colors.slate700 },
+  lunasBox: { borderWidth: 1, borderColor: theme.colors.slate200, borderRadius: 12, marginTop: 12, paddingHorizontal: 10, paddingBottom: 4 },
   lunasHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10 },
-  lunasHeadT: { fontSize: 13, fontFamily: theme.font.sansSemi, color: '#44403c' },
-  kakiRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, borderTopWidth: 1, borderTopColor: '#f1f5f9', paddingTop: 12 },
+  lunasHeadT: { fontSize: 13, fontFamily: theme.font.sansSemi, color: theme.colors.stone700 },
+  kakiRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, borderTopWidth: 1, borderTopColor: theme.colors.slate100, paddingTop: 12 },
   btnNavy: { backgroundColor: theme.colors.navy, borderRadius: 10, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 6 },
   btnNavyT: { color: '#fff', fontSize: 12, fontFamily: theme.font.sansBold },
-  btnLight: { backgroundColor: '#f1f5f9', borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 },
-  btnLightT: { fontSize: 12, fontFamily: theme.font.sansBold, color: '#334155' },
+  btnLight: { backgroundColor: theme.colors.slate100, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 },
+  btnLightT: { fontSize: 12, fontFamily: theme.font.sansBold, color: theme.colors.slate700 },
 });

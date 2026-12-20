@@ -345,19 +345,19 @@ export default function DashboardScreen({ navigation }: any) {
             <TouchableOpacity style={s.stripCell} activeOpacity={0.7} onPress={() => navigation.navigate('Laba')}>
               <PhIcon name="chart-line-up" size={19} color="#047857" />
               <Text style={s.stripLabel}>Laba Bulan Ini</Text>
-              <Text style={[s.stripVal, { color: labaBulanIni >= 0 ? '#047857' : '#be123c', fontSize: ukuranNilaiStrip(labaBulanIni) }]} numberOfLines={1}>{formatRupiah(labaBulanIni)}</Text>
+              <Text style={[s.stripVal, { color: labaBulanIni >= 0 ? theme.colors.emerald700 : theme.colors.rose700, fontSize: ukuranNilaiStrip(labaBulanIni) }]} numberOfLines={1}>{formatRupiah(labaBulanIni)}</Text>
             </TouchableOpacity>
             <View style={s.stripDivider} />
             <TouchableOpacity style={s.stripCell} activeOpacity={0.7} onPress={() => navigation.navigate('Bon')}>
               <PhIcon name="wallet" size={19} color="#be123c" />
               <Text style={s.stripLabel}>Belum Bayar</Text>
-              <Text style={[s.stripVal, { color: '#be123c', fontSize: ukuranNilaiStrip(tagihan) }]} numberOfLines={1}>{formatRupiah(tagihan)}</Text>
+              <Text style={[s.stripVal, { color: theme.colors.rose700, fontSize: ukuranNilaiStrip(tagihan) }]} numberOfLines={1}>{formatRupiah(tagihan)}</Text>
             </TouchableOpacity>
             <View style={s.stripDivider} />
             <TouchableOpacity style={s.stripCell} activeOpacity={0.7} onPress={() => navigation.navigate('Nota')}>
               <PhIcon name="clock-countdown" size={19} color="#b45309" />
               <Text style={s.stripLabel}>Setoran Belum Lunas</Text>
-              <Text style={[s.stripVal, { color: '#0f172a', fontSize: ukuranNilaiStrip(setoranBelumTotal) }]} numberOfLines={1}>{formatRupiah(setoranBelumTotal)}</Text>
+              <Text style={[s.stripVal, { color: theme.colors.slate900, fontSize: ukuranNilaiStrip(setoranBelumTotal) }]} numberOfLines={1}>{formatRupiah(setoranBelumTotal)}</Text>
             </TouchableOpacity>
           </View>
         </GlassCard>
@@ -420,7 +420,7 @@ export default function DashboardScreen({ navigation }: any) {
               <View style={s.storeBox}>
                 <Text style={s.storeBoxText}>{session?.user.email ? `Cloud: ${session.user.email}` : 'Cloud belum terhubung.'}</Text>
                 {session?.user.email ? (
-                  <Text style={[s.storeBoxText, { marginTop: 4, fontFamily: theme.font.sansBold, color: peran === 'admin' ? '#047857' : '#b45309' }]}>
+                  <Text style={[s.storeBoxText, { marginTop: 4, fontFamily: theme.font.sansBold, color: peran === 'admin' ? theme.colors.emerald700 : theme.colors.amber700 }]}>
                     {peran === 'admin' ? 'Peran: Admin — bisa tambah, edit, hapus & bayar.' : 'Peran: Hanya lihat — tidak bisa mengubah data.'}
                   </Text>
                 ) : null}
@@ -567,9 +567,9 @@ export default function DashboardScreen({ navigation }: any) {
           ))}
 
           {setorBelum.centenganCard ? (
-            <View style={[s.setorCard, { borderColor: '#fcd34d' }]}>
-              <View style={[s.setorHead, { backgroundColor: '#b45309' }]}>
-                <Text style={[s.setorHeadLabel, { color: '#fde68a' }]}>Setoran Gabungan</Text>
+            <View style={[s.setorCard, { borderColor: theme.colors.amber300 }]}>
+              <View style={[s.setorHead, { backgroundColor: theme.colors.amber700 }]}>
+                <Text style={[s.setorHeadLabel, { color: theme.colors.amber200 }]}>Setoran Gabungan</Text>
                 <Text style={s.setorHeadNama}>Centengan Belum Lunas</Text>
               </View>
               <View style={[s.setorThRow, { backgroundColor: 'rgba(255,251,235,0.7)' }]}>
@@ -623,25 +623,25 @@ const s = StyleSheet.create({
   // lineHeight dibuat longgar agar tanda baca/diakritik Arab tidak terpotong.
   bismillah: { textAlign: 'center', fontFamily: theme.font.arabic, fontSize: 32, color: '#111111', marginVertical: 10, lineHeight: 56 },
   // border-t-4 border-t-[#0b2f5b] pada kartu kop web.
-  kop: { paddingVertical: 22, borderTopWidth: 4, borderTopColor: '#0b2f5b' },
+  kop: { paddingVertical: 22, borderTopWidth: 4, borderTopColor: theme.colors.navy },
   kopRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   kopLogo: { width: 106, height: 106 },
   // Judul kop: Playfair Display Black tertanam (serif bold tegas, pendekatan
   // Georgia webfont di screenshot). fontWeight normal: bobot dari file font.
-  kopNama: { fontFamily: theme.font.displayBlack, fontSize: 30, color: '#101623', letterSpacing: 0.3 },
+  kopNama: { fontFamily: theme.font.displayBlack, fontSize: 30, color: theme.colors.c101623, letterSpacing: 0.3 },
   // Tagline di screenshot tersebar memenuhi lebar kolom (justify antar-kata di web);
   // di RN didekati dengan spasi ganda antar-kata + letterSpacing.
-  kopTagline: { fontSize: 12, fontFamily: theme.font.sansSemi, color: '#101623', marginTop: 4, letterSpacing: 0.8, textAlign: 'justify' },
-  kopBlok: { fontSize: 23, fontFamily: theme.font.sansBlack, color: '#101623', marginTop: 6, letterSpacing: 0.4 },
+  kopTagline: { fontSize: 12, fontFamily: theme.font.sansSemi, color: theme.colors.c101623, marginTop: 4, letterSpacing: 0.8, textAlign: 'justify' },
+  kopBlok: { fontSize: 23, fontFamily: theme.font.sansBlack, color: theme.colors.c101623, marginTop: 6, letterSpacing: 0.4 },
   kopAlamat: { fontSize: 12, color: '#4b4237', marginTop: 2, lineHeight: 16, textAlign: 'justify' },
   calTitle: { fontSize: 19, fontFamily: theme.font.sansBlack, color: theme.colors.navy },
   calSub: { fontSize: 13, color: theme.colors.muted, marginTop: 5, lineHeight: 19 },
   calHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16, marginBottom: 10 },
-  calBtn: { width: 32, height: 32, borderRadius: 999, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center', shadowColor: '#35507a', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 5, elevation: 1 },
+  calBtn: { width: 32, height: 32, borderRadius: theme.radius.pill, backgroundColor: theme.colors.white, alignItems: 'center', justifyContent: 'center', shadowColor: theme.colors.c35507a, shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.1, shadowRadius: 5, elevation: 1 },
   calBtnText: { fontSize: 15, fontFamily: theme.font.sansBold, color: theme.colors.ink, lineHeight: 17 },
-  calMonth: { fontSize: 14, fontFamily: theme.font.sansBold, color: '#0f172a' },
-  calWarn: { fontSize: 15, color: '#d97706' },
-  calDayWarn: { position: 'absolute', top: 0, right: 1, fontSize: 13, fontFamily: theme.font.sansBlack, color: '#d97706' },
+  calMonth: { fontSize: 14, fontFamily: theme.font.sansBold, color: theme.colors.slate900 },
+  calWarn: { fontSize: 15, color: theme.colors.amber600 },
+  calDayWarn: { position: 'absolute', top: 0, right: 1, fontSize: 13, fontFamily: theme.font.sansBlack, color: theme.colors.amber600 },
   calGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   calCell: { width: '14.28%', textAlign: 'center' },
   calDow: { fontSize: 12, fontFamily: theme.font.sansSemi, color: '#a39e93', paddingVertical: 6 },
@@ -650,31 +650,31 @@ const s = StyleSheet.create({
   // pada ubin ~44px) ditolak Jamalul 7 Des 23:05: "terlalu bulet, ga bagus".
   // Ubin memenuhi sel (width 100%) + padding sel 1 agar jarak antar tanggal
   // mepet, tidak longgar (permintaan Jamalul 7 Des 23:23).
-  calDay: { width: '100%', aspectRatio: 1, borderRadius: 14, overflow: 'hidden', alignSelf: 'center', alignItems: 'center', justifyContent: 'center' },
+  calDay: { width: '100%', aspectRatio: 1, borderRadius: theme.radius.input, overflow: 'hidden', alignSelf: 'center', alignItems: 'center', justifyContent: 'center' },
   // Tanggal berisi transaksi persis web: bg-stone-100 (#f1f5f9), teks stone-900.
-  calDayAda: { backgroundColor: '#f1f5f9' },
+  calDayAda: { backgroundColor: theme.colors.slate100 },
   // Tanggal terpilih persis web: bg-stone-900 (#0f172a), teks putih, tanpa bayangan.
-  calDayActive: { backgroundColor: '#334155' },
-  calDayText: { fontSize: 12, fontFamily: theme.font.sansSemi, color: '#64748b' },
-  calDayTextAda: { color: '#0f172a', fontFamily: theme.font.sansBlack },
-  calDayTextActive: { color: '#ffffff', fontFamily: theme.font.sansBlack },
+  calDayActive: { backgroundColor: theme.colors.slate700 },
+  calDayText: { fontSize: 12, fontFamily: theme.font.sansSemi, color: theme.colors.slate500 },
+  calDayTextAda: { color: theme.colors.slate900, fontFamily: theme.font.sansBlack },
+  calDayTextActive: { color: theme.colors.white, fontFamily: theme.font.sansBlack },
   // Ring khusus hari ini (saran disetujui 8 Des): lingkaran garis navy tebal,
   // hanya bila hari ini bukan tanggal terpilih (yang terpilih sudah gelap).
-  calDayToday: { borderWidth: 2.5, borderColor: '#0b2f5b' },
+  calDayToday: { borderWidth: 2.5, borderColor: theme.colors.navy },
   dot: { width: 6, height: 6, borderRadius: 4, backgroundColor: '#10b981', marginTop: 2 },
   dotPlaceholder: { width: 6, height: 6, marginTop: 2 },
   storeHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   storeIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.65)', alignItems: 'center', justifyContent: 'center' },
-  storeTitle: { fontSize: 14, fontFamily: theme.font.sansBold, color: '#0f172a' },
-  storeStatus: { fontSize: 11, color: '#64748b', marginTop: 1 },
-  storeSub: { fontSize: 10, color: '#94a3b8', marginTop: 1 },
+  storeTitle: { fontSize: 14, fontFamily: theme.font.sansBold, color: theme.colors.slate900 },
+  storeStatus: { fontSize: 11, color: theme.colors.slate500, marginTop: 1 },
+  storeSub: { fontSize: 10, color: theme.colors.slate400, marginTop: 1 },
   storeLink: { fontSize: 12, fontFamily: theme.font.sansSemi, color: theme.colors.navy },
   storeCard: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)' },
   storeCardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
-  storeCardTitle: { fontSize: 13, fontFamily: theme.font.sansBold, color: '#0f172a' },
-  storeBadge: { fontSize: 10, fontFamily: theme.font.sansSemi, color: '#475569', backgroundColor: '#f1f5f9', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden' },
+  storeCardTitle: { fontSize: 13, fontFamily: theme.font.sansBold, color: theme.colors.slate900 },
+  storeBadge: { fontSize: 10, fontFamily: theme.font.sansSemi, color: theme.colors.slate600, backgroundColor: theme.colors.slate100, borderRadius: theme.radius.pill, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden' },
   storeBox: { backgroundColor: 'rgba(255,255,255,0.55)', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.9)' },
-  storeBoxText: { fontSize: 12, color: '#475569', lineHeight: 17 },
+  storeBoxText: { fontSize: 12, color: theme.colors.slate600, lineHeight: 17 },
   storeBtn: { marginTop: 8, alignSelf: 'flex-start', backgroundColor: theme.colors.navy, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 7 },
   storeBtnText: { color: '#fff', fontFamily: theme.font.sansBold, fontSize: 12 },
   // Tombol aksi akordeon Penyimpanan (mengikuti btn-navy / btn-light web).
@@ -684,17 +684,17 @@ const s = StyleSheet.create({
   actBtnLight: { backgroundColor: 'rgba(255,255,255,0.7)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)' },
   actBtnMati: { opacity: 0.5 },
   actBtnText: { color: '#fff', fontFamily: theme.font.sansBold, fontSize: 12 },
-  actBtnTextDark: { color: '#334155', fontFamily: theme.font.sansBold, fontSize: 12 },
-  storeNote: { fontSize: 10, color: '#94a3b8', lineHeight: 14, marginTop: 8 },
+  actBtnTextDark: { color: theme.colors.slate700, fontFamily: theme.font.sansBold, fontSize: 12 },
+  storeNote: { fontSize: 10, color: theme.colors.slate400, lineHeight: 14, marginTop: 8 },
   driveFile: { borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, backgroundColor: 'rgba(255,255,255,0.45)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.8)' },
   driveFilePilih: { borderColor: theme.colors.navy, backgroundColor: 'rgba(255,255,255,0.85)' },
-  driveFileNama: { fontSize: 12, fontFamily: theme.font.sansSemi, color: '#0f172a' },
-  driveFileTgl: { fontSize: 11, color: '#64748b', marginTop: 1 },
+  driveFileNama: { fontSize: 12, fontFamily: theme.font.sansSemi, color: theme.colors.slate900 },
+  driveFileTgl: { fontSize: 11, color: theme.colors.slate500, marginTop: 1 },
   // Strip ringkasan 3 angka di bawah kop.
   stripRow: { flexDirection: 'row', alignItems: 'stretch' },
   stripCell: { flex: 1, alignItems: 'center', paddingHorizontal: 2 },
   stripDivider: { width: 1, backgroundColor: 'rgba(11,47,91,0.10)', marginVertical: 2 },
-  stripLabel: { fontSize: 11, fontFamily: theme.font.sansSemi, color: '#64748b', marginTop: 5, textAlign: 'center', lineHeight: 13 },
+  stripLabel: { fontSize: 11, fontFamily: theme.font.sansSemi, color: theme.colors.slate500, marginTop: 5, textAlign: 'center', lineHeight: 13 },
   stripVal: { fontFamily: theme.font.sansBlack, marginTop: 3, fontVariant: ['tabular-nums'], textAlign: 'center', letterSpacing: -0.3 },
   menuGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   // Satu permukaan saja: ikon + judul + subjudul langsung di atas ubin kaca
@@ -706,18 +706,18 @@ const s = StyleSheet.create({
   menuLabel: { fontSize: 13, fontFamily: theme.font.sansBlack, color: theme.colors.ink, marginTop: 7, textAlign: 'center' },
   menuDesc: { fontSize: 11, color: theme.colors.muted, marginTop: 2, lineHeight: 14, textAlign: 'center' },
   labaHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: 'rgba(11,47,91,0.06)' },
-  labaTitle: { fontSize: 15, fontFamily: theme.font.sansBold, color: '#0f172a' },
+  labaTitle: { fontSize: 15, fontFamily: theme.font.sansBold, color: theme.colors.slate900 },
   labaLink: { fontSize: 13, fontFamily: theme.font.sansSemi, color: theme.colors.navy },
   thRow: { flexDirection: 'row', paddingHorizontal: 20, paddingVertical: 8, backgroundColor: 'rgba(255,255,255,0.42)' },
-  th: { fontSize: 11, fontFamily: theme.font.sansBold, color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 },
+  th: { fontSize: 11, fontFamily: theme.font.sansBold, color: theme.colors.slate600, textTransform: 'uppercase', letterSpacing: 0.5 },
   tdRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 10, borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.05)' },
   tdBulan: { fontSize: 14, fontFamily: theme.font.sansSemi, color: theme.colors.ink },
-  tdHari: { fontSize: 13, color: '#475569', fontVariant: ['tabular-nums'] },
+  tdHari: { fontSize: 13, color: theme.colors.slate600, fontVariant: ['tabular-nums'] },
   tdLaba: { fontSize: 18, fontFamily: theme.font.sansBlack, fontVariant: ['tabular-nums'] },
-  emptyData: { textAlign: 'center', fontStyle: 'italic', color: '#94a3b8', fontSize: 13, paddingVertical: 14 },
+  emptyData: { textAlign: 'center', fontStyle: 'italic', color: theme.colors.slate400, fontSize: 13, paddingVertical: 14 },
   belumRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
-  belumLabel: { fontSize: 12, fontFamily: theme.font.sansSemi, color: '#64748b', textTransform: 'uppercase', letterSpacing: 1 },
-  belumValue: { fontSize: 30, fontFamily: theme.font.sansBlack, color: '#be123c', marginTop: 4, fontVariant: ['tabular-nums'] },
+  belumLabel: { fontSize: 12, fontFamily: theme.font.sansSemi, color: theme.colors.slate500, textTransform: 'uppercase', letterSpacing: 1 },
+  belumValue: { fontSize: 30, fontFamily: theme.font.sansBlack, color: theme.colors.rose700, marginTop: 4, fontVariant: ['tabular-nums'] },
   belumBtn: { backgroundColor: 'rgba(255,255,255,0.7)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 9 },
   belumBtnText: { fontSize: 13, fontFamily: theme.font.sansSemi, color: theme.colors.navy },
   // --- Setoran Belum Lunas (kartu per pengirim & gabungan Centengan, web) ---
@@ -734,32 +734,32 @@ const s = StyleSheet.create({
   setorHead: { paddingHorizontal: 16, paddingVertical: 12 },
   // Label kecil uppercase di header berwarna: web text-sky-200 (di kartu
   // Centengan diganti amber-200 lewat style tambahan).
-  setorHeadLabel: { fontSize: 11, fontFamily: theme.font.sansBold, color: '#bae6fd', textTransform: 'uppercase', letterSpacing: 1 },
-  setorHeadNama: { fontSize: 16, fontFamily: theme.font.sansBlack, color: '#ffffff', marginTop: 1 },
-  setorThRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, backgroundColor: 'rgba(248,250,252,0.85)', borderBottomWidth: 1, borderBottomColor: '#e2e8f0' },
-  setorRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: 1, borderTopColor: '#f1f5f9' },
+  setorHeadLabel: { fontSize: 11, fontFamily: theme.font.sansBold, color: theme.colors.sky200, textTransform: 'uppercase', letterSpacing: 1 },
+  setorHeadNama: { fontSize: 16, fontFamily: theme.font.sansBlack, color: theme.colors.white, marginTop: 1 },
+  setorThRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingVertical: 8, backgroundColor: 'rgba(248,250,252,0.85)', borderBottomWidth: 1, borderBottomColor: theme.colors.slate200 },
+  setorRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, paddingHorizontal: 16, paddingVertical: 8, borderTopWidth: 1, borderTopColor: theme.colors.slate100 },
   // Kolom tanggal lebar tetap 86 (web: td tanggal tidak memakan ruang
   // fleksibel); kolom Tagihan mengisi sisa ruang dan rata kanan penuh.
   // (Di kartu Centengan lebar tanggal ditimpa 62 lewat style tambahan.)
-  setorTgl: { width: 86, fontSize: 14, fontFamily: theme.font.sansSemi, color: '#334155', fontVariant: ['tabular-nums'], paddingTop: 1 },
+  setorTgl: { width: 86, fontSize: 14, fontFamily: theme.font.sansSemi, color: theme.colors.slate700, fontVariant: ['tabular-nums'], paddingTop: 1 },
   // Nominal tagihan dibuat ekstra tebal (900) + lebih besar agar jelas
   // terbaca (permintaan Jamalul 7 Des 23:22, ditebalkan lagi 23:31).
-  setorNominal: { fontSize: 18, fontFamily: theme.font.sansBlack, color: '#0f172a', textAlign: 'right', fontVariant: ['tabular-nums'] },
-  setorModalKosong: { fontSize: 14, fontFamily: theme.font.sansBlack, color: '#b45309' },
-  setorSisaTxt: { fontSize: 11, fontFamily: theme.font.sansSemi, color: '#be123c', textAlign: 'right', marginTop: 1 },
-  setorNama: { fontSize: 14, fontFamily: theme.font.sansSemi, color: '#1e293b' },
-  setorKet: { fontSize: 12, color: '#64748b', marginTop: 1, lineHeight: 16 },
-  setorTuTxt: { fontSize: 11, fontFamily: theme.font.sansSemi, color: '#047857', textAlign: 'right', marginTop: 1, fontVariant: ['tabular-nums'] },
-  setorSisaAbu: { fontSize: 11, fontFamily: theme.font.sansSemi, color: '#64748b', textAlign: 'right', marginTop: 1, fontVariant: ['tabular-nums'] },
+  setorNominal: { fontSize: 18, fontFamily: theme.font.sansBlack, color: theme.colors.slate900, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  setorModalKosong: { fontSize: 14, fontFamily: theme.font.sansBlack, color: theme.colors.amber700 },
+  setorSisaTxt: { fontSize: 11, fontFamily: theme.font.sansSemi, color: theme.colors.rose700, textAlign: 'right', marginTop: 1 },
+  setorNama: { fontSize: 14, fontFamily: theme.font.sansSemi, color: theme.colors.slate800 },
+  setorKet: { fontSize: 12, color: theme.colors.slate500, marginTop: 1, lineHeight: 16 },
+  setorTuTxt: { fontSize: 11, fontFamily: theme.font.sansSemi, color: theme.colors.emerald700, textAlign: 'right', marginTop: 1, fontVariant: ['tabular-nums'] },
+  setorSisaAbu: { fontSize: 11, fontFamily: theme.font.sansSemi, color: theme.colors.slate500, textAlign: 'right', marginTop: 1, fontVariant: ['tabular-nums'] },
   // Footer tabel: Jumlah Tagihan (navy, latar slate-50, garis atas 2px),
   // baris TU (latar emerald tipis), Sisa Tagihan (rose, latar rose tipis).
-  setorFootTotal: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 9, backgroundColor: 'rgba(248,250,252,0.85)', borderTopWidth: 2, borderTopColor: '#cbd5e1' },
-  setorFootLabel: { flex: 1, textAlign: 'right', fontSize: 14, fontFamily: theme.font.sansBlack, color: '#0b2f5b', textTransform: 'uppercase', letterSpacing: 0.5 },
-  setorFootVal: { fontSize: 18, fontFamily: theme.font.sansBlack, color: '#0b2f5b', fontVariant: ['tabular-nums'] },
+  setorFootTotal: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 9, backgroundColor: 'rgba(248,250,252,0.85)', borderTopWidth: 2, borderTopColor: theme.colors.slate300 },
+  setorFootLabel: { flex: 1, textAlign: 'right', fontSize: 14, fontFamily: theme.font.sansBlack, color: theme.colors.navy, textTransform: 'uppercase', letterSpacing: 0.5 },
+  setorFootVal: { fontSize: 18, fontFamily: theme.font.sansBlack, color: theme.colors.navy, fontVariant: ['tabular-nums'] },
   setorFootTu: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 6, backgroundColor: 'rgba(236,253,245,0.3)', borderTopWidth: 1, borderTopColor: 'rgba(226,232,240,0.7)' },
-  setorFootTuLabel: { flex: 1, textAlign: 'right', fontSize: 13, color: '#334155' },
-  setorFootTuVal: { fontSize: 13, fontFamily: theme.font.sansBlack, color: '#1e293b', fontVariant: ['tabular-nums'] },
-  setorFootSisa: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: 'rgba(255,241,242,0.7)', borderTopWidth: 1, borderTopColor: '#cbd5e1' },
-  setorFootLabelRose: { flex: 1, textAlign: 'right', fontSize: 14, fontFamily: theme.font.sansBlack, color: '#be123c', textTransform: 'uppercase', letterSpacing: 0.5 },
-  setorFootValRose: { fontSize: 18, fontFamily: theme.font.sansBlack, color: '#be123c', fontVariant: ['tabular-nums'] },
+  setorFootTuLabel: { flex: 1, textAlign: 'right', fontSize: 13, color: theme.colors.slate700 },
+  setorFootTuVal: { fontSize: 13, fontFamily: theme.font.sansBlack, color: theme.colors.slate800, fontVariant: ['tabular-nums'] },
+  setorFootSisa: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: 'rgba(255,241,242,0.7)', borderTopWidth: 1, borderTopColor: theme.colors.slate300 },
+  setorFootLabelRose: { flex: 1, textAlign: 'right', fontSize: 14, fontFamily: theme.font.sansBlack, color: theme.colors.rose700, textTransform: 'uppercase', letterSpacing: 0.5 },
+  setorFootValRose: { fontSize: 18, fontFamily: theme.font.sansBlack, color: theme.colors.rose700, fontVariant: ['tabular-nums'] },
 });
