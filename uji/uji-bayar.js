@@ -1,8 +1,14 @@
-// Uji mandiri logika popup Bayar/Edit Bayar ATS-TSURAYYA.
-// Memakai mesin asli src/lib/hitung.ts (hasil compile) + replika
-// rumus popup dari CrudPenjualan.tsx (grup total tampil, isian
-// Jumlah masukEdit, daftar centang mode edit, simpan pecah).
-const { buatAlokasi, sisaTrx, sisaDiluar, totalDiluar, kunciNama } = require('./hitung.js');
+// Uji mandiri logika popup Bayar/Edit Bayar + kaki bon ATS-TSURAYYA.
+// Memakai mesin asli src/lib/hitung.ts dan src/lib/bonKaki.ts (hasil
+// compile) + replika rumus popup dari CrudPenjualan.tsx (grup total
+// tampil, isian Jumlah masukEdit, daftar centang mode edit, simpan
+// pecah, gerbang potongan pas).
+// Cara jalan:
+//   npx tsc src/lib/hitung.ts src/lib/format.ts src/lib/bonKaki.ts \
+//     --outDir /tmp/ujibayar --module commonjs --target es2020 --skipLibCheck
+//   cp uji/uji-bayar.js /tmp/ujibayar/uji.js && node /tmp/ujibayar/uji.js
+const { buatAlokasi, sisaTrx, sisaDiluar, totalDiluar, kunciNama, namaInduk, kunciGrup } = require('./hitung.js');
+const { buatBarisDiluar, cicilanDariBarisTampil, kakiBon, hargaBayarPangkat } = require('./bonKaki.js');
 
 let gagal = 0;
 const cek = (label, aktual, harap) => {
@@ -102,10 +108,11 @@ function simpanPecah(nama, tgl, terpilih, discMap, grupId, jumlahTunai) {
     const bayarItem = tuPenuh ? it.total - d : it.sisa - d;
     return pay(grupId + '-' + i, nama, tgl, bayarItem, 'Lunas', 900 + i, { potongan: d > 0, target_ids: [it.rid], grup_id: grupId });
   });
-  // Potongan TU pertama menutup selisih (sisa - Jumlah), kelebihan
-  // di atas selisih jadi saldo berikutnya (17 Des 07:03 + 12:42).
-  // Dua baris TU terpisah se-grup: penyeimbang negatif + saldo
-  // positif; digabung bersih membuat kelebihan hilang.
+  // Aturan final tanpa saldo (Jamalul 17 Des 20:05): total potongan
+  // harus PAS = selisih (gerbang discPas di bawah), jadi saldo
+  // berikutnya selalu 0 pada simpanan baru; baris saldo positif
+  // hanya warisan data lama. Penyeimbang negatif = potongan TU yang
+  // menutup selisih, agar nominal tampil = uang tunai persis.
   const discTu = terpilih.filter((i) => i.sisa <= 0).reduce((a, i) => a + (discMap[i.key] || 0), 0);
   const discSisa = terpilih.filter((i) => i.sisa > 0).reduce((a, i) => a + (discMap[i.key] || 0), 0);
   const target = terpilih.reduce((a, i) => a + i.sisa, 0);
@@ -117,6 +124,11 @@ function simpanPecah(nama, tgl, terpilih, discMap, grupId, jumlahTunai) {
   if (saldo > 0) rows.push(pay(grupId + '-saldo', nama, tgl, saldo, 'TU', 990, { grup_id: grupId }));
   return rows;
 }
+// --- Replika: gerbang Simpan potongan (discPas CrudPenjualan) ---
+// Total potongan (termasuk di transaksi tertutup TU) harus pas =
+// selisih; kurang maupun lebih sama-sama Simpan mati, tidak ada saldo.
+const discPas = (totalDisc, selisih) => totalDisc === selisih;
+
 // --- Replika: nominal grup Pembayaran Bon (muatDataBon) ---
 function totalBonGrup(rows, alokPenuh, semuaPembayaran) {
   const grupLunas = new Set(semuaPembayaran.filter((p) => p.niat === 'Lunas' && p.grup_id).map((p) => p.grup_id));
@@ -253,20 +265,23 @@ function riwayatGrup(semua, nama, fokus, perluasan) {
     if (nos.includes(no) || ids.some((id) => idSiklus.has(id))) inti.add(p.grup_id ?? p.id);
   }
   if (perluasan) {
-    const intiPays = semua.pembayaran.filter((p) => kunciNama(p.nama) === k && p.kind === side && inti.has(p.grup_id ?? p.id));
-    if (intiPays.length) {
-      const tglMax = intiPays.reduce((a, p) => ((p.tgl ?? '') > a ? (p.tgl ?? '') : a), '');
-      const itemSentuh = new Set();
-      for (const p of intiPays) for (const id of penuh.perBayar.get(p.id) ?? []) itemSentuh.add(id);
-      const hariItem = (id) => semua.trx.find((t) => t.id === id)?.hari ?? '';
-      for (const p of semua.pembayaran) {
-        if (kunciNama(p.nama) !== k || p.kind !== side) continue;
-        const gk = p.grup_id ?? p.id;
-        if (inti.has(gk)) continue;
-        if (tglMax && (p.tgl ?? '') > tglMax) continue;
-        const ids = penuh.perBayar.get(p.id) ?? [];
-        if (ids.some((id) => itemSentuh.has(id) && (!tglMax || hariItem(id) <= tglMax))) inti.add(gk);
-      }
+    // Graf riwayat terbaru (audit 21 Des): perluasan hanya pembayaran
+    // sisi yang sama dan tidak sesudah tanggal inti terakhir, lewat
+    // item yang disentuh pembayaran inti (perBayar + target_ids).
+    const intiPays = semua.pembayaran.filter((p) => inti.has(p.grup_id ?? p.id));
+    const tglInti = intiPays.reduce((a, p) => ((p.tgl ?? '') > a ? (p.tgl ?? '') : a), '');
+    const itemSentuh = new Set();
+    for (const p of intiPays) {
+      for (const id of penuh.perBayar.get(p.id) ?? []) itemSentuh.add(id);
+      for (const id of p.target_ids ?? []) itemSentuh.add(id);
+    }
+    for (const p of semua.pembayaran) {
+      if (kunciNama(p.nama) !== k || p.kind !== side) continue;
+      if (tglInti && (p.tgl ?? '') > tglInti) continue;
+      const gk = p.grup_id ?? p.id;
+      if (inti.has(gk)) continue;
+      const ids = [...(penuh.perBayar.get(p.id) ?? []), ...(p.target_ids ?? [])];
+      if (ids.some((id) => itemSentuh.has(id))) inti.add(gk);
     }
   }
   return [...inti];
@@ -431,13 +446,12 @@ console.log('=== Skenario O: potongan dipasang di transaksi tertutup TU (H. SK 1
     .reduce((s2, x) => s2 + x.jumlah, 0);
   cek('O uang sebenarnya baris pelunasan', teralokasi, 0);
 }
-console.log('=== Skenario P: potongan TU jadi saldo transaksi berikutnya (17 Des 07:03) ===');
+console.log('=== Skenario P: potongan di transaksi tertutup TU, tanpa saldo (final 17 Des 20:05) ===');
 {
   // A 1.000.000 tertutup TU penuh, B 500.000 bersisa, C 300.000
-  // transaksi berikutnya. Jamalul mengisi Jumlah = sisa penuh B
-  // (500.000) dan memasang potongan 20.000 di A: potongan menempel
-  // di A (tidak pindah ke B), uang tunai tersimpan persis 500.000,
-  // kelebihan TU 20.000 jadi saldo menutup C sebagian.
+  // transaksi berikutnya. Potongan 20.000 di A: Isi sisa menghitung
+  // potongan TU itu, jadi Jumlah pas = 480.000, potongan menempel
+  // di A, uang tunai tersimpan persis, C TIDAK dapat saldo apa pun.
   const A = trx('pa', 'H. SK', '2026-12-10', 1000000, 801, 'Ori');
   const B = trx('pb', 'H. SK', '2026-12-11', 500000, 802, 'Spa');
   const C = trx('pc', 'H. SK', '2026-12-15', 300000, 803, 'Sp');
@@ -446,34 +460,35 @@ console.log('=== Skenario P: potongan TU jadi saldo transaksi berikutnya (17 Des
     { key: 'Ppa', rid: 'pa', side: 'P', sisa: 0, total: 1000000, status: 'TU' },
     { key: 'Ppb', rid: 'pb', side: 'P', sisa: 500000, total: 500000, status: 'Belum' },
   ];
-  const grup = simpanPecah('H. SK', '2026-12-16', terpilih, { Ppa: 20000, Ppb: 0 }, 'gP');
+  cek('P potongan 20rb selisih 0: Simpan mati', discPas(20000, 0), false);
+  cek('P potongan 20rb selisih 20rb: pas', discPas(20000, 20000), true);
+  const grup = simpanPecah('H. SK', '2026-12-16', terpilih, { Ppa: 20000, Ppb: 0 }, 'gP', 480000);
+  cek('P tidak ada baris saldo positif', grup.some((r) => r.niat === 'TU' && r.jumlah > 0), false);
   const semua = { pembayaran: [tu, ...grup], trx: [A, B, C], diluar: [] };
   const penuh = buatAlokasi(semua.pembayaran.slice(), semua.trx.slice(), []);
   cek('P A lunas', penuh.trx.get('pa').lunas, true);
   cek('P potongan menempel di A', penuh.trx.get('pa').potongan, 20000);
   cek('P B lunas', penuh.trx.get('pb').lunas, true);
   cek('P potongan TIDAK pindah ke B', penuh.trx.get('pb').potongan, 0);
-  cek('P C sisa setelah saldo TU', sisaTrx(C, penuh), 280000);
-  cek('P C status TU', penuh.trx.get('pc').status, 'TU');
-  cek('P riwayat tampil = uang tunai persis', totalTampil(grup, penuh), 500000);
-  cek('P isian Jumlah edit = uang tunai persis', jumlahEdit(grup, semua), 500000);
+  cek('P C utuh tanpa saldo', sisaTrx(C, penuh), 300000);
+  cek('P C status Belum (bukan TU)', penuh.trx.get('pc').status, 'Belum');
+  cek('P riwayat tampil = uang tunai persis', totalTampil(grup, penuh), 480000);
+  cek('P isian Jumlah edit = uang tunai persis', jumlahEdit(grup, semua), 480000);
   const daftar = daftarEdit(grup, semua);
   cek('P daftar edit memuat A', daftar.some((i) => i.rid === 'pa'), true);
   cek('P daftar edit memuat B', daftar.some((i) => i.rid === 'pb'), true);
   cek('P daftar edit TIDAK menyeret C', daftar.some((i) => i.rid === 'pc'), false);
-  // Hapus grup pelunasan: saldo ikut hilang, C utuh lagi.
   const sesudahHapus = buatAlokasi([tu], [A, B, C], []);
   cek('P hapus grup: C sisa utuh lagi', sisaTrx(C, sesudahHapus), 300000);
   cek('P hapus grup: B sisa kembali', sisaTrx(B, sesudahHapus), 500000);
-  // Campuran: potongan B 10.000 mengurangi tunai (Jumlah 490.000),
-  // potongan A 20.000 tetap jadi saldo C.
-  const grup2 = simpanPecah('H. SK', '2026-12-16', terpilih, { Ppa: 20000, Ppb: 10000 }, 'gP2');
+  // Campuran: potongan A 20.000 + potongan B 10.000, Jumlah 470.000.
+  const grup2 = simpanPecah('H. SK', '2026-12-16', terpilih, { Ppa: 20000, Ppb: 10000 }, 'gP2', 470000);
   const semua2 = { pembayaran: [tu, ...grup2], trx: [A, B, C], diluar: [] };
   const penuh2 = buatAlokasi(semua2.pembayaran.slice(), semua2.trx.slice(), []);
   cek('P2 potongan B tetap di B', penuh2.trx.get('pb').potongan, 10000);
-  cek('P2 riwayat tampil = 490.000', totalTampil(grup2, penuh2), 490000);
-  cek('P2 isian Jumlah edit = 490.000', jumlahEdit(grup2, semua2), 490000);
-  cek('P2 C sisa setelah saldo TU', sisaTrx(C, penuh2), 280000);
+  cek('P2 riwayat tampil = 470.000', totalTampil(grup2, penuh2), 470000);
+  cek('P2 isian Jumlah edit = 470.000', jumlahEdit(grup2, semua2), 470000);
+  cek('P2 C utuh tanpa saldo', sisaTrx(C, penuh2), 300000);
 }
 console.log('=== Skenario Q: potongan TU pas selisih, tidak dobel (H. SK 17 Des 12:42) ===');
 {
@@ -500,38 +515,114 @@ console.log('=== Skenario Q: potongan TU pas selisih, tidak dobel (H. SK 17 Des 
   cek('Q isian Jumlah edit = 5.600.000', jumlahEdit(grup, semua), 5600000);
   const daftar = daftarEdit(grup, semua);
   cek('Q daftar edit tidak menyeret C', daftar.some((i) => i.rid === 'qc'), false);
-  // Kelebihan: potongan TU 50.000, selisih 36.000 -> saldo 14.000 ke C.
-  const grup2 = simpanPecah('H. SK', '2026-12-16', terpilih, { Pqa: 50000, Pqb: 0 }, 'gQ2', 5600000);
-  const semua2 = { pembayaran: [tu, ...grup2], trx: [A, B, C], diluar: [] };
-  const penuh2 = buatAlokasi(semua2.pembayaran.slice(), semua2.trx.slice(), []);
-  cek('Q2 potongan A 50.000', penuh2.trx.get('qa').potongan, 50000);
-  cek('Q2 C sisa setelah saldo 14.000', sisaTrx(C, penuh2), 286000);
-  cek('Q2 riwayat tampil = 5.600.000', totalTampil(grup2, penuh2), 5600000);
-  cek('Q2 Pembayaran Bon = 5.600.000', totalBonGrup(grup2, penuh2, semua2.pembayaran), 5600000);
-  cek('Q2 isian Jumlah edit = 5.600.000', jumlahEdit(grup2, semua2), 5600000);
-  // Campuran: potongan TU 50.000 + potongan bersisa 10.000,
-  // selisih 36.000 -> kelebihan 24.000 jadi saldo C.
-  const grup3 = simpanPecah('H. SK', '2026-12-16', terpilih, { Pqa: 50000, Pqb: 10000 }, 'gQ3', 5600000);
-  const semua3 = { pembayaran: [tu, ...grup3], trx: [A, B, C], diluar: [] };
-  const penuh3 = buatAlokasi(semua3.pembayaran.slice(), semua3.trx.slice(), []);
-  cek('Q3 potongan B tetap 10.000', penuh3.trx.get('qb').potongan, 10000);
-  cek('Q3 C sisa setelah saldo 24.000', sisaTrx(C, penuh3), 276000);
-  cek('Q3 riwayat tampil = 5.600.000', totalTampil(grup3, penuh3), 5600000);
-  cek('Q3 isian Jumlah edit = 5.600.000', jumlahEdit(grup3, semua3), 5600000);
+  // Kelebihan/kekurangan potongan: Simpan mati, tidak ada saldo
+  // (aturan final Jamalul 17 Des 20:05, menggantikan Q2/Q3 lama).
+  cek('Q2 potongan 50rb > selisih 36rb: Simpan mati', discPas(50000, 36000), false);
+  cek('Q3 potongan 60rb > selisih 36rb: Simpan mati', discPas(60000, 36000), false);
+  cek('Q4 potongan 20rb < selisih 36rb: Simpan mati', discPas(20000, 36000), false);
+  cek('Q5 potongan pas selisih: hidup', discPas(36000, 36000), true);
   // Hapus grup: semua kembali seperti sebelum pelunasan.
   const sesudahHapus = buatAlokasi([tu], [A, B, C], []);
   cek('Q hapus grup: B sisa kembali', sisaTrx(B, sesudahHapus), 5636000);
   cek('Q hapus grup: C utuh', sisaTrx(C, sesudahHapus), 300000);
 }
+console.log('=== Skenario R: satu bon format kurung (Jamalul 18 Des sore) ===');
+{
+  cek('R1 Klowor (Hj. Nani) induk Hj. Nani', namaInduk('Klowor (Hj. Nani)'), 'Hj. Nani');
+  cek('R2 Tibi (hj.nani) satu bon', kunciGrup('Tibi (hj.nani)') === kunciGrup('HJ NANI'), true);
+  cek('R3 B. Mar / P. De nama sendiri', namaInduk('B. Mar / P. De'), 'B. Mar / P. De');
+  cek('R4 tanpa kurung nama sendiri', namaInduk('Hj. Nani'), 'Hj. Nani');
+  const K1 = trx('rk1', 'Klowor (Hj. Nani)', '2026-12-10', 1000000, 1101, 'Ori');
+  const K2 = trx('rk2', 'Tibi (Hj. Nani)', '2026-12-10', 2000000, 1102, 'Rm');
+  const tuR = pay('tuR', 'Hj. Nani', '2026-12-11', 3000000, 'TU', 1111);
+  const penuhR = buatAlokasi([tuR], [K1, K2], []);
+  cek('R5 TU bos menutup anak buah Klowor', sisaTrx(K1, penuhR), 0);
+  cek('R6 TU bos menutup anak buah Tibi', sisaTrx(K2, penuhR), 0);
+}
+console.log('=== Skenario S: graf riwayat tidak menyeret sisi lain / pembayaran sesudahnya ===');
+{
+  const A = trx('sa', 'Haryanto', '2026-12-01', 1624000, 1201, 'Asm');
+  const tu1 = pay('tuS1', 'Haryanto', '2026-12-05', 1000000, 'TU', 1211, { metode: 'Tf' });
+  const rowA = pay('gS-a', 'Haryanto', '2026-12-06', 624000, 'Lunas', 1221, { target_ids: ['sa'], grup_id: 'gS' });
+  const sesudah = pay('tuS2', 'Haryanto', '2026-12-20', 500000, 'TU', 1231, { target_ids: ['sa'] });
+  const sisiD = { id: 'gS-d', nama: 'Haryanto', kind: 'D', tgl: '2026-12-05', jumlah: 700000, niat: 'TU', metode: 'Cash', potongan: false, target_ids: ['sa'], grup_id: 'gSD', id_lama: '1241' };
+  const semua = { pembayaran: [tu1, rowA, sesudah, sisiD], trx: [A], diluar: [] };
+  const r = riwayatGrup(semua, 'Haryanto', { side: 'P', id: 'sa' }, true);
+  cek('S riwayat memuat TU siklus', r.includes('tuS1'), true);
+  cek('S riwayat memuat pelunasan', r.includes('gS'), true);
+  cek('S pembayaran sesudah pelunasan tidak masuk', r.includes('tuS2'), false);
+  cek('S pembayaran sisi Diluar tidak masuk', r.includes('gS-d') || r.includes('gSD'), false);
+}
+console.log('=== Skenario T: editor Diluar banyak item (audit 21 Des temuan 6) ===');
+{
+  // Diluar 6jt + 4jt, lunas bayar 9,9jt potongan 100rb. Mengeluarkan
+  // satu sub-baris: cicilan + potongan ikut sebanding bagian tampil.
+  const D = { id: 'td1', nama: 'Sari', hari: '2026-12-02', mode: 'rincian', nominal: 0,
+    items: [{ nama: 'Ori', berat: 100, harga: 60000 }, { nama: 'Rm', berat: 100, harga: 40000 }], id_lama: '1301' };
+  const rowD = { id: 'gT-0', nama: 'Sari', kind: 'D', tgl: '2026-12-04', jumlah: 9900000, niat: 'Lunas', metode: 'Cash', potongan: true, target_ids: ['td1'], grup_id: 'gT', id_lama: '1311' };
+  const alok = buatAlokasi([rowD], [], [D]);
+  cek('T Diluar lunas', alok.diluar.get('td1').lunas, true);
+  cek('T potongan item', alok.diluar.get('td1').potongan, 100000);
+  const rows = buatBarisDiluar(D, alok.diluar.get('td1').potongan, '');
+  cek('T dua sub-baris berkunci item sama', rows.every((r) => r.kunciItem === 'D:td1'), true);
+  cek('T potongan terbagi 60/40', rows[0].potongan + '/' + rows[1].potongan, '60000/40000');
+  const kaki = (tampil) => kakiBon(tampil, cicilanDariBarisTampil(rows, tampil, alok, [rowD]));
+  const tanpa4 = kaki([rows[0]]);
+  cek('T keluar item 4jt: LUNAS 5,94jt', tanpa4.find((f) => f.l === 'LUNAS')?.v, '5.940.000');
+  cek('T keluar item 4jt: POTONGAN 60rb', tanpa4.find((f) => f.l === 'POTONGAN')?.v, '- 60.000');
+  const tanpa6 = kaki([rows[1]]);
+  cek('T keluar item pertama: LUNAS 3,96jt', tanpa6.find((f) => f.l === 'LUNAS')?.v, '3.960.000');
+  cek('T keluar item pertama: POTONGAN 40rb', tanpa6.find((f) => f.l === 'POTONGAN')?.v, '- 40.000');
+  const utuh = kaki(rows);
+  cek('T utuh: JUMLAH asli 10jt', utuh.find((f) => f.l === 'JUMLAH')?.v, '10.000.000');
+  cek('T utuh: LUNAS 9,9jt', utuh.find((f) => f.l === 'LUNAS')?.v, '9.900.000');
+  cek('T utuh: satu cicilan disembunyikan', utuh.some((f) => f.l.startsWith('CASH')), false);
+}
+console.log('=== Skenario U: kaki bon aturan final ===');
+{
+  const baris = (total, potongan = 0) => ({ tgl: '2026-12-16', desk: 'Ori', qty: 100, harga: total / 100, potongan, kunciItem: 'P:x' + total });
+  // H. SK: JUMLAH 21.636.000, TU 10jt + TU 6jt tanggal sama, Cash
+  // 5.616.000, potongan 20.000 -> baris TU tampil walau satu grup.
+  const hsk = kakiBon([baris(10000000), baris(11636000, 20000)], [
+    { tgl: '2026-12-13', metode: 'Cash', jumlah: 10000000, jenis: 'TU' },
+    { tgl: '2026-12-13', metode: 'Cash', jumlah: 6000000, jenis: 'TU' },
+    { tgl: '2026-12-16', metode: 'Cash', jumlah: 5616000, jenis: 'Lunas' },
+  ]);
+  cek('U JUMLAH asli', hsk.find((f) => f.l === 'JUMLAH')?.v, '21.636.000');
+  cek('U dua TU tanggal sama tetap tampil', hsk.find((f) => f.l.startsWith('TU-'))?.v, '- 16.000.000');
+  cek('U CASH tampil', hsk.find((f) => f.l.startsWith('CASH-'))?.v, '- 5.616.000');
+  cek('U LUNAS hijau dilingkari', hsk.find((f) => f.l === 'LUNAS')?.v + '/' + hsk.find((f) => f.l === 'LUNAS')?.lingkaran, '21.616.000/true');
+  cek('U POTONGAN = JUMLAH - LUNAS', hsk.find((f) => f.l === 'POTONGAN')?.v, '- 20.000');
+  // Satu transaksi satu cicilan lunas: tanpa JUMLAH, cicilan sembunyi.
+  const satu = kakiBon([baris(10000000, 100000)], [{ tgl: '2026-12-16', metode: 'Cash', jumlah: 9900000, jenis: 'Lunas' }]);
+  cek('U satu transaksi tanpa JUMLAH', satu.some((f) => f.l === 'JUMLAH'), false);
+  cek('U satu cicilan lunas disembunyikan', satu.some((f) => f.l.startsWith('CASH')), false);
+  cek('U satu transaksi LUNAS', satu.find((f) => f.l === 'LUNAS')?.v, '9.900.000');
+  // Tukar + satu cicilan: Cash tetap tampil, LUNAS = Cash + tukar.
+  const tukar = kakiBon([baris(10000000)], [{ tgl: '2026-12-16', metode: 'Cash', jumlah: 6000000, jenis: 'Lunas' }],
+    [{ desk: 'Spa', qty: 100, harga: 40000, hari: '2026-12-16' }]);
+  cek('U tukar: CASH tampil', tukar.find((f) => f.l.startsWith('CASH-'))?.v, '- 6.000.000');
+  cek('U tukar: JUMLAH centengan', tukar.filter((f) => f.l === 'JUMLAH').map((f) => f.v).join(','), '4.000.000');
+  cek('U tukar: LUNAS Cash+tukar', tukar.find((f) => f.l === 'LUNAS')?.v, '10.000.000');
+  // Sudah lunas Cash 10jt lalu tambah tukar 4jt: SISA minus merah.
+  const lebihTukar = kakiBon([baris(10000000)], [{ tgl: '2026-12-16', metode: 'Cash', jumlah: 10000000, jenis: 'Lunas' }],
+    [{ desk: 'Spa', qty: 100, harga: 40000, hari: '2026-12-16' }]);
+  cek('U lunas+tukar: SISA -4jt', lebihTukar.find((f) => f.l === 'SISA')?.v, '-4.000.000');
+  cek('U lunas+tukar: SISA merah', lebihTukar.find((f) => f.l === 'SISA')?.warna, '#be123c');
+  cek('U lunas+tukar: CASH tampil sebagai penjelasan', lebihTukar.some((f) => f.l.startsWith('CASH-')), true);
+  // Kelebihan bayar: SISA minus + cicilan tampil, bukan LUNAS.
+  const lebih = kakiBon([baris(10000000)], [{ tgl: '2026-12-16', metode: 'Cash', jumlah: 11000000, jenis: 'Lunas' }]);
+  cek('U kelebihan: SISA -1jt', lebih.find((f) => f.l === 'SISA')?.v, '-1.000.000');
+  cek('U kelebihan: tanpa LUNAS', lebih.some((f) => f.l === 'LUNAS'), false);
+  cek('U kelebihan: CASH tampil', lebih.some((f) => f.l.startsWith('CASH-')), true);
+  // Tertutup TU penuh bukan lunas.
+  const tuPenuh = kakiBon([baris(10000000)], [{ tgl: '2026-12-13', metode: 'Cash', jumlah: 10000000, jenis: 'TU' }]);
+  cek('U TU penuh: SISA 0', tuPenuh.find((f) => f.l === 'SISA')?.v, '0');
+  cek('U TU penuh: tanpa LUNAS', tuPenuh.some((f) => f.l === 'LUNAS'), false);
+  // Harga bayar pangkat campuran (Nasikin 80 x 69.000 potongan 90.000).
+  cek('U pangkat Nasikin 68', hargaBayarPangkat({ tgl: '', desk: '', qty: 80, harga: 69000, potongan: 90000, potonganPerBaris: true }), '68');
+  cek('U pangkat potongan kecil tidak ditandai', hargaBayarPangkat({ tgl: '', desk: '', qty: 80, harga: 69000, potongan: 10000, potonganPerBaris: true }), undefined);
+}
 console.log(gagal ? `\nHASIL: ${gagal} GAGAL` : '\nHASIL: SEMUA LULUS');
 process.exit(gagal ? 1 : 0);
 
-// Skenario R: satu bon format kurung (Jamalul 18 Des sore) — nama asli
-// bergaris miring tidak ikut menyatu.
-{
-  const { namaInduk, kunciGrup } = require('./hitung');
-  cek('R1 Klowor (Hj. Nani) induk Hj. Nani', namaInduk('Klowor (Hj. Nani)') === 'Hj. Nani');
-  cek('R2 Tibi (hj.nani) satu bon', kunciGrup('Tibi (hj.nani)') === kunciGrup('HJ NANI'));
-  cek('R3 B. Mar / P. De nama sendiri', namaInduk('B. Mar / P. De') === 'B. Mar / P. De');
-  cek('R4 tanpa kurung nama sendiri', namaInduk('Hj. Nani') === 'Hj. Nani');
-}
