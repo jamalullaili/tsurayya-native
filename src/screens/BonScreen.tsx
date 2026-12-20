@@ -957,11 +957,13 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
   // Bon lunas: JUMLAH langsung jumlah bayarnya (Jamalul 17 Des 06:24),
   // potongan tidak ditampilkan, hanya warna total barisnya dibedakan.
   const jumlahTampil = bayarAwal >= total - potAwal && bayarAwal > 0 ? bayarAwal : total - potAwal;
-  // Kaki bon lunas simpel (Jamalul 21 Des): bayar sama persis JUMLAH,
-  // JUMLAH dan cicilan disembunyikan, tinggal LUNAS dilingkari coretan.
+  // Kaki bon lunas simpel (Jamalul 21 Des): bayar sama JUMLAH, lingkari
+  // JUMLAH-nya saja tanpa baris LUNAS dobel; ada potongan, lingkari
+  // bayarnya (LUNAS) dan POTONGAN tampil di bawahnya.
   const tukarTotalAwal = tukar.filter((t) => t.qty > 0 && t.harga > 0).reduce((a, t) => a + Math.round(t.qty * t.harga), 0);
   const simpelSama = bayarAwal > 0 && bayarAwal + tukarTotalAwal === total;
-  if (!simpelSama && (rowsTampil.length > 1 || cicilan.length > 0 || potAwal > 0)) out.push({ l: 'JUMLAH', v: formatAngka(total), tebal: true });
+  if (simpelSama) out.push({ l: 'JUMLAH', v: formatAngka(total), tebal: true, warna: '#047857', lingkaran: true });
+  else if (rowsTampil.length > 1 || cicilan.length > 0 || potAwal > 0) out.push({ l: 'JUMLAH', v: formatAngka(total), tebal: true });
   const cicilanValid = cicilan.filter((c) => c.jumlah > 0);
   const grup = new Map<string, number>();
   for (const c of cicilanValid) {
@@ -1002,7 +1004,7 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
     const pot = rowsTampil.reduce((s, r) => s + r.potongan, 0);
     const tukarTotal = tukarValid.reduce((s, t) => s + Math.round(t.qty * t.harga), 0);
     const sisaAkhir = jumlahTampil - bayar - tukarTotal;
-    if (sisaAkhir === 0) out.push({ l: 'LUNAS', v: formatAngka(bayar + tukarTotal), tebal: true, warna: '#047857', lingkaran: total - (bayar + tukarTotal) <= 0 });
+    if (sisaAkhir === 0 && !simpelSama) out.push({ l: 'LUNAS', v: formatAngka(bayar + tukarTotal), tebal: true, warna: '#047857', lingkaran: true });
     else out.push({ l: 'SISA', v: formatAngka(sisaAkhir), tebal: true, ...(sisaAkhir < 0 ? { warna: '#be123c' } : {}) });
     // Potongan yang tampil harus ketemu: JUMLAH asli - LUNAS.
     const potTampil = sisaAkhir === 0 ? total - (bayar + tukarTotal) : pot;
@@ -1587,7 +1589,7 @@ function CetakBon({ route }: any) {
               ))}
               <View pointerEvents="none" style={[s.garisV, { right: 0 }]} />
             </View>
-            {footer.some((f) => f.l === 'LUNAS') ? (
+            {footer.some((f) => f.l === 'LUNAS' || f.lingkaran) ? (
               <View pointerEvents="none" style={s.stempelLunas}>
                 <Text style={s.stempelLunasT}>LUNAS</Text>
               </View>
