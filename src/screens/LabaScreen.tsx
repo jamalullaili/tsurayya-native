@@ -358,7 +358,7 @@ const s = StyleSheet.create({
   stripCell: { flex: 1, alignItems: 'center', paddingHorizontal: 2 },
   stripDivider: { width: 1, backgroundColor: 'rgba(11,47,91,0.10)', marginVertical: 2 },
   stripLabel: { fontSize: 10.5, fontWeight: '600', color: '#64748b', marginTop: 5, textAlign: 'center', lineHeight: 13 },
-  stripVal: { fontFamily: theme.font.sansBlack, marginTop: 3, fontVariant: ['tabular-nums'], textAlign: 'center', letterSpacing: -0.3 },
+  stripVal: { fontFamily: theme.font.sansSemi, marginTop: 3, fontVariant: ['tabular-nums'], textAlign: 'center', letterSpacing: -0.3 },
   cardTitle: { fontSize: 15.5, fontWeight: '800', color: '#0f172a', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10 },
   cardTitle2: { fontSize: 15.5, fontWeight: '800', color: '#0f172a' },
   rinciHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10 },
