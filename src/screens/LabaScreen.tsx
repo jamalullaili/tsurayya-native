@@ -261,14 +261,14 @@ export default function LabaScreen() {
         <ScrollView horizontal showsHorizontalScrollIndicator={false}>
           <View>
             <View style={[s.thRow, { paddingHorizontal: 20 }]}>
-              <Text style={[s.th, s.cTgl]}>Tanggal</Text>
-              <Text style={[s.th, s.cNum]}>Hasil penjualan</Text>
-              <Text style={[s.th, s.cNum]}>Modal</Text>
-              <Text style={[s.th, s.cOngkos]}>Ongkos</Text>
-              <Text style={[s.th, s.cOngkos]}>Uang makan</Text>
-              <Text style={[s.th, s.cNum]}>Sudah dibayar</Text>
-              <Text style={[s.th, s.cNum]}>Belum Dibayar</Text>
-              <Text style={[s.th, s.cNum]}>Laba</Text>
+              <Text style={[s.th, s.cTgl, s.thTengah]}>Tanggal</Text>
+              <Text style={[s.th, s.cNum, s.thTengah]}>Hasil penjualan</Text>
+              <Text style={[s.th, s.cNum, s.thTengah]}>Modal</Text>
+              <Text style={[s.th, s.cOngkos, s.thTengah]}>Ongkos</Text>
+              <Text style={[s.th, s.cOngkos, s.thTengah]}>Uang makan</Text>
+              <Text style={[s.th, s.cNum, s.thTengah]}>Sudah dibayar</Text>
+              <Text style={[s.th, s.cNum, s.thTengah]}>Belum Dibayar</Text>
+              <Text style={[s.th, s.cNum, s.thTengah]}>Laba</Text>
             </View>
             {hariRows.length === 0 ? <Text style={[s.emptyData, { paddingHorizontal: 20, textAlign: 'left' }]}>Belum ada data di periode ini.</Text> : hariRows.map((h) => (
               <View key={h.key} style={[s.tdRow, { paddingHorizontal: 20 }]}>
@@ -365,9 +365,10 @@ const s = StyleSheet.create({
   bulanBox: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 12, height: 38, paddingHorizontal: 12, ...theme.shadowCard },
   bulanTeks: { fontSize: 13, fontWeight: '700', color: '#1e293b' },
   bulanCaret: { fontSize: 12, fontWeight: '700', color: '#64748b' },
-  thRow: { flexDirection: 'row', paddingHorizontal: 20, paddingVertical: 8, backgroundColor: 'rgba(255,255,255,0.42)' },
+  thRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 10, backgroundColor: 'rgba(255,255,255,0.42)' },
+  thTengah: { textAlign: 'center', paddingRight: 12 },
   th: { fontSize: 11, fontWeight: '700', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 },
-  tdRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 10, borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.05)' },
+  tdRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 9, borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.05)' },
   tdRowAktif: { backgroundColor: 'rgba(51,65,85,0.08)' },
   totalRow: { borderTopWidth: 2, borderTopColor: 'rgba(11,47,91,0.15)', backgroundColor: 'rgba(255,255,255,0.5)' },
   td: { fontSize: 13, color: '#334155', fontVariant: ['tabular-nums'] },
