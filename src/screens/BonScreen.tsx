@@ -808,8 +808,8 @@ interface Cicilan { tgl: string; metode: string; jumlah: number; jenis?: string 
 
 const totalBarisNota = (r: BarisNota) => (r.nominal !== undefined ? r.nominal : (r.qty ?? 0) * (r.harga ?? 0));
 
-// Harga bayar pangkat (Jamalul 20 Des 20:11 WIB): hanya bila potongan
-// baris ini pas kelipatan Rp1.000 per kilo DAN harga bayarnya sendiri
+// Harga bayar pangkat (Jamalul 20 Des 20:11 WIB): potongan baris ini
+// mengandung kelipatan Rp1.000 per kilo DAN harga bayarnya sendiri
 // kelipatan Rp1.000, jadi tampilannya tidak pernah desimal (mis. harga
 // 85.500 dipotong 1.000/kg = 84.500 tidak ditandai). Potongan Diluar
 // banyak item menempel di item pertama untuk kaki bon, bukan potongan
@@ -818,8 +818,11 @@ function hargaBayarPangkat(r: BarisNota): string | undefined {
   if (!r.potonganPerBaris || !(r.potongan > 0) || !r.qty || !r.harga) return undefined;
   // Potongan bisa campuran: kelipatan 1rb/kg ditambah potongan biasa
   // (Nasikin 20 Des: motong 1rb/kg + 10rb biasa) — pangkatnya harga
-  // bayar dari bagian kelipatan ribunya saja.
-  const perKiloBulat = Math.floor(r.potongan / r.qty / 1000) * 1000;
+  // bayar dari bagian kelipatan ribunya saja. Toleransi seperseribu
+  // rupiah per kilo untuk qty berkoma: 12.300 / 12,3 kg hitungan
+  // float-nya 999,999… dan tanpa toleransi tandanya hilang, padahal
+  // pas 1rb/kg; potongan kurang Rp1 pun tidak ikut terangkat.
+  const perKiloBulat = Math.floor((r.potongan / r.qty + 0.001) / 1000) * 1000;
   if (perKiloBulat < 1000) return undefined;
   const bayar = r.harga - perKiloBulat;
   if (bayar <= 0 || bayar % 1000 !== 0) return undefined;
