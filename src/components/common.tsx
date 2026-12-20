@@ -58,12 +58,12 @@ export function AppHeader({ onSearchPress, sticky, tanggal }: { onSearchPress?: 
       {/* Pill tanggal bisa diketuk: mengubah tanggal Penjualan & Nota
           dari header menu mana pun (Jamalul 12 Des 01:39). */}
       <TouchableOpacity style={s.pill} onPress={() => setKalBuka(true)} activeOpacity={0.7}>
-        <PhIcon name="calendar-blank" size={15} color="#0b2f5b" />
+        <PhIcon name="calendar-blank" size={17} color="#0b2f5b" />
         <Text style={s.pillText}>{teksTanggal}</Text>
       </TouchableOpacity>
       {kalBuka ? <PopupKalender tanggal={tanggalAktif} onPilih={(iso) => { setTanggalBersama(iso); setKalBuka(false); }} onTutup={() => setKalBuka(false)} /> : null}
       <TouchableOpacity style={[s.pill, s.searchPill]} onPress={() => setCariBuka(true)} activeOpacity={0.7}>
-        <FaIcon name="cari" size={15} color="#0b2f5b" />
+        <FaIcon name="cari" size={17} color="#0b2f5b" />
       </TouchableOpacity>
       <CariGlobal buka={cariBuka} onTutup={() => setCariBuka(false)} />
     </>
@@ -97,7 +97,7 @@ export function ScreenHeader({ title }: { title: string }) {
       <Image source={LOGO} style={s.headerLogo} resizeMode="contain" />
       <Text style={[s.headerBrand, { fontSize: 17 }]} numberOfLines={1}>{title}</Text>
       <View style={s.pill}>
-        <PhIcon name="calendar-blank" size={15} color="#0b2f5b" />
+        <PhIcon name="calendar-blank" size={17} color="#0b2f5b" />
         <Text style={s.pillText}>{formatTanggalPill()}</Text>
       </View>
     </View>
@@ -349,16 +349,16 @@ const s = StyleSheet.create({
   headerStickyBlur: { backgroundColor: 'rgba(255,255,255,0.32)' },
   headerSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 30 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
-  headerLogo: { width: 36, height: 36 },
+  headerLogo: { width: 42, height: 42 },
   // Judul header memakai Playfair Display Black tertanam (pendekatan Georgia webfont);
   // fontWeight normal karena bobot sudah dari file font static-nya.
-  headerBrand: { fontFamily: theme.font.displayBlack, fontSize: 16, color: theme.colors.navy, flexShrink: 1, minWidth: 0, letterSpacing: 0.3 },
+  headerBrand: { fontFamily: theme.font.displayBlack, fontSize: 18, flex: 1, color: theme.colors.navy, flexShrink: 1, minWidth: 0, letterSpacing: 0.3 },
   // Kedua pill (tanggal & pencarian) memakai TINGGI TETAP yang sama (34) dan
   // konten terpusat vertikal, jadi garis dasarnya sejajar. Ikon emoji & teks
   // memakai lineHeight rapat + includeFontPadding:false agar di Android
   // emoji tidak tampak naik/turun terhadap teks di sebelahnya.
   pill: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, height: 34,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, height: 38,
     backgroundColor: 'rgba(255,255,255,0.92)',
     borderRadius: theme.radius.pill, paddingHorizontal: 11,
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)',
@@ -366,7 +366,7 @@ const s = StyleSheet.create({
   },
   pillIcon: { fontSize: 12, lineHeight: 15, includeFontPadding: false },
   pillText: { fontSize: 12, fontWeight: '700', color: theme.colors.ink, lineHeight: 15, includeFontPadding: false },
-  searchPill: { width: 38, paddingHorizontal: 0 },
+  searchPill: { width: 42, paddingHorizontal: 0 },
   // Placeholder pencarian sedikit lebih kecil (11.5) + flexShrink agar tampil
   // maksimal di ruang fleksibelnya dan terpotong rapi (ellipsis) bila sempit,
   // segaris tengah dengan ikon 🔍.
