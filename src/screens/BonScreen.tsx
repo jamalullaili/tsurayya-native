@@ -1518,7 +1518,7 @@ function CetakBon({ route }: any) {
                   <Text style={[s.tdCell, { flex: 16.5, textAlign: 'center', fontSize: 11.5 }]} numberOfLines={1}>{r.tgl}</Text>
                   <Text style={[s.tdCell, { flex: 16.5, paddingLeft: 5 }]} numberOfLines={1}>{r.desk}</Text>
                   <Text style={[s.tdCell, { flex: 15.8, textAlign: 'center' }]} numberOfLines={1}>{r.qty}</Text>
-                  <Text style={[s.tdCell, { flex: 19.5, textAlign: 'center' }]}>{r.harga}{r.bayar ? <Text style={{ fontSize: 10, color: '#047857', fontWeight: '800', lineHeight: 12 }}>{' ' + r.bayar}</Text> : null}</Text>
+                  <View style={[s.tdCell, { flex: 19.5, flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start' }]}><Text style={{ fontSize: 13, color: '#0b2f5b' }}>{r.harga}</Text>{r.bayar ? <Text style={{ fontSize: 10, color: '#047857', fontFamily: theme.font.sansBlack, lineHeight: 12, marginLeft: 2, marginTop: 1 }}>{r.bayar}</Text> : null}</View>
                   <Text style={[s.tdCell, i === barisKertas.length - 1 && footer[0]?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { flex: 31.7, textAlign: 'right', paddingRight: 10 }, r.pot > 0 ? { color: '#be123c', fontWeight: '800' } : null]}>
 {r.total}</Text>
                 </View>
