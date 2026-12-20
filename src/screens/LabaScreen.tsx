@@ -226,21 +226,27 @@ export default function LabaScreen() {
           {bulanIni ? <Text style={s.periodeHari}>{bulanIni.hari} hari</Text> : null}
           <Text style={s.bulanCaret}>▾</Text>
         </TouchableOpacity>
+        <View style={s.labaRow}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+            <PhIcon name="chart-line-up" size={19} color={labaColor(tot.untung)} />
+            <Text style={s.labaRowLabel}>Laba</Text>
+          </View>
+          <Text style={[s.labaRowVal, { color: labaColor(tot.untung) }]} numberOfLines={1}>{formatAngka(tot.untung)}</Text>
+        </View>
+        <View style={s.stripGarisH} />
         <View style={s.stripRow}>
           <View style={s.stripCell}>
-            <PhIcon name="chart-bar" size={19} color="#0f172a" />
             <Text style={s.stripLabel}>Penjualan</Text>
             <Text style={[s.stripVal, { color: '#0f172a', fontSize: ukuranStrip(tot.jual) }]} numberOfLines={1}>{formatAngka(tot.jual)}</Text>
           </View>
           <View style={s.stripDivider} />
           <View style={s.stripCell}>
-            <PhIcon name="wallet" size={19} color="#b45309" />
             <Text style={s.stripLabel}>Modal/Oks/UM</Text>
             <Text style={[s.stripVal, { color: '#b45309', fontSize: ukuranStrip(tot.modal + tot.ongkos + tot.makan) }]} numberOfLines={1}>{formatAngka(tot.modal + tot.ongkos + tot.makan)}</Text>
           </View>
           <View style={s.stripDivider} />
           <View style={s.stripCell}>
-            <PhIcon name="chart-line-up" size={19} color={labaColor(tot.untung)} />
+            
             <Text style={s.stripLabel}>Laba</Text>
             <Text style={[s.stripVal, { color: labaColor(tot.untung), fontSize: ukuranStrip(tot.untung) }]} numberOfLines={1}>{formatAngka(tot.untung)}</Text>
           </View>
@@ -350,6 +356,10 @@ const s = StyleSheet.create({
   periodeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingBottom: 10 },
   periodeLabel: { fontSize: 15, fontWeight: '800', color: theme.colors.navy },
   periodeHari: { fontSize: 12.5, color: '#64748b', fontWeight: '600' },
+  labaRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 16 },
+  labaRowLabel: { fontSize: 15, fontFamily: theme.font.sansBlack, color: '#0f172a' },
+  labaRowVal: { fontSize: 24, fontFamily: theme.font.sansBlack, fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
+  stripGarisH: { height: 1, backgroundColor: 'rgba(11,47,91,0.10)', marginHorizontal: 14, marginVertical: 10 },
   stripRow: { flexDirection: 'row', alignItems: 'stretch' },
   stripCell: { flex: 1, alignItems: 'center', paddingHorizontal: 2 },
   stripDivider: { width: 1, backgroundColor: 'rgba(11,47,91,0.10)', marginVertical: 2 },
