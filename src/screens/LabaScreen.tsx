@@ -12,7 +12,7 @@ import { theme } from '../theme';
 
 // Ukuran pasti nilai strip dari panjang teks (pola Dashboard & Penjualan).
 const ukuranStrip = (n: number) => {
-  const t = formatAngka(n).length;
+  const t = formatRupiah(n).length;
   return t <= 10 ? 19 : t <= 12 ? 17.5 : t <= 14 ? 15.5 : 14.5;
 };
 
@@ -231,18 +231,18 @@ export default function LabaScreen() {
             <PhIcon name="chart-line-up" size={19} color={labaColor(tot.untung)} />
             <Text style={s.labaRowLabel}>Laba</Text>
           </View>
-          <Text style={[s.labaRowVal, { color: labaColor(tot.untung) }]} numberOfLines={1}>{formatAngka(tot.untung)}</Text>
+          <Text style={[s.labaRowVal, { color: labaColor(tot.untung) }]} numberOfLines={1}>{formatRupiah(tot.untung)}</Text>
         </View>
         <View style={s.stripGarisH} />
         <View style={s.stripRow}>
           <View style={s.stripCell}>
             <Text style={s.stripLabel}>Penjualan</Text>
-            <Text style={[s.stripVal, { color: '#0f172a', fontSize: ukuranStrip(tot.jual) }]} numberOfLines={1}>{formatAngka(tot.jual)}</Text>
+            <Text style={[s.stripVal, { color: '#0f172a', fontSize: ukuranStrip(tot.jual) }]} numberOfLines={1}>{formatRupiah(tot.jual)}</Text>
           </View>
           <View style={s.stripDivider} />
           <View style={s.stripCell}>
             <Text style={s.stripLabel}>Modal/Ongkos/UM</Text>
-            <Text style={[s.stripVal, { color: '#b45309', fontSize: ukuranStrip(tot.modal + tot.ongkos + tot.makan) }]} numberOfLines={1}>{formatAngka(tot.modal + tot.ongkos + tot.makan)}</Text>
+            <Text style={[s.stripVal, { color: '#b45309', fontSize: ukuranStrip(tot.modal + tot.ongkos + tot.makan) }]} numberOfLines={1}>{formatRupiah(tot.modal + tot.ongkos + tot.makan)}</Text>
           </View>
         </View>
       </GlassCard>
@@ -285,13 +285,13 @@ export default function LabaScreen() {
             {bulanAktif ? (
               <View style={[s.tdRow, s.totalRow, { paddingHorizontal: 20 }]}>
                 <Text style={[s.tfLabel, s.cTgl]}>Total</Text>
-                <Text style={[s.tdBulan, s.cNum]}>{formatAngka(tot.jual)}</Text>
+                <Text style={[s.tdBulan, s.cNum]}>{formatRupiah(tot.jual)}</Text>
                 <Text style={[s.tdBulan, s.cNum]}>{formatRupiah(tot.modal)}</Text>
                 <Text style={[s.tdBulan, s.cOngkos]}>{formatRupiah(tot.ongkos)}</Text>
                 <Text style={[s.tdBulan, s.cOngkos]}>{formatRupiah(tot.makan)}</Text>
                 <Text style={[s.tdBulan, s.cNum]}>{formatRupiah(tot.bayar)}</Text>
                 <Text style={[s.tdBulan, s.cNum]}>{formatRupiah(tot.kurang)}</Text>
-                <Text style={[s.tdBulan, s.cNum]}>{formatAngka(tot.untung)}</Text>
+                <Text style={[s.tdBulan, s.cNum]}>{formatRupiah(tot.untung)}</Text>
               </View>
             ) : null}
           </View>
@@ -358,7 +358,7 @@ const s = StyleSheet.create({
   stripCell: { flex: 1, alignItems: 'center', paddingHorizontal: 2 },
   stripDivider: { width: 1, backgroundColor: 'rgba(11,47,91,0.10)', marginVertical: 2 },
   stripLabel: { fontSize: 10.5, fontWeight: '600', color: '#64748b', marginTop: 5, textAlign: 'center', lineHeight: 13 },
-  stripVal: { fontFamily: theme.font.sansSemi, marginTop: 3, fontVariant: ['tabular-nums'], textAlign: 'center', letterSpacing: -0.3 },
+  stripVal: { fontFamily: theme.font.sansBlack, marginTop: 3, fontVariant: ['tabular-nums'], textAlign: 'center', letterSpacing: -0.3 },
   cardTitle: { fontSize: 15.5, fontWeight: '800', color: '#0f172a', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10 },
   cardTitle2: { fontSize: 15.5, fontWeight: '800', color: '#0f172a' },
   rinciHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10 },
