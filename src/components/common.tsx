@@ -63,8 +63,7 @@ export function AppHeader({ onSearchPress, sticky, tanggal }: { onSearchPress?: 
       </TouchableOpacity>
       {kalBuka ? <PopupKalender tanggal={tanggalAktif} onPilih={(iso) => { setTanggalBersama(iso); setKalBuka(false); }} onTutup={() => setKalBuka(false)} /> : null}
       <TouchableOpacity style={[s.pill, s.searchPill]} onPress={() => setCariBuka(true)} activeOpacity={0.7}>
-        <FaIcon name="cari" size={13} color="#0b2f5b" />
-        <Text style={s.searchText} numberOfLines={1}>Cari pengecer, centengan...</Text>
+        <FaIcon name="cari" size={15} color="#0b2f5b" />
       </TouchableOpacity>
       <CariGlobal buka={cariBuka} onTutup={() => setCariBuka(false)} />
     </>
@@ -367,7 +366,7 @@ const s = StyleSheet.create({
   },
   pillIcon: { fontSize: 12, lineHeight: 15, includeFontPadding: false },
   pillText: { fontSize: 12, fontWeight: '700', color: theme.colors.ink, lineHeight: 15, includeFontPadding: false },
-  searchPill: { flex: 1, minWidth: 0, justifyContent: 'flex-start' },
+  searchPill: { width: 38, paddingHorizontal: 0 },
   // Placeholder pencarian sedikit lebih kecil (11.5) + flexShrink agar tampil
   // maksimal di ruang fleksibelnya dan terpotong rapi (ellipsis) bila sempit,
   // segaris tengah dengan ikon 🔍.
