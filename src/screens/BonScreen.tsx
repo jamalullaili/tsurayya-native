@@ -56,14 +56,14 @@ export const USAHA = {
   kontak: ['081217931081', '089525786091', '087810254999'],
 };
 
-export interface BarisBonPdf { tgl: string; desk: string; qty: string; harga: string; total: string; pot?: number; bayar?: string; }
+export interface BarisBonPdf { tgl: string; desk: string; qty: string; harga: string; total: string; pot?: number; bayar?: string; lingkaran?: boolean; }
 export interface EntriKaki { l: string; v: string; red?: boolean; kecil?: boolean; tebal?: boolean; baris?: BarisBonPdf; warna?: string; lingkaran?: boolean; }
 
 export function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[]): string {
   // Warna kertas cetak sama dengan layar: total baris kena potongan
   // merah tebal, LUNAS hijau, SISA minus merah (audit 20 Des malam —
   // sebelumnya warna kaki selain merah hilang di PDF/cetak).
-  const body = rows.map((r) => `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri">${escapeHtml(r.desk)}</td><td>${escapeHtml(r.qty)}</td><td class="kanan">${escapeHtml(r.harga)}${r.bayar ? `<sup style="font-size:7pt;color:#047857;font-weight:800"> ${escapeHtml(r.bayar)}</sup>` : ''}</td><td class="kanan"${r.pot ? ' style="color:#be123c;font-weight:800"' : ''}>${escapeHtml(r.total)}</td></tr>`).join('');
+  const body = rows.map((r) => `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri">${escapeHtml(r.desk)}</td><td>${escapeHtml(r.qty)}</td><td class="kanan">${escapeHtml(r.harga)}${r.bayar ? `<sup style="font-size:7pt;color:#047857;font-weight:800"> ${escapeHtml(r.bayar)}</sup>` : ''}</td><td class="kanan"${r.pot ? ' style="color:#be123c;font-weight:800"' : ''}>${r.lingkaran ? `<span style="border:1.5pt solid #047857;border-radius:50%;padding:1pt 6pt;color:#047857;font-weight:800">${escapeHtml(r.total)}</span>` : escapeHtml(r.total)}</td></tr>`).join('');
   const foot = footer.map((f) => {
     if (f.baris) return `<tr style="color:${f.warna || '#b45309'}"><td>${escapeHtml(f.baris.tgl)}</td><td class="kiri">${escapeHtml(f.baris.desk)}</td><td>${escapeHtml(f.baris.qty)}</td><td class="kanan">${escapeHtml(f.baris.harga)}</td><td class="kanan">${escapeHtml(f.baris.total)}</td></tr>`;
     const warnaKaki = f.warna || (f.red ? '#b91c1c' : '');
@@ -962,8 +962,9 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
   // bayarnya (LUNAS) dan POTONGAN tampil di bawahnya.
   const tukarTotalAwal = tukar.filter((t) => t.qty > 0 && t.harga > 0).reduce((a, t) => a + Math.round(t.qty * t.harga), 0);
   const simpelSama = bayarAwal > 0 && bayarAwal + tukarTotalAwal === total;
-  if (simpelSama) out.push({ l: 'JUMLAH', v: formatAngka(total), tebal: true, warna: '#047857', lingkaran: true });
-  else if (rowsTampil.length > 1 || cicilan.length > 0 || potAwal > 0) out.push({ l: 'JUMLAH', v: formatAngka(total), tebal: true });
+  if (simpelSama && rowsTampil.length === 1 && !tukarTotalAwal) out.push({ l: 'LINGKARI_BARIS', v: '', lingkaran: true });
+  else if (simpelSama) out.push({ l: 'JUMLAH', v: formatAngka(total), tebal: true, warna: '#047857', lingkaran: true });
+  else if (!(bayarAwal > 0 && bayarAwal + tukarTotalAwal === total - potAwal) && (rowsTampil.length > 1 || cicilan.length > 0 || potAwal > 0)) out.push({ l: 'JUMLAH', v: formatAngka(total), tebal: true });
   const cicilanValid = cicilan.filter((c) => c.jumlah > 0);
   const grup = new Map<string, number>();
   for (const c of cicilanValid) {
@@ -971,7 +972,7 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
     const k = jenis + '|' + c.tgl;
     grup.set(k, (grup.get(k) ?? 0) + c.jumlah);
   }
-  for (const [k, jml] of simpelSama ? [] : grup) {
+  for (const [k, jml] of simpelSama || (bayarAwal > 0 && bayarAwal + tukarTotalAwal === total - potAwal) ? [] : grup) {
     const [jenis, tgl] = k.split('|');
     // Tanggal label cicilan DD/MM/YY — pakai tahun lagi (perintah
     // Jamalul 9 Des 20:39, membatalkan penyingkatan DD/MM 18:56;
@@ -1005,7 +1006,7 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
     const tukarTotal = tukarValid.reduce((s, t) => s + Math.round(t.qty * t.harga), 0);
     const sisaAkhir = jumlahTampil - bayar - tukarTotal;
     if (sisaAkhir === 0 && !simpelSama) out.push({ l: 'LUNAS', v: formatAngka(bayar + tukarTotal), tebal: true, warna: '#047857', lingkaran: true });
-    else out.push({ l: 'SISA', v: formatAngka(sisaAkhir), tebal: true, ...(sisaAkhir < 0 ? { warna: '#be123c' } : {}) });
+    else if (!simpelSama) out.push({ l: 'SISA', v: formatAngka(sisaAkhir), tebal: true, ...(sisaAkhir < 0 ? { warna: '#be123c' } : {}) });
     // Potongan yang tampil harus ketemu: JUMLAH asli - LUNAS.
     const potTampil = sisaAkhir === 0 ? total - (bayar + tukarTotal) : pot;
     if (potTampil > 0) out.push({ l: 'POTONGAN', v: '- ' + formatAngka(potTampil), red: true, kecil: true });
@@ -1262,7 +1263,7 @@ function CetakBon({ route }: any) {
     desk: r.desk,
     qty: r.qty ? formatAngka(r.qty) : '',
     harga: r.harga ? formatAngka(r.harga) : '',
-    total: totalBarisNota(r) ? formatAngka(totalBarisNota(r)) : '', pot: r.potongan || 0, bayar: hargaBayarPangkat(r),
+    total: totalBarisNota(r) ? formatAngka(totalBarisNota(r)) : '', pot: r.potongan || 0, bayar: hargaBayarPangkat(r), lingkaran: footer.some((f) => f.l === 'LINGKARI_BARIS'),
   }));
   const barisKertas = barisKertasTagihan;
 
@@ -1530,11 +1531,18 @@ function CetakBon({ route }: any) {
                   <Text style={[s.tdCell, { flex: 16.5, paddingLeft: 5 }]} numberOfLines={1}>{r.desk}</Text>
                   <Text style={[s.tdCell, { flex: 15.8, textAlign: 'center' }]} numberOfLines={1}>{r.qty}</Text>
                   <View style={[s.tdCell, { flex: 19.5, flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start' }]}><Text style={{ fontSize: 13, color: '#0b2f5b' }}>{r.harga}</Text>{r.bayar ? <Text style={{ fontSize: 10, color: '#047857', fontFamily: theme.font.sansBlack, lineHeight: 12, marginLeft: 2, marginTop: 1 }}>{r.bayar}</Text> : null}</View>
-                  <Text style={[s.tdCell, i === barisKertas.length - 1 && footer[0]?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { flex: 31.7, textAlign: 'right', paddingRight: 10 }, r.pot > 0 ? { color: '#be123c', fontWeight: '800' } : null]}>
-{r.total}</Text>
+                  {r.lingkaran ? (
+                  <View style={[s.tdCell, { flex: 31.7, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 4 }]}>
+                    <View style={{ borderWidth: 2.5, borderColor: '#047857', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 1, transform: [{ rotate: '-2deg' }] }}>
+                      <Text style={{ color: '#047857', fontFamily: theme.font.sansBlack, fontSize: 14 }} numberOfLines={1}>{r.total}</Text>
+                    </View>
+                  </View>
+                  ) : (
+                  <Text style={[s.tdCell, i === barisKertas.length - 1 && footer[0]?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { flex: 31.7, textAlign: 'right', paddingRight: 10 }, r.pot > 0 ? { color: '#be123c', fontWeight: '800' } : null]}>{r.total}</Text>
+                  )}
                 </View>
               ))}
-              {footer.map((f, i) => {
+              {footer.filter((f) => f.l !== 'LINGKARI_BARIS').map((f, i) => {
                 // Garis tebal JUMLAH/SISA: garis BAWAH sel nilai baris
                 // DI ATASnya yang ditebalkan (2.5 #333). SELURUH sel
                 // tabel (kepala/isi/kaki) kini Text polos dengan
