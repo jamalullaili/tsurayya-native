@@ -16,6 +16,7 @@ import { PemilihTanggal, formatKetik, keDesimal, formatKetikDesimal } from '../c
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const LOGO = require('../../assets/logo-trim.png');
+const CORETAN = require('../../assets/coretan-lingkaran.png');
 
 // Nama pengambil tetap tampil di baris tagihan bon (Jamalul 18 Des):
 // "Klowor (Hj. Nani)" bonnya atas Hj. Nani, barisnya bertanda Klowor.
@@ -1567,8 +1568,9 @@ function CetakBon({ route }: any) {
                   <Text style={[s.tdCell, s.footLabel, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, f.kecil ? { fontFamily: theme.font.sansSemi } : null, { fontSize: fsL, flex: 19.5 }]} numberOfLines={1}>{f.l}</Text>
                   {f.lingkaran ? (
                   <View style={[s.tdCell, { flex: 31.7, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 4 }]}>
-                    <View style={{ borderTopWidth: 2, borderBottomWidth: 3, borderLeftWidth: 2.5, borderRightWidth: 3.5, borderColor: 'rgba(4,120,87,0.9)', borderTopLeftRadius: 60, borderTopRightRadius: 90, borderBottomLeftRadius: 80, borderBottomRightRadius: 55, paddingHorizontal: 16, paddingVertical: 7, marginVertical: -11, marginRight: -18, marginLeft: -18, transform: [{ rotate: '-5deg' }, { scaleY: 1.08 }], shadowColor: '#047857', shadowOffset: { width: 2, height: 2 }, shadowOpacity: 0.45, shadowRadius: 0 }}>
-                      <Text style={[s.footVal, { color: '#047857', fontSize: fsV, transform: [{ rotate: '5deg' }] }]} numberOfLines={1}>{f.v}</Text>
+                    <View style={{ position: 'relative', paddingHorizontal: 14, paddingVertical: 4 }}>
+                      <Image source={CORETAN} style={{ position: 'absolute', left: -22, right: -22, top: -16, bottom: -16, width: undefined, height: undefined }} resizeMode="stretch" />
+                      <Text style={[s.footVal, { color: '#047857', fontSize: fsV }]} numberOfLines={1}>{f.v}</Text>
                     </View>
                   </View>
                   ) : (
