@@ -1026,15 +1026,39 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
   }, [semua, alokPenuh, grupsTampil, k, target.fokus]);
 
   // Alokasi dihitung TANPA grup yang sedang diedit (port editBayarOrang
-  // web) agar sisa tagihannya benar.
-  const alok = useMemo(() => {
-    if (!editIds) return buatAlokasi(semua.pembayaran, semua.trx, semua.diluar);
-    // Saat edit pelunasan, TU sesudah tanggal pelunasan itu untuk
-    // transaksi berikutnya (kasus P. Eman: TU 14 Des untuk 7 Des,
-    // bukan 5-6 Des) — jangan mengalir ke transaksi yang diedit.
-    const tglEdit = semua.pembayaran.filter((p) => editIds.includes(p.id)).reduce((a, p) => ((p.tgl ?? '') > a ? (p.tgl ?? '') : a), '');
-    return buatAlokasi(semua.pembayaran.filter((p) => !editIds.includes(p.id) && !(p.niat === 'TU' && tglEdit && (p.tgl ?? '') > tglEdit)), semua.trx, semua.diluar);
-  }, [semua, editIds]);
+  // web) agar sisa tagihannya benar. Pembayaran sesudah grup itu yang
+  // di data penuh tidak menyentuh transaksi grup ini adalah untuk
+  // siklus berikutnya (kasus P. Eman: TU 14 Des untuk transaksi
+  // 7 Des, bukan 5-6 Des yang dilunasi 9 Des) — jangan mengalir ke
+  // transaksi yang diedit hanya karena grupnya sedang dikeluarkan
+  // dari hitungan. Berlaku TU (termasuk tanggal sama) dan pelunasan
+  // sesudahnya; pembayaran yang memang menyentuh transaksi grup ini
+  // di data penuh tetap dihitung. Dipakai daftar centang DAN isian
+  // Jumlah masukEdit — dua-duanya harus hitungan yang sama, kalau
+  // tidak baris pertama terbaca baris konversi TU dan Jumlah kurang.
+  const alokasiTanpaGrupEdit = (ids: string[]) => {
+    const idSet = new Set(ids);
+    const rows = semua.pembayaran.filter((p) => idSet.has(p.id));
+    const tglEdit = rows.reduce((a, p) => ((p.tgl ?? '') > a ? (p.tgl ?? '') : a), '');
+    const itemGrup = new Set<string>();
+    for (const r of rows) {
+      for (const id of r.target_ids ?? []) itemGrup.add(id);
+      for (const id of alokPenuh.perBayar.get(r.id) ?? []) itemGrup.add(id);
+    }
+    return buatAlokasi(semua.pembayaran.filter((p) => {
+      if (idSet.has(p.id)) return false;
+      if (!tglEdit || kunciGrup(p.nama) !== k) return true;
+      const sesudah = p.niat === 'TU' ? (p.tgl ?? '') >= tglEdit : (p.tgl ?? '') > tglEdit;
+      if (!sesudah) return true;
+      const sentuh = [...(alokPenuh.perBayar.get(p.id) ?? []), ...(p.target_ids ?? [])];
+      return sentuh.some((id) => itemGrup.has(id));
+    }), semua.trx, semua.diluar);
+  };
+  const alok = useMemo(
+    () => (editIds ? alokasiTanpaGrupEdit(editIds) : buatAlokasi(semua.pembayaran, semua.trx, semua.diluar)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [semua, editIds, alokPenuh],
+  );
 
   const items = useMemo<ItemBayar[]>(() => {
     // Tanggal di daftar centang = tanggal BARANG, seperti tampilan
@@ -1142,7 +1166,6 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
     const first = rows.find((r) => r.niat === 'Lunas') ?? rows[0];
     setEditIds(rows.map((r) => r.id));
     setTgl(first.tgl ?? hariIniISO());
-    const idsRows = new Set(rows.map((r) => r.id));
     // Kolom Jumlah harus KEISI uang sebenarnya grup ini saat Edit
     // Bayar dibuka (permintaan Jamalul 9 Des 00:49). Yang tidak
     // dihitung hanya baris konversi TU: penutup item yang pada
@@ -1151,8 +1174,7 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
     // SEBAGIAN tetap dihitung penuh; saringan lama berbasis "item
     // punya rincian TU" keliru melewatkan baris uang seperti itu
     // sehingga isian Jumlah bisa kurang/kosong.
-    const tglEdit = rows.reduce((a, p) => ((p.tgl ?? '') > a ? (p.tgl ?? '') : a), '');
-    const alokEdit = buatAlokasi(semua.pembayaran.filter((p) => !idsRows.has(p.id) && !(p.niat === 'TU' && tglEdit && (p.tgl ?? '') > tglEdit)), semua.trx, semua.diluar);
+    const alokEdit = alokasiTanpaGrupEdit(rows.map((r) => r.id));
     const adaLunas = rows.some((r) => r.niat === 'Lunas');
     const barisKonversi = (r: Pembayaran) => {
       const tIds = r.target_ids ?? [];

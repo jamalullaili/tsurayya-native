@@ -38,10 +38,32 @@ function totalTampil(rows, alokPenuh) {
   }
   return total;
 }
+// --- Replika: alokasi tanpa grup edit (alokasiTanpaGrupEdit) ---
+// Pembayaran sesudah grup edit yang di data penuh tidak menyentuh
+// transaksi grup itu untuk siklus berikutnya, jangan mengalir ke
+// transaksi yang diedit (kasus P. Eman 21 Des).
+function alokasiTanpaGrupEdit(rows, semua, nama) {
+  const k = kunciGrup(nama);
+  const alokPenuh = buatAlokasi(semua.pembayaran, semua.trx, semua.diluar);
+  const idSet = new Set(rows.map((r) => r.id));
+  const tglEdit = rows.reduce((a, p) => ((p.tgl ?? '') > a ? (p.tgl ?? '') : a), '');
+  const itemGrup = new Set();
+  for (const r of rows) {
+    for (const id of r.target_ids ?? []) itemGrup.add(id);
+    for (const id of alokPenuh.perBayar.get(r.id) ?? []) itemGrup.add(id);
+  }
+  return buatAlokasi(semua.pembayaran.filter((p) => {
+    if (idSet.has(p.id)) return false;
+    if (!tglEdit || kunciGrup(p.nama) !== k) return true;
+    const sesudah = p.niat === 'TU' ? (p.tgl ?? '') >= tglEdit : (p.tgl ?? '') > tglEdit;
+    if (!sesudah) return true;
+    const sentuh = [...(alokPenuh.perBayar.get(p.id) ?? []), ...(p.target_ids ?? [])];
+    return sentuh.some((id) => itemGrup.has(id));
+  }), semua.trx, semua.diluar);
+}
 // --- Replika: isian Jumlah saat masukEdit (barisKonversi) ---
-function jumlahEdit(rows, semua) {
-  const idsRows = new Set(rows.map((r) => r.id));
-  const alokEdit = buatAlokasi(semua.pembayaran.filter((p) => !idsRows.has(p.id)), semua.trx, semua.diluar);
+function jumlahEdit(rows, semua, nama) {
+  const alokEdit = alokasiTanpaGrupEdit(rows, semua, nama ?? rows[0]?.nama);
   const adaLunas = rows.some((r) => r.niat === 'Lunas');
   const barisKonversi = (r) => {
     const tIds = r.target_ids ?? [];
@@ -622,6 +644,41 @@ console.log('=== Skenario U: kaki bon aturan final ===');
   // Harga bayar pangkat campuran (Nasikin 80 x 69.000 potongan 90.000).
   cek('U pangkat Nasikin 68', hargaBayarPangkat({ tgl: '', desk: '', qty: 80, harga: 69000, potongan: 90000, potonganPerBaris: true }), '68');
   cek('U pangkat potongan kecil tidak ditandai', hargaBayarPangkat({ tgl: '', desk: '', qty: 80, harga: 69000, potongan: 10000, potonganPerBaris: true }), undefined);
+}
+console.log('=== Skenario V: Edit Bayar, TU siklus berikutnya tidak mengalir (P. Eman 21 Des) ===');
+{
+  // 5-6 Des dilunasi 9 Des 29.740.000 (potongan 26.000); TU 14 Des
+  // 10.000.000 untuk transaksi 7 Des. Edit pelunasan 9 Des: daftar
+  // centang tidak boleh "tertutup TU" dan Jumlah tetap 29.740.000.
+  const A = trx('va', 'P. Eman Impres', '2026-12-05', 5840000, 1401);
+  const B = trx('vb', 'P. Eman Impres', '2026-12-06', 21760000, 1402);
+  const C = trx('vc', 'P. Eman Impres', '2026-12-06', 2166000, 1403);
+  const D = trx('vd', 'P. Eman Impres', '2026-12-07', 10880000, 1404);
+  const E = trx('ve', 'P. Eman Impres', '2026-12-07', 7800000, 1405);
+  const grup = [
+    pay('vp1', 'P. Eman Impres', '2026-12-09', 5840000, 'Lunas', 1411, { target_ids: ['va'], grup_id: 'vg1' }),
+    pay('vp2', 'P. Eman Impres', '2026-12-09', 21750000, 'Lunas', 1412, { potongan: true, target_ids: ['vb'], grup_id: 'vg1' }),
+    pay('vp3', 'P. Eman Impres', '2026-12-09', 2150000, 'Lunas', 1413, { potongan: true, target_ids: ['vc'], grup_id: 'vg1' }),
+  ];
+  const tu = pay('vtu', 'P. Eman Impres', '2026-12-14', 10000000, 'TU', 1414, { grup_id: 'vg2' });
+  const lunas16 = pay('vp4', 'P. Eman Impres', '2026-12-16', 8650000, 'Lunas', 1415, { potongan: true, target_ids: ['vd'], grup_id: 'vg3' });
+  const semua = { pembayaran: [...grup, tu, lunas16], trx: [A, B, C, D, E], diluar: [] };
+  const alokEdit = alokasiTanpaGrupEdit(grup, semua, 'P. Eman Impres');
+  cek('V transaksi 5 Des tidak tertutup TU', alokEdit.trx.get('va').status, 'Belum');
+  cek('V sisa 5 Des utuh', sisaTrx(A, alokEdit), 5840000);
+  cek('V sisa 6 Des utuh', sisaTrx(B, alokEdit) + sisaTrx(C, alokEdit), 23926000);
+  cek('V Jumlah isian Edit Bayar', jumlahEdit(grup, semua), 29740000);
+  // TU tanggal sama sesudah pelunasan, untuk siklus berikutnya.
+  const tuSama = pay('vtu2', 'P. Eman Impres', '2026-12-09', 10000000, 'TU', 1416, { grup_id: 'vg4' });
+  const semuaSama = { pembayaran: [...grup, tuSama], trx: [A, B, C, D, E], diluar: [] };
+  cek('V TU tanggal sama tidak mengalir', sisaTrx(A, alokasiTanpaGrupEdit(grup, semuaSama, 'P. Eman Impres')), 5840000);
+  cek('V Jumlah TU tanggal sama', jumlahEdit(grup, semuaSama), 29740000);
+  // TU sah sebelum pelunasan yang menutup transaksi itu tetap dihitung:
+  // A tertutup TU penuh, pelunasannya baris konversi, Jumlah uang saja.
+  const tuSah = pay('vtu3', 'P. Eman Impres', '2026-12-08', 5840000, 'TU', 1417, { grup_id: 'vg5' });
+  const semuaSah = { pembayaran: [tuSah, ...grup], trx: [A, B, C], diluar: [] };
+  cek('V TU sah tetap tertutup TU', alokasiTanpaGrupEdit(grup, semuaSah, 'P. Eman Impres').trx.get('va').status, 'TU');
+  cek('V Jumlah dengan TU sah = uang tunai', jumlahEdit(grup, semuaSah), 23900000);
 }
 console.log(gagal ? `\nHASIL: ${gagal} GAGAL` : '\nHASIL: SEMUA LULUS');
 process.exit(gagal ? 1 : 0);
