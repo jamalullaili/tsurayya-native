@@ -241,14 +241,8 @@ export default function LabaScreen() {
           </View>
           <View style={s.stripDivider} />
           <View style={s.stripCell}>
-            <Text style={s.stripLabel}>Modal/Oks/UM</Text>
+            <Text style={s.stripLabel}>Modal/Ongkos/UM</Text>
             <Text style={[s.stripVal, { color: '#b45309', fontSize: ukuranStrip(tot.modal + tot.ongkos + tot.makan) }]} numberOfLines={1}>{formatAngka(tot.modal + tot.ongkos + tot.makan)}</Text>
-          </View>
-          <View style={s.stripDivider} />
-          <View style={s.stripCell}>
-            
-            <Text style={s.stripLabel}>Laba</Text>
-            <Text style={[s.stripVal, { color: labaColor(tot.untung), fontSize: ukuranStrip(tot.untung) }]} numberOfLines={1}>{formatAngka(tot.untung)}</Text>
           </View>
         </View>
       </GlassCard>
