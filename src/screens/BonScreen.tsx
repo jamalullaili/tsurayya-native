@@ -1019,12 +1019,30 @@ function bonSiklus(data: DataBon, nama: string, payIds: string[]): { rows: Baris
     if (paySet.has(pp.id)) (pp.target_ids ?? []).forEach((id) => targetIds.add(id));
   }
   const adaPelunasan = data.pembayaran.some((pp) => paySet.has(pp.id) && pp.niat === 'Lunas');
+  // Tombol Cetak Bon mana pun dalam satu siklus (TU maupun
+  // pelunasan) harus menampilkan siklus itu utuh (Jamalul
+  // 20 Des 17:15): nomor siklus dari pembayaran yang diketuk,
+  // isinya semua transaksi bernomor siklus sama.
+  const siklusNos = new Set<number>();
+  for (const id of payIds) (alok.siklusBayar.get(id) ?? []).forEach((no) => siklusNos.add(no));
+  const itemsSiklus = siklusNos.size
+    ? semua.filter((it) => { const no = alokItem(it)?.siklusNo; return no != null && siklusNos.has(no); })
+    : [];
   // TU tanpa pelunasan: siklusnya masih terbuka, bon menampilkan
   // semua transaksi siklus berjalan (yang tersentuh TU + yang belum
   // lunas), JUMLAH totalnya, TU sebagai cicilan, SISA sisanya.
-  const items = adaPelunasan
-    ? semua.filter((it) => targetIds.has(it.id) || tersentuh.includes(it))
-    : semua.filter((it) => tersentuh.includes(it) || !(alokItem(it)?.lunas ?? false));
+  const items = itemsSiklus.length
+    ? itemsSiklus
+    : adaPelunasan
+      ? semua.filter((it) => targetIds.has(it.id) || tersentuh.includes(it))
+      : semua.filter((it) => tersentuh.includes(it) || !(alokItem(it)?.lunas ?? false));
+  // Penyeimbang/saldo TU se-siklus ikut dihitung walau tombol yang
+  // diketuk pembayaran TU-nya, bukan pelunasannya.
+  if (siklusNos.size) {
+    for (const pp of data.pembayaran) {
+      if ((alok.siklusBayar.get(pp.id) ?? []).some((no) => siklusNos.has(no))) paySet.add(pp.id);
+    }
+  }
   const trxById = new Map(data.trx.map((t) => [t.id, t]));
   const dilById = new Map(data.diluar.map((x) => [x.id, x]));
   const rows: BarisNota[] = [];
