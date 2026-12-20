@@ -376,8 +376,8 @@ const s = StyleSheet.create({
   tfLabel: { fontSize: 11, fontWeight: '700', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 },
   cTgl: { width: 64 },
   // Semua kolom rincian RATA KIRI persis web (perintah Jamalul 9 Des 11:33).
-  cNum: { width: 102, textAlign: 'left' },
-  cOngkos: { width: 84, textAlign: 'left' },
+  cNum: { width: 102, textAlign: 'right', paddingRight: 12 },
+  cOngkos: { width: 84, textAlign: 'right', paddingRight: 12 },
   emptyData: { textAlign: 'center', fontStyle: 'italic', color: '#94a3b8', fontSize: 13, paddingVertical: 14 },
   // Popup pemilih bulan-tahun — sama dengan popup Rekap Nota.
   popupLatar: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', alignItems: 'center', justifyContent: 'center', padding: 22 },
