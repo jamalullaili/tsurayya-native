@@ -973,7 +973,7 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
     const pot = rowsTampil.reduce((s, r) => s + r.potongan, 0);
     const tukarTotal = tukarValid.reduce((s, t) => s + Math.round(t.qty * t.harga), 0);
     const sisaAkhir = jumlahTampil - bayar - tukarTotal;
-    if (sisaAkhir === 0) out.push({ l: '', v: 'LUNAS', tebal: true, warna: '#047857' });
+    if (sisaAkhir === 0) out.push({ l: 'PELUNASAN', v: formatAngka(bayar + tukarTotal), tebal: true, warna: '#047857' });
     else out.push({ l: 'SISA', v: formatAngka(sisaAkhir), tebal: true, ...(sisaAkhir < 0 ? { warna: '#be123c' } : {}) });
   }
   for (let i = rowsTampil.length + out.length; i < 13; i++) out.push({ l: '', v: '' });
@@ -1526,7 +1526,7 @@ function CetakBon({ route }: any) {
               ))}
               <View pointerEvents="none" style={[s.garisV, { right: 0 }]} />
             </View>
-            {footer.some((f) => f.v === 'LUNAS') ? (
+            {footer.some((f) => f.l === 'PELUNASAN') ? (
               <View pointerEvents="none" style={s.stempelLunas}>
                 <Text style={s.stempelLunasT}>LUNAS</Text>
               </View>
