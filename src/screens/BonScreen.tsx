@@ -957,7 +957,11 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
   // Bon lunas: JUMLAH langsung jumlah bayarnya (Jamalul 17 Des 06:24),
   // potongan tidak ditampilkan, hanya warna total barisnya dibedakan.
   const jumlahTampil = bayarAwal >= total - potAwal && bayarAwal > 0 ? bayarAwal : total - potAwal;
-  if (rowsTampil.length > 1 || cicilan.length > 0 || potAwal > 0) out.push({ l: 'JUMLAH', v: formatAngka(total), tebal: true });
+  // Kaki bon lunas simpel (Jamalul 21 Des): bayar sama persis JUMLAH,
+  // JUMLAH dan cicilan disembunyikan, tinggal LUNAS dilingkari coretan.
+  const tukarTotalAwal = tukar.filter((t) => t.qty > 0 && t.harga > 0).reduce((a, t) => a + Math.round(t.qty * t.harga), 0);
+  const simpelSama = bayarAwal > 0 && bayarAwal + tukarTotalAwal === total;
+  if (!simpelSama && (rowsTampil.length > 1 || cicilan.length > 0 || potAwal > 0)) out.push({ l: 'JUMLAH', v: formatAngka(total), tebal: true });
   const cicilanValid = cicilan.filter((c) => c.jumlah > 0);
   const grup = new Map<string, number>();
   for (const c of cicilanValid) {
@@ -965,7 +969,7 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
     const k = jenis + '|' + c.tgl;
     grup.set(k, (grup.get(k) ?? 0) + c.jumlah);
   }
-  for (const [k, jml] of grup) {
+  for (const [k, jml] of simpelSama ? [] : grup) {
     const [jenis, tgl] = k.split('|');
     // Tanggal label cicilan DD/MM/YY — pakai tahun lagi (perintah
     // Jamalul 9 Des 20:39, membatalkan penyingkatan DD/MM 18:56;
