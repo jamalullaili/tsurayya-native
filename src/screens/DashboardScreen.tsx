@@ -340,27 +340,23 @@ export default function DashboardScreen({ navigation }: any) {
           Android. Kartu "Laba per bulan" dan "Belum bayar" di bawah DIHAPUS
           karena sudah terwakili strip ini. */}
       {!firstLoading ? (
-        <GlassCard style={{ paddingVertical: 14, paddingHorizontal: 4 }}>
-          <View style={s.stripRow}>
+        <View style={s.stripRow}>
             <TouchableOpacity style={s.stripCell} activeOpacity={0.7} onPress={() => navigation.navigate('Laba')}>
               <PhIcon name="chart-line-up" size={19} color={theme.colors.emerald700} />
               <Text style={s.stripLabel}>Laba Bulan Ini</Text>
               <Text style={[s.stripVal, { color: labaBulanIni >= 0 ? theme.colors.emerald700 : theme.colors.rose700, fontSize: ukuranNilaiStrip(labaBulanIni) }]} numberOfLines={1}>{formatRupiah(labaBulanIni)}</Text>
             </TouchableOpacity>
-            <View style={s.stripDivider} />
             <TouchableOpacity style={s.stripCell} activeOpacity={0.7} onPress={() => navigation.navigate('Bon')}>
               <PhIcon name="wallet" size={19} color={theme.colors.rose700} />
               <Text style={s.stripLabel}>Belum Bayar</Text>
               <Text style={[s.stripVal, { color: theme.colors.rose700, fontSize: ukuranNilaiStrip(tagihan) }]} numberOfLines={1}>{formatRupiah(tagihan)}</Text>
             </TouchableOpacity>
-            <View style={s.stripDivider} />
             <TouchableOpacity style={s.stripCell} activeOpacity={0.7} onPress={() => navigation.navigate('Nota')}>
               <PhIcon name="clock-countdown" size={19} color={theme.colors.amber700} />
               <Text style={s.stripLabel}>Setoran Belum Lunas</Text>
               <Text style={[s.stripVal, { color: theme.colors.slate900, fontSize: ukuranNilaiStrip(setoranBelumTotal) }]} numberOfLines={1}>{formatRupiah(setoranBelumTotal)}</Text>
             </TouchableOpacity>
-          </View>
-        </GlassCard>
+        </View>
       ) : null}
 
       {/* Buka catatan + kalender */}
@@ -691,18 +687,18 @@ const s = StyleSheet.create({
   driveFileNama: { fontSize: 12, fontFamily: theme.font.sansSemi, color: theme.colors.slate900 },
   driveFileTgl: { fontSize: 11, color: theme.colors.slate500, marginTop: 1 },
   // Strip ringkasan 3 angka di bawah kop.
-  stripRow: { flexDirection: 'row', alignItems: 'stretch' },
-  stripCell: { flex: 1, alignItems: 'center', paddingHorizontal: 2 },
+  stripRow: { flexDirection: 'row', alignItems: 'stretch', gap: 8 },
+  stripCell: { flex: 1, alignItems: 'flex-start', paddingHorizontal: 12, paddingVertical: 14, backgroundColor: 'rgba(255,255,255,0.75)', borderRadius: theme.radius.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.65)', minHeight: 96 },
   stripDivider: { width: 1, backgroundColor: 'rgba(11,47,91,0.10)', marginVertical: 2 },
-  stripLabel: { fontSize: 11, fontFamily: theme.font.sansSemi, color: theme.colors.slate500, marginTop: 5, textAlign: 'center', lineHeight: 13 },
-  stripVal: { fontFamily: theme.font.sansBlack, marginTop: 3, fontVariant: ['tabular-nums'], textAlign: 'center', letterSpacing: -0.3 },
+  stripLabel: { fontSize: 11, fontFamily: theme.font.sansSemi, color: theme.colors.slate500, marginTop: 5, textAlign: 'left', lineHeight: 13 },
+  stripVal: { fontFamily: theme.font.sansBlack, marginTop: 3, fontVariant: ['tabular-nums'], textAlign: 'left', letterSpacing: -0.3 },
   menuGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   // Satu permukaan saja: ikon + judul + subjudul langsung di atas ubin kaca
   // semi-transparan (tanpa kotak putih inset dan tanpa elevation, agar di
   // Android tidak muncul lapisan persegi kedua di dalam ubin).
   // Menu 3 ubin per baris (disetujui Jamalul 8 Des 00:14 dari gambar konsep;
   // sebelumnya 2 per baris).
-  menuItem: { flexBasis: '30%', flexGrow: 1, backgroundColor: 'rgba(255,255,255,0.62)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 16, paddingVertical: 12, paddingHorizontal: 6, alignItems: 'center', ...theme.shadowSoft, elevation: 0 },
+  menuItem: { flexBasis: '30%', flexGrow: 1, minHeight: 104, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.62)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 16, paddingVertical: 16, paddingHorizontal: 6, alignItems: 'center', ...theme.shadowSoft, elevation: 0 },
   menuLabel: { fontSize: 13, fontFamily: theme.font.sansBlack, color: theme.colors.ink, marginTop: 7, textAlign: 'center' },
   menuDesc: { fontSize: 11, color: theme.colors.muted, marginTop: 2, lineHeight: 14, textAlign: 'center' },
   labaHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: 'rgba(11,47,91,0.06)' },
