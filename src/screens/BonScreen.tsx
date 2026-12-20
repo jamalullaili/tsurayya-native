@@ -1567,7 +1567,7 @@ function CetakBon({ route }: any) {
                   <Text style={[s.tdCell, s.footLabel, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, f.kecil ? { fontFamily: theme.font.sansSemi } : null, { fontSize: fsL, flex: 19.5 }]} numberOfLines={1}>{f.l}</Text>
                   {f.lingkaran ? (
                   <View style={[s.tdCell, { flex: 31.7, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 4 }]}>
-                    <View style={{ borderTopWidth: 2, borderBottomWidth: 3, borderLeftWidth: 2.5, borderRightWidth: 3.5, borderColor: 'rgba(4,120,87,0.9)', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, marginVertical: -10, marginRight: -6, transform: [{ rotate: '-4deg' }], shadowColor: '#047857', shadowOffset: { width: 2, height: 2 }, shadowOpacity: 0.45, shadowRadius: 0 }}>
+                    <View style={{ borderTopWidth: 2, borderBottomWidth: 3, borderLeftWidth: 2.5, borderRightWidth: 3.5, borderColor: 'rgba(4,120,87,0.9)', borderRadius: 999, paddingHorizontal: 16, paddingVertical: 7, marginVertical: -11, marginRight: -18, marginLeft: -18, transform: [{ rotate: '-4deg' }], shadowColor: '#047857', shadowOffset: { width: 2, height: 2 }, shadowOpacity: 0.45, shadowRadius: 0 }}>
                       <Text style={[s.footVal, { color: '#047857', fontSize: fsV, transform: [{ rotate: '4deg' }] }]} numberOfLines={1}>{f.v}</Text>
                     </View>
                   </View>
