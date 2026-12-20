@@ -87,7 +87,7 @@ export default function LoginScreen() {
           </TouchableOpacity>
         ) : null}
         <TouchableOpacity style={[s.btn, !bisaMasuk && { opacity: 0.55 }]} disabled={!bisaMasuk} onPress={submit} activeOpacity={0.85}>
-          {busy ? <ActivityIndicator color="#fff" /> : <Text style={s.btnText}>Masuk</Text>}
+          {busy ? <ActivityIndicator color={theme.colors.white} /> : <Text style={s.btnText}>Masuk</Text>}
         </TouchableOpacity>
         {bioSiap && adaKred ? (
           <>
@@ -124,17 +124,17 @@ const s = StyleSheet.create({
   // yang membuat lebar kedua kolom timpang (koreksi Jamalul 10 Des 09:22).
   sandiWrap: { marginTop: 14, justifyContent: 'center' },
   sandiBtn: { position: 'absolute', right: 4, width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
-  bioBaris: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 14 },
-  bioKotak: { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: '#94a3b8', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.9)' },
+  bioBaris: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 14 },
+  bioKotak: { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: theme.colors.slate400, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.9)' },
   bioKotakAktif: { backgroundColor: theme.colors.navy, borderColor: theme.colors.navy },
-  bioCentang: { color: '#fff', fontSize: 12, fontWeight: '800', lineHeight: 14 },
-  bioTxt: { flex: 1, fontSize: 12.5, color: theme.colors.text, lineHeight: 17 },
+  bioCentang: { color: theme.colors.white, fontSize: 12, fontFamily: theme.font.sansBlack, lineHeight: 14 },
+  bioTxt: { flex: 1, fontSize: 13, color: theme.colors.text, lineHeight: 17 },
   btnBio: { borderWidth: 1.5, borderColor: theme.colors.navy, borderRadius: theme.radius.button, padding: 13, alignItems: 'center', marginTop: 10, backgroundColor: 'rgba(255,255,255,0.65)' },
-  btnBioTxt: { color: theme.colors.navy, fontWeight: '800', fontSize: 14.5 },
+  btnBioTxt: { color: theme.colors.navy, fontFamily: theme.font.sansBlack, fontSize: 15 },
   lupaBtn: { padding: 9, alignItems: 'center' },
-  lupaTxt: { color: theme.colors.muted, fontSize: 12, fontWeight: '600' },
+  lupaTxt: { color: theme.colors.muted, fontSize: 12, fontFamily: theme.font.sansSemi },
   err: { color: theme.colors.danger, marginTop: 10, fontSize: 13, lineHeight: 18 },
   btn: { backgroundColor: theme.colors.navy, borderRadius: theme.radius.button, padding: 14, alignItems: 'center', marginTop: 16 },
-  btnText: { color: '#fff', fontWeight: '800', fontSize: 15 },
+  btnText: { color: theme.colors.white, fontFamily: theme.font.sansBlack, fontSize: 15 },
   note: { textAlign: 'center', color: theme.colors.muted, fontSize: 12, marginTop: 12 },
 });
