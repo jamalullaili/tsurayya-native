@@ -1027,10 +1027,14 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
 
   // Alokasi dihitung TANPA grup yang sedang diedit (port editBayarOrang
   // web) agar sisa tagihannya benar.
-  const alok = useMemo(
-    () => buatAlokasi(editIds ? semua.pembayaran.filter((p) => !editIds.includes(p.id)) : semua.pembayaran, semua.trx, semua.diluar),
-    [semua, editIds],
-  );
+  const alok = useMemo(() => {
+    if (!editIds) return buatAlokasi(semua.pembayaran, semua.trx, semua.diluar);
+    // Saat edit pelunasan, TU sesudah tanggal pelunasan itu untuk
+    // transaksi berikutnya (kasus P. Eman: TU 14 Des untuk 7 Des,
+    // bukan 5-6 Des) — jangan mengalir ke transaksi yang diedit.
+    const tglEdit = semua.pembayaran.filter((p) => editIds.includes(p.id)).reduce((a, p) => ((p.tgl ?? '') > a ? (p.tgl ?? '') : a), '');
+    return buatAlokasi(semua.pembayaran.filter((p) => !editIds.includes(p.id) && !(p.niat === 'TU' && tglEdit && (p.tgl ?? '') > tglEdit)), semua.trx, semua.diluar);
+  }, [semua, editIds]);
 
   const items = useMemo<ItemBayar[]>(() => {
     // Tanggal di daftar centang = tanggal BARANG, seperti tampilan
