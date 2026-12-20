@@ -231,13 +231,13 @@ export default function LabaScreen() {
             <PhIcon name="chart-line-up" size={19} color={labaColor(tot.untung)} />
             <Text style={s.labaRowLabel}>Laba</Text>
           </View>
-          <Text style={[s.labaRowVal, { color: labaColor(tot.untung) }]} numberOfLines={1}>{formatAngka(tot.untung)}</Text>
+          <Text style={[s.labaRowVal, { color: labaColor(tot.untung) }]} numberOfLines={1}>{formatRupiah(tot.untung)}</Text>
         </View>
         <View style={s.stripGarisH} />
         <View style={s.stripRow}>
           <View style={s.stripCell}>
             <Text style={s.stripLabel}>Penjualan</Text>
-            <Text style={[s.stripVal, { color: '#0f172a', fontSize: ukuranStrip(tot.jual) }]} numberOfLines={1}>{formatAngka(tot.jual)}</Text>
+            <Text style={[s.stripVal, { color: '#0f172a', fontSize: ukuranStrip(tot.jual) }]} numberOfLines={1}>{formatRupiah(tot.jual)}</Text>
           </View>
           <View style={s.stripDivider} />
           <View style={s.stripCell}>
