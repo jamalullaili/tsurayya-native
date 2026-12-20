@@ -975,7 +975,9 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
     const sisaAkhir = jumlahTampil - bayar - tukarTotal;
     if (sisaAkhir === 0) out.push({ l: 'LUNAS', v: formatAngka(bayar + tukarTotal), tebal: true, warna: '#047857' });
     else out.push({ l: 'SISA', v: formatAngka(sisaAkhir), tebal: true, ...(sisaAkhir < 0 ? { warna: '#be123c' } : {}) });
-    if (pot > 0) out.push({ l: 'POTONGAN', v: '- ' + formatAngka(pot), red: true, kecil: true });
+    // Potongan yang tampil harus ketemu: JUMLAH asli - LUNAS.
+    const potTampil = sisaAkhir === 0 ? total - (bayar + tukarTotal) : pot;
+    if (potTampil > 0) out.push({ l: 'POTONGAN', v: '- ' + formatAngka(potTampil), red: true, kecil: true });
   }
   for (let i = rowsTampil.length + out.length; i < 13; i++) out.push({ l: '', v: '' });
   return out;
