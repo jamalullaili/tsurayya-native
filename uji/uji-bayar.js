@@ -7,7 +7,7 @@
 //   npx tsc src/lib/hitung.ts src/lib/format.ts src/lib/bonKaki.ts \
 //     --outDir /tmp/ujibayar --module commonjs --target es2020 --skipLibCheck
 //   cp uji/uji-bayar.js /tmp/ujibayar/uji.js && node /tmp/ujibayar/uji.js
-const { buatAlokasi, sisaTrx, sisaDiluar, totalDiluar, kunciNama, namaInduk, kunciGrup } = require('./hitung.js');
+const { buatAlokasi, sisaTrx, sisaDiluar, totalDiluar, kunciNama, namaInduk, kunciGrup, kunciItemGrup, discGrup, pembayaranTanpaGrupEdit, riwayatGrupIds, kunciTerbuka, batasTanggalBayar, idSaldoTuGrup } = require('./hitung.js');
 const { buatBarisDiluar, cicilanDariBarisTampil, kakiBon, hargaBayarPangkat } = require('./bonKaki.js');
 
 let gagal = 0;
@@ -43,23 +43,10 @@ function totalTampil(rows, alokPenuh) {
 // transaksi grup itu untuk siklus berikutnya, jangan mengalir ke
 // transaksi yang diedit (kasus P. Eman 21 Des).
 function alokasiTanpaGrupEdit(rows, semua, nama) {
-  const k = kunciGrup(nama);
   const alokPenuh = buatAlokasi(semua.pembayaran, semua.trx, semua.diluar);
-  const idSet = new Set(rows.map((r) => r.id));
-  const tglEdit = rows.reduce((a, p) => ((p.tgl ?? '') > a ? (p.tgl ?? '') : a), '');
-  const itemGrup = new Set();
-  for (const r of rows) {
-    for (const id of r.target_ids ?? []) itemGrup.add(id);
-    for (const id of alokPenuh.perBayar.get(r.id) ?? []) itemGrup.add(id);
-  }
-  return buatAlokasi(semua.pembayaran.filter((p) => {
-    if (idSet.has(p.id)) return false;
-    if (!tglEdit || kunciGrup(p.nama) !== k) return true;
-    const sesudah = p.niat === 'TU' ? (p.tgl ?? '') >= tglEdit : (p.tgl ?? '') > tglEdit;
-    if (!sesudah) return true;
-    const sentuh = [...(alokPenuh.perBayar.get(p.id) ?? []), ...(p.target_ids ?? [])];
-    return sentuh.some((id) => itemGrup.has(id));
-  }), semua.trx, semua.diluar);
+  return buatAlokasi(
+    pembayaranTanpaGrupEdit(semua.pembayaran, rows, alokPenuh, kunciGrup(nama ?? rows[0]?.nama)),
+    semua.trx, semua.diluar);
 }
 // --- Replika: isian Jumlah saat masukEdit (barisKonversi) ---
 function jumlahEdit(rows, semua, nama) {
@@ -84,7 +71,7 @@ function daftarEdit(rows, semua) {
   const editIds = rows.map((r) => r.id);
   const idSet = new Set(editIds);
   const alokPenuh = buatAlokasi(semua.pembayaran, semua.trx, semua.diluar);
-  const alok = buatAlokasi(semua.pembayaran.filter((p) => !idSet.has(p.id)), semua.trx, semua.diluar);
+  const alok = alokasiTanpaGrupEdit(rows, semua, rows[0]?.nama);
   const base = [];
   for (const t of semua.trx) {
     const a = alok.trx.get(t.id);
@@ -93,15 +80,8 @@ function daftarEdit(rows, semua) {
     if (sisa <= 0 && a.status !== 'TU') continue;
     base.push({ key: 'P' + t.id, rid: t.id, side: 'P', sisa, total: Number(t.total) || 0, status: a.status });
   }
-  const saldoIds = new Set(rows.some((r) => r.niat === 'Lunas')
-    ? rows.filter((r) => r.niat === 'TU').map((r) => r.id) : []);
-  const kunciGrup = new Set();
-  for (const r of rows) for (const tId of r.target_ids ?? []) kunciGrup.add((r.kind === 'D' ? 'D' : 'P') + tId);
-  const pindai = (peta, side) => peta.forEach((a, id) => {
-    if (a.lunasPayId && idSet.has(a.lunasPayId)) kunciGrup.add(side + id);
-    if (a.rincian.some((x) => idSet.has(x.payId) && !saldoIds.has(x.payId))) kunciGrup.add(side + id);
-  });
-  pindai(alokPenuh.trx, 'P'); pindai(alokPenuh.diluar, 'D');
+  const saldoIds = idSaldoTuGrup(rows);
+  const kunciGrup = kunciItemGrup(rows, alokPenuh);
   const adaKunci = new Set(base.map((i) => i.key));
   const milik = [];
   for (const key of kunciGrup) {
@@ -259,54 +239,9 @@ console.log('=== Skenario E: Kontanan berdiri sendiri per transaksi ===');
 }
 
 // --- Replika: riwayat satu siklus (logika web) + perluasan ---
-function riwayatGrup(semua, nama, fokus, perluasan) {
-  const k = kunciNama(nama);
+function riwayatGrup(semua, nama, fokus) {
   const penuh = buatAlokasi(semua.pembayaran.slice(), semua.trx.slice(), semua.diluar.slice());
-  const entri = [];
-  for (const t of semua.trx) {
-    const a = penuh.trx.get(t.id);
-    if (a) entri.push({ side: 'P', id: t.id, no: a.siklusNo, lunas: a.lunas });
-  }
-  let side = null, no = null;
-  if (fokus) {
-    const f = entri.find((e) => e.side === fokus.side && e.id === fokus.id);
-    if (f && f.no != null) { side = f.side; no = f.no; }
-  }
-  if (no == null) {
-    const terbuka = entri.find((e) => e.no != null && !e.lunas);
-    const plh = terbuka ?? entri.filter((e) => e.no != null).sort((a, b) => (b.no ?? 0) - (a.no ?? 0))[0];
-    if (plh) { side = plh.side; no = plh.no; }
-  }
-  if (side == null || no == null) return [];
-  const idSiklus = new Set(entri.filter((e) => e.side === side && e.no === no).map((e) => e.id));
-  const inti = new Set();
-  for (const p of semua.pembayaran) {
-    if (kunciNama(p.nama) !== k || p.kind !== side) continue;
-    const nos = penuh.siklusBayar.get(p.id) ?? [];
-    const ids = penuh.perBayar.get(p.id) ?? [];
-    if (nos.includes(no) || ids.some((id) => idSiklus.has(id))) inti.add(p.grup_id ?? p.id);
-  }
-  if (perluasan) {
-    // Graf riwayat terbaru (audit 21 Des): perluasan hanya pembayaran
-    // sisi yang sama dan tidak sesudah tanggal inti terakhir, lewat
-    // item yang disentuh pembayaran inti (perBayar + target_ids).
-    const intiPays = semua.pembayaran.filter((p) => inti.has(p.grup_id ?? p.id));
-    const tglInti = intiPays.reduce((a, p) => ((p.tgl ?? '') > a ? (p.tgl ?? '') : a), '');
-    const itemSentuh = new Set();
-    for (const p of intiPays) {
-      for (const id of penuh.perBayar.get(p.id) ?? []) itemSentuh.add(id);
-      for (const id of p.target_ids ?? []) itemSentuh.add(id);
-    }
-    for (const p of semua.pembayaran) {
-      if (kunciNama(p.nama) !== k || p.kind !== side) continue;
-      if (tglInti && (p.tgl ?? '') > tglInti) continue;
-      const gk = p.grup_id ?? p.id;
-      if (inti.has(gk)) continue;
-      const ids = [...(penuh.perBayar.get(p.id) ?? []), ...(p.target_ids ?? [])];
-      if (ids.some((id) => itemSentuh.has(id))) inti.add(gk);
-    }
-  }
-  return [...inti];
+  return [...riwayatGrupIds(semua.pembayaran, semua.trx, semua.diluar, penuh, kunciGrup(nama), fokus)];
 }
 
 console.log('=== Skenario F: data asli Haryanto (Asm+Spa, 2 TU, pelunasan pecah) ===');
@@ -328,7 +263,7 @@ console.log('=== Skenario F: data asli Haryanto (Asm+Spa, 2 TU, pelunasan pecah)
   const daftar = daftarEdit(grup, semua);
   cek('Daftar edit memuat Asm & Spa', daftar.some((i) => i.rid === 'a1') && daftar.some((i) => i.rid === 's1'), true);
   const rTanpa = riwayatGrup(semua, 'Haryanto', { side: 'P', id: 'a1' }, false);
-  cek('Riwayat fokus Asm TANPA perluasan kehilangan TU2 (cacat lama)', rTanpa.includes('tuF2'), false);
+  cek('Riwayat fokus Asm tidak lagi kehilangan TU2 (cacat lama beres)', rTanpa.includes('tuF2'), true);
   const rDengan = riwayatGrup(semua, 'Haryanto', { side: 'P', id: 'a1' }, true);
   cek('Riwayat fokus Asm memuat TU1', rDengan.includes('tuF1'), true);
   cek('Riwayat fokus Asm memuat TU2', rDengan.includes('tuF2'), true);
@@ -561,7 +496,7 @@ console.log('=== Skenario R: satu bon format kurung (Jamalul 18 Des sore) ===');
   cek('R5 TU bos menutup anak buah Klowor', sisaTrx(K1, penuhR), 0);
   cek('R6 TU bos menutup anak buah Tibi', sisaTrx(K2, penuhR), 0);
 }
-console.log('=== Skenario S: graf riwayat tidak menyeret sisi lain / pembayaran sesudahnya ===');
+console.log('=== Skenario S: graf riwayat satu siklus lintas sisi, sesudahnya tidak masuk ===');
 {
   const A = trx('sa', 'Haryanto', '2026-12-01', 1624000, 1201, 'Asm');
   const tu1 = pay('tuS1', 'Haryanto', '2026-12-05', 1000000, 'TU', 1211, { metode: 'Tf' });
@@ -573,7 +508,7 @@ console.log('=== Skenario S: graf riwayat tidak menyeret sisi lain / pembayaran 
   cek('S riwayat memuat TU siklus', r.includes('tuS1'), true);
   cek('S riwayat memuat pelunasan', r.includes('gS'), true);
   cek('S pembayaran sesudah pelunasan tidak masuk', r.includes('tuS2'), false);
-  cek('S pembayaran sisi Diluar tidak masuk', r.includes('gS-d') || r.includes('gSD'), false);
+  cek('S pembayaran sisi Diluar satu siklus ikut tampil (temuan 3)', r.includes('gSD'), true);
 }
 console.log('=== Skenario T: editor Diluar banyak item (audit 21 Des temuan 6) ===');
 {
@@ -680,6 +615,183 @@ console.log('=== Skenario V: Edit Bayar, TU siklus berikutnya tidak mengalir (P.
   cek('V TU sah tetap tertutup TU', alokasiTanpaGrupEdit(grup, semuaSah, 'P. Eman Impres').trx.get('va').status, 'TU');
   cek('V Jumlah dengan TU sah = uang tunai', jumlahEdit(grup, semuaSah), 23900000);
 }
+
+console.log('=== Skenario W: grup warisan tanpa target_ids (audit 21 Des temuan 2) ===');
+{
+  // Pelunasan warisan web: satu baris Lunas tanpa target_ids menutup
+  // A (tertutup TU) + B dengan potongan. Masuk Edit harus mencentang
+  // A dan B dari alokasi, disc hanya untuk item tercentang.
+  const A = trx('wa', 'Warisan', '2026-12-01', 1000000, 1501, 'Ori');
+  const B = trx('wb', 'Warisan', '2026-12-02', 2000000, 1502, 'Rm');
+  const tu = pay('wtu', 'Warisan', '2026-12-03', 1000000, 'TU', 1511);
+  const lun = pay('wlun', 'Warisan', '2026-12-04', 1950000, 'Lunas', 1512, { potongan: true, grup_id: 'wg' });
+  const semua = { pembayaran: [tu, lun], trx: [A, B], diluar: [] };
+  const penuh = buatAlokasi(semua.pembayaran.slice(), semua.trx.slice(), []);
+  cek('W A lunas oleh pelunasan warisan', penuh.trx.get('wa').lunas, true);
+  cek('W B lunas potongan 50rb', penuh.trx.get('wb').potongan, 50000);
+  const kunci = kunciItemGrup([lun], penuh);
+  cek('W masukEdit mencentang A', kunci.has('Pwa'), true);
+  cek('W masukEdit mencentang B', kunci.has('Pwb'), true);
+  cek('W disc B terisi saat tercentang', discGrup([lun], penuh, kunci).get('Pwb'), 50000);
+  cek('W disc B TIDAK terisi bila tidak tercentang', discGrup([lun], penuh, new Set(['Pwa'])).has('Pwb'), false);
+  cek('W daftar edit memuat A & B', daftarEdit([lun], semua).filter((i) => ['wa', 'wb'].includes(i.rid)).length, 2);
+  cek('W isian Jumlah edit = uang tunai', jumlahEdit([lun], semua), 1950000);
+  // TU warisan tanpa target: item yang ditutupnya tercentang.
+  const kunciTu = kunciItemGrup([tu], penuh);
+  cek('W TU warisan menyentuh A', kunciTu.has('Pwa'), true);
+  // Kontanan warisan TU tanpa ikatan menyebar di mesin, tetapi form
+  // membatasinya ke transaksi fokus (kunciTerbuka + cap masukEdit).
+  const K1 = trx('wk1', 'Kontanan', '2026-12-05', 500000, 1521, 'Ori');
+  const K2 = trx('wk2', 'Kontanan', '2026-12-05', 700000, 1522, 'Rm');
+  const tuK = pay('wtuK', 'Kontanan', '2026-12-05', 600000, 'TU', 1531);
+  const penuhK = buatAlokasi([tuK], [K1, K2], []);
+  cek('W Kontanan warisan TU menyentuh dua item di mesin', kunciItemGrup([tuK], penuhK).size, 2);
+  cek('W Kontanan terbuka hanya fokus K2', [...kunciTerbuka([K1, K2], [], penuhK, 'kontanan', { side: 'P', id: 'wk2' })].join(','), 'Pwk2');
+  const lunK = pay('wlunK', 'Kontanan', '2026-12-06', 500000, 'Lunas', 1532, { grup_id: 'wgK' });
+  const penuhK2 = buatAlokasi([lunK], [K1, K2], []);
+  cek('W Kontanan pelunasan warisan menutup item tertua', penuhK2.trx.get('wk1').lunas, true);
+  cek('W Kontanan pelunasan warisan tidak menyeret item berikutnya', penuhK2.trx.get('wk2').status, 'Belum');
+  cek('W Kontanan warisan tercentang item tertua', kunciItemGrup([lunK], penuhK2).has('Pwk1'), true);
+  // Diluar warisan tanpa target.
+  const D = { id: 'wd1', nama: 'Warisan', hari: '2026-12-02', mode: 'nominal', nominal: 800000, items: [], id_lama: '1541' };
+  const lunD = { id: 'wlunD', nama: 'Warisan', kind: 'D', tgl: '2026-12-04', jumlah: 800000, niat: 'Lunas', metode: 'Cash', potongan: false, target_ids: [], grup_id: 'wgD', id_lama: '1542' };
+  const penuhD = buatAlokasi([lunD], [], [D]);
+  cek('W Diluar warisan tercentang D', kunciItemGrup([lunD], penuhD).has('Dwd1'), true);
+}
+console.log('=== Skenario X: riwayat satu siklus lintas sisi P/D (temuan 3) ===');
+{
+  const P = trx('xp', 'Rudi', '2026-12-01', 2000000, 1601, 'Ori');
+  const D = { id: 'xd', nama: 'Rudi', hari: '2026-12-01', mode: 'nominal', nominal: 1000000, items: [], id_lama: '1602' };
+  const tuP = pay('xtuP', 'Rudi', '2026-12-02', 1000000, 'TU', 1611, { grup_id: 'xgTu' });
+  const lunD = { id: 'xlunD', nama: 'Rudi', kind: 'D', tgl: '2026-12-03', jumlah: 1000000, niat: 'Lunas', metode: 'Cash', potongan: false, target_ids: ['xd'], grup_id: 'xgD', id_lama: '1612' };
+  const lunP0 = pay('xlunP0', 'Rudi', '2026-12-03', 1000000, 'Lunas', 1614, { target_ids: ['xp'], grup_id: 'xgP0' });
+  const P2 = trx('xp2', 'Rudi', '2026-12-10', 3000000, 1603, 'Rm');
+  const tu2 = pay('xtu2', 'Rudi', '2026-12-11', 1000000, 'TU', 1613, { grup_id: 'xgTu2' });
+  const semua = { pembayaran: [tuP, lunD, lunP0, tu2], trx: [P, P2], diluar: [D] };
+  const rD = riwayatGrup(semua, 'Rudi', { side: 'D', id: 'xd' });
+  cek('X fokus Diluar: TU Pengecer siklus sama tampil', rD.includes('xgTu'), true);
+  cek('X fokus Diluar: pelunasan Diluar tampil', rD.includes('xgD'), true);
+  cek('X fokus Diluar: pelunasan Pengecer tampil', rD.includes('xgP0'), true);
+  cek('X fokus Diluar: TU siklus berikutnya tidak masuk', rD.includes('xgTu2'), false);
+  const rP = riwayatGrup(semua, 'Rudi', { side: 'P', id: 'xp' });
+  cek('X fokus Pengecer: pelunasan Diluar tampil', rP.includes('xgD'), true);
+  cek('X fokus Pengecer: TU siklus berikutnya tidak masuk', rP.includes('xgTu2'), false);
+  // Sebaliknya: TU sisi Diluar, pelunasan sisi Pengecer.
+  const P3 = trx('xp3', 'Sari', '2026-12-01', 1000000, 1621, 'Ori');
+  const D3 = { id: 'xd3', nama: 'Sari', hari: '2026-12-01', mode: 'nominal', nominal: 2000000, items: [], id_lama: '1622' };
+  const tuD = { id: 'xtuD', nama: 'Sari', kind: 'D', tgl: '2026-12-02', jumlah: 1000000, niat: 'TU', metode: 'Cash', potongan: false, target_ids: [], grup_id: 'xgTuD', id_lama: '1631' };
+  const lunP = pay('xlunP', 'Sari', '2026-12-03', 1000000, 'Lunas', 1632, { target_ids: ['xp3'], grup_id: 'xgP' });
+  const semua3 = { pembayaran: [tuD, lunP], trx: [P3], diluar: [D3] };
+  const rP3 = riwayatGrup(semua3, 'Sari', { side: 'P', id: 'xp3' });
+  cek('X fokus Pengecer: TU Diluar siklus sama tampil', rP3.includes('xgTuD'), true);
+  cek('X fokus Pengecer: pelunasan Pengecer tampil', rP3.includes('xgP'), true);
+}
+console.log('=== Skenario Y: pelunasan tanggal sama sesudahnya (temuan 4) ===');
+{
+  const A = trx('ya', 'Eman', '2026-12-05', 1000000, 1701, 'Ori');
+  const B = trx('yb', 'Eman', '2026-12-06', 2000000, 1702, 'Rm');
+  const grup = [pay('ylun1', 'Eman', '2026-12-09', 1000000, 'Lunas', 1711, { target_ids: ['ya'], grup_id: 'yg1' })];
+  // Pelunasan lain tanggal SAMA tanpa target menutup B di data penuh;
+  // saat grup pertama diedit ia tidak boleh mengalir ke A.
+  const lain = pay('ylun2', 'Eman', '2026-12-09', 2000000, 'Lunas', 1712, { grup_id: 'yg2' });
+  const semua = { pembayaran: [...grup, lain], trx: [A, B], diluar: [] };
+  const alokEdit = alokasiTanpaGrupEdit(grup, semua);
+  cek('Y A sisa utuh saat edit (tidak dialiri pelunasan tanggal sama)', sisaTrx(A, alokEdit), 1000000);
+  cek('Y A status Belum saat edit', alokEdit.trx.get('ya').status, 'Belum');
+  cek('Y isian Jumlah edit tetap uang grup', jumlahEdit(grup, semua), 1000000);
+  // Pelunasan tanggal sama yang MEMANG menyentuh A tetap dihitung.
+  const sentuh = pay('ylun3', 'Eman', '2026-12-09', 400000, 'Lunas', 1713, { target_ids: ['ya'], grup_id: 'yg3' });
+  const grupSebagian = [pay('ylun4', 'Eman', '2026-12-09', 600000, 'Lunas', 1710, { target_ids: ['ya'], grup_id: 'yg4' })];
+  const semua2 = { pembayaran: [...grupSebagian, sentuh], trx: [A], diluar: [] };
+  cek('Y pelunasan menyentuh A tetap terhitung', sisaTrx(A, alokasiTanpaGrupEdit(grupSebagian, semua2)), 600000);
+}
+console.log('=== Skenario Z: reset sesudah Batal/Hapus + penjaga tanggal (temuan 5 & 7) ===');
+{
+  const A = trx('za', 'Budi', '2026-12-01', 1000000, 1801, 'Ori');
+  const B = trx('zb', 'Budi', '2026-12-02', 2000000, 1802, 'Rm');
+  const C = trx('zc', 'Budi', '2026-12-03', 500000, 1803, 'Sp');
+  const tu = pay('ztu', 'Budi', '2026-12-04', 500000, 'TU', 1811);
+  const lun = pay('zlun', 'Budi', '2026-12-05', 1000000, 'Lunas', 1812, { target_ids: ['za'], grup_id: 'zg' });
+  const penuh = buatAlokasi([tu, lun], [A, B, C], []);
+  cek('Z sesudah Batal edit: terbuka B + C tertutup TU', [...kunciTerbuka([A, B, C], [], penuh, 'budi')].sort().join(','), 'Pzb,Pzc');
+  const tanpaGrup = buatAlokasi([tu], [A, B, C], []);
+  cek('Z sesudah Hapus grup: A terbuka lagi ikut tercentang', [...kunciTerbuka([A, B, C], [], tanpaGrup, 'budi')].sort().join(','), 'Pza,Pzb,Pzc');
+  // Penjaga tanggal bayar.
+  const batasLunas = batasTanggalBayar({ jenis: 'Lunas', kunci: 'budi', hariItemTerpilih: ['2026-12-10'], tglTuPenutup: ['2026-12-13'], tglPelunasanLainTerakhir: '' });
+  cek('Z Lunas minimal tanggal TU penutup', batasLunas, '2026-12-13');
+  cek('Z Lunas sebelum TU diblokir', '2026-12-12' < batasLunas, true);
+  cek('Z Lunas tanggal sama TU boleh', '2026-12-13' < batasLunas, false);
+  cek('Z Lunas sebelum barang diblokir', batasTanggalBayar({ jenis: 'Lunas', kunci: 'budi', hariItemTerpilih: ['2026-12-10'], tglTuPenutup: [], tglPelunasanLainTerakhir: '' }), '2026-12-10');
+  cek('Z TU minimal pelunasan siklus sebelumnya', batasTanggalBayar({ jenis: 'TU', kunci: 'budi', hariItemTerpilih: ['2026-12-15'], tglTuPenutup: [], tglPelunasanLainTerakhir: '2026-12-09' }), '2026-12-09');
+  cek('Z TU sebelum barang tanpa pelunasan lain boleh (saldo)', batasTanggalBayar({ jenis: 'TU', kunci: 'budi', hariItemTerpilih: ['2026-12-15'], tglTuPenutup: [], tglPelunasanLainTerakhir: '' }), '');
+  cek('Z TU Kontanan tidak dibatasi pelunasan Kontanan lain', batasTanggalBayar({ jenis: 'TU', kunci: 'kontanan', hariItemTerpilih: [], tglTuPenutup: [], tglPelunasanLainTerakhir: '2026-12-09' }), '');
+}
+
+
+console.log('=== Skenario AA: kaki bon konversi TU Rp0, float, TU-TF, editor Rp1 ===');
+{
+  const baris = (total, potongan = 0, lunas = true) => ({ tgl: '2026-12-16', desk: 'Ori', qty: 100, harga: total / 100, potongan, kunciItem: 'P:x' + total, lunas });
+  // TU penuh + konversi Lunas Rp0: LUNAS tampil, bukan SISA 0.
+  const konv = kakiBon([baris(10000000)], [
+    { tgl: '2026-12-13', metode: 'Cash', jumlah: 10000000, jenis: 'TU' },
+    { tgl: '2026-12-16', metode: 'Cash', jumlah: 0, jenis: 'Lunas' },
+  ]);
+  cek('AA konversi TU: TU tampil', konv.find((f) => f.l.startsWith('TU-'))?.v, '- 10.000.000');
+  cek('AA konversi TU: LUNAS tampil', konv.find((f) => f.l === 'LUNAS')?.v, '10.000.000');
+  cek('AA konversi TU: tanpa SISA', konv.some((f) => f.l === 'SISA'), false);
+  // Potongan TU tanpa cash.
+  const konvPot = kakiBon([baris(10000000, 1000000)], [
+    { tgl: '2026-12-13', metode: 'Cash', jumlah: 9000000, jenis: 'TU' },
+    { tgl: '2026-12-16', metode: 'Cash', jumlah: 0, jenis: 'Lunas' },
+  ]);
+  cek('AA potongan TU: LUNAS 9jt', konvPot.find((f) => f.l === 'LUNAS')?.v, '9.000.000');
+  cek('AA potongan TU: POTONGAN di bawah LUNAS', konvPot.find((f) => f.l === 'POTONGAN')?.v, '- 1.000.000');
+  // Potongan penuh bayar Rp0.
+  const potPenuh = kakiBon([baris(10000000, 10000000)], [
+    { tgl: '2026-12-16', metode: 'Cash', jumlah: 0, jenis: 'Lunas' },
+  ]);
+  cek('AA potongan penuh: LUNAS 0 tampil', potPenuh.find((f) => f.l === 'LUNAS')?.v, '0');
+  cek('AA potongan penuh: POTONGAN tampil', potPenuh.find((f) => f.l === 'POTONGAN')?.v, '- 10.000.000');
+  // Qty berkoma float.
+  const koma = kakiBon([{ tgl: '2026-12-16', desk: 'Ori', qty: 10.7, harga: 85000, potongan: 0, lunas: true }],
+    [{ tgl: '2026-12-16', metode: 'Cash', jumlah: 909500, jenis: 'Lunas' }]);
+  cek('AA qty berkoma: LUNAS', koma.find((f) => f.l === 'LUNAS')?.v, '909.500');
+  cek('AA qty berkoma: CASH disembunyikan', koma.some((f) => f.l.startsWith('CASH')), false);
+  cek('AA qty berkoma: tanpa SISA -0', koma.some((f) => f.l === 'SISA'), false);
+  // TU TF tidak menyatu dengan pelunasan TF tanggal sama.
+  const tuTf = kakiBon([baris(10000000)], [
+    { tgl: '2026-12-16', metode: 'Tf', jumlah: 6000000, jenis: 'TU' },
+    { tgl: '2026-12-16', metode: 'Tf', jumlah: 4000000, jenis: 'Lunas' },
+  ]);
+  cek('AA TU-TF tampil sendiri', tuTf.find((f) => f.l.startsWith('TU-TF-'))?.v, '- 6.000.000');
+  cek('AA TU-TF: TF pelunasan tampil', tuTf.find((f) => f.l.startsWith('TF-'))?.v, '- 4.000.000');
+  cek('AA TU-TF: LUNAS', tuTf.find((f) => f.l === 'LUNAS')?.v, '10.000.000');
+  // Pelunasan pecah P+D Cash satu tanggal: CASH tidak dobel LUNAS.
+  const pecah = kakiBon([baris(4000000), baris(6000000)], [
+    { tgl: '2026-12-16', metode: 'Cash', jumlah: 4000000, jenis: 'Lunas' },
+    { tgl: '2026-12-16', metode: 'Cash', jumlah: 6000000, jenis: 'Lunas' },
+  ]);
+  cek('AA pecah Cash: tanpa CASH dobel', pecah.some((f) => f.l.startsWith('CASH')), false);
+  cek('AA pecah Cash: LUNAS sekali', pecah.filter((f) => f.l === 'LUNAS').length, 1);
+  // Editor Diluar potongan Rp1: sub-baris tampil tetap LUNAS.
+  const D = { id: 'aad1', nama: 'Sari', hari: '2026-12-02', mode: 'rincian', nominal: 0,
+    items: [{ nama: 'Ori', berat: 10, harga: 100000 }, { nama: 'Rm', berat: 10, harga: 100000 }], id_lama: '1901' };
+  const rowD = { id: 'aaD-0', nama: 'Sari', kind: 'D', tgl: '2026-12-04', jumlah: 1999999, niat: 'Lunas', metode: 'Cash', potongan: true, target_ids: ['aad1'], grup_id: 'aaG', id_lama: '1911' };
+  const alokD = buatAlokasi([rowD], [], [D]);
+  const rowsD = buatBarisDiluar(D, alokD.diluar.get('aad1').potongan, '', alokD.diluar.get('aad1').lunas);
+  const kakiD = kakiBon([rowsD[0]], cicilanDariBarisTampil(rowsD, [rowsD[0]], alokD, [rowD]));
+  cek('AA editor Diluar Rp1: LUNAS tampil', kakiD.some((f) => f.l === 'LUNAS'), true);
+  cek('AA editor Diluar Rp1: tanpa SISA', kakiD.some((f) => f.l === 'SISA'), false);
+  // Editor siklus TU-konversi: cicilanDariBarisTampil membawa penanda.
+  const A = trx('aaa', 'Budi', '2026-12-01', 10000000, 1921, 'Ori');
+  const tuA = pay('aatu', 'Budi', '2026-12-13', 10000000, 'TU', 1931);
+  const konvA = pay('aakonv', 'Budi', '2026-12-16', 0, 'Lunas', 1932, { target_ids: ['aaa'], grup_id: 'aaG2' });
+  const alokA = buatAlokasi([tuA, konvA], [A], []);
+  const rowsA = [{ tgl: A.hari, desk: 'Ori', qty: 100, harga: 100000, potongan: 0, kunciItem: 'P:aaa', lunas: alokA.trx.get('aaa').lunas }];
+  const kakiA = kakiBon(rowsA, cicilanDariBarisTampil(rowsA, rowsA, alokA, [tuA, konvA]));
+  cek('AA editor konversi TU: LUNAS tampil', kakiA.find((f) => f.l === 'LUNAS')?.v, '10.000.000');
+}
+
 console.log(gagal ? `\nHASIL: ${gagal} GAGAL` : '\nHASIL: SEMUA LULUS');
 process.exit(gagal ? 1 : 0);
 

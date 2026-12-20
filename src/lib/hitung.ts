@@ -288,7 +288,10 @@ function buatAlokasiInti(
 
   // Pembayaran per nama seperti bentukState(): abaikan kind 'L'; niat dari
   // kolom niat; target_ids (uuid) hanya untuk 'Lunas' dan hanya id dari sisi
-  // kind pembayaran itu; selectedScope = (niat === 'Lunas').
+  // kind pembayaran itu. Pelunasan warisan web yang target_ids-nya kosong
+  // sama sekali menutup pool tagihan terbuka orang itu (selectedScope
+  // false); target_ids terisi tetapi itemnya sudah tidak ada TIDAK
+  // dialirkan ke tagihan lain (selectedScope tetap true, pool kosong).
   const paysByNama = new Map<string, PayNama[]>();
   pembayaran.forEach((p, i) => {
     const kind = p.kind || 'P';
@@ -305,7 +308,7 @@ function buatAlokasiInti(
     paysByNama.get(k)!.push({
       id: p.id, idNum: idNum(p.id_lama, i), tgl: p.tgl || '', jumlah: Number(p.jumlah) || 0,
       metode: p.metode || 'Cash', niat, potongan: !!p.potongan, targetIds,
-      selectedScope: niat === 'Lunas', ids: [], siklusNos: [],
+      selectedScope: niat === 'Lunas' && (p.target_ids ?? []).length > 0, ids: [], siklusNos: [],
       kind: kind as 'P' | 'D',
       ikatIds: (p.target_ids || []).filter((u) => targetSet.has(u)),
     });
@@ -324,9 +327,10 @@ function buatAlokasiInti(
     // Jadi tiap transaksi Kontanan berdiri sendiri: mesin alokasi
     // dijalankan per item, dan pembayaran hanya berlaku ke item yang
     // terikat dengannya (Lunas lewat target_ids; TU lewat ikatan yang
-    // disimpan aplikasi di target_ids). Pembayaran TU warisan tanpa
-    // ikatan berjalan ke item-item sisi itu dari yang tertua (mesin
-    // membatasi sebesar sisa tiap item).
+    // disimpan aplikasi di target_ids). Pembayaran warisan tanpa
+    // ikatan (TU maupun pelunasan) berjalan ke item-item sisi itu dari
+    // yang tertua seperlunya (mesin membatasi sebesar sisa tiap item),
+    // sama seperti web yang menggabungkan Kontanan.
     if (k === 'kontanan') {
       const itemP = [...itemTrx.values()].filter((t) => {
         const src = trx.find((x) => x.id === t.id);
@@ -342,17 +346,28 @@ function buatAlokasiInti(
           .sort((a, b) => a.hari.localeCompare(b.hari) || a.idNum - b.idNum);
         const bound = c.niat === 'Lunas' ? c.targetIds : c.ikatIds;
         let targets = bound.length ? sideItems.filter((t) => bound.includes(t.id)) : [];
-        if (!targets.length && c.niat === 'TU') targets = sideItems;
+        if (!targets.length && !(c.targetIds.length || c.ikatIds.length)) {
+          // Warisan tanpa ikatan: item tertua seperlunya saja, agar
+          // sub bernilai 0 tidak menandai item berikutnya lunas/TU.
+          let perlu = Math.max(0, c.jumlah);
+          targets = sideItems.filter((t) => {
+            if (perlu <= 0) return false;
+            perlu -= t.total;
+            return true;
+          });
+          if (!targets.length && c.jumlah > 0 && sideItems.length) targets = [sideItems[0]];
+        }
         if (!targets.length) continue;
         let sisaUang = c.jumlah;
         targets.forEach((t, idx) => {
           const terakhir = idx === targets.length - 1;
           const beri = terakhir ? sisaUang : Math.min(sisaUang, t.total);
           sisaUang -= Math.min(sisaUang, t.total);
-          // Sub TU bernilai 0 pada sebaran multi-item dilewati: di mesin,
-          // pembayaran TU sekecil apa pun menandai siklus item itu
-          // sebagai TU, padahal uangnya tidak sampai ke item tersebut.
-          if (c.niat === 'TU' && beri <= 0 && targets.length > 1) return;
+          // Sub bernilai 0 pada sebaran multi-item dilewati: di mesin,
+          // TU sekecil apa pun menandai siklus item itu TU dan
+          // pelunasan 0 menandai item tertutup TU sebagai lunas,
+          // padahal uangnya tidak sampai ke item tersebut.
+          if (beri <= 0 && targets.length > 1) return;
           const sub: PayNama = {
             ...c, jumlah: Math.max(0, beri), targetIds: [t.id], ikatIds: [t.id],
             ids: [], siklusNos: [], potongan: terakhir ? c.potongan : false,
@@ -477,6 +492,242 @@ export function statusTrx(t: TransaksiPengecer, alok: HasilAlokasi): StatusBayar
 }
 export function statusDiluar(x: Diluar, alok: HasilAlokasi): StatusBayar {
   return alok.diluar.get(x.id)?.status ?? 'Belum';
+}
+
+// ---------- Helper popup Bayar/Edit Bayar (murni, diuji harness) ----------
+// Kunci item di sini selalu berkualifikasi sisi: 'P'+id / 'D'+id.
+
+/** Baris TU saldo positif se-grup pelunasan: bukan uang tunai grup itu
+ *  dan alirannya ke transaksi berikutnya bukan subjek grup ini. */
+export function idSaldoTuGrup(rows: Pembayaran[]): Set<string> {
+  return new Set(rows.some((r) => r.niat === 'Lunas')
+    ? rows.filter((r) => r.niat === 'TU' && (Number(r.jumlah) || 0) > 0).map((r) => r.id)
+    : []);
+}
+
+/** Item yang benar-benar ditutup/disentuh satu grup pembayaran menurut
+ *  alokasi penuh — bukan hanya target_ids. Grup warisan web (pelunasan
+ *  maupun TU tanpa target_ids, Kontanan warisan) tidak mencentang apa
+ *  pun bila hanya target_ids yang dibaca (audit 21 Des temuan 2),
+ *  padahal mesin tahu item mana yang ditutupnya: dari perBayar,
+ *  rincian item, dan pembayaran penutup item (lunasPayId, untuk baris
+ *  konversi TU yang rinciannya hanya TU). Baris TU saldo se-grup
+ *  pelunasan dikecualikan: alirannya milik transaksi berikutnya. */
+export function kunciItemGrup(rows: Pembayaran[], alokPenuh: HasilAlokasi): Set<string> {
+  const ids = new Set(rows.map((r) => r.id));
+  const saldo = idSaldoTuGrup(rows);
+  const kunci = new Set<string>();
+  for (const r of rows) {
+    if (saldo.has(r.id)) continue;
+    const side = r.kind === 'D' ? 'D' : 'P';
+    for (const id of r.target_ids ?? []) kunci.add(side + id);
+    for (const id of alokPenuh.perBayar.get(r.id) ?? []) kunci.add(side + id);
+  }
+  const pindai = (peta: Map<string, Alokasi>, side: 'P' | 'D') => peta.forEach((a, id) => {
+    if (a.lunasPayId && ids.has(a.lunasPayId)) kunci.add(side + id);
+    if (a.rincian.some((x) => ids.has(x.payId) && !saldo.has(x.payId))) kunci.add(side + id);
+  });
+  pindai(alokPenuh.trx, 'P');
+  pindai(alokPenuh.diluar, 'D');
+  return kunci;
+}
+
+/** Potongan per item milik satu grup, HANYA untuk item tercentang:
+ *  potongan item yang tidak tercentang tidak boleh ikut terisi di form
+ *  edit (audit 21 Des temuan 2). Atribusi: pembayaran penutup item
+ *  grup ini, rincian grup ini di item itu, atau item lunas yang
+ *  ditarget grup ini. */
+export function discGrup(rows: Pembayaran[], alokPenuh: HasilAlokasi, tercentang: Set<string>): Map<string, number> {
+  const ids = new Set(rows.map((r) => r.id));
+  const saldo = idSaldoTuGrup(rows);
+  const ditarget = new Set(rows.flatMap((r) => (r.target_ids ?? []).map((id) => (r.kind === 'D' ? 'D' : 'P') + id)));
+  const out = new Map<string, number>();
+  const petik = (peta: Map<string, Alokasi>, side: 'P' | 'D') => peta.forEach((a, id) => {
+    const key = side + id;
+    if (!tercentang.has(key) || (a.potongan || 0) <= 0) return;
+    if ((a.lunasPayId && ids.has(a.lunasPayId))
+      || a.rincian.some((r) => ids.has(r.payId) && !saldo.has(r.payId))
+      || (a.lunas && ditarget.has(key))) out.set(key, a.potongan);
+  });
+  petik(alokPenuh.trx, 'P');
+  petik(alokPenuh.diluar, 'D');
+  return out;
+}
+
+/** Pembayaran yang dihitung saat satu grup dikeluarkan untuk diedit.
+ *  Pembayaran sesudah grup itu (TU maupun pelunasan, TERMASUK tanggal
+ *  sama — audit 21 Des temuan 4) yang di data penuh tidak menyentuh
+ *  transaksi grup ini adalah untuk siklus berikutnya: jangan mengalir
+ *  ke transaksi yang diedit hanya karena grupnya sedang dikeluarkan
+ *  (kasus P. Eman). Pembayaran yang memang menyentuh transaksi grup
+ *  ini di data penuh tetap dihitung. */
+export function pembayaranTanpaGrupEdit(
+  pembayaran: Pembayaran[], rows: Pembayaran[], alokPenuh: HasilAlokasi, kunci: string,
+): Pembayaran[] {
+  const idSet = new Set(rows.map((r) => r.id));
+  const tglEdit = rows.reduce((a, p) => ((p.tgl ?? '') > a ? (p.tgl ?? '') : a), '');
+  const itemGrup = new Set<string>();
+  for (const r of rows) {
+    for (const id of r.target_ids ?? []) itemGrup.add(id);
+    for (const id of alokPenuh.perBayar.get(r.id) ?? []) itemGrup.add(id);
+  }
+  return pembayaran.filter((p) => {
+    if (idSet.has(p.id)) return false;
+    if (!tglEdit || kunciGrup(p.nama) !== kunci) return true;
+    if ((p.tgl ?? '') < tglEdit) return true;
+    const sentuh = [...(alokPenuh.perBayar.get(p.id) ?? []), ...(p.target_ids ?? [])];
+    return sentuh.some((id) => itemGrup.has(id));
+  });
+}
+
+/** Grup pembayaran satu siklus tagihan untuk Riwayat popup Bayar.
+ *  Siklus mesin menggabungkan Pengecer + Diluar (nomor siklus sama
+ *  lintas sisi), jadi riwayatnya pun harus utuh lintas sisi: fokus
+ *  Diluar tetap menampilkan TU Pengecer siklus itu dan sebaliknya
+ *  (audit 21 Des temuan 3). Perluasan graf lewat item yang disentuh
+ *  (berkualifikasi sisi, agar id sisi lain tidak menyeret) dibatasi
+ *  tanggal pembayaran inti awal, supaya pembayaran siklus berikutnya
+ *  yang menyentuh item sama tidak ikut masuk. */
+export function riwayatGrupIds(
+  pembayaran: Pembayaran[], trx: TransaksiPengecer[], diluar: Diluar[],
+  alokPenuh: HasilAlokasi, kunci: string,
+  fokus?: { side: 'P' | 'D'; id: string } | null,
+): Set<string> {
+  const inti = new Set<string>();
+  const milikNama = (p: Pembayaran) => kunciGrup(p.nama) === kunci && (p.kind === 'P' || p.kind === 'D');
+  if (kunci === 'kontanan') {
+    if (!fokus) return inti;
+    for (const p of pembayaran) {
+      if (!milikNama(p) || p.kind !== fokus.side) continue;
+      const ids = alokPenuh.perBayar.get(p.id) ?? [];
+      if (ids.includes(fokus.id) || (p.target_ids ?? []).includes(fokus.id)) inti.add(p.grup_id ?? p.id);
+    }
+    return inti;
+  }
+  type Entri = { side: 'P' | 'D'; id: string; no: number | null; lunas: boolean };
+  const entri: Entri[] = [];
+  for (const t of trx) {
+    if (kunciGrup(t.pengecer) !== kunci || isLapak(t)) continue;
+    const a = alokPenuh.trx.get(t.id);
+    if (a) entri.push({ side: 'P', id: t.id, no: a.siklusNo, lunas: a.lunas });
+  }
+  for (const x of diluar) {
+    if (kunciGrup(x.nama) !== kunci) continue;
+    const a = alokPenuh.diluar.get(x.id);
+    if (a) entri.push({ side: 'D', id: x.id, no: a.siklusNo, lunas: a.lunas });
+  }
+  let no: number | null = null;
+  if (fokus) {
+    const f = entri.find((e) => e.side === fokus.side && e.id === fokus.id);
+    if (f && f.no != null) no = f.no;
+  }
+  if (no == null) {
+    const terbuka = entri.find((e) => e.no != null && !e.lunas);
+    const pilihE = terbuka ?? entri.filter((e) => e.no != null).sort((a, b) => (b.no ?? 0) - (a.no ?? 0))[0];
+    if (pilihE) no = pilihE.no;
+  }
+  if (no == null) return inti;
+  const itemSiklus = new Set(entri.filter((e) => e.no === no).map((e) => e.side + e.id));
+  for (const p of pembayaran) {
+    if (!milikNama(p)) continue;
+    const nos = alokPenuh.siklusBayar.get(p.id) ?? [];
+    const ids = (alokPenuh.perBayar.get(p.id) ?? []).map((id) => (p.kind === 'D' ? 'D' : 'P') + id);
+    if (nos.includes(no) || ids.some((id) => itemSiklus.has(id))) inti.add(p.grup_id ?? p.id);
+  }
+  // Perluasan graf (kasus Haryanto/P. Eman: nomor siklus mesin pecah
+  // oleh pelunasan per transaksi, TU siklus sama bisa tertinggal):
+  // dari pembayaran inti telusuri item yang disentuhnya, lalu
+  // pembayaran lain yang menyentuh item itu, berulang sampai habis.
+  // Batas tanggal dibekukan dari inti AWAL agar rantai tidak merambat
+  // ke pembayaran sesudah pelunasan siklus ini.
+  const tglBatas = pembayaran
+    .filter((p) => inti.has(p.grup_id ?? p.id))
+    .reduce((a, p) => ((p.tgl ?? '') > a ? (p.tgl ?? '') : a), '');
+  let berubah = true;
+  while (berubah) {
+    berubah = false;
+    const itemSentuh = new Set<string>();
+    const nosInti = new Set<number>();
+    // Baris TU saldo se-grup pelunasan mengalir ke siklus berikutnya:
+    // item/nomor siklusnya tidak boleh menyeret pembayaran siklus itu.
+    const saldoInti = new Set<string>();
+    for (const gk of inti) {
+      for (const id of idSaldoTuGrup(pembayaran.filter((p) => (p.grup_id ?? p.id) === gk))) saldoInti.add(id);
+    }
+    for (const p of pembayaran) {
+      if (!milikNama(p) || !inti.has(p.grup_id ?? p.id) || saldoInti.has(p.id)) continue;
+      const side = p.kind === 'D' ? 'D' : 'P';
+      for (const id of alokPenuh.perBayar.get(p.id) ?? []) itemSentuh.add(side + id);
+      for (const id of p.target_ids ?? []) itemSentuh.add(side + id);
+      for (const no2 of alokPenuh.siklusBayar.get(p.id) ?? []) nosInti.add(no2);
+    }
+    for (const p of pembayaran) {
+      if (!milikNama(p)) continue;
+      const gk = p.grup_id ?? p.id;
+      if (inti.has(gk)) continue;
+      if (tglBatas && (p.tgl ?? '') > tglBatas) continue;
+      const side = p.kind === 'D' ? 'D' : 'P';
+      const ids = [...(alokPenuh.perBayar.get(p.id) ?? []), ...(p.target_ids ?? [])].map((id) => side + id);
+      // Pelunasan per sisi memecah nomor siklus item yang tersisa,
+      // jadi pembayaran sisi lain siklus asal hanya terhubung lewat
+      // nomor siklus pembayaran TU bersama (temuan 3).
+      const nos = alokPenuh.siklusBayar.get(p.id) ?? [];
+      if (ids.some((id) => itemSentuh.has(id)) || nos.some((no2) => nosInti.has(no2))) {
+        inti.add(gk); berubah = true;
+      }
+    }
+  }
+  return inti;
+}
+
+/** Kunci item tagihan yang masih terbuka menurut satu alokasi —
+ *  centangan awal form Bayar baru (termasuk sesudah Batal edit/Hapus
+ *  grup, audit 21 Des temuan 5). Kontanan hanya transaksi fokusnya. */
+export function kunciTerbuka(
+  trx: TransaksiPengecer[], diluar: Diluar[], alok: HasilAlokasi, kunci: string,
+  fokusKontanan?: { side: 'P' | 'D'; id: string } | null,
+): Set<string> {
+  const out = new Set<string>();
+  for (const t of trx) {
+    if (kunciGrup(t.pengecer) !== kunci || isLapak(t)) continue;
+    const a = alok.trx.get(t.id);
+    if (!a || a.lunas) continue;
+    if (sisaTrx(t, alok) <= 0 && a.status !== 'TU') continue;
+    out.add('P' + t.id);
+  }
+  for (const x of diluar) {
+    if (kunciGrup(x.nama) !== kunci) continue;
+    const a = alok.diluar.get(x.id);
+    if (!a || a.lunas) continue;
+    if (sisaDiluar(x, alok) <= 0 && a.status !== 'TU') continue;
+    out.add('D' + x.id);
+  }
+  if (kunci === 'kontanan' && fokusKontanan) {
+    const key = fokusKontanan.side + fokusKontanan.id;
+    return new Set(out.has(key) ? [key] : []);
+  }
+  return out;
+}
+
+/** Tanggal bayar paling awal yang tidak menghasilkan uang menggantung
+ *  (audit 21 Des temuan 7). Mesin alokasi memproses kejadian urut
+ *  tanggal: pelunasan bertanggal sebelum itemnya ada tidak menemukan
+ *  pool dan uangnya hilang; pelunasan sebelum TU yang menutup itemnya
+ *  membuat TU itu mengalir ke transaksi berikutnya. TU sendiri boleh
+ *  mendahului barang (saldo membuka siklus), tetapi tidak boleh
+ *  dimundurkan melewati pelunasan siklus sebelumnya, karena saldonya
+ *  akan menutup transaksi siklus itu lebih dulu. Kontanan berdiri
+ *  sendiri per transaksi, jadi pelunasan Kontanan lain tidak membatasi
+ *  TU-nya. Mengembalikan '' bila tidak ada batas. */
+export function batasTanggalBayar(opts: {
+  jenis: string; kunci: string;
+  hariItemTerpilih: string[]; tglTuPenutup: string[];
+  tglPelunasanLainTerakhir: string;
+}): string {
+  const kandidat: string[] = [];
+  if (opts.jenis === 'Lunas') kandidat.push(...opts.hariItemTerpilih, ...opts.tglTuPenutup);
+  else if (opts.kunci !== 'kontanan' && opts.tglPelunasanLainTerakhir) kandidat.push(opts.tglPelunasanLainTerakhir);
+  return kandidat.filter(Boolean).sort().pop() ?? '';
 }
 
 export interface LabaBulanRow { key: string; label: string; hari: number; untung: number; }

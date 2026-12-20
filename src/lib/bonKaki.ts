@@ -12,8 +12,9 @@ export interface BarisNota {
   kunciItem?: string; // 'P:<id>' / 'D:<id>' — item sumber baris ini
   kunciBaris?: string; // identitas stabil per baris (editor Transaksi)
   potonganPerBaris?: boolean;
+  lunas?: boolean; // item sumber sudah lunas menurut alokasi
 }
-export interface Cicilan { tgl: string; metode: string; jumlah: number; jenis?: string }
+export interface Cicilan { tgl: string; metode: string; jumlah: number; jenis?: string; payId?: string }
 export interface BarisTukar { desk: string; qty: number; harga: number; hari?: string }
 export interface BarisBonPdf { tgl: string; desk: string; qty: string; harga: string; total: string; pot?: number; bayar?: string }
 export interface EntriKaki { l: string; v: string; red?: boolean; kecil?: boolean; tebal?: boolean; baris?: BarisBonPdf; warna?: string; lingkaran?: boolean }
@@ -25,14 +26,14 @@ export const totalBarisNota = (r: BarisNota) => (r.nominal !== undefined ? r.nom
  *  tiap sub-baris — dulu hanya item pertama yang berkunci, jadi
  *  mengeluarkan satu sub-baris lewat editor Transaksi membuat kaki
  *  bon melawan cicilan/potongan item penuh (audit 21 Des temuan 6). */
-export function buatBarisDiluar(x: Diluar, potongan: number, awalanDesk: string): BarisNota[] {
+export function buatBarisDiluar(x: Diluar, potongan: number, awalanDesk: string, lunas = false): BarisNota[] {
   const desk = (sub: string) => (awalanDesk ? (sub ? `${awalanDesk} · ${sub}` : awalanDesk) : sub);
   const items = x.items ?? [];
   if (x.mode === 'nominal' || !items.length) {
     return [{
       tgl: x.hari || '', desk: desk(''), qty: null, harga: null,
       nominal: Number(x.nominal) || 0, potongan,
-      kunciItem: 'D:' + x.id, kunciBaris: 'D:' + x.id + ':0',
+      kunciItem: 'D:' + x.id, kunciBaris: 'D:' + x.id + ':0', lunas,
     }];
   }
   const subTotal = items.map((sub) => (Number(sub.berat ?? sub.qty) || 0) * (Number(sub.harga) || 0));
@@ -48,7 +49,7 @@ export function buatBarisDiluar(x: Diluar, potongan: number, awalanDesk: string)
       tgl: x.hari || '', desk: desk(sub.nama || ''),
       qty: Number(sub.berat ?? sub.qty) || 0, harga: Number(sub.harga) || 0,
       potongan: pot, kunciItem: 'D:' + x.id, kunciBaris: 'D:' + x.id + ':' + idx,
-      potonganPerBaris: items.length === 1,
+      potonganPerBaris: items.length === 1, lunas,
     };
   });
 }
@@ -77,8 +78,20 @@ export function cicilanDariBarisTampil(
       const jumlah = Math.round((x.jumlah * tampil) / mentah);
       if (jumlah <= 0) continue;
       const pp = payById.get(x.payId);
-      hasil.push({ tgl: pp?.tgl || x.tgl || '', metode: pp?.metode || 'Cash', jumlah, jenis: x.jenis });
+      hasil.push({ tgl: pp?.tgl || x.tgl || '', metode: pp?.metode || 'Cash', jumlah, jenis: x.jenis, payId: x.payId });
     }
+  }
+  // Penanda pelunasan Rp0 (konversi TU penuh / potongan penuh): item
+  // tampil yang sudah lunas tetapi pembayaran penutupnya tidak punya
+  // rincian uang Lunas tetap harus melahirkan LUNAS di kaki bon,
+  // bukan SISA 0 (audit 21 Des).
+  for (const [kunci] of totalTampil) {
+    const [kind, id] = [kunci.slice(0, 1), kunci.slice(2)];
+    const a = kind === 'D' ? alok.diluar.get(id) : alok.trx.get(id);
+    if (!a?.lunas || !a.lunasPayId) continue;
+    if (hasil.some((c) => c.payId === a.lunasPayId && c.jenis === 'Lunas')) continue;
+    const pp = payById.get(a.lunasPayId);
+    hasil.push({ tgl: pp?.tgl || '', metode: pp?.metode || 'Cash', jumlah: 0, jenis: 'Lunas', payId: a.lunasPayId });
   }
   return hasil;
 }
@@ -115,29 +128,47 @@ export function hargaBayarPangkat(r: BarisNota): string | undefined {
  *    baris cicilannya tetap tampil sebagai penjelasan. */
 export function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[] = []): EntriKaki[] {
   const out: EntriKaki[] = [];
-  const total = rowsTampil.reduce((s, r) => s + totalBarisNota(r), 0);
-  const pot = rowsTampil.reduce((s, r) => s + r.potongan, 0);
+  // Dibulatkan ke rupiah: qty berkoma (10,7 x 85.000) hasil float-nya
+  // 909.499,999… dan tanpa pembulatan bon lunas tampil SISA -0.
+  const total = Math.round(rowsTampil.reduce((s, r) => s + totalBarisNota(r), 0));
+  const pot = Math.round(rowsTampil.reduce((s, r) => s + r.potongan, 0));
   const cicilanValid = cicilan.filter((c) => c.jumlah > 0);
-  const bayar = cicilanValid.reduce((s, c) => s + c.jumlah, 0);
+  const bayar = Math.round(cicilanValid.reduce((s, c) => s + c.jumlah, 0));
+  // Penanda pelunasan Rp0 (konversi TU/potongan penuh) bukan cicilan
+  // uang, tetapi tetap bukti siklus ditutup pembayaran Lunas.
+  const adaLunas = cicilan.some((c) => c.jenis === 'Lunas');
   const tukarValid = tukar.filter((t) => t.qty > 0 && t.harga > 0);
   const tukarTotal = tukarValid.reduce((a, t) => a + Math.round(t.qty * t.harga), 0);
   const sisaAkhir = total - pot - bayar - tukarTotal;
   // Tertutup TU/tukar penuh BUKAN lunas: LUNAS hanya bila ada
   // pembayaran berniat Lunas yang menutupnya (selain itu SISA 0).
-  const lunasPenuh = sisaAkhir === 0 && cicilanValid.some((c) => c.jenis === 'Lunas');
+  const lunasPenuh = adaLunas && (sisaAkhir === 0
+    // Editor mengeluarkan sebagian sub-baris Diluar: pembulatan
+    // sebanding cicilan/potongan bisa menggeser Rp1; itemnya sendiri
+    // sudah lunas menurut alokasi, jadi tetap LUNAS.
+    || (rowsTampil.length > 0 && rowsTampil.every((r) => r.lunas) && Math.abs(sisaAkhir) <= 1));
 
   if (rowsTampil.length > 1) out.push({ l: 'JUMLAH', v: formatAngka(total), tebal: true });
 
   const grup = new Map<string, number>();
   for (const c of cicilanValid) {
-    const jenis = c.jenis === 'Lunas' ? ((c.metode || '').toLowerCase() === 'tf' ? 'TF' : 'CASH') : (c.metode || '').toLowerCase() === 'tukar' ? 'TUKAR' : (c.metode || '').toLowerCase() === 'tf' ? 'TF' : 'TU';
+    const metodeTf = (c.metode || '').toLowerCase() === 'tf';
+    // TU yang dibayar via TF tetap TU (TU-TF), tidak menyatu labelnya
+    // dengan pelunasan TF tanggal sama sampai hilang dari kaki bon.
+    const jenis = c.jenis === 'Lunas' ? (metodeTf ? 'TF' : 'CASH')
+      : (c.metode || '').toLowerCase() === 'tukar' ? 'TUKAR' : metodeTf ? 'TU-TF' : 'TU';
     const k = jenis + '|' + c.tgl;
     grup.set(k, (grup.get(k) ?? 0) + c.jumlah);
   }
-  // Satu cicilan yang melunasi tanpa tukar disembunyikan; dua TU
-  // tanggal sama tetap dua cicilan walau tergabung satu baris grup
-  // (audit 21 Des: dulu grup.size===1 menyembunyikannya).
-  const sembunyikanCicilan = lunasPenuh && grup.size === 1 && [...grup.keys()][0].startsWith('CASH|') || lunasPenuh && grup.size === 1 && [...grup.keys()][0].startsWith('TF|') ? tukarValid.length === 0 : lunasPenuh && cicilanValid.length === 1 && tukarValid.length === 0;
+  // CASH/TF pelunasan satu grup tanggal sama tidak dobel dengan
+  // LUNAS: baris cicilannya disembunyikan, LUNAS saja yang tampil.
+  // TU (termasuk TU-TF) dan cicilan tanggal/metode berbeda tetap
+  // tampil sebagai penjelasan. Dua TU tanggal sama tetap dua cicilan
+  // walau tergabung satu baris grup (audit 21 Des).
+  const kunciGrupCicilan = [...grup.keys()];
+  const sembunyikanCicilan = lunasPenuh && tukarValid.length === 0
+    && (kunciGrupCicilan.length === 0
+      || (kunciGrupCicilan.length === 1 && /^(CASH|TF)\|/.test(kunciGrupCicilan[0])));
   if (!sembunyikanCicilan) {
     for (const [k, jml] of grup) {
       const [jenis, tgl] = k.split('|');
@@ -163,7 +194,7 @@ export function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: Bari
     out.push({ l: 'JUMLAH', v: formatAngka(tukarTotal), tebal: true, warna: '#047857' });
   }
 
-  if (cicilanValid.length > 0 || tukarValid.length > 0) {
+  if (cicilanValid.length > 0 || tukarValid.length > 0 || adaLunas) {
     if (lunasPenuh) {
       out.push({ l: 'LUNAS', v: formatAngka(bayar + tukarTotal), tebal: true, warna: '#047857', lingkaran: true });
       const potTampil = total - (bayar + tukarTotal);

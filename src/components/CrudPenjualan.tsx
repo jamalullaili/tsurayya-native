@@ -5,7 +5,7 @@ import * as Crypto from 'expo-crypto';
 import { ambilTabel, invalidateCache, supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import type { BarangMasuk, Diluar, Pembayaran, Pengirim, TransaksiPengecer } from '../lib/types';
-import { buatAlokasi, isLapak, kunciGrup, kunciNama, namaInduk, sisaDiluar, sisaTrx, totalDiluar, type Alokasi } from '../lib/hitung';
+import { batasTanggalBayar, buatAlokasi, discGrup, idSaldoTuGrup, isLapak, kunciGrup, kunciItemGrup, kunciNama, kunciTerbuka, namaInduk, pembayaranTanpaGrupEdit, riwayatGrupIds, sisaDiluar, sisaTrx, totalDiluar } from '../lib/hitung';
 import { formatAngka, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
 import { PopupKalender } from './common';
 
@@ -930,98 +930,10 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
     return { ...g, total };
   }), [grups, alokPenuh]);
   const riwayat = useMemo(() => {
-    if (k === 'kontanan') {
-      if (!target.fokus) return [];
-      const { side, id } = target.fokus;
-      const inti = new Set<string>();
-      for (const p of semua.pembayaran) {
-        if (kunciGrup(p.nama) !== k || p.kind !== side) continue;
-        const ids = alokPenuh.perBayar.get(p.id) ?? [];
-        if (ids.includes(id) || (p.target_ids ?? []).includes(id)) inti.add(p.grup_id ?? p.id);
-      }
-      return grupsTampil.filter((g) => inti.has(g.gk));
-    }
-    type Entri = { side: 'P' | 'D'; id: string; no: number | null; lunas: boolean };
-    const entri: Entri[] = [];
-    for (const t of semua.trx) {
-      if (kunciGrup(t.pengecer) !== k || isLapak(t)) continue;
-      const a = alokPenuh.trx.get(t.id);
-      if (a) entri.push({ side: 'P', id: t.id, no: a.siklusNo, lunas: a.lunas });
-    }
-    for (const x of semua.diluar) {
-      if (kunciGrup(x.nama) !== k) continue;
-      const a = alokPenuh.diluar.get(x.id);
-      if (a) entri.push({ side: 'D', id: x.id, no: a.siklusNo, lunas: a.lunas });
-    }
-    let side: 'P' | 'D' | null = null;
-    let no: number | null = null;
-    if (target.fokus) {
-      const f = entri.find((e) => e.side === target.fokus!.side && e.id === target.fokus!.id);
-      if (f && f.no != null) { side = f.side; no = f.no; }
-    }
-    if (no == null) {
-      const terbuka = entri.find((e) => e.no != null && !e.lunas);
-      const pilihE = terbuka ?? entri.filter((e) => e.no != null).sort((a, b) => (b.no ?? 0) - (a.no ?? 0))[0];
-      if (pilihE) { side = pilihE.side; no = pilihE.no; }
-    }
-    if (side == null || no == null) return [];
-    const idSiklus = new Set(entri.filter((e) => e.side === side && e.no === no).map((e) => e.id));
-    const inti = new Set<string>();
-    for (const p of semua.pembayaran) {
-      if (kunciGrup(p.nama) !== k || p.kind !== side) continue;
-      const nos = alokPenuh.siklusBayar.get(p.id) ?? [];
-      const ids = alokPenuh.perBayar.get(p.id) ?? [];
-      if (nos.includes(no) || ids.some((id) => idSiklus.has(id))) inti.add(p.grup_id ?? p.id);
-    }
-    // Perluasan satu lompatan (kasus Haryanto 9 Des 00:59): simpan
-    // pecah per transaksi membuat baris pertama menutup sebagian
-    // siklus dan mesin memecah sisa item ke siklus berikutnya,
-    // sehingga pembayaran TU yang mengalokasikan ke item yang
-    // terpecah itu tidak lagi terhitung "satu siklus" oleh saringan
-    // di atas — riwayat hanya menampilkan satu dari dua TU siklus
-    // itu. Pembayaran lain yang mengalokasikan ke transaksi yang
-    // sama dengan pembayaran inti, dalam rentang tanggal yang sama,
-    // adalah rangkaian pelunasan yang sama dan ikut ditampilkan.
-    const intiPays = semua.pembayaran.filter((p) => kunciGrup(p.nama) === k && p.kind === side && inti.has(p.grup_id ?? p.id));
-    if (intiPays.length) {
-      const tglMax = intiPays.reduce((a, p) => ((p.tgl ?? '') > a ? (p.tgl ?? '') : a), '');
-      const itemSentuh = new Set<string>();
-      for (const p of intiPays) for (const id of alokPenuh.perBayar.get(p.id) ?? []) itemSentuh.add(id);
-      const hariById = new Map<string, string>([...semua.trx.map((t) => [t.id, t.hari || ''] as const), ...semua.diluar.map((x) => [x.id, x.hari || ''] as const)]);
-      const hariItem = (id: string) => hariById.get(id) ?? '';
-      for (const p of semua.pembayaran) {
-        if (kunciGrup(p.nama) !== k || p.kind !== side) continue;
-        const gk = p.grup_id ?? p.id;
-        if (inti.has(gk)) continue;
-        if (tglMax && (p.tgl ?? '') > tglMax) continue;
-        const ids = alokPenuh.perBayar.get(p.id) ?? [];
-        if (ids.some((id) => itemSentuh.has(id) && (!tglMax || hariItem(id) <= tglMax))) inti.add(gk);
-      }
-    }
-    // Perluasan graf siklus (kasus P. Eman Impres 21 Des: TU hilang
-    // dari riwayat): dari pembayaran inti, telusuri transaksi yang
-    // disentuhnya lalu pembayaran lain yang menyentuh transaksi itu,
-    // berulang sampai habis — TU siklus yang sama ikut tampil walau
-    // nomor siklus mesinnya pecah.
-    let berubah = true;
-    while (berubah) {
-      berubah = false;
-      const itemSentuh = new Set<string>();
-      for (const p of semua.pembayaran) {
-        if (kunciGrup(p.nama) !== k || !inti.has(p.grup_id ?? p.id)) continue;
-        for (const id of alokPenuh.perBayar.get(p.id) ?? []) itemSentuh.add(id);
-        for (const id of p.target_ids ?? []) itemSentuh.add(id);
-      }
-      const tglInti = semua.pembayaran.filter((p) => inti.has(p.grup_id ?? p.id)).reduce((a, p) => ((p.tgl ?? '') > a ? (p.tgl ?? '') : a), '');
-      for (const p of semua.pembayaran) {
-        if (kunciGrup(p.nama) !== k || ((p.kind || 'P') === 'D' ? 'D' : 'P') !== side) continue;
-        if (tglInti && (p.tgl ?? '') > tglInti) continue;
-        const gk = p.grup_id ?? p.id;
-        if (inti.has(gk)) continue;
-        const ids = [...(alokPenuh.perBayar.get(p.id) ?? []), ...(p.target_ids ?? [])];
-        if (ids.some((id) => itemSentuh.has(id))) { inti.add(gk); berubah = true; }
-      }
-    }
+    // Satu siklus utuh lintas sisi Pengecer/Diluar (riwayatGrupIds di
+    // hitung.ts, audit 21 Des temuan 3): fokus Diluar tetap menampilkan
+    // TU Pengecer siklus itu dan sebaliknya, tanpa menyeret siklus lain.
+    const inti = riwayatGrupIds(semua.pembayaran, semua.trx, semua.diluar, alokPenuh, k, target.fokus);
     return grupsTampil.filter((g) => inti.has(g.gk));
   }, [semua, alokPenuh, grupsTampil, k, target.fokus]);
 
@@ -1037,22 +949,8 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
   // Jumlah masukEdit — dua-duanya harus hitungan yang sama, kalau
   // tidak baris pertama terbaca baris konversi TU dan Jumlah kurang.
   const alokasiTanpaGrupEdit = (ids: string[]) => {
-    const idSet = new Set(ids);
-    const rows = semua.pembayaran.filter((p) => idSet.has(p.id));
-    const tglEdit = rows.reduce((a, p) => ((p.tgl ?? '') > a ? (p.tgl ?? '') : a), '');
-    const itemGrup = new Set<string>();
-    for (const r of rows) {
-      for (const id of r.target_ids ?? []) itemGrup.add(id);
-      for (const id of alokPenuh.perBayar.get(r.id) ?? []) itemGrup.add(id);
-    }
-    return buatAlokasi(semua.pembayaran.filter((p) => {
-      if (idSet.has(p.id)) return false;
-      if (!tglEdit || kunciGrup(p.nama) !== k) return true;
-      const sesudah = p.niat === 'TU' ? (p.tgl ?? '') >= tglEdit : (p.tgl ?? '') > tglEdit;
-      if (!sesudah) return true;
-      const sentuh = [...(alokPenuh.perBayar.get(p.id) ?? []), ...(p.target_ids ?? [])];
-      return sentuh.some((id) => itemGrup.has(id));
-    }), semua.trx, semua.diluar);
+    const rows = semua.pembayaran.filter((p) => ids.includes(p.id));
+    return buatAlokasi(pembayaranTanpaGrupEdit(semua.pembayaran, rows, alokPenuh, k), semua.trx, semua.diluar);
   };
   const alok = useMemo(
     () => (editIds ? alokasiTanpaGrupEdit(editIds) : buatAlokasi(semua.pembayaran, semua.trx, semua.diluar)),
@@ -1092,7 +990,7 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
     // Kontanan berdiri sendiri per transaksi (keputusan Jamalul
     // 8 Des 16:19): popup Bayar Kontanan hanya mengurus transaksi yang
     // diketuk, bukan seluruh tagihan bernama Kontanan.
-    if (k === 'kontanan' && target.fokus) {
+    if (k === 'kontanan' && target.fokus && !editIds) {
       return hasil.filter((i) => i.side === target.fokus!.side && i.rid === target.fokus!.id);
     }
     // Mode edit: daftar centang WAJIB memuat transaksi milik grup
@@ -1107,15 +1005,10 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
       const grupRows = semua.pembayaran.filter((p) => idSet.has(p.id));
       // Baris TU saldo se-grup pelunasan mengalir ke transaksi
       // berikutnya; transaksi itu bukan subjek edit grup ini.
-      const saldoIds = new Set(grupRows.some((r) => r.niat === 'Lunas')
-        ? grupRows.filter((r) => r.niat === 'TU').map((r) => r.id) : []);
-      const kunciItem = new Set<string>();
-      for (const r of grupRows) for (const tId of r.target_ids ?? []) kunciItem.add((r.kind === 'D' ? 'D' : 'P') + tId);
-      const pindai = (peta: Map<string, Alokasi>, side: 'P' | 'D') => peta.forEach((a, id) => {
-        if (a.lunasPayId && idSet.has(a.lunasPayId)) kunciItem.add(side + id);
-        if (a.rincian.some((x) => idSet.has(x.payId) && !saldoIds.has(x.payId))) kunciItem.add(side + id);
-      });
-      pindai(alokPenuh.trx, 'P'); pindai(alokPenuh.diluar, 'D');
+      const saldoIds = idSaldoTuGrup(grupRows);
+      // Item grup dari alokasi penuh, bukan hanya target_ids: grup
+      // warisan tanpa target tetap memuat transaksinya (temuan 2).
+      const kunciItem = kunciItemGrup(grupRows, alokPenuh);
       const adaKunci = new Set(hasil.map((i) => i.key));
       const milik: ItemBayar[] = [];
       for (const key of kunciItem) {
@@ -1149,17 +1042,31 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
         return !!a && a.siklusNo != null && siklusGrup.has(a.siklusNo);
       }) : [];
       const gabung = [...milik, ...hasil.filter((i) => kunciItem.has(i.key))];
+      // Kontanan per transaksi: daftar edit hanya transaksi fokusnya,
+      // nomor siklus per item tidak boleh menyeret Kontanan lain.
+      if (k === 'kontanan') {
+        const fokusKey = target.fokus ? target.fokus.side + target.fokus.id : null;
+        return gabung.filter((i) => !fokusKey || i.key === fokusKey)
+          .sort((a, b) => (a.hari || '').localeCompare(b.hari || ''));
+      }
       const tambahan = sesiklus.length ? sesiklus.filter((i) => !kunciItem.has(i.key)) : (gabung.length ? [] : hasil);
       return [...gabung, ...tambahan].sort((a, b) => (a.hari || '').localeCompare(b.hari || ''));
     }
     return hasil;
   }, [semua, alok, alokPenuh, k, target.fokus, editIds]);
 
-  const resetForm = () => {
+  const resetForm = (hapusIds?: string[]) => {
     setEditIds(null); setTgl(hariIniISO()); setJumlah(''); setMetode('Cash');
     setJenis('Lunas'); setPotongan(false); setDisc({});
-    // Seperti membuka popup baru: semua tagihan tercentang.
-    setPilih(new Set(items.map((i) => i.key)));
+    // Form Bayar baru sesudah Batal edit/Hapus grup mencentang tagihan
+    // terbuka yang SEBENARNYA (audit 21 Des temuan 5), bukan daftar
+    // item mode edit yang masih tersimpan di `items`. Sesudah Hapus,
+    // alokasinya dihitung tanpa grup yang baru dihapus agar tagihan
+    // yang terbuka lagi ikut tercentang walau data layar belum segar.
+    const alokBaru = hapusIds?.length
+      ? buatAlokasi(semua.pembayaran.filter((p) => !hapusIds.includes(p.id)), semua.trx, semua.diluar)
+      : alokPenuh;
+    setPilih(kunciTerbuka(semua.trx, semua.diluar, alokBaru, k, target.fokus));
   };
 
   const masukEdit = (rows: Pembayaran[]) => {
@@ -1196,17 +1103,21 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
     setMetode(first.metode === 'Tf' ? 'Tf' : 'Cash');
     setJenis(rows.some((r) => r.niat === 'Lunas') ? 'Lunas' : 'TU');
     setPotongan(!!first.potongan);
-    setPilih(new Set(rows.flatMap((r) => (r.target_ids ?? []).map((id) => (r.kind || 'P') + id))));
-    // Isi ulang potongan per transaksi dari hasil alokasi grup ini
-    // (atribusi: potongan item yang pembayaran pelunasnya grup ini).
-    const idsGrup = new Set(rows.map((r) => r.id));
+    // Centangan dari transaksi yang benar-benar ditutup grup ini
+    // menurut alokasi, bukan hanya target_ids: grup warisan web tanpa
+    // target (pelunasan/TU/Kontanan) dulu tidak mencentang apa pun
+    // sehingga editnya tidak bisa jalan (audit 21 Des temuan 2).
+    // Kontanan tetap per transaksi fokusnya.
+    let tercentang = kunciItemGrup(rows, alokPenuh);
+    if (k === 'kontanan' && target.fokus) {
+      const fokusKey = target.fokus.side + target.fokus.id;
+      tercentang = new Set(tercentang.has(fokusKey) ? [fokusKey] : []);
+    }
+    setPilih(tercentang);
+    // Isi ulang potongan per transaksi grup ini, hanya untuk item
+    // tercentang — potongan item lain tidak ikut terisi.
     const d0: Record<string, string> = {};
-    const ditargetGrup = new Set(rows.flatMap((r) => (r.target_ids ?? []).map((id) => (r.kind === 'D' ? 'D' : 'P') + id)));
-    const petik = (peta: Map<string, Alokasi>, side: 'P' | 'D') => peta.forEach((a, id) => {
-      if ((a.potongan || 0) <= 0) return;
-      if (a.rincian.some((r) => idsGrup.has(r.payId)) || (a.lunas && ditargetGrup.has(side + id))) d0[side + id] = formatAngka(a.potongan);
-    });
-    petik(alokPenuh.trx, 'P'); petik(alokPenuh.diluar, 'D');
+    for (const [key, nilai] of discGrup(rows, alokPenuh, tercentang)) d0[key] = formatAngka(nilai);
     setDisc(d0);
   };
 
@@ -1227,6 +1138,36 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
   // jadi batas disc pelunasannya.
   const targetJumlah = jenis === 'Lunas' ? terpilih.reduce((a, i) => a + i.sisa, 0) : items.reduce((a, i) => a + i.sisa, 0);
   const st = statusBayar(jenis, j, targetJumlah, terpilih.length > 0, potongan);
+  // Penjaga tanggal bayar (audit 21 Des temuan 7): tanggal yang
+  // dimundurkan melewati tanggal barang/TU penutupnya (Lunas) atau
+  // pelunasan siklus sebelumnya (TU) membuat uang menggantung di
+  // mesin alokasi. Simpan diblokir dengan keterangan pendek; tanggal
+  // sama persis tetap boleh.
+  const batasTgl = (() => {
+    const hariMesin = new Map<string, string>([
+      ...semua.trx.map((t) => ['P' + t.id, t.hari || ''] as const),
+      ...semua.diluar.map((x) => ['D' + x.id, x.hari || ''] as const),
+    ]);
+    const tglTuPenutup = terpilih.flatMap((i) =>
+      ((i.side === 'P' ? alok.trx : alok.diluar).get(i.rid)?.rincian ?? [])
+        .filter((r) => r.jenis === 'TU').map((r) => r.tgl));
+    const editRows = editIds ? semua.pembayaran.filter((pp) => editIds.includes(pp.id)) : [];
+    const tglEditAwal = editRows.reduce((a, pp) => ((pp.tgl ?? '') > a ? (pp.tgl ?? '') : a), '');
+    const itemEdit = editRows.length ? kunciItemGrup(editRows, alokPenuh) : new Set<string>();
+    const tglPelunasanLainTerakhir = semua.pembayaran
+      .filter((pp) => kunciGrup(pp.nama) === k && pp.niat === 'Lunas'
+        && !(editIds ?? []).includes(pp.id)
+        && (!tglEditAwal || (pp.tgl ?? '') < tglEditAwal)
+        && ![...(alokPenuh.perBayar.get(pp.id) ?? []), ...(pp.target_ids ?? [])]
+          .some((id) => itemEdit.has((pp.kind === 'D' ? 'D' : 'P') + id)))
+      .reduce((a, pp) => ((pp.tgl ?? '') > a ? (pp.tgl ?? '') : a), '');
+    return batasTanggalBayar({
+      jenis, kunci: k,
+      hariItemTerpilih: terpilih.map((i) => hariMesin.get(i.key) ?? ''),
+      tglTuPenutup, tglPelunasanLainTerakhir,
+    });
+  })();
+  const tglTerlaluAwal = !!batasTgl && !!tgl && tgl < batasTgl && (jenis === 'Lunas' ? terpilih.length > 0 : items.length > 0);
   // Potongan per transaksi: total disc yang diisi harus PAS menutup
   // selisih agar status Lunas; disc per item tak boleh melebihi sisanya.
   // Model Jamalul (ditegaskan 8 Des 21:16): sisa sebenarnya (TU
@@ -1250,11 +1191,12 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
   const discTuForm = terpilih.filter((i) => i.sisa <= 0).reduce((a, i) => a + discDi(i), 0);
   const discPas = discValid && jenis === 'Lunas' && terpilih.length > 0
     && j <= targetJumlah && totalDisc === st.selisih;
-  const stEfektif = discPas && totalDisc > 0
+  const stDasar = discPas && totalDisc > 0
     ? { ...st, teks: 'Lunas', ok: true }
     : jenis === 'Lunas' && terpilih.length > 0 && totalDisc !== st.selisih
       ? { ...st, teks: totalDisc > st.selisih ? `Lebih ${formatRupiah(totalDisc - st.selisih)}` : `Kurang ${formatRupiah(st.selisih - totalDisc)}`, ok: false }
       : st;
+  const stEfektif = tglTerlaluAwal ? { ...stDasar, teks: 'Tanggal terlalu awal', ok: false } : stDasar;
   // Pelunasan yang menyertakan item tertutup TU penuh selalu memakai
   // jalur pecah per transaksi (termasuk konversi tanpa potongan,
   // agar pembayaran penandanya benar-benar tersimpan).
@@ -1271,6 +1213,22 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
     setDisc(d1);
   };
 
+  // Hapus grup tanpa RPC atomik (tidak ada RPC Supabase untuk ini;
+  // membuat RPC baru butuh izin Jamalul): pembayaran dihapus DULU
+  // dalam satu request, rincian sesudahnya. Bila request kedua gagal,
+  // yang tertinggal hanya rincian yatim dari pembayaran yang sudah
+  // mati — bukan pembayaran hidup tanpa rincian. Rincian dicoba dua
+  // kali; mesin alokasi tidak membaca rincian P/D, jadi kegagalan
+  // bersih-bersihnya tidak mengubah angka apa pun.
+  const hapusGrupTulis = async (ids: string[]) => {
+    await lemparBilaGagal(supabase.from('pembayaran').update({ dihapus: true }).in('id', ids));
+    try {
+      await lemparBilaGagal(supabase.from('pembayaran_rincian').update({ dihapus: true }).in('pembayaran_id', ids));
+    } catch {
+      await supabase.from('pembayaran_rincian').update({ dihapus: true }).in('pembayaran_id', ids);
+    }
+  };
+
   const hapusGrup = (rows: Pembayaran[], total: number) => {
     Alert.alert('Hapus pembayaran', `Hapus pembayaran ${formatRupiah(total)} untuk "${nama}" ini?`, [
       { text: 'Batal', style: 'cancel' },
@@ -1278,9 +1236,8 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
         text: 'Hapus', style: 'destructive',
         onPress: lanjut(async () => {
           const ids = rows.map((r) => r.id);
-          await lemparBilaGagal(supabase.from('pembayaran_rincian').update({ dihapus: true }).in('pembayaran_id', ids));
-          await lemparBilaGagal(supabase.from('pembayaran').update({ dihapus: true }).in('id', ids));
-          if (editIds && ids.some((id) => editIds.includes(id))) resetForm();
+          await hapusGrupTulis(ids);
+          if (editIds && ids.some((id) => editIds.includes(id))) resetForm(ids);
         }),
       },
     ]);
@@ -1288,14 +1245,18 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
 
   const simpan = jalankan(async () => {
     if (!stEfektif.ok) throw new Error(`Belum bisa disimpan — status: ${stEfektif.teks}.`);
-    // Grup lama yang diedit dihapus SETELAH baris baru berhasil ditulis
-    // (pelajaran 8 Des 19:36: insert rincian gagal di tengah membuat
-    // grup lama hilang & grup baru nyangkut sebagian).
-    const hapusLama = async () => {
-      if (!editIds) return;
-      await lemparBilaGagal(supabase.from('pembayaran_rincian').update({ dihapus: true }).in('pembayaran_id', editIds));
-      await lemparBilaGagal(supabase.from('pembayaran').update({ dihapus: true }).in('id', editIds));
-    };
+    // Tanpa RPC atomik, simpan grup dibuat seaman mungkin sisi
+    // aplikasi (audit 21 Des temuan 8): semua baris pembayaran baru
+    // ditulis dalam SATU insert batch dan semua rinciannya dalam satu
+    // insert batch (satu request = satu transaksi di server per
+    // tabel), grup lama yang diedit dihapus sesudahnya, dan bila ada
+    // langkah gagal sebelum grup lama terhapus, baris baru dibersihkan
+    // lagi (rollback lunak) agar tidak ada pembayaran dobel/sebagian.
+    // Batasnya: bila koneksi putus tepat sesudah server menulis tapi
+    // sebelum jawaban sampai, rollback pun bisa gagal — itu hanya
+    // bisa ditutup RPC atomik di Supabase.
+    const barisBaru: Array<Record<string, unknown>> = [];
+    const rincianBaru: Array<Record<string, unknown>> = [];
     if (pakaiSplit) {
       // Potongan diatur sendiri per transaksi: simpan sebagai
       // pembayaran terpisah per transaksi dalam SATU grup (tiap baris
@@ -1317,17 +1278,17 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
         if (!tuPenuh && bayarItem <= 0 && d <= 0) continue;
         const jumlahTulis = tuPenuh && d <= 0 ? 0 : bayarItem;
         const payId = idBaru();
-        await lemparBilaGagal(supabase.from('pembayaran').insert({
+        barisBaru.push({
           id: payId, id_lama: idLamaBaru(), grup_id: grupId, kind: it.side, nama,
           tgl, jumlah: jumlahTulis, metode, niat: 'Lunas', potongan: d > 0,
           target_ids: [it.rid], dihapus: false,
-        }));
+        });
         if (jumlahTulis > 0) {
           // Tabel pembayaran_rincian TIDAK punya kolom id_lama/id
           // buatan — bentuk insert persis supabase-write.js web.
-          await lemparBilaGagal(supabase.from('pembayaran_rincian').insert({
+          rincianBaru.push({
             pembayaran_id: payId, transaksi_id: it.rid, jenis_transaksi: it.side, jumlah: jumlahTulis,
-          }));
+          });
         }
       }
       const discSisaSimpan = terpilih.filter((i) => i.sisa > 0).reduce((a, i) => a + discDi(i), 0);
@@ -1342,48 +1303,66 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
       const saldoBerikutnya = Math.max(0, discSisaSimpan + discTu - selisihSimpan);
       for (const jumlahTu of [-penyeimbang, saldoBerikutnya]) {
         if (jumlahTu === 0) continue;
-        await lemparBilaGagal(supabase.from('pembayaran').insert({
+        barisBaru.push({
           id: idBaru(), id_lama: idLamaBaru(), grup_id: grupId, kind: 'P', nama,
           tgl, jumlah: jumlahTu, metode, niat: 'TU', potongan: false,
           target_ids: [], dihapus: false,
-        }));
+        });
       }
-      await hapusLama();
-      return;
-    }
-    const pakai = (jenis === 'Lunas' ? terpilih : items).slice();
-    let sisaUang = j;
-    const bagian = new Map<string, number>();
-    for (const it of pakai) {
-      const bgn = Math.min(sisaUang, it.sisa);
-      if (bgn > 0) { bagian.set(it.key, bgn); sisaUang -= bgn; }
-    }
-    const grupId = idBaru();
-    for (const side of ['P', 'D'] as const) {
-      const sub = pakai.filter((i) => i.side === side);
-      const jumlahSide = sub.reduce((a, i) => a + (bagian.get(i.key) || 0), 0);
-      if (!sub.length || jumlahSide <= 0) continue;
-      const payId = idBaru();
-      await lemparBilaGagal(supabase.from('pembayaran').insert({
-        id: payId, id_lama: idLamaBaru(), grup_id: grupId, kind: side, nama,
-        tgl, jumlah: jumlahSide, metode, niat: jenis,
-        potongan: jenis === 'Lunas' ? potongan : false,
-        // Untuk Kontanan, TU pun diikat ke transaksinya lewat target_ids
-        // agar tidak menyebar ke Kontanan lain (orangnya beda-beda).
-        target_ids: jenis === 'Lunas' || k === 'kontanan' ? sub.map((i) => i.rid) : [],
-        dihapus: false,
-      }));
-      if (jenis === 'Lunas') {
-        for (const it of sub) {
-          const bgn = bagian.get(it.key) || 0;
-          if (bgn <= 0) continue;
-          await lemparBilaGagal(supabase.from('pembayaran_rincian').insert({
-            pembayaran_id: payId, transaksi_id: it.rid, jenis_transaksi: side, jumlah: bgn,
-          }));
+    } else {
+      const pakai = (jenis === 'Lunas' ? terpilih : items).slice();
+      let sisaUang = j;
+      const bagian = new Map<string, number>();
+      for (const it of pakai) {
+        const bgn = Math.min(sisaUang, it.sisa);
+        if (bgn > 0) { bagian.set(it.key, bgn); sisaUang -= bgn; }
+      }
+      const grupId = idBaru();
+      for (const side of ['P', 'D'] as const) {
+        const sub = pakai.filter((i) => i.side === side);
+        const jumlahSide = sub.reduce((a, i) => a + (bagian.get(i.key) || 0), 0);
+        if (!sub.length || jumlahSide <= 0) continue;
+        const payId = idBaru();
+        barisBaru.push({
+          id: payId, id_lama: idLamaBaru(), grup_id: grupId, kind: side, nama,
+          tgl, jumlah: jumlahSide, metode, niat: jenis,
+          potongan: jenis === 'Lunas' ? potongan : false,
+          // Untuk Kontanan, TU pun diikat ke transaksinya lewat target_ids
+          // agar tidak menyebar ke Kontanan lain (orangnya beda-beda).
+          target_ids: jenis === 'Lunas' || k === 'kontanan' ? sub.map((i) => i.rid) : [],
+          dihapus: false,
+        });
+        if (jenis === 'Lunas') {
+          for (const it of sub) {
+            const bgn = bagian.get(it.key) || 0;
+            if (bgn <= 0) continue;
+            rincianBaru.push({
+              pembayaran_id: payId, transaksi_id: it.rid, jenis_transaksi: side, jumlah: bgn,
+            });
+          }
         }
       }
     }
-    await hapusLama();
+    const idBaruSemua = barisBaru.map((r) => r.id as string);
+    const rollbackBaru = async () => {
+      if (!idBaruSemua.length) return;
+      try { await hapusGrupTulis(idBaruSemua); } catch { /* best effort */ }
+    };
+    try {
+      if (barisBaru.length) await lemparBilaGagal(supabase.from('pembayaran').insert(barisBaru));
+      if (rincianBaru.length) await lemparBilaGagal(supabase.from('pembayaran_rincian').insert(rincianBaru));
+      // Grup lama dihapus sesudah baris baru utuh; pembayaran lama
+      // dulu (satu request), rincian lama bersih-bersih sesudahnya.
+      if (editIds) await hapusGrupTulis(editIds);
+    } catch (e) {
+      // Gagal sebelum grup lama terhapus: bersihkan baris baru agar
+      // keadaan kembali seperti sebelum Simpan. (Bila hapus grup lama
+      // yang gagal di langkah pembayaran, grup lama masih hidup utuh
+      // karena urutannya pembayaran-dulu di dalam hapusGrupTulis dan
+      // rincian lama belum disentuh.)
+      await rollbackBaru();
+      throw e;
+    }
   });
 
   const hapusSedangEdit = editIds ? () => {
@@ -1469,6 +1448,11 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
         <View style={{ flex: 1 }}>
           <Label teks="Tanggal bayar" />
           <PemilihTanggal nilai={tgl} onUbah={setTgl} kecil />
+          {tglTerlaluAwal ? (
+            <Text style={{ fontSize: 12, fontWeight: '700', color: '#be123c', marginTop: 6 }}>
+              Tanggal bayar minimal {formatTanggal(batasTgl)}
+            </Text>
+          ) : null}
         </View>
         <View style={{ flex: 1 }}>
           <View style={s.labelBaris}>

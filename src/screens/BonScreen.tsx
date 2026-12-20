@@ -97,6 +97,7 @@ export function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[]
     .ythN { width:31.7%; border-bottom:0.35mm dotted #0b2f5b; padding:0 0 0.6mm 1mm; box-sizing:border-box; font-size:10.5pt; white-space:nowrap; overflow:hidden; }
     table { width:100%; border-collapse:collapse; font-size:9px; }
     thead { display:table-header-group; }
+    tfoot { display:table-row-group; }
     tr { page-break-inside:avoid; }
     th,td { border:0.25mm solid #555; padding:1mm; text-align:center; } th { background:#4a6a92; color:#fff; }
     td.kiri{text-align:left} td.kanan{text-align:right} tfoot td{font-weight:700}
@@ -290,7 +291,7 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
       }
     }
   }
-  const pembayaranGrup: DataBon['pembayaranGrup'] = [...grupMap.values()].filter((g) => g.jumlah > 0).map((g) => ({
+  const pembayaranGrup: DataBon['pembayaranGrup'] = [...grupMap.values()].filter((g) => g.jumlah > 0 || g.jenisSet.has('Lunas')).map((g) => ({
     // Nama tampil sesuai transaksi yang dibayar: bos yang ikut ambil
     // sendiri tetap tampil namanya, bukan hilang tertelan nama anak
     // buahnya. Tanpa target (data lama), pakai nama pembayaran.
@@ -866,16 +867,21 @@ function notaAktifBon(data: DataBon, nama: string, entriId?: string): { hasHisto
     if (!t && !x) return { hasHistory: true, allLunas: false, rows: [], cicilan: [], pilihKontanan: true };
     const rows: BarisNota[] = [];
     if (t) {
-      rows.push({ tgl: t.hari || '', desk: data.namaBarang.get(t.id) || '', qty: Number(t.qty) || 0, harga: Number(t.harga) || 0, potongan: alok.trx.get(t.id)?.potongan ?? 0, kunciItem: 'P:' + t.id, kunciBaris: 'P:' + t.id, potonganPerBaris: true });
+      rows.push({ tgl: t.hari || '', desk: data.namaBarang.get(t.id) || '', qty: Number(t.qty) || 0, harga: Number(t.harga) || 0, potongan: alok.trx.get(t.id)?.potongan ?? 0, kunciItem: 'P:' + t.id, kunciBaris: 'P:' + t.id, potonganPerBaris: true, lunas: alok.trx.get(t.id)?.lunas ?? false });
     } else if (x) {
-      rows.push(...buatBarisDiluar(x, alok.diluar.get(x.id)?.potongan ?? 0, ''));
+      rows.push(...buatBarisDiluar(x, alok.diluar.get(x.id)?.potongan ?? 0, '', alok.diluar.get(x.id)?.lunas ?? false));
     }
     const a = t ? alok.trx.get(t.id) : alok.diluar.get(x!.id);
     const payById = new Map(data.pembayaran.map((pp) => [pp.id, pp]));
     const cicilan: Cicilan[] = (a?.rincian ?? []).filter((r) => r.jumlah > 0).map((r) => {
       const pp = payById.get(r.payId);
-      return { tgl: pp?.tgl || '', metode: pp?.metode || 'Cash', jumlah: r.jumlah, jenis: r.jenis };
+      return { tgl: pp?.tgl || '', metode: pp?.metode || 'Cash', jumlah: r.jumlah, jenis: r.jenis, payId: r.payId };
     });
+    // Konversi TU Rp0: penanda Lunas agar kaki bon tidak SISA 0.
+    if (a?.lunas && a.lunasPayId && !cicilan.some((c) => c.payId === a.lunasPayId && c.jenis === 'Lunas')) {
+      const pp = payById.get(a.lunasPayId);
+      cicilan.push({ tgl: pp?.tgl || '', metode: pp?.metode || 'Cash', jumlah: 0, jenis: 'Lunas', payId: a.lunasPayId });
+    }
     return { hasHistory: true, allLunas: false, rows, cicilan };
   }
   const { alok } = data;
@@ -925,11 +931,11 @@ function notaAktifBon(data: DataBon, nama: string, entriId?: string): { hasHisto
     if (it.kind === 'P') {
       const t = trxById.get(it.id);
       if (!t) continue;
-      rows.push({ tgl: it.hari, desk: tandaPengambil(t.pengecer, data.namaBarang.get(it.id) || ''), qty: Number(t.qty) || 0, harga: Number(t.harga) || 0, potongan: alok.trx.get(it.id)?.potongan ?? 0, kunciItem: 'P:' + it.id, kunciBaris: 'P:' + it.id, potonganPerBaris: true });
+      rows.push({ tgl: it.hari, desk: tandaPengambil(t.pengecer, data.namaBarang.get(it.id) || ''), qty: Number(t.qty) || 0, harga: Number(t.harga) || 0, potongan: alok.trx.get(it.id)?.potongan ?? 0, kunciItem: 'P:' + it.id, kunciBaris: 'P:' + it.id, potonganPerBaris: true, lunas: alok.trx.get(it.id)?.lunas ?? false });
     } else {
       const x = dilById.get(it.id);
       if (!x) continue;
-      rows.push(...buatBarisDiluar(x, alok.diluar.get(it.id)?.potongan ?? 0, awalanPengambil(x.nama)));
+      rows.push(...buatBarisDiluar(x, alok.diluar.get(it.id)?.potongan ?? 0, awalanPengambil(x.nama), alok.diluar.get(it.id)?.lunas ?? false));
     }
   }
   // Cicilan bon = pembayaran yang uangnya benar-benar masuk ke item
@@ -944,8 +950,11 @@ function notaAktifBon(data: DataBon, nama: string, entriId?: string): { hasHisto
     for (const r of a?.rincian ?? []) if (r.jumlah > 0) porsi.set(r.payId, (porsi.get(r.payId) ?? 0) + r.jumlah);
   }
   const cicilan: Cicilan[] = activePayments
-    .filter((c) => (porsi.get(c.id) ?? 0) > 0)
-    .map((c) => ({ tgl: c.tgl || '', metode: c.metode || 'Cash', jumlah: porsi.get(c.id) ?? 0, jenis: c.niat ?? undefined }));
+    .filter((c) => (porsi.get(c.id) ?? 0) > 0
+      // Penanda konversi TU Rp0 item tampil yang sudah lunas.
+      || (c.niat === 'Lunas' && activeItems.some((it) =>
+        (it.kind === 'P' ? alok.trx : alok.diluar).get(it.id)?.lunasPayId === c.id)))
+    .map((c) => ({ tgl: c.tgl || '', metode: c.metode || 'Cash', jumlah: porsi.get(c.id) ?? 0, jenis: c.niat ?? undefined, payId: c.id }));
   return { hasHistory: true, allLunas: false, rows, cicilan };
 }
 
@@ -1050,11 +1059,11 @@ function bonSiklus(data: DataBon, nama: string, payIds: string[]): { rows: Baris
   for (const it of items) {
     if (it.kind === 'P') {
       const t = trxById.get(it.id);
-      if (t) rows.push({ tgl: it.hari, desk: tandaPengambil(t.pengecer, data.namaBarang.get(it.id) || ''), qty: Number(t.qty) || 0, harga: Number(t.harga) || 0, potongan: alok.trx.get(it.id)?.potongan ?? 0, kunciItem: 'P:' + it.id, kunciBaris: 'P:' + it.id, potonganPerBaris: true });
+      if (t) rows.push({ tgl: it.hari, desk: tandaPengambil(t.pengecer, data.namaBarang.get(it.id) || ''), qty: Number(t.qty) || 0, harga: Number(t.harga) || 0, potongan: alok.trx.get(it.id)?.potongan ?? 0, kunciItem: 'P:' + it.id, kunciBaris: 'P:' + it.id, potonganPerBaris: true, lunas: alok.trx.get(it.id)?.lunas ?? false });
     } else {
       const x = dilById.get(it.id);
       if (!x) continue;
-      rows.push(...buatBarisDiluar(x, alok.diluar.get(it.id)?.potongan ?? 0, awalanPengambil(x.nama)));
+      rows.push(...buatBarisDiluar(x, alok.diluar.get(it.id)?.potongan ?? 0, awalanPengambil(x.nama), alok.diluar.get(it.id)?.lunas ?? false));
     }
   }
   const payById = new Map(data.pembayaran.map((pp) => [pp.id, pp]));
@@ -1068,7 +1077,7 @@ function bonSiklus(data: DataBon, nama: string, payIds: string[]): { rows: Baris
       if (r.jenis === 'TU') {
         if (tuTerhitung.has(r.payId)) continue;
         tuTerhitung.add(r.payId);
-        cicilan.push({ tgl: pp?.tgl || '', metode: pp?.metode || 'Cash', jumlah: Number(pp?.jumlah) || r.jumlah, jenis: 'TU' });
+        cicilan.push({ tgl: pp?.tgl || '', metode: pp?.metode || 'Cash', jumlah: Number(pp?.jumlah) || r.jumlah, jenis: 'TU', payId: r.payId });
       } else {
         lunasPerPay.set(r.payId, (lunasPerPay.get(r.payId) ?? 0) + r.jumlah);
       }
@@ -1086,7 +1095,7 @@ function bonSiklus(data: DataBon, nama: string, payIds: string[]): { rows: Baris
         tampil = Math.min(Number(pp.jumlah) || 0, teralokasi);
       }
     }
-    cicilan.push({ tgl: pp?.tgl || '', metode: pp?.metode || 'Cash', jumlah: tampil, jenis: 'Lunas' });
+    cicilan.push({ tgl: pp?.tgl || '', metode: pp?.metode || 'Cash', jumlah: tampil, jenis: 'Lunas', payId });
   }
   // Penyeimbang negatif + saldo positif potongan TU (17 Des 12:42):
   // Cash yang tampil harus uang tunai persis (baris Lunas bersisa
@@ -1114,7 +1123,17 @@ function bonSiklus(data: DataBon, nama: string, payIds: string[]): { rows: Baris
       }
     }
   }
-  const cicilanBersih = cicilan.filter((c) => c.jumlah > 0);
+  // Penanda pelunasan Rp0 (konversi TU penuh/potongan penuh) item
+  // siklus ini yang pembayaran penutupnya tidak punya cicilan uang.
+  for (const it of items) {
+    const a = alokItem(it);
+    if (!a?.lunas || !a.lunasPayId || !paySet.has(a.lunasPayId)) continue;
+    if (cicilan.some((c) => c.payId === a.lunasPayId && c.jenis === 'Lunas' && c.jumlah > 0)) continue;
+    if (cicilan.some((c) => c.payId === a.lunasPayId && c.jenis === 'Lunas')) continue;
+    const pp = payById.get(a.lunasPayId);
+    cicilan.push({ tgl: pp?.tgl || '', metode: pp?.metode || 'Cash', jumlah: 0, jenis: 'Lunas', payId: a.lunasPayId });
+  }
+  const cicilanBersih = cicilan.filter((c) => c.jumlah > 0 || c.jenis === 'Lunas');
   cicilanBersih.sort((a, b) => a.tgl.localeCompare(b.tgl));
   return { rows, cicilan: cicilanBersih };
 }
