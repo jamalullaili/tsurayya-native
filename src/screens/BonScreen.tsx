@@ -64,7 +64,7 @@ export function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[]
   // merah tebal, LUNAS hijau, SISA minus merah (audit 20 Des malam —
   // sebelumnya warna kaki selain merah hilang di PDF/cetak).
   const body = rows.map((r) => `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri">${escapeHtml(r.desk)}</td><td>${escapeHtml(r.qty)}</td><td class="kanan">${escapeHtml(r.harga)}${r.bayar ? `<sup style="font-size:7pt;color:#047857;font-weight:800"> ${escapeHtml(r.bayar)}</sup>` : ''}</td><td class="kanan"${r.pot ? ' style="color:#be123c;font-weight:800"' : ''}>${r.lingkaran ? `<span style="border:1.5pt solid #047857;border-radius:50%;padding:1pt 6pt;color:#047857;font-weight:800">${escapeHtml(r.total)}</span>` : escapeHtml(r.total)}</td></tr>`).join('');
-  const foot = footer.map((f) => {
+  const foot = footer.filter((f) => f.l !== 'LINGKARI_BARIS').map((f) => {
     if (f.baris) return `<tr style="color:${f.warna || '#b45309'}"><td>${escapeHtml(f.baris.tgl)}</td><td class="kiri">${escapeHtml(f.baris.desk)}</td><td>${escapeHtml(f.baris.qty)}</td><td class="kanan">${escapeHtml(f.baris.harga)}</td><td class="kanan">${escapeHtml(f.baris.total)}</td></tr>`;
     const warnaKaki = f.warna || (f.red ? '#b91c1c' : '');
     const gayaL = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}${f.kecil ? ';font-size:7pt;font-weight:400' : ''}`;
