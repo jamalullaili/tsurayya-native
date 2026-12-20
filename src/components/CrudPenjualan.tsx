@@ -1151,7 +1151,8 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
     // SEBAGIAN tetap dihitung penuh; saringan lama berbasis "item
     // punya rincian TU" keliru melewatkan baris uang seperti itu
     // sehingga isian Jumlah bisa kurang/kosong.
-    const alokEdit = buatAlokasi(semua.pembayaran.filter((p) => !idsRows.has(p.id)), semua.trx, semua.diluar);
+    const tglEdit = rows.reduce((a, p) => ((p.tgl ?? '') > a ? (p.tgl ?? '') : a), '');
+    const alokEdit = buatAlokasi(semua.pembayaran.filter((p) => !idsRows.has(p.id) && !(p.niat === 'TU' && tglEdit && (p.tgl ?? '') > tglEdit)), semua.trx, semua.diluar);
     const adaLunas = rows.some((r) => r.niat === 'Lunas');
     const barisKonversi = (r: Pembayaran) => {
       const tIds = r.target_ids ?? [];
