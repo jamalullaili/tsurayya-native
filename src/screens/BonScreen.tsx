@@ -964,7 +964,7 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
   const simpelSama = bayarAwal > 0 && bayarAwal + tukarTotalAwal === total;
   if (simpelSama && rowsTampil.length === 1 && !tukarTotalAwal) out.push({ l: 'LINGKARI_BARIS', v: '', lingkaran: true });
   else if (simpelSama) out.push({ l: 'JUMLAH', v: formatAngka(total), tebal: true, warna: '#047857', lingkaran: true });
-  else if (!(bayarAwal > 0 && bayarAwal + tukarTotalAwal === total - potAwal) && (rowsTampil.length > 1 || cicilan.length > 0 || potAwal > 0)) out.push({ l: 'JUMLAH', v: formatAngka(total), tebal: true });
+  else if (!(bayarAwal > 0 && bayarAwal + tukarTotalAwal >= total - potAwal) && (rowsTampil.length > 1 || cicilan.length > 0 || potAwal > 0)) out.push({ l: 'JUMLAH', v: formatAngka(total), tebal: true });
   const cicilanValid = cicilan.filter((c) => c.jumlah > 0);
   const grup = new Map<string, number>();
   for (const c of cicilanValid) {
@@ -972,7 +972,7 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
     const k = jenis + '|' + c.tgl;
     grup.set(k, (grup.get(k) ?? 0) + c.jumlah);
   }
-  for (const [k, jml] of simpelSama || (bayarAwal > 0 && bayarAwal + tukarTotalAwal === total - potAwal) ? [] : grup) {
+  for (const [k, jml] of simpelSama || (bayarAwal > 0 && bayarAwal + tukarTotalAwal >= total - potAwal) ? [] : grup) {
     const [jenis, tgl] = k.split('|');
     // Tanggal label cicilan DD/MM/YY — pakai tahun lagi (perintah
     // Jamalul 9 Des 20:39, membatalkan penyingkatan DD/MM 18:56;
@@ -1533,8 +1533,8 @@ function CetakBon({ route }: any) {
                   <View style={[s.tdCell, { flex: 19.5, flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start' }]}><Text style={{ fontSize: 13, color: '#0b2f5b' }}>{r.harga}</Text>{r.bayar ? <Text style={{ fontSize: 10, color: '#047857', fontFamily: theme.font.sansBlack, lineHeight: 12, marginLeft: 2, marginTop: 1 }}>{r.bayar}</Text> : null}</View>
                   {r.lingkaran ? (
                   <View style={[s.tdCell, { flex: 31.7, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 4 }]}>
-                    <View style={{ borderTopWidth: 2, borderBottomWidth: 3, borderLeftWidth: 2.5, borderRightWidth: 3.5, borderColor: 'rgba(4,120,87,0.85)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 3, marginVertical: -6, marginRight: -8, transform: [{ rotate: '-3deg' }] }}>
-                      <Text style={{ color: '#1e293b', fontFamily: theme.font.sansSemi, fontSize: 13.5, transform: [{ rotate: '3deg' }] }} numberOfLines={1}>{r.total}</Text>
+                    <View style={{ borderTopWidth: 2, borderBottomWidth: 3, borderLeftWidth: 2.5, borderRightWidth: 3.5, borderColor: 'rgba(4,120,87,0.85)', borderRadius: 999, paddingHorizontal: 20, paddingVertical: 7, marginVertical: -11, marginRight: -14, transform: [{ rotate: '-4deg' }] }}>
+                      <Text style={{ color: '#1e293b', fontFamily: theme.font.sansSemi, fontSize: 13.5, transform: [{ rotate: '4deg' }] }} numberOfLines={1}>{r.total}</Text>
                     </View>
                   </View>
                   ) : (
@@ -1581,8 +1581,8 @@ function CetakBon({ route }: any) {
                   <Text style={[s.tdCell, s.footLabel, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, f.kecil ? { fontFamily: theme.font.sansSemi } : null, { fontSize: fsL, flex: 19.5 }]} numberOfLines={1}>{f.l}</Text>
                   {f.lingkaran ? (
                   <View style={[s.tdCell, { flex: 31.7, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 4 }]}>
-                    <View style={{ borderTopWidth: 2, borderBottomWidth: 3, borderLeftWidth: 2.5, borderRightWidth: 3.5, borderColor: 'rgba(4,120,87,0.85)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 3, marginVertical: -6, marginRight: -8, transform: [{ rotate: '-3deg' }] }}>
-                      <Text style={[s.footVal, { color: '#1e293b', fontSize: fsV, transform: [{ rotate: '3deg' }] }]} numberOfLines={1}>{f.v}</Text>
+                    <View style={{ borderTopWidth: 2, borderBottomWidth: 3, borderLeftWidth: 2.5, borderRightWidth: 3.5, borderColor: 'rgba(4,120,87,0.85)', borderRadius: 999, paddingHorizontal: 20, paddingVertical: 7, marginVertical: -11, marginRight: -14, transform: [{ rotate: '-4deg' }] }}>
+                      <Text style={[s.footVal, { color: '#1e293b', fontSize: fsV, transform: [{ rotate: '4deg' }] }]} numberOfLines={1}>{f.v}</Text>
                     </View>
                   </View>
                   ) : (
