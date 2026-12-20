@@ -816,9 +816,11 @@ const totalBarisNota = (r: BarisNota) => (r.nominal !== undefined ? r.nominal : 
 // per baris, jadi tidak boleh melahirkan tanda harga bayar.
 function hargaBayarPangkat(r: BarisNota): string | undefined {
   if (!r.potonganPerBaris || !(r.potongan > 0) || !r.qty || !r.harga) return undefined;
-  const perKilo = r.potongan / r.qty;
-  const perKiloBulat = Math.round(perKilo);
-  if (Math.abs(perKilo - perKiloBulat) > 0.001 || perKiloBulat % 1000 !== 0) return undefined;
+  // Potongan bisa campuran: kelipatan 1rb/kg ditambah potongan biasa
+  // (Nasikin 20 Des: motong 1rb/kg + 10rb biasa) — pangkatnya harga
+  // bayar dari bagian kelipatan ribunya saja.
+  const perKiloBulat = Math.floor(r.potongan / r.qty / 1000) * 1000;
+  if (perKiloBulat < 1000) return undefined;
   const bayar = r.harga - perKiloBulat;
   if (bayar <= 0 || bayar % 1000 !== 0) return undefined;
   return formatModalSingkat(bayar);
