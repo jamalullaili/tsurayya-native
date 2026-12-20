@@ -231,13 +231,13 @@ export default function LabaScreen() {
             <PhIcon name="chart-line-up" size={19} color={labaColor(tot.untung)} />
             <Text style={s.labaRowLabel}>Laba</Text>
           </View>
-          <Text style={[s.labaRowVal, { color: labaColor(tot.untung) }]} numberOfLines={1}>{formatRupiah(tot.untung)}</Text>
+          <Text style={[s.labaRowVal, { color: labaColor(tot.untung) }]} numberOfLines={1}>{formatAngka(tot.untung)}</Text>
         </View>
         <View style={s.stripGarisH} />
         <View style={s.stripRow}>
           <View style={s.stripCell}>
             <Text style={s.stripLabel}>Penjualan</Text>
-            <Text style={[s.stripVal, { color: '#0f172a', fontSize: ukuranStrip(tot.jual) }]} numberOfLines={1}>{formatRupiah(tot.jual)}</Text>
+            <Text style={[s.stripVal, { color: '#0f172a', fontSize: ukuranStrip(tot.jual) }]} numberOfLines={1}>{formatAngka(tot.jual)}</Text>
           </View>
           <View style={s.stripDivider} />
           <View style={s.stripCell}>
@@ -273,25 +273,25 @@ export default function LabaScreen() {
             {hariRows.length === 0 ? <Text style={[s.emptyData, { paddingHorizontal: 20, textAlign: 'left' }]}>Belum ada data di periode ini.</Text> : hariRows.map((h) => (
               <View key={h.key} style={[s.tdRow, { paddingHorizontal: 20 }]}>
                 <Text style={[s.td, s.cTgl, { fontWeight: '600' }]}>{formatTanggal(h.key)}</Text>
-                <Text style={[s.td, s.cNum]}>{formatRupiah(h.jual)}</Text>
-                <Text style={[s.td, s.cNum]}>{formatRupiah(h.modal)}</Text>
-                <Text style={[s.td, s.cOngkos]}>{formatRupiah(h.ongkos)}</Text>
-                <Text style={[s.td, s.cOngkos]}>{formatRupiah(h.makan)}</Text>
-                <Text style={[s.td, s.cNum, { color: '#047857' }]}>{formatRupiah(h.bayar)}</Text>
-                <Text style={[s.td, s.cNum, { color: '#be123c' }]}>{formatRupiah(h.kurang)}</Text>
-                <Text style={[s.tdLaba, s.cNum, { color: h.semuaLunas ? labaColor(h.untung) : '#d97706' }]}>{formatRupiah(h.untung)}</Text>
+                <Text style={[s.td, s.cNum]}>{formatAngka(h.jual)}</Text>
+                <Text style={[s.td, s.cNum]}>{formatAngka(h.modal)}</Text>
+                <Text style={[s.td, s.cOngkos]}>{formatAngka(h.ongkos)}</Text>
+                <Text style={[s.td, s.cOngkos]}>{formatAngka(h.makan)}</Text>
+                <Text style={[s.td, s.cNum, { color: '#047857' }]}>{formatAngka(h.bayar)}</Text>
+                <Text style={[s.td, s.cNum, { color: '#be123c' }]}>{formatAngka(h.kurang)}</Text>
+                <Text style={[s.tdLaba, s.cNum, { color: h.semuaLunas ? labaColor(h.untung) : '#d97706' }]}>{formatAngka(h.untung)}</Text>
               </View>
             ))}
             {bulanAktif ? (
               <View style={[s.tdRow, s.totalRow, { paddingHorizontal: 20 }]}>
                 <Text style={[s.tfLabel, s.cTgl]}>Total</Text>
-                <Text style={[s.tdBulan, s.cNum]}>{formatRupiah(tot.jual)}</Text>
-                <Text style={[s.tdBulan, s.cNum]}>{formatRupiah(tot.modal)}</Text>
-                <Text style={[s.tdBulan, s.cOngkos]}>{formatRupiah(tot.ongkos)}</Text>
-                <Text style={[s.tdBulan, s.cOngkos]}>{formatRupiah(tot.makan)}</Text>
-                <Text style={[s.tdBulan, s.cNum]}>{formatRupiah(tot.bayar)}</Text>
-                <Text style={[s.tdBulan, s.cNum]}>{formatRupiah(tot.kurang)}</Text>
-                <Text style={[s.tdBulan, s.cNum]}>{formatRupiah(tot.untung)}</Text>
+                <Text numberOfLines={1} style={[s.tdBulan, s.cNum]}>{formatAngka(tot.jual)}</Text>
+                <Text numberOfLines={1} style={[s.tdBulan, s.cNum]}>{formatAngka(tot.modal)}</Text>
+                <Text numberOfLines={1} style={[s.tdBulan, s.cOngkos]}>{formatAngka(tot.ongkos)}</Text>
+                <Text numberOfLines={1} style={[s.tdBulan, s.cOngkos]}>{formatAngka(tot.makan)}</Text>
+                <Text numberOfLines={1} style={[s.tdBulan, s.cNum]}>{formatAngka(tot.bayar)}</Text>
+                <Text numberOfLines={1} style={[s.tdBulan, s.cNum]}>{formatAngka(tot.kurang)}</Text>
+                <Text numberOfLines={1} style={[s.tdBulan, s.cNum]}>{formatAngka(tot.untung)}</Text>
               </View>
             ) : null}
           </View>
