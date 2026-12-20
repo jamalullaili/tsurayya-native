@@ -998,6 +998,28 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
         if (ids.some((id) => itemSentuh.has(id) && (!tglMax || hariItem(id) <= tglMax))) inti.add(gk);
       }
     }
+    // Perluasan graf siklus (kasus P. Eman Impres 21 Des: TU hilang
+    // dari riwayat): dari pembayaran inti, telusuri transaksi yang
+    // disentuhnya lalu pembayaran lain yang menyentuh transaksi itu,
+    // berulang sampai habis — TU siklus yang sama ikut tampil walau
+    // nomor siklus mesinnya pecah.
+    let berubah = true;
+    while (berubah) {
+      berubah = false;
+      const itemSentuh = new Set<string>();
+      for (const p of semua.pembayaran) {
+        if (kunciGrup(p.nama) !== k || !inti.has(p.grup_id ?? p.id)) continue;
+        for (const id of alokPenuh.perBayar.get(p.id) ?? []) itemSentuh.add(id);
+        for (const id of p.target_ids ?? []) itemSentuh.add(id);
+      }
+      for (const p of semua.pembayaran) {
+        if (kunciGrup(p.nama) !== k) continue;
+        const gk = p.grup_id ?? p.id;
+        if (inti.has(gk)) continue;
+        const ids = [...(alokPenuh.perBayar.get(p.id) ?? []), ...(p.target_ids ?? [])];
+        if (ids.some((id) => itemSentuh.has(id))) { inti.add(gk); berubah = true; }
+      }
+    }
     return grupsTampil.filter((g) => inti.has(g.gk));
   }, [semua, alokPenuh, grupsTampil, k, target.fokus]);
 
