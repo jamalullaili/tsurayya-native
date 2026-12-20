@@ -199,9 +199,7 @@ export default function LabaScreen() {
     setBulanPopup(true);
   };
 
-  return (
-    <View style={screenStyles.root}>
-      <AppHeader sticky />
+  const tabKartu = (
       <View style={s.tabWrap}>
         <TabKartuDua
           aktif={tab}
@@ -212,9 +210,14 @@ export default function LabaScreen() {
           ]}
         />
       </View>
-      {tab === 'um' ? <UangMakanIsi /> : (
+  );
+  return (
+    <View style={screenStyles.root}>
+      <AppHeader sticky />
+      {tab === 'um' ? <UangMakanIsi header={tabKartu} /> : (
       <ScrollView style={screenStyles.root} contentContainerStyle={screenStyles.list}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={() => load(true)} />}>
+      {tabKartu}
       <StateView loading={loading && !data} error={error} onRetry={() => load(true)} />
 
       {/* Laba per bulan — strip 3 kotak seperti Penjualan (perintah
@@ -346,7 +349,7 @@ export default function LabaScreen() {
 }
 
 const s = StyleSheet.create({
-  tabWrap: { paddingHorizontal: 16, paddingTop: 16 },
+  tabWrap: { marginBottom: 16 },
   periodeRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingBottom: 10 },
   periodeLabel: { fontSize: 15, fontWeight: '800', color: theme.colors.navy },
   periodeHari: { fontSize: 12.5, color: '#64748b', fontWeight: '600' },

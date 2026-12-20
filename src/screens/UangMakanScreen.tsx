@@ -49,7 +49,7 @@ interface FormBayar { anakId: string; tanggal: string; jumlah: string; editId: s
  * Tulis ke Supabase mengikuti pola CrudNota (insert baris baru ber-id
  * baru; hapus = soft-delete dihapus=true).
  */
-export function UangMakanIsi() {
+export function UangMakanIsi({ header }: { header?: React.ReactNode }) {
   // Akun hanya-lihat: semua tulisan Uang Makan dikunci di jalankan().
   const { bacaSaja } = useAuth();
   const [anak, setAnak] = useState<UangMakanAnak[]>([]);
@@ -257,6 +257,7 @@ export function UangMakanIsi() {
   return (
     <ScrollView style={screenStyles.root} contentContainerStyle={screenStyles.list}
       refreshControl={<RefreshControl refreshing={loading} onRefresh={() => load(true)} />}>
+      {header}
       <StateView loading={loading && daftar.length === 0} error={error} onRetry={() => load(true)} />
 
       {/* Rekap Kehadiran — persis kartu web: pill nama + dua kotak angka */}
