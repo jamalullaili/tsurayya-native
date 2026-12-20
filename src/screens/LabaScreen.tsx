@@ -3,7 +3,7 @@ import { Modal, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, 
 import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/native';
 import { ambilTabel, pakaiVersiData } from '../lib/supabase';
 import type { BarangMasuk, Diluar, PecahanNota, Pembayaran, PembayaranRincian, Pengirim, TransaksiPengecer, UangMakanAbsen, UangMakanBayar } from '../lib/types';
-import { formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
+import { formatAngka, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
 import { bayarTrx, buatAlokasi, buatLapakBayar, sisaTrx, type HasilAlokasi, makanHarianMap } from '../lib/hitung';
 import { AppHeader, GlassCard, StateView, TabKartuDua, screenStyles } from '../components/common';
 import { PhIcon, RiIcon } from '../components/icons';
@@ -12,7 +12,7 @@ import { theme } from '../theme';
 
 // Ukuran pasti nilai strip dari panjang teks (pola Dashboard & Penjualan).
 const ukuranStrip = (n: number) => {
-  const t = formatRupiah(n).length;
+  const t = formatAngka(n).length;
   return t <= 10 ? 19 : t <= 12 ? 17.5 : t <= 14 ? 15.5 : 14.5;
 };
 
@@ -230,19 +230,19 @@ export default function LabaScreen() {
           <View style={s.stripCell}>
             <PhIcon name="chart-bar" size={19} color="#0f172a" />
             <Text style={s.stripLabel}>Penjualan</Text>
-            <Text style={[s.stripVal, { color: '#0f172a', fontSize: ukuranStrip(tot.jual) }]} numberOfLines={1}>{formatRupiah(tot.jual)}</Text>
+            <Text style={[s.stripVal, { color: '#0f172a', fontSize: ukuranStrip(tot.jual) }]} numberOfLines={1}>{formatAngka(tot.jual)}</Text>
           </View>
           <View style={s.stripDivider} />
           <View style={s.stripCell}>
             <PhIcon name="wallet" size={19} color="#b45309" />
-            <Text style={s.stripLabel}>Modal + Ongkos + Makan</Text>
-            <Text style={[s.stripVal, { color: '#b45309', fontSize: ukuranStrip(tot.modal + tot.ongkos + tot.makan) }]} numberOfLines={1}>{formatRupiah(tot.modal + tot.ongkos + tot.makan)}</Text>
+            <Text style={s.stripLabel}>Modal/Oks/UM</Text>
+            <Text style={[s.stripVal, { color: '#b45309', fontSize: ukuranStrip(tot.modal + tot.ongkos + tot.makan) }]} numberOfLines={1}>{formatAngka(tot.modal + tot.ongkos + tot.makan)}</Text>
           </View>
           <View style={s.stripDivider} />
           <View style={s.stripCell}>
             <PhIcon name="chart-line-up" size={19} color={labaColor(tot.untung)} />
             <Text style={s.stripLabel}>Laba</Text>
-            <Text style={[s.stripVal, { color: labaColor(tot.untung), fontSize: ukuranStrip(tot.untung) }]} numberOfLines={1}>{formatRupiah(tot.untung)}</Text>
+            <Text style={[s.stripVal, { color: labaColor(tot.untung), fontSize: ukuranStrip(tot.untung) }]} numberOfLines={1}>{formatAngka(tot.untung)}</Text>
           </View>
         </View>
       </GlassCard>
@@ -285,13 +285,13 @@ export default function LabaScreen() {
             {bulanAktif ? (
               <View style={[s.tdRow, s.totalRow, { paddingHorizontal: 20 }]}>
                 <Text style={[s.tfLabel, s.cTgl]}>Total</Text>
-                <Text style={[s.tdBulan, s.cNum]}>{formatRupiah(tot.jual)}</Text>
+                <Text style={[s.tdBulan, s.cNum]}>{formatAngka(tot.jual)}</Text>
                 <Text style={[s.tdBulan, s.cNum]}>{formatRupiah(tot.modal)}</Text>
                 <Text style={[s.tdBulan, s.cOngkos]}>{formatRupiah(tot.ongkos)}</Text>
                 <Text style={[s.tdBulan, s.cOngkos]}>{formatRupiah(tot.makan)}</Text>
                 <Text style={[s.tdBulan, s.cNum]}>{formatRupiah(tot.bayar)}</Text>
                 <Text style={[s.tdBulan, s.cNum]}>{formatRupiah(tot.kurang)}</Text>
-                <Text style={[s.tdBulan, s.cNum]}>{formatRupiah(tot.untung)}</Text>
+                <Text style={[s.tdBulan, s.cNum]}>{formatAngka(tot.untung)}</Text>
               </View>
             ) : null}
           </View>
