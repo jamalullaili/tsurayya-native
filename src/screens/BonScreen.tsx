@@ -322,7 +322,10 @@ function BonTagihan({ navigation }: any) {
     const pihak = new Set(data.entri.map(kunciPihak)).size;
     const q = kunciNama(cariTunda);
     const sumber = data.entri;
-    const entri = sumber.filter((e) => !q || kunciNama(e.nama).includes(q));
+    // Nama persis yang dipilih dari saran tidak boleh menyeret nama
+    // mirip/identik lain (Jamalul 20 Des 17:15).
+    const adaPersis = !!q && sumber.some((e) => kunciNama(e.nama) === q || kunciGrup(e.nama) === q);
+    const entri = sumber.filter((e) => !q || (adaPersis ? (kunciNama(e.nama) === q || kunciGrup(e.nama) === q) : kunciNama(e.nama).includes(q)));
     const arah = urut === 'lama' ? 1 : -1;
     // Per tanggal — _tagihanPerTanggalRaw web: per tanggal dikelompokkan
     // PER NAMA (Pengecer & Diluar nama sama jadi satu baris, kat digabung
@@ -381,7 +384,10 @@ function BonTagihan({ navigation }: any) {
       .filter((g) => metodeB === 'semua' || g.metode.split(' & ').includes(metodeB));
     const totalBayar = grupPeriode.reduce((a, g) => a + g.jumlah, 0);
     const qB = kunciNama(cariBTunda);
-    const grupBulan = grupPeriode.filter((g) => !qB || kunciNama(g.nama).includes(qB));
+    const adaPersisB = !!qB && grupPeriode.some((g) => g.nama.split(' · ').some((n) => kunciNama(n) === qB) || g.key.split('|')[0] === qB);
+    const grupBulan = grupPeriode.filter((g) => !qB || (adaPersisB
+      ? (g.nama.split(' · ').some((n) => kunciNama(n) === qB) || g.key.split('|')[0] === qB)
+      : kunciNama(g.nama).includes(qB)));
     const arahB = urutB === 'lama' ? 1 : -1;
     const perOrangBRaw = new Map<string, { nama: string; namaSet: Set<string>; items: typeof grupBulan; total: number }>();
     for (const g of grupBulan) {
