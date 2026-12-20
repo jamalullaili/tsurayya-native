@@ -1240,7 +1240,7 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
   const adaTuPenuh = terpilih.some((i) => i.sisa <= 0 && i.status === 'TU');
   const totalDisc = terpilih.reduce((a, i) => a + discDi(i), 0);
   const discSisa = terpilih.filter((i) => i.sisa > 0).reduce((a, i) => a + discDi(i), 0);
-  const discValid = terpilih.every((i) => discDi(i) <= (i.sisa > 0 ? i.sisa : i.total));
+  const discValid = terpilih.every((i) => discDi(i) <= (i.sisa > 0 ? i.sisa : i.status === 'TU' ? i.total : 0));
   const bisaDisc = jenis === 'Lunas' && terpilih.length > 0 && (st.bisaPotongan || adaTuPenuh);
   // Model Jamalul 17 Des 07:03 + 12:42: potongan di transaksi
   // tertutup TU pertama menutup selisih (sisa - Jumlah) bersama
@@ -1252,7 +1252,7 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
     && j <= targetJumlah && totalDisc === st.selisih;
   const stEfektif = discPas && totalDisc > 0
     ? { ...st, teks: 'Lunas', ok: true }
-    : st.selisih > 0 && jenis === 'Lunas' && terpilih.length > 0
+    : jenis === 'Lunas' && terpilih.length > 0 && totalDisc !== st.selisih
       ? { ...st, teks: totalDisc > st.selisih ? `Lebih ${formatRupiah(totalDisc - st.selisih)}` : `Kurang ${formatRupiah(st.selisih - totalDisc)}`, ok: false }
       : st;
   // Pelunasan yang menyertakan item tertutup TU penuh selalu memakai
@@ -1473,7 +1473,7 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
         <View style={{ flex: 1 }}>
           <View style={s.labelBaris}>
             <Label teks="Jumlah (Rp)" />
-            <TouchableOpacity onPress={() => setJumlah(formatAngka(Math.max(0, targetJumlah - totalDisc)))} activeOpacity={0.7}>
+            <TouchableOpacity onPress={() => setJumlah(formatAngka(Math.max(0, targetJumlah - (jenis === 'Lunas' ? totalDisc : 0))))} activeOpacity={0.7}>
               <Text style={s.isiSisa}>Isi sisa</Text>
             </TouchableOpacity>
           </View>
