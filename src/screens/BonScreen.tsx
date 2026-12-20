@@ -31,6 +31,12 @@ const gabungNama = (daftar: Iterable<string>) => {
   }
   return hasil.join(' · ');
 };
+// Nama tampil grup bisa gabungan anak buah satu bos
+// ("Klowor (Hj. Nani) · Tibi (Hj. Nani)"): nama bonnya nama bosnya.
+// Tanpa ini kunciGrup nama gabungan tidak cocok dengan transaksi
+// mana pun, jadi Cetak Bon kosong dan tombol Bayar tidak menemukan
+// transaksinya (audit jalur sama, 20 Des sesudah kasus TU H. SK).
+const namaBonDariTampil = (nama: string) => namaInduk((nama || '').split(' · ')[0]);
 const tandaPengambil = (nama: string | null | undefined, desk: string) => {
   const t = (nama || '').trim();
   const m = t.match(/\(([^()]+)\)\s*$/);
@@ -584,10 +590,10 @@ function BonTagihan({ navigation }: any) {
                     <View style={{ alignItems: 'flex-end' }}>
                       <Text style={s.itemValRose}>{formatRupiah(it.sisa)}</Text>
                       <View style={s.btnBaris}>
-                        <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => bayarDariBon(it.nama, it.entriId)}>
+                        <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => bayarDariBon(namaBonDariTampil(it.nama), it.entriId)}>
                             <Text style={s.cetakBtnText}>Bayar</Text>
                           </TouchableOpacity>
-                        <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: it.nama, entriId: it.entriId })}>
+                        <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: namaBonDariTampil(it.nama), entriId: it.entriId })}>
                           <RiIcon name="printer-fill" size={14} color="#ffffff" /><Text style={s.cetakBtnText}>Cetak Bon</Text>
                         </TouchableOpacity>
                       </View>
@@ -614,10 +620,10 @@ function BonTagihan({ navigation }: any) {
                       <View style={{ alignItems: 'flex-end' }}>
                         <Text style={s.itemValRose}>{formatRupiah(it.sisa)}</Text>
                         <View style={s.btnBaris}>
-                          <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => bayarDariBon(o.nama, it.entriId)}>
+                          <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => bayarDariBon(namaBonDariTampil(o.nama), it.entriId)}>
                             <Text style={s.cetakBtnText}>Bayar</Text>
                           </TouchableOpacity>
-                          <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: o.nama, entriId: it.entriId })}>
+                          <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: namaBonDariTampil(o.nama), entriId: it.entriId })}>
                             <RiIcon name="printer-fill" size={14} color="#ffffff" /><Text style={s.cetakBtnText}>Cetak Bon</Text>
                           </TouchableOpacity>
                         </View>
@@ -688,7 +694,7 @@ function BonTagihan({ navigation }: any) {
                       <Text style={s.itemMeta}>{formatTanggal(g.tgl)}</Text>
                       <Text style={s.itemMeta}>{g.metode} · {g.jenis}</Text>
                       <View style={s.btnBaris}>
-                        <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: g.nama, siklusPayIds: g.payIds })}>
+                        <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: namaBonDariTampil(g.nama), siklusPayIds: g.payIds })}>
                           <RiIcon name="printer-fill" size={14} color="#ffffff" /><Text style={s.cetakBtnText}>Cetak Bon</Text>
                         </TouchableOpacity>
                       </View>
@@ -719,7 +725,7 @@ function BonTagihan({ navigation }: any) {
                         <Text style={s.itemValEmerald}>{formatRupiah(it.jumlah)}</Text>
                         <Text style={s.itemMeta}>{it.metode} · {it.jenis}</Text>
                         <View style={s.btnBaris}>
-                          <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: it.nama, siklusPayIds: it.payIds })}>
+                          <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: namaBonDariTampil(it.nama), siklusPayIds: it.payIds })}>
                             <RiIcon name="printer-fill" size={14} color="#ffffff" /><Text style={s.cetakBtnText}>Cetak Bon</Text>
                           </TouchableOpacity>
                         </View>
@@ -805,7 +811,7 @@ const totalBarisNota = (r: BarisNota) => (r.nominal !== undefined ? r.nominal : 
 // pembayaran Diluar + pembayaran Pengecer yang menyentuh item terbuka.
 function notaAktifBon(data: DataBon, nama: string, entriId?: string): { hasHistory: boolean; allLunas: boolean; rows: BarisNota[]; cicilan: Cicilan[]; pilihKontanan?: boolean } {
   const kosong = { hasHistory: false, allLunas: false, rows: [] as BarisNota[], cicilan: [] as Cicilan[] };
-  const nm = kunciGrup(nama);
+  const nm = kunciGrup(namaBonDariTampil(nama));
   if (!nm) return kosong;
   // Kontanan BUKAN satu orang (keputusan Jamalul 8 Des 16:19): bonnya
   // per transaksi, tidak boleh menggabungkan transaksi orang berbeda
@@ -993,7 +999,7 @@ function ukuranNamaYth(nama: string): number {
 // itu (termasuk yang sudah lunas) agar datanya bisa dilihat/dicetak,
 // berbeda dari bon Belum Bayar yang hanya sisa tagihan.
 function bonSiklus(data: DataBon, nama: string, payIds: string[]): { rows: BarisNota[]; cicilan: Cicilan[] } {
-  const nm = kunciGrup(nama);
+  const nm = kunciGrup(namaBonDariTampil(nama));
   const paySet = new Set(payIds);
   const { alok } = data;
   type Item = { kind: 'P' | 'D'; id: string; hari: string };
