@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import { FaIcon, PhIcon } from './icons';
 import { ActivityIndicator, Image, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
@@ -58,12 +57,12 @@ export function AppHeader({ onSearchPress, sticky, tanggal }: { onSearchPress?: 
       {/* Pill tanggal bisa diketuk: mengubah tanggal Penjualan & Nota
           dari header menu mana pun (Jamalul 12 Des 01:39). */}
       <TouchableOpacity style={s.pill} onPress={() => setKalBuka(true)} activeOpacity={0.7}>
-        <PhIcon name="calendar-blank" size={15} color={theme.colors.navy} />
+        <Text style={s.pillIcon}>📅</Text>
         <Text style={s.pillText}>{teksTanggal}</Text>
       </TouchableOpacity>
       {kalBuka ? <PopupKalender tanggal={tanggalAktif} onPilih={(iso) => { setTanggalBersama(iso); setKalBuka(false); }} onTutup={() => setKalBuka(false)} /> : null}
       <TouchableOpacity style={[s.pill, s.searchPill]} onPress={() => setCariBuka(true)} activeOpacity={0.7}>
-        <FaIcon name="cari" size={13} color={theme.colors.navy} />
+        <Text style={s.pillIcon}>🔍</Text>
         <Text style={s.searchText} numberOfLines={1}>Cari pengecer, centengan...</Text>
       </TouchableOpacity>
       <CariGlobal buka={cariBuka} onTutup={() => setCariBuka(false)} />
@@ -98,7 +97,7 @@ export function ScreenHeader({ title }: { title: string }) {
       <Image source={LOGO} style={s.headerLogo} resizeMode="contain" />
       <Text style={[s.headerBrand, { fontSize: 17 }]} numberOfLines={1}>{title}</Text>
       <View style={s.pill}>
-        <PhIcon name="calendar-blank" size={15} color={theme.colors.navy} />
+        <Text style={s.pillIcon}>📅</Text>
         <Text style={s.pillText}>{formatTanggalPill()}</Text>
       </View>
     </View>
@@ -146,7 +145,7 @@ export function GlassCard({ children, style }: { children: React.ReactNode; styl
 
 /**
  * Dua kartu tab besar berdampingan persis web (menu Nota & Bon):
- * aktif bg-stone-900 (#0f172a) teks putih + shadow, nonaktif putih/75 teks slate-600.
+ * aktif bg-stone-900 (#1c1917) teks putih + shadow, nonaktif putih/75 teks slate-600.
  * Tiap kartu: ikon + judul, di bawahnya subjudul kecil opacity .75.
  */
 export function TabKartuDua({ opsi, aktif, onPilih }: {
@@ -163,7 +162,7 @@ export function TabKartuDua({ opsi, aktif, onPilih }: {
             style={[s.tabKartu, on ? s.tabKartuAktif : s.tabKartuMati]}>
             <View style={s.tabJudulRow}>
               {o.icon}
-              <Text style={[s.tabJudul, { color: on ? theme.colors.white : theme.colors.slate600 }]}>{o.label}</Text>
+              <Text style={[s.tabJudul, { color: on ? '#ffffff' : '#475569' }]}>{o.label}</Text>
             </View>
             <Text style={[s.tabSub, { color: on ? 'rgba(255,255,255,0.75)' : 'rgba(71,85,105,0.75)' }]}>{o.sub}</Text>
           </TouchableOpacity>
@@ -287,13 +286,13 @@ const s = StyleSheet.create({
   tabRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
   tabKartu: {
     flex: 1, borderRadius: theme.radius.card, borderWidth: 1, paddingVertical: 14, paddingHorizontal: 12,
-    alignItems: 'center', justifyContent: 'center', gap: 6,
+    alignItems: 'center', justifyContent: 'center', gap: 5,
   },
-  tabKartuAktif: { backgroundColor: theme.colors.slate700, borderColor: theme.colors.slate700, ...theme.shadowCard },
+  tabKartuAktif: { backgroundColor: '#334155', borderColor: '#334155', ...theme.shadowCard },
   tabKartuMati: { backgroundColor: theme.colors.card, borderColor: 'rgba(255,255,255,0.95)', ...theme.shadowCard },
-  tabJudulRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  tabJudul: { fontSize: 16, fontFamily: theme.font.sansBlack },
-  tabSub: { fontSize: 12, fontFamily: theme.font.sansSemi },
+  tabJudulRow: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  tabJudul: { fontSize: 15.5, fontWeight: '800' },
+  tabSub: { fontSize: 11.5, fontWeight: '500' },
   // Banner tanggal dirapikan minimalis-modern tetap senada (permintaan
   // Jamalul 8 Des 15:46): padding lebih lega, tombol panah & pill
   // tanggal jadi bulat penuh. Berlaku di Penjualan & Nota sekaligus.
@@ -304,32 +303,32 @@ const s = StyleSheet.create({
     borderRadius: theme.radius.card, padding: 20, marginBottom: 16, gap: 14, ...theme.shadowCard,
   },
   bannerBaris: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' },
-  bannerLabel: { fontSize: 14, fontFamily: theme.font.sansBold, color: theme.colors.c78350f, textTransform: 'uppercase', letterSpacing: 0.6, flexShrink: 1 },
-  bannerTgl: { fontSize: 16, fontFamily: theme.font.sansBlack, color: theme.colors.slate900 },
-  bannerUbah: { fontSize: 15, fontFamily: theme.font.sansSemi, color: theme.colors.stone700 },
+  bannerLabel: { fontSize: 14, fontWeight: '700', color: '#78350f', textTransform: 'uppercase', letterSpacing: 0.6, flexShrink: 1 },
+  bannerTgl: { fontSize: 16, fontWeight: '800', color: '#1c1917' },
+  bannerUbah: { fontSize: 14.5, fontWeight: '600', color: '#44403c' },
   bannerKontrol: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  bannerBtn: { width: 38, height: 38, borderRadius: theme.radius.pill, backgroundColor: theme.colors.white, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: theme.colors.slate200 },
-  bannerBtnTeks: { fontSize: 19, fontFamily: theme.font.sansBold, color: theme.colors.slate900, lineHeight: 21 },
-  bannerPill: { fontSize: 16, fontFamily: theme.font.sansBold, color: theme.colors.slate900, backgroundColor: theme.colors.white, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: theme.colors.slate200, paddingHorizontal: 16, paddingVertical: 8, overflow: 'hidden' },
+  bannerBtn: { width: 38, height: 38, borderRadius: 999, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#e7e5e4' },
+  bannerBtnTeks: { fontSize: 19, fontWeight: '700', color: '#1c1917', lineHeight: 21 },
+  bannerPill: { fontSize: 15.5, fontWeight: '700', color: '#1c1917', backgroundColor: '#ffffff', borderRadius: 999, borderWidth: 1, borderColor: '#e7e5e4', paddingHorizontal: 16, paddingVertical: 8, overflow: 'hidden' },
   kalLatar: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', alignItems: 'center', justifyContent: 'center', padding: 24 },
-  kalKartu: { backgroundColor: theme.colors.white, borderRadius: 20, padding: 16, width: '100%', maxWidth: 360 },
+  kalKartu: { backgroundColor: '#ffffff', borderRadius: 20, padding: 16, width: '100%', maxWidth: 360 },
   kalHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
-  kalJudul: { fontSize: 17, fontFamily: theme.font.sansBlack, color: theme.colors.slate900 },
+  kalJudul: { fontSize: 16.5, fontWeight: '800', color: '#0f172a' },
   kalNav: { flexDirection: 'row', gap: 6 },
   kalGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   kalSel: { width: '14.28%', padding: 1, alignItems: 'center' },
-  kalDow: { fontSize: 11, fontFamily: theme.font.sansBold, color: theme.colors.slate400, paddingVertical: 4 },
-  kalUbin: { width: '100%', aspectRatio: 1, borderRadius: theme.radius.input, alignItems: 'center', justifyContent: 'center' },
-  kalUbinPilih: { backgroundColor: theme.colors.slate700 },
-  kalUbinHariIni: { borderWidth: 2.5, borderColor: theme.colors.navy },
-  kalTgl: { fontSize: 14, fontFamily: theme.font.sansSemi, color: theme.colors.slate900 },
-  kalTglPilih: { color: theme.colors.white, fontFamily: theme.font.sansBlack },
+  kalDow: { fontSize: 11, fontWeight: '700', color: '#94a3b8', paddingVertical: 4 },
+  kalUbin: { width: '100%', aspectRatio: 1, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  kalUbinPilih: { backgroundColor: '#334155' },
+  kalUbinHariIni: { borderWidth: 2.5, borderColor: '#0b2f5b' },
+  kalTgl: { fontSize: 14, fontWeight: '600', color: '#1c1917' },
+  kalTglPilih: { color: '#ffffff', fontWeight: '800' },
   kalKaki: { flexDirection: 'row', justifyContent: 'space-between', marginTop: 10 },
-  kalKakiBtn: { fontSize: 14, fontFamily: theme.font.sansBold, color: theme.colors.navy, paddingVertical: 6, paddingHorizontal: 8 },
+  kalKakiBtn: { fontSize: 13.5, fontWeight: '700', color: '#0b2f5b', paddingVertical: 6, paddingHorizontal: 8 },
   c: { padding: 24, alignItems: 'center', gap: 10 },
   t: { color: theme.colors.muted, fontSize: 14, textAlign: 'center', lineHeight: 20 },
   b: { backgroundColor: theme.colors.navy, borderRadius: theme.radius.button, paddingHorizontal: 16, paddingVertical: 10 },
-  bt: { color: theme.colors.white, fontFamily: theme.font.sansBold },
+  bt: { color: '#fff', fontWeight: '700' },
   card: {
     backgroundColor: theme.colors.card, borderRadius: theme.radius.card,
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)',
@@ -359,19 +358,19 @@ const s = StyleSheet.create({
   // memakai lineHeight rapat + includeFontPadding:false agar di Android
   // emoji tidak tampak naik/turun terhadap teks di sebelahnya.
   pill: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, height: 34,
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, height: 34,
     backgroundColor: 'rgba(255,255,255,0.92)',
     borderRadius: theme.radius.pill, paddingHorizontal: 11,
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)',
-    shadowColor: theme.colors.c35507a, shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.10, shadowRadius: 8, elevation: 2,
+    shadowColor: '#35507a', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.10, shadowRadius: 8, elevation: 2,
   },
   pillIcon: { fontSize: 12, lineHeight: 15, includeFontPadding: false },
-  pillText: { fontSize: 12, fontFamily: theme.font.sansBold, color: theme.colors.ink, lineHeight: 15, includeFontPadding: false },
+  pillText: { fontSize: 12, fontWeight: '700', color: theme.colors.ink, lineHeight: 15, includeFontPadding: false },
   searchPill: { flex: 1, minWidth: 0, justifyContent: 'flex-start' },
   // Placeholder pencarian sedikit lebih kecil (11.5) + flexShrink agar tampil
   // maksimal di ruang fleksibelnya dan terpotong rapi (ellipsis) bila sempit,
   // segaris tengah dengan ikon 🔍.
-  searchText: { fontSize: 12, fontFamily: theme.font.sansSemi, color: theme.colors.muted, lineHeight: 15, includeFontPadding: false, flexShrink: 1 },
+  searchText: { fontSize: 11.5, fontWeight: '500', color: theme.colors.muted, lineHeight: 15, includeFontPadding: false, flexShrink: 1 },
 });
 
 export const screenStyles = StyleSheet.create({
@@ -379,10 +378,10 @@ export const screenStyles = StyleSheet.create({
   root: { flex: 1, backgroundColor: 'transparent' },
   // Padding bawah besar agar konten tidak tertutup tab bar melayang.
   list: { padding: 16, paddingBottom: 118 },
-  title: { fontSize: 20, fontFamily: theme.font.sansBlack, color: theme.colors.text, marginBottom: 4 },
+  title: { fontSize: 20, fontWeight: '800', color: theme.colors.text, marginBottom: 4 },
   subtitle: { fontSize: 13, color: theme.colors.muted, marginBottom: 14 },
-  rowTitle: { fontSize: 15, fontFamily: theme.font.sansBold, color: theme.colors.text },
+  rowTitle: { fontSize: 15, fontWeight: '700', color: theme.colors.text },
   rowSub: { fontSize: 12, color: theme.colors.muted, marginTop: 2, lineHeight: 16 },
-  rowAmount: { fontSize: 15, fontFamily: theme.font.sansBlack, color: theme.colors.text, fontVariant: ['tabular-nums'] },
+  rowAmount: { fontSize: 15, fontWeight: '800', color: theme.colors.text, fontVariant: ['tabular-nums'] },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
 });

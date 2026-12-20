@@ -1,5 +1,4 @@
 import React, { useEffect, useState } from 'react';
-import { theme } from '../theme';
 import {
   ActivityIndicator, Alert, Image, Linking, Modal, ScrollView, StyleSheet,
   Text, TextInput, TouchableOpacity, View,
@@ -47,8 +46,8 @@ function NamaInput({ nilai, onUbah, daftar, placeholder, tebal }: {
       : [];
   return (
     <View style={{ flex: 1, minWidth: 0 }}>
-      <TextInput value={nilai} onChangeText={onUbah} style={[s.input, tebal ? { fontFamily: theme.font.sansBlack } : null]}
-        placeholder={placeholder} placeholderTextColor={theme.colors.slate400} />
+      <TextInput value={nilai} onChangeText={onUbah} style={[s.input, tebal ? { fontWeight: '800' } : null]}
+        placeholder={placeholder} placeholderTextColor="#94a3b8" />
       {saran.length ? (
         <View style={s.saranRow}>
           {saran.map((n) => (
@@ -269,9 +268,9 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
             <View style={s.isi}>
               {langkah === 'kunci' ? (
                 <>
-                  <Text style={s.teks}>Fitur ini membaca foto buku catatanmu memakai AI gambar Gemini. Masukkan <Text style={{ fontFamily: theme.font.sansBlack }}>kunci API Gemini punyamu</Text> (gratis) — tersimpan hanya di HP ini, tidak dikirim ke mana-mana selain ke Google saat membaca foto.</Text>
+                  <Text style={s.teks}>Fitur ini membaca foto buku catatanmu memakai AI gambar Gemini. Masukkan <Text style={{ fontWeight: '800' }}>kunci API Gemini punyamu</Text> (gratis) — tersimpan hanya di HP ini, tidak dikirim ke mana-mana selain ke Google saat membaca foto.</Text>
                   <Text style={s.label}>Kunci API Gemini</Text>
-                  <TextInput value={kunciIsi} onChangeText={setKunciIsi} placeholder="Tempel kunci (diawali AIza…)" placeholderTextColor={theme.colors.slate400} style={s.input} autoCapitalize="none" autoCorrect={false} />
+                  <TextInput value={kunciIsi} onChangeText={setKunciIsi} placeholder="Tempel kunci (diawali AIza…)" placeholderTextColor="#94a3b8" style={s.input} autoCapitalize="none" autoCorrect={false} />
                   <TouchableOpacity style={s.btnUtama} activeOpacity={0.85} onPress={() => Linking.openURL('https://aistudio.google.com/apikey')}>
                     <Text style={s.btnUtamaTeks}>Ambil kunci gratis di Google AI Studio</Text>
                   </TouchableOpacity>
@@ -308,7 +307,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
 
               {langkah === 'proses' ? (
                 <View style={{ alignItems: 'center', paddingVertical: 34 }}>
-                  <ActivityIndicator size="large" color={theme.colors.navy} />
+                  <ActivityIndicator size="large" color="#0b2f5b" />
                   <Text style={[s.teks, { marginTop: 14, textAlign: 'center' }]}>{statusBaca || 'Sedang membaca tulisan tanganmu…'}{'\n'}Biasanya 10–30 detik.</Text>
                 </View>
               ) : null}
@@ -328,7 +327,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                       {p.jenis !== 'Centengan' ? (
                         <View style={s.baris}>
                           <Text style={s.kolomLabel}>Ongkos</Text>
-                          <TextInput value={p.ongkos} onChangeText={(v) => setP(i, (x) => ({ ...x, ongkos: formatKetik(v) }))} style={[s.input, { flex: 1 }]} placeholder="Ongkos" placeholderTextColor={theme.colors.slate400} keyboardType="numeric" />
+                          <TextInput value={p.ongkos} onChangeText={(v) => setP(i, (x) => ({ ...x, ongkos: formatKetik(v) }))} style={[s.input, { flex: 1 }]} placeholder="Ongkos" placeholderTextColor="#94a3b8" keyboardType="numeric" />
                         </View>
                       ) : null}
                       <View style={s.jenisRow}>
@@ -360,9 +359,9 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                               <Text style={[s.labelKolom, { flex: 1.4 }]}>Modal/kg</Text>
                             </View>
                             <View style={s.baris}>
-                              <TextInput value={b.dus} onChangeText={(v) => setB(i, k, (x) => ({ ...x, dus: formatKetik(v) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Dus" placeholderTextColor={theme.colors.slate400} keyboardType="numeric" />
-                              <TextInput value={b.qtyTotal} onChangeText={(v) => setB(i, k, (x) => ({ ...x, qtyTotal: formatKetikDesimal(v) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Qty" placeholderTextColor={theme.colors.slate400} keyboardType="decimal-pad" />
-                              <TextInput value={b.modal} onChangeText={(v) => setB(i, k, (x) => ({ ...x, modal: formatKetik(v) }))} style={[s.input, { flex: 1.4 }]} placeholder="Modal/kg" placeholderTextColor={theme.colors.slate400} keyboardType="numeric" />
+                              <TextInput value={b.dus} onChangeText={(v) => setB(i, k, (x) => ({ ...x, dus: formatKetik(v) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Dus" placeholderTextColor="#94a3b8" keyboardType="numeric" />
+                              <TextInput value={b.qtyTotal} onChangeText={(v) => setB(i, k, (x) => ({ ...x, qtyTotal: formatKetikDesimal(v) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" />
+                              <TextInput value={b.modal} onChangeText={(v) => setB(i, k, (x) => ({ ...x, modal: formatKetik(v) }))} style={[s.input, { flex: 1.4 }]} placeholder="Modal/kg" placeholderTextColor="#94a3b8" keyboardType="numeric" />
                             </View>
                             {takKlop ? <Text style={s.ingat}>Jumlah pembeli {formatAngka(jumlah)} ≠ total buku {formatAngka(totalBuku)} — periksa lagi</Text> : null}
                             {b.pembeli.length ? <Text style={[s.labelKolom, { textAlign: 'left', marginTop: 4, marginBottom: 4 }]}>Pembeli</Text> : null}
@@ -381,9 +380,9 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                                   </View>
                                   <View style={s.baris}>
                                     <Text style={s.kolomLabel}>Qty</Text>
-                                    <TextInput value={r.qty} onChangeText={(v) => setBaris(i, k, l, (x) => ({ ...x, qty: formatKetikDesimal(v) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Qty" placeholderTextColor={theme.colors.slate400} keyboardType="decimal-pad" />
+                                    <TextInput value={r.qty} onChangeText={(v) => setBaris(i, k, l, (x) => ({ ...x, qty: formatKetikDesimal(v) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" />
                                     <Text style={s.kolomLabel}>Harga</Text>
-                                    <TextInput value={r.harga} onChangeText={(v) => setBaris(i, k, l, (x) => ({ ...x, harga: formatKetik(v) }))} style={[s.input, { flex: 1.4 }]} placeholder="Harga" placeholderTextColor={theme.colors.slate400} keyboardType="numeric" />
+                                    <TextInput value={r.harga} onChangeText={(v) => setBaris(i, k, l, (x) => ({ ...x, harga: formatKetik(v) }))} style={[s.input, { flex: 1.4 }]} placeholder="Harga" placeholderTextColor="#94a3b8" keyboardType="numeric" />
                                   </View>
                                   <Text style={s.barisInfo}>
                                     = {rp(total)}
@@ -438,9 +437,9 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                           </View>
                           <View style={s.baris}>
                             <Text style={s.kolomLabel}>Qty</Text>
-                            <TextInput value={it.qty} onChangeText={(v) => setD(i, (x) => ({ ...x, items: x.items.map((y, j) => (j === k ? { ...y, qty: formatKetikDesimal(v) } : y)) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Qty" placeholderTextColor={theme.colors.slate400} keyboardType="decimal-pad" />
+                            <TextInput value={it.qty} onChangeText={(v) => setD(i, (x) => ({ ...x, items: x.items.map((y, j) => (j === k ? { ...y, qty: formatKetikDesimal(v) } : y)) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" />
                             <Text style={s.kolomLabel}>Harga</Text>
-                            <TextInput value={it.harga} onChangeText={(v) => setD(i, (x) => ({ ...x, items: x.items.map((y, j) => (j === k ? { ...y, harga: formatKetik(v) } : y)) }))} style={[s.input, { flex: 1.4 }]} placeholder="Harga" placeholderTextColor={theme.colors.slate400} keyboardType="numeric" />
+                            <TextInput value={it.harga} onChangeText={(v) => setD(i, (x) => ({ ...x, items: x.items.map((y, j) => (j === k ? { ...y, harga: formatKetik(v) } : y)) }))} style={[s.input, { flex: 1.4 }]} placeholder="Harga" placeholderTextColor="#94a3b8" keyboardType="numeric" />
                           </View>
                           <Text style={s.barisInfo}>= {rp(Math.round(keDesimal(it.qty) * keAngka(it.harga)))}</Text>
                         </View>
@@ -488,56 +487,56 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
 
 const s = StyleSheet.create({
   latar: { flex: 1, backgroundColor: 'rgba(15,23,42,0.35)', justifyContent: 'center', padding: 16 },
-  kartu: { backgroundColor: theme.colors.white, borderRadius: theme.radius.glass, maxHeight: '94%', shadowColor: theme.colors.slate900, shadowOpacity: 0.28, shadowRadius: 28, shadowOffset: { width: 0, height: 14 }, elevation: 12 },
+  kartu: { backgroundColor: '#ffffff', borderRadius: 28, maxHeight: '94%', shadowColor: '#0f172a', shadowOpacity: 0.28, shadowRadius: 28, shadowOffset: { width: 0, height: 14 }, elevation: 12 },
   kepala: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 22, paddingTop: 20, paddingBottom: 4 },
-  judul: { fontSize: 19, fontFamily: theme.font.sansBlack, color: theme.colors.slate900, flex: 1 },
+  judul: { fontSize: 19, fontWeight: '800', color: '#0f172a', flex: 1 },
   tutup: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  tutupTeks: { fontSize: 24, color: theme.colors.slate400, lineHeight: 26 },
+  tutupTeks: { fontSize: 24, color: '#94a3b8', lineHeight: 26 },
   isi: { paddingHorizontal: 22, paddingTop: 2, paddingBottom: 14 },
-  label: { fontSize: 12, fontFamily: theme.font.sansBold, letterSpacing: 0.8, textTransform: 'uppercase', color: theme.colors.slate400, marginTop: 14, marginBottom: 7 },
-  teks: { fontSize: 14, lineHeight: 20, color: theme.colors.slate700, marginTop: 8 },
-  teksKecil: { fontSize: 12, lineHeight: 17, color: theme.colors.slate500, marginTop: 8 },
-  input: { borderRadius: theme.radius.input, paddingHorizontal: 12, paddingVertical: 10, fontSize: 15, color: theme.colors.slate900, backgroundColor: theme.colors.slate100 },
+  label: { fontSize: 11.5, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase', color: '#94a3b8', marginTop: 14, marginBottom: 7 },
+  teks: { fontSize: 14, lineHeight: 20, color: '#334155', marginTop: 8 },
+  teksKecil: { fontSize: 12, lineHeight: 17, color: '#64748b', marginTop: 8 },
+  input: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14.5, color: '#0f172a', backgroundColor: '#f1f5f9' },
   kolomKecil: { width: 62, textAlign: 'center' },
   kolomUang: { width: 104 },
-  btnUtama: { marginTop: 14, backgroundColor: theme.colors.navy, borderRadius: theme.radius.input, paddingVertical: 13, alignItems: 'center' },
-  btnUtamaTeks: { color: theme.colors.white, fontSize: 15, fontFamily: theme.font.sansBlack },
-  btnPilih: { marginTop: 12, backgroundColor: theme.colors.biruLembut, borderRadius: theme.radius.input, paddingVertical: 13, alignItems: 'center', borderWidth: 1, borderColor: theme.colors.biruMuda },
-  btnPilihTeks: { color: theme.colors.navy, fontSize: 15, fontFamily: theme.font.sansBlack },
-  tautan: { marginTop: 14, fontSize: 13, fontFamily: theme.font.sansBold, color: theme.colors.indigo700, textDecorationLine: 'underline' },
+  btnUtama: { marginTop: 14, backgroundColor: '#0b2f5b', borderRadius: 14, paddingVertical: 13, alignItems: 'center' },
+  btnUtamaTeks: { color: '#ffffff', fontSize: 14.5, fontWeight: '800' },
+  btnPilih: { marginTop: 12, backgroundColor: '#eef4fb', borderRadius: 14, paddingVertical: 13, alignItems: 'center', borderWidth: 1, borderColor: '#c7dbf5' },
+  btnPilihTeks: { color: '#0b2f5b', fontSize: 14.5, fontWeight: '800' },
+  tautan: { marginTop: 14, fontSize: 13, fontWeight: '700', color: '#4338ca', textDecorationLine: 'underline' },
   fotoBaris: { flexDirection: 'row', gap: 10, marginTop: 12, flexWrap: 'wrap' },
   fotoBungkus: { position: 'relative' },
-  foto: { width: 92, height: 120, borderRadius: 12, backgroundColor: theme.colors.slate200 },
-  fotoHapus: { position: 'absolute', top: -7, right: -7, width: 24, height: 24, borderRadius: 12, backgroundColor: theme.colors.red600, alignItems: 'center', justifyContent: 'center' },
-  fotoHapusTeks: { color: theme.colors.white, fontSize: 15, fontFamily: theme.font.sansBlack, lineHeight: 17 },
+  foto: { width: 92, height: 120, borderRadius: 12, backgroundColor: '#e2e8f0' },
+  fotoHapus: { position: 'absolute', top: -7, right: -7, width: 24, height: 24, borderRadius: 12, backgroundColor: '#dc2626', alignItems: 'center', justifyContent: 'center' },
+  fotoHapusTeks: { color: '#ffffff', fontSize: 15, fontWeight: '800', lineHeight: 17 },
   kaki: { flexDirection: 'row', gap: 10, paddingHorizontal: 22, paddingTop: 10, paddingBottom: 18 },
-  btnBatal: { paddingHorizontal: 20, paddingVertical: 13, borderRadius: theme.radius.pill, backgroundColor: theme.colors.slate100, alignItems: 'center', justifyContent: 'center' },
-  btnBatalTeks: { fontSize: 15, fontFamily: theme.font.sansBold, color: theme.colors.slate600 },
-  btnSimpan: { flex: 1, paddingVertical: 13, borderRadius: theme.radius.pill, backgroundColor: theme.colors.navy, alignItems: 'center', justifyContent: 'center' },
-  btnSimpanTeks: { fontSize: 15, fontFamily: theme.font.sansBlack, color: theme.colors.white },
-  grup: { backgroundColor: theme.colors.slate50, borderRadius: 16, padding: 12, marginTop: 14 },
-  grupLabel: { fontSize: 12, fontFamily: theme.font.sansBlack, color: theme.colors.slate500, alignSelf: 'center' },
-  barang: { backgroundColor: theme.colors.white, borderRadius: theme.radius.input, padding: 10, marginTop: 10 },
+  btnBatal: { paddingHorizontal: 20, paddingVertical: 13, borderRadius: 999, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center' },
+  btnBatalTeks: { fontSize: 14.5, fontWeight: '700', color: '#475569' },
+  btnSimpan: { flex: 1, paddingVertical: 13, borderRadius: 999, backgroundColor: '#0b2f5b', alignItems: 'center', justifyContent: 'center' },
+  btnSimpanTeks: { fontSize: 14.5, fontWeight: '800', color: '#ffffff' },
+  grup: { backgroundColor: '#f8fafc', borderRadius: 18, padding: 12, marginTop: 14 },
+  grupLabel: { fontSize: 12, fontWeight: '800', color: '#64748b', alignSelf: 'center' },
+  barang: { backgroundColor: '#ffffff', borderRadius: 14, padding: 10, marginTop: 10 },
   baris: { flexDirection: 'row', gap: 6, alignItems: 'center', marginBottom: 6 },
-  barisInfo: { fontSize: 12, color: theme.colors.slate500, marginLeft: 4, marginBottom: 7 },
-  ingat: { fontSize: 12, fontFamily: theme.font.sansBold, color: theme.colors.red600, marginBottom: 7 },
-  potonganInfo: { fontSize: 12, fontFamily: theme.font.sansSemi, color: theme.colors.amber700, marginLeft: 4, marginTop: -5, marginBottom: 7 },
-  lapakKotak: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.cfdf2f8 },
-  lapakTeks: { fontSize: 14, fontFamily: theme.font.sansBlack, color: theme.colors.pink700 },
-  btnX: { width: 28, height: 28, borderRadius: theme.radius.input, backgroundColor: theme.colors.red100, alignItems: 'center', justifyContent: 'center' },
-  btnXTeks: { color: theme.colors.red600, fontSize: 15, fontFamily: theme.font.sansBlack, lineHeight: 17 },
+  barisInfo: { fontSize: 12, color: '#64748b', marginLeft: 4, marginBottom: 7 },
+  ingat: { fontSize: 12, fontWeight: '700', color: '#dc2626', marginBottom: 7 },
+  potonganInfo: { fontSize: 12, fontWeight: '600', color: '#b45309', marginLeft: 4, marginTop: -5, marginBottom: 7 },
+  lapakKotak: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#fdf2f8' },
+  lapakTeks: { fontSize: 13.5, fontWeight: '800', color: '#be185d' },
+  btnX: { width: 28, height: 28, borderRadius: 14, backgroundColor: '#fee2e2', alignItems: 'center', justifyContent: 'center' },
+  btnXTeks: { color: '#dc2626', fontSize: 15, fontWeight: '800', lineHeight: 17 },
   saranRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
-  saranChip: { backgroundColor: theme.colors.biruLembut, borderWidth: 1, borderColor: theme.colors.biruMuda, borderRadius: theme.radius.pill, paddingHorizontal: 10, paddingVertical: 5 },
-  saranChipTeks: { fontSize: 13, fontFamily: theme.font.sansBold, color: theme.colors.navy },
+  saranChip: { backgroundColor: '#eef4fb', borderWidth: 1, borderColor: '#c7dbf5', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
+  saranChipTeks: { fontSize: 12.5, fontWeight: '700', color: '#0b2f5b' },
   jenisRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 4 },
-  jenisChip: { borderRadius: theme.radius.pill, borderWidth: 1, borderColor: theme.colors.slate300, backgroundColor: theme.colors.white, paddingHorizontal: 12, paddingVertical: 5 },
-  jenisChipOn: { backgroundColor: theme.colors.navy, borderColor: theme.colors.navy },
-  jenisChipTeks: { fontSize: 12, fontFamily: theme.font.sansBold, color: theme.colors.slate600 },
-  jenisChipTeksOn: { color: theme.colors.white },
-  grupTotal: { flex: 1, textAlign: 'right', fontSize: 14, fontFamily: theme.font.sansBlack, color: theme.colors.navy },
-  kolomLabel: { fontSize: 11, fontFamily: theme.font.sansBold, letterSpacing: 0.5, textTransform: 'uppercase', color: theme.colors.slate400, width: 52 },
+  jenisChip: { borderRadius: 999, borderWidth: 1, borderColor: '#cbd5e1', backgroundColor: '#ffffff', paddingHorizontal: 12, paddingVertical: 5 },
+  jenisChipOn: { backgroundColor: '#0b2f5b', borderColor: '#0b2f5b' },
+  jenisChipTeks: { fontSize: 12, fontWeight: '700', color: '#475569' },
+  jenisChipTeksOn: { color: '#ffffff' },
+  grupTotal: { flex: 1, textAlign: 'right', fontSize: 13.5, fontWeight: '800', color: '#0b2f5b' },
+  kolomLabel: { fontSize: 11, fontWeight: '700', letterSpacing: 0.5, textTransform: 'uppercase', color: '#94a3b8', width: 52 },
   labelKolomRow: { flexDirection: 'row', gap: 6, marginTop: 2, marginBottom: 4, paddingHorizontal: 2 },
-  labelKolom: { fontSize: 11, fontFamily: theme.font.sansBold, letterSpacing: 0.6, textTransform: 'uppercase', color: theme.colors.slate400, textAlign: 'center' },
-  btnMini: { alignSelf: 'flex-start', marginTop: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: theme.radius.pill, borderWidth: 1, borderColor: theme.colors.slate300, backgroundColor: theme.colors.white },
-  btnMiniTeks: { fontSize: 13, fontFamily: theme.font.sansBold, color: theme.colors.slate700 },
+  labelKolom: { fontSize: 10.5, fontWeight: '700', letterSpacing: 0.6, textTransform: 'uppercase', color: '#94a3b8', textAlign: 'center' },
+  btnMini: { alignSelf: 'flex-start', marginTop: 6, paddingHorizontal: 12, paddingVertical: 7, borderRadius: 999, borderWidth: 1, borderColor: '#cbd5e1', backgroundColor: '#ffffff' },
+  btnMiniTeks: { fontSize: 12.5, fontWeight: '700', color: '#334155' },
 });

@@ -411,8 +411,8 @@ export default function PenjualanScreen({ route, navigation }: any) {
         aktif={tabP}
         onPilih={(id) => setTabP(id as 'penjualan' | 'lapak')}
         opsi={[
-          { id: 'penjualan', label: 'Penjualan', sub: 'Per pengirim & Diluar', icon: <RiIcon name="shopping-cart-2-fill" size={17} color={tabP === 'penjualan' ? theme.colors.white : theme.colors.slate600} /> },
-          { id: 'lapak', label: 'Lapak', sub: 'Transaksi Lapak hari ini', icon: <PhIcon name="receipt" size={17} color={tabP === 'lapak' ? theme.colors.white : theme.colors.slate600} /> },
+          { id: 'penjualan', label: 'Penjualan', sub: 'Per pengirim & Diluar', icon: <RiIcon name="shopping-cart-2-fill" size={17} color={tabP === 'penjualan' ? '#fff' : '#475569'} /> },
+          { id: 'lapak', label: 'Lapak', sub: 'Transaksi Lapak hari ini', icon: <PhIcon name="receipt" size={17} color={tabP === 'lapak' ? '#fff' : '#475569'} /> },
         ]}
       />
       <BannerTanggal label="Tanggal Transaksi Penjualan:" tanggal={tanggal} onUbah={setTanggal} />
@@ -431,22 +431,22 @@ export default function PenjualanScreen({ route, navigation }: any) {
         <GlassCard style={{ paddingVertical: 14, paddingHorizontal: 4, marginBottom: 16 }}>
           <View style={s.stripRow}>
             <View style={s.stripCell}>
-              <PhIcon name="chart-bar" size={19} color={theme.colors.slate900} />
+              <PhIcon name="chart-bar" size={19} color="#0f172a" />
               <Text style={s.stripLabel}>Penjualan Hari Ini</Text>
-              <Text style={[s.stripVal, { color: theme.colors.slate900, fontSize: ukuranNilaiStrip(vm.ringkasan.jual) }]} numberOfLines={1}>{formatRupiah(vm.ringkasan.jual)}</Text>
+              <Text style={[s.stripVal, { color: '#0f172a', fontSize: ukuranNilaiStrip(vm.ringkasan.jual) }]} numberOfLines={1}>{formatRupiah(vm.ringkasan.jual)}</Text>
             </View>
             <View style={s.stripDivider} />
             <View style={s.stripCell}>
-              <PhIcon name="wallet" size={19} color={theme.colors.emerald700} />
+              <PhIcon name="wallet" size={19} color="#047857" />
               <Text style={s.stripLabel}>Sudah Bayar</Text>
-              <Text style={[s.stripVal, { color: theme.colors.emerald700, fontSize: ukuranNilaiStrip(vm.ringkasan.bayar) }]} numberOfLines={1}>{formatRupiah(vm.ringkasan.bayar)}</Text>
+              <Text style={[s.stripVal, { color: '#047857', fontSize: ukuranNilaiStrip(vm.ringkasan.bayar) }]} numberOfLines={1}>{formatRupiah(vm.ringkasan.bayar)}</Text>
             </View>
             <View style={s.stripDivider} />
             <TouchableOpacity style={s.stripCell} activeOpacity={0.7} onPress={() => setBelumOpen((o) => !o)}>
-              <PhIcon name="clock-countdown" size={19} color={theme.colors.rose700} />
+              <PhIcon name="clock-countdown" size={19} color="#be123c" />
               <Text style={s.stripLabel}>Belum Bayar</Text>
-              <Text style={[s.stripVal, { color: theme.colors.rose700, fontSize: ukuranNilaiStrip(vm.ringkasan.sisa) }]} numberOfLines={1}>{formatRupiah(vm.ringkasan.sisa)}</Text>
-              <FaIcon name="chevron-down" size={11} color={theme.colors.rose700} style={{ marginTop: 3, transform: [{ rotate: belumOpen ? '180deg' : '0deg' }] }} />
+              <Text style={[s.stripVal, { color: '#be123c', fontSize: ukuranNilaiStrip(vm.ringkasan.sisa) }]} numberOfLines={1}>{formatRupiah(vm.ringkasan.sisa)}</Text>
+              <FaIcon name="chevron-down" size={11} color="#be123c" style={{ marginTop: 3, transform: [{ rotate: belumOpen ? '180deg' : '0deg' }] }} />
             </TouchableOpacity>
           </View>
           {belumOpen ? (
@@ -469,21 +469,21 @@ export default function PenjualanScreen({ route, navigation }: any) {
           <GlassCard style={{ paddingVertical: 14, paddingHorizontal: 8, marginBottom: 16 }}>
             <View style={s.stripRow}>
               <View style={s.stripCell}>
-                <PhIcon name="receipt" size={19} color={theme.colors.pink800} />
+                <PhIcon name="receipt" size={19} color="#9d174d" />
                 <Text style={s.stripLabel}>Total Lapak</Text>
-                <Text style={[s.stripVal, { color: theme.colors.pink800, fontSize: ukuranNilaiStrip(vm.lapakTotal) }]} numberOfLines={1}>{formatRupiah(vm.lapakTotal)}</Text>
+                <Text style={[s.stripVal, { color: '#9d174d', fontSize: ukuranNilaiStrip(vm.lapakTotal) }]} numberOfLines={1}>{formatRupiah(vm.lapakTotal)}</Text>
               </View>
               <View style={s.stripDivider} />
               <View style={s.stripCell}>
-                <PhIcon name="wallet" size={19} color={theme.colors.teal700} />
+                <PhIcon name="wallet" size={19} color="#0f766e" />
                 <Text style={s.stripLabel}>Ongkos</Text>
-                <Text style={[s.stripVal, { color: theme.colors.teal700, fontSize: ukuranNilaiStrip(vm.lapakOngkos) }]} numberOfLines={1}>{formatRupiah(vm.lapakOngkos)}</Text>
+                <Text style={[s.stripVal, { color: '#0f766e', fontSize: ukuranNilaiStrip(vm.lapakOngkos) }]} numberOfLines={1}>{formatRupiah(vm.lapakOngkos)}</Text>
               </View>
               <View style={s.stripDivider} />
               <View style={s.stripCell}>
-                <PhIcon name="chart-bar" size={19} color={theme.colors.amber700} />
+                <PhIcon name="chart-bar" size={19} color="#b45309" />
                 <Text style={s.stripLabel}>Total Diluar</Text>
-                <Text style={[s.stripVal, { color: theme.colors.amber700, fontSize: ukuranNilaiStrip(vm.diluarTotalHari) }]} numberOfLines={1}>{formatRupiah(vm.diluarTotalHari)}</Text>
+                <Text style={[s.stripVal, { color: '#b45309', fontSize: ukuranNilaiStrip(vm.diluarTotalHari) }]} numberOfLines={1}>{formatRupiah(vm.diluarTotalHari)}</Text>
               </View>
             </View>
           </GlassCard>
@@ -491,9 +491,9 @@ export default function PenjualanScreen({ route, navigation }: any) {
             <Card><Text style={s.kosong}>Tidak ada transaksi Lapak di tanggal ini.</Text></Card>
           ) : vm.lapakGrup.map((g) => (
             <Card key={g.nama} style={{ marginBottom: 12 }}>
-              <View style={[s.lapakHead, { backgroundColor: g.peng ? warnaPengirim(g.peng, data!.pengirim) : theme.colors.slate600 }]}>
+              <View style={[s.lapakHead, { backgroundColor: g.peng ? warnaPengirim(g.peng, data!.pengirim) : '#475569' }]}>
                 <Text style={s.lapakNama} numberOfLines={1}>{g.nama}</Text>
-                <Text style={[s.lapakNilai, { color: theme.colors.white }]}>{formatRupiah(g.total)}</Text>
+                <Text style={[s.lapakNilai, { color: '#ffffff' }]}>{formatRupiah(g.total)}</Text>
               </View>
               {g.rows.map(({ t, b }) => (
                 <View key={t.id} style={s.lapakRow}>
@@ -501,7 +501,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
                   <Text style={s.lapakNilai}>{formatRupiah(t.total)}</Text>
                   {b && !bacaSaja ? (
                     <TouchableOpacity style={s.aksiEdit} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'pengecer', barang: b, data: t })}>
-                      <FaIcon name="pen" size={12} color={theme.colors.navy} />
+                      <FaIcon name="pen" size={12} color="#0b2f5b" />
                     </TouchableOpacity>
                   ) : null}
                 </View>
@@ -510,9 +510,9 @@ export default function PenjualanScreen({ route, navigation }: any) {
           ))}
           {vm.dayDiluar.length > 0 ? (
             <Card style={{ marginBottom: 12 }}>
-              <View style={[s.lapakHead, { backgroundColor: theme.colors.amber700 }]}>
+              <View style={[s.lapakHead, { backgroundColor: '#b45309' }]}>
                 <Text style={s.lapakNama}>Diluar</Text>
-                <Text style={[s.lapakNilai, { color: theme.colors.white }]}>{formatRupiah(vm.diluarTotalHari)}</Text>
+                <Text style={[s.lapakNilai, { color: '#ffffff' }]}>{formatRupiah(vm.diluarTotalHari)}</Text>
               </View>
               {vm.dayDiluar.map((x) => (
                 <View key={x.id} style={s.lapakRow}>
@@ -558,13 +558,13 @@ export default function PenjualanScreen({ route, navigation }: any) {
                 return (
                   <TouchableOpacity key={p.id} onPress={() => pilihNavigasi(id)} activeOpacity={0.75}
                     style={[s.navChip, on ? { backgroundColor: warna, borderColor: warna } : null]}>
-                    <Text style={[s.navChipText, { color: on ? theme.colors.white : theme.colors.slate800 }]} numberOfLines={1}>{p.nama}</Text>
+                    <Text style={[s.navChipText, { color: on ? '#fff' : '#1e293b' }]} numberOfLines={1}>{p.nama}</Text>
                   </TouchableOpacity>
                 );
               })}
               <TouchableOpacity onPress={() => pilihNavigasi('section-diluar')} activeOpacity={0.75}
-                style={[s.navChip, navAktif === 'section-diluar' ? { backgroundColor: theme.colors.amber700, borderColor: theme.colors.amber700 } : null]}>
-                <Text style={[s.navChipText, { color: navAktif === 'section-diluar' ? theme.colors.white : theme.colors.slate800 }]} numberOfLines={1}>Diluar</Text>
+                style={[s.navChip, navAktif === 'section-diluar' ? { backgroundColor: '#b45309', borderColor: '#b45309' } : null]}>
+                <Text style={[s.navChipText, { color: navAktif === 'section-diluar' ? '#fff' : '#1e293b' }]} numberOfLines={1}>Diluar</Text>
               </TouchableOpacity>
             </View>
           </Card>
@@ -588,7 +588,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
                       </>)}
                   </View>
                   <TouchableOpacity style={s.btnHeader} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'pengirim', data: p })}>
-                    <FaIcon name="pen" size={13} color={theme.colors.white} />
+                    <FaIcon name="pen" size={13} color="#ffffff" />
                   </TouchableOpacity>
                 </View>
 
@@ -614,7 +614,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
                           barang itu di bawah (permintaan Jamalul 8 Des
                           16:07 — sebelumnya belum berjalan). */}
                       <TouchableOpacity style={[s.bNama, s.namaPangkat]} activeOpacity={0.6} onPress={() => pilihNavigasi('barang-' + b.id)}>
-                        <Text style={[s.td, { fontFamily: theme.font.sansBold, color: theme.colors.navy }]} numberOfLines={1}>{b.nama}</Text>
+                        <Text style={[s.td, { fontWeight: '700', color: '#0b2f5b' }]} numberOfLines={1}>{b.nama}</Text>
                         {(b.hari || '') >= '2026-12-15' && (Number(b.modal_awal) || 0) > 0
                           ? <Text style={s.modalPangkat}>{formatModalSingkat(b.modal_awal)}</Text> : null}
                       </TouchableOpacity>
@@ -622,7 +622,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
                       <Text style={[s.td, s.bQty]}>{formatAngka(b.qty)}</Text>
                       <Text style={[s.td, s.bModal]}>{formatRupiah(b.modal)}</Text>
                       <View style={[s.bAksi, s.aksiRow]}>
-                        <TouchableOpacity style={s.aksiEdit} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'barang', pengirim: p, data: b })}><FaIcon name="pen" size={12} color={theme.colors.navy} /></TouchableOpacity>
+                        <TouchableOpacity style={s.aksiEdit} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'barang', pengirim: p, data: b })}><FaIcon name="pen" size={12} color="#0b2f5b" /></TouchableOpacity>
                       </View>
                     </View>
                   ))}
@@ -674,15 +674,15 @@ export default function PenjualanScreen({ route, navigation }: any) {
                             // Warna baris persis web (rowClass): Lunas hijau
                             // muda #f0fdf4, TU oranye muda #fff7ed, Lapak
                             // pink muda #fdf2f8 — permintaan Jamalul 8 Des 02:27.
-                            const warnaBaris = isLapak(t) ? theme.colors.cfdf2f8 : st === 'Lunas' ? theme.colors.green50 : st === 'TU' ? theme.colors.orange50 : undefined;
+                            const warnaBaris = isLapak(t) ? '#fdf2f8' : st === 'Lunas' ? '#f0fdf4' : st === 'TU' ? '#fff7ed' : undefined;
                             const disorot = sorot === 'trx-' + t.id;
                             return (
-                              <View key={t.id} ref={(r) => { cardRefs.current['trx-' + t.id] = r; lompatFallback.current['trx-' + t.id] = 'barang-' + b.id; }} style={[s.tdRow, warnaBaris ? { backgroundColor: warnaBaris } : null, disorot ? { backgroundColor: theme.colors.cfef9c3, borderTopWidth: 1.5, borderBottomWidth: 1.5, borderColor: theme.colors.amber500 } : null]}>
+                              <View key={t.id} ref={(r) => { cardRefs.current['trx-' + t.id] = r; lompatFallback.current['trx-' + t.id] = 'barang-' + b.id; }} style={[s.tdRow, warnaBaris ? { backgroundColor: warnaBaris } : null, disorot ? { backgroundColor: '#fef9c3', borderTopWidth: 1.5, borderBottomWidth: 1.5, borderColor: '#f59e0b' } : null]}>
                                 <Text style={[s.td, s.cNo, s.tdNo]}>{i + 1}</Text>
-                                <Text style={[s.td, s.cNama, { fontFamily: theme.font.sansSemi }]}>{isLapak(t) ? t.jenis : (t.pengecer || '-')}</Text>
+                                <Text style={[s.td, s.cNama, { fontWeight: '600' }]}>{isLapak(t) ? t.jenis : (t.pengecer || '-')}</Text>
                                 <Text style={[s.td, s.cQty]}>{formatAngka(t.qty)}</Text>
                                 <Text style={[s.td, s.cHarga]} numberOfLines={1}>{formatRupiah(t.harga)}</Text>
-                                <Text style={[s.td, s.cTotal, { fontFamily: theme.font.sansSemi }]} numberOfLines={1}>{formatRupiah(t.total)}</Text>
+                                <Text style={[s.td, s.cTotal, { fontWeight: '600' }]} numberOfLines={1}>{formatRupiah(t.total)}</Text>
                                 <View style={s.cBayar}>
                                   {bayar > 0 ? (<>
                                     <Text style={s.bayarVal} numberOfLines={1}>{formatRupiah(bayar)}</Text>
@@ -698,7 +698,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
                                   </>)}
                                 </View>
                                 <View style={[s.cAksi, s.aksiRow]}>
-                                  <TouchableOpacity style={s.aksiEdit} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'pengecer', barang: b, data: t })}><FaIcon name="pen" size={12} color={theme.colors.navy} /></TouchableOpacity>
+                                  <TouchableOpacity style={s.aksiEdit} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'pengecer', barang: b, data: t })}><FaIcon name="pen" size={12} color="#0b2f5b" /></TouchableOpacity>
                                 </View>
                               </View>
                             );
@@ -706,7 +706,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
                           {trxs.length > 0 ? (
                             <View style={[s.tdRow, s.tfRow]}>
                               <Text style={[s.tfLabel, { width: 26 + 110 }]}>Total</Text>
-                              <Text style={[s.td, s.cQty, s.tfVal, qtyAmbil !== (Number(b.qty) || 0) && qtyAmbil > 0 ? { color: theme.colors.red600 } : null]}>{formatAngka(qtyAmbil)}</Text>
+                              <Text style={[s.td, s.cQty, s.tfVal, qtyAmbil !== (Number(b.qty) || 0) && qtyAmbil > 0 ? { color: '#dc2626' } : null]}>{formatAngka(qtyAmbil)}</Text>
                               <Text style={[s.td, s.cHarga]}>{''}</Text>
                               <Text style={[s.td, s.cTotal, s.tfVal]}>{formatRupiah(trxs.reduce((a, t) => a + (Number(t.total) || 0), 0))}</Text>
                               <Text style={[s.td, s.cBayar, s.tfVal]}>{formatRupiah(trxs.reduce((a, t) => a + bayarTrx(t, data!.alok, data!.lapakBayar), 0))}</Text>
@@ -726,7 +726,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
 
           {/* 5) Diluar */}
           <View ref={(r) => { cardRefs.current['section-diluar'] = r; }} onLayout={catatPosisi('section-diluar')} style={s.pengirimCard}>
-            <View style={[s.pengirimHead, { backgroundColor: theme.colors.amber800 }]}>
+            <View style={[s.pengirimHead, { backgroundColor: '#92400e' }]}>
               <View style={{ flex: 1 }}>
                 <Text style={s.pengirimNama}>Diluar</Text>
                 <Text style={s.diluarSub}>Hutang di luar pengirim dan pengecer harian</Text>
@@ -750,7 +750,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
                   const met = labelMetode(a, data!.metodeByPay);
                   // Warna baris Diluar sama seperti Pengecer & web
                   // (rowClassD): Lunas #f0fdf4, TU #fff7ed.
-                  const warnaBarisD = st === 'Lunas' ? theme.colors.green50 : st === 'TU' ? theme.colors.orange50 : undefined;
+                  const warnaBarisD = st === 'Lunas' ? '#f0fdf4' : st === 'TU' ? '#fff7ed' : undefined;
                   // Persis web (permintaan Jamalul 8 Des 03:49): SATU
                   // baris per entri; di dalam sel Rincian tiap barang
                   // tampil satu baris sendiri-sendiri (bertumpuk), dan
@@ -758,9 +758,9 @@ export default function PenjualanScreen({ route, navigation }: any) {
                   const punyaItem = x.mode !== 'nominal' && x.items && x.items.length > 0;
                   const disorotD = sorot === 'diluar-' + x.id;
                   return (
-                    <View key={x.id} ref={(r) => { cardRefs.current['diluar-' + x.id] = r; lompatFallback.current['diluar-' + x.id] = 'section-diluar'; }} style={[s.tdRow, warnaBarisD ? { backgroundColor: warnaBarisD } : null, disorotD ? { backgroundColor: theme.colors.cfef9c3, borderTopWidth: 1.5, borderBottomWidth: 1.5, borderColor: theme.colors.amber500 } : null]}>
+                    <View key={x.id} ref={(r) => { cardRefs.current['diluar-' + x.id] = r; lompatFallback.current['diluar-' + x.id] = 'section-diluar'; }} style={[s.tdRow, warnaBarisD ? { backgroundColor: warnaBarisD } : null, disorotD ? { backgroundColor: '#fef9c3', borderTopWidth: 1.5, borderBottomWidth: 1.5, borderColor: '#f59e0b' } : null]}>
                       <Text style={[s.td, s.cNo, s.tdNo]}>{i + 1}</Text>
-                      <Text style={[s.td, s.cNama, { fontFamily: theme.font.sansSemi }]}>{x.nama}</Text>
+                      <Text style={[s.td, s.cNama, { fontWeight: '600' }]}>{x.nama}</Text>
                       {punyaItem ? (
                         <View style={s.cRinci}>
                           {x.items!.map((it, k) => (
@@ -768,9 +768,9 @@ export default function PenjualanScreen({ route, navigation }: any) {
                           ))}
                         </View>
                       ) : (
-                        <Text style={[s.td, s.cRinci, { color: theme.colors.slate600 }]}>{rincianDiluar(x)}</Text>
+                        <Text style={[s.td, s.cRinci, { color: '#475569' }]}>{rincianDiluar(x)}</Text>
                       )}
-                      <Text style={[s.td, s.cTotal, { fontFamily: theme.font.sansSemi }]} numberOfLines={1}>{formatRupiah(totalDiluar(x))}</Text>
+                      <Text style={[s.td, s.cTotal, { fontWeight: '600' }]} numberOfLines={1}>{formatRupiah(totalDiluar(x))}</Text>
                       <View style={s.cBayar}>
                         {bayar > 0 ? (<>
                           <Text style={s.bayarVal} numberOfLines={1}>{formatRupiah(bayar)}</Text>
@@ -784,7 +784,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
                         {a?.tgl ? <Text style={s.bayarSubBawah} numberOfLines={1}>{formatTanggal(a.tgl)}{met ? ` · ${met}` : ''}</Text> : null}
                       </View>
                       <View style={[s.cAksi, s.aksiRow]}>
-                        <TouchableOpacity style={s.aksiEdit} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'diluar', data: x })}><FaIcon name="pen" size={12} color={theme.colors.navy} /></TouchableOpacity>
+                        <TouchableOpacity style={s.aksiEdit} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'diluar', data: x })}><FaIcon name="pen" size={12} color="#0b2f5b" /></TouchableOpacity>
                       </View>
                     </View>
                   );
@@ -848,81 +848,81 @@ const ukuranNilaiStrip = (n: number) => {
 
 const s = StyleSheet.create({
   lapakHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginHorizontal: -14, marginTop: -14, marginBottom: 6, paddingHorizontal: 14, paddingVertical: 10, borderTopLeftRadius: theme.radius.card, borderTopRightRadius: theme.radius.card },
-  lapakNama: { fontFamily: theme.font.sansBlack, fontSize: 16, flex: 1, minWidth: 0, color: theme.colors.white },
+  lapakNama: { fontFamily: theme.font.sansBlack, fontSize: 16, flex: 1, minWidth: 0, color: '#ffffff' },
   lapakRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 7 },
-  lapakBarang: { fontSize: 15, fontFamily: theme.font.sansBold, color: theme.colors.slate800 },
-  lapakKet: { fontSize: 13, color: theme.colors.slate500, marginTop: 1 },
-  lapakNilai: { fontSize: 15, fontFamily: theme.font.sansBold, color: theme.colors.slate800 },
+  lapakBarang: { fontSize: 14.5, fontWeight: '700', color: '#1e293b' },
+  lapakKet: { fontSize: 12.5, color: '#64748b', marginTop: 1 },
+  lapakNilai: { fontSize: 14.5, fontWeight: '700', color: '#1e293b' },
   warnStrip: { marginBottom: 12, backgroundColor: 'rgba(254,243,199,0.85)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7 },
-  warnStripText: { fontSize: 12, fontFamily: theme.font.sansBold, color: theme.colors.amber800, textAlign: 'center' },
+  warnStripText: { fontSize: 12, fontWeight: '700', color: '#92400e', textAlign: 'center' },
   // Strip Penjualan disamakan PERSIS dengan strip Dashboard (permintaan
   // Jamalul 8 Des 15:54, biar seragam): GlassCard + ikon Ph di atas
   // label, gaya label/nilai/pemisah mengikuti DashboardScreen.
   stripPanel: { borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.08)', marginTop: 12, paddingTop: 10, paddingHorizontal: 10 },
-  stripPanelTitle: { fontSize: 12, fontFamily: theme.font.sansBold, color: theme.colors.slate500, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 2 },
+  stripPanelTitle: { fontSize: 11.5, fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 2 },
   stripRow: { flexDirection: 'row', alignItems: 'stretch' },
-  btnFoto: { backgroundColor: theme.colors.navy, borderRadius: 16, paddingVertical: 13, paddingHorizontal: 16, marginBottom: 14, alignItems: 'center' },
-  btnFotoTeks: { color: theme.colors.white, fontSize: 16, fontFamily: theme.font.sansBlack },
-  btnFotoSub: { color: theme.colors.blue200, fontSize: 12, marginTop: 3 },
+  btnFoto: { backgroundColor: '#0b2f5b', borderRadius: 18, paddingVertical: 13, paddingHorizontal: 16, marginBottom: 14, alignItems: 'center' },
+  btnFotoTeks: { color: '#ffffff', fontSize: 15.5, fontWeight: '800' },
+  btnFotoSub: { color: '#bfdbfe', fontSize: 12, marginTop: 3 },
   stripCell: { flex: 1, alignItems: 'center', paddingHorizontal: 2 },
   stripDivider: { width: 1, backgroundColor: 'rgba(11,47,91,0.10)', marginVertical: 2 },
-  stripLabel: { fontSize: 11, fontFamily: theme.font.sansSemi, color: theme.colors.slate500, marginTop: 5, textAlign: 'center', lineHeight: 13 },
-  stripVal: { fontFamily: theme.font.sansBlack, marginTop: 3, fontVariant: ['tabular-nums'], textAlign: 'center', letterSpacing: -0.3 },
-  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 8 },
-  chipNama: { backgroundColor: theme.colors.slate100, borderRadius: theme.radius.pill, paddingHorizontal: 12, paddingVertical: 6 },
-  chipNamaText: { fontSize: 13, fontFamily: theme.font.sansSemi, color: theme.colors.slate800 },
-  kosong: { fontSize: 13, color: theme.colors.slate400, fontStyle: 'italic' },
+  stripLabel: { fontSize: 10.5, fontWeight: '600', color: '#64748b', marginTop: 5, textAlign: 'center', lineHeight: 13 },
+  stripVal: { fontWeight: '900', marginTop: 3, fontVariant: ['tabular-nums'], textAlign: 'center', letterSpacing: -0.3 },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginTop: 8 },
+  chipNama: { backgroundColor: '#f1f5f9', borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  chipNamaText: { fontSize: 13, fontWeight: '600', color: '#1e293b' },
+  kosong: { fontSize: 12.5, color: '#94a3b8', fontStyle: 'italic' },
   navCard: { padding: 16, marginBottom: 16 },
   navHeadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  btnTambah: { backgroundColor: theme.colors.slate700, borderRadius: theme.radius.pill, paddingHorizontal: 14, paddingVertical: 8 },
-  btnTambahText: { color: theme.colors.white, fontSize: 13, fontFamily: theme.font.sansBold },
-  btnTambahKecil: { backgroundColor: theme.colors.slate700, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
-  btnTambahKecilText: { color: theme.colors.white, fontSize: 12, fontFamily: theme.font.sansBold },
-  btnHeader: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.55)', backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: theme.radius.pill, paddingHorizontal: 13, paddingVertical: 7 },
-  btnHeaderText: { color: theme.colors.white, fontSize: 13, fontFamily: theme.font.sansBold },
+  btnTambah: { backgroundColor: '#334155', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  btnTambahText: { color: '#fff', fontSize: 12.5, fontWeight: '700' },
+  btnTambahKecil: { backgroundColor: '#334155', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
+  btnTambahKecilText: { color: '#fff', fontSize: 11.5, fontWeight: '700' },
+  btnHeader: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.55)', backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 999, paddingHorizontal: 13, paddingVertical: 7 },
+  btnHeaderText: { color: '#fff', fontSize: 12.5, fontWeight: '700' },
   subHeadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 16, paddingRight: 12, marginTop: 14, marginBottom: 6 },
-  subHeadText: { fontSize: 13, fontFamily: theme.font.sansBold, color: theme.colors.slate500, textTransform: 'uppercase', letterSpacing: 0.6 },
-  aksiRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  aksiEdit: { backgroundColor: theme.colors.biruLembut, borderWidth: 1, borderColor: theme.colors.biruMuda, borderRadius: 10, width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
-  aksiEditText: { fontSize: 11, fontFamily: theme.font.sansBold, color: theme.colors.slate700 },
-  btnBayar: { alignSelf: 'flex-start', backgroundColor: theme.colors.emerald700, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 4 },
-  btnBayarText: { color: theme.colors.white, fontSize: 12, fontFamily: theme.font.sansBold },
-  btnEditBayar: { alignSelf: 'flex-start', backgroundColor: theme.colors.slate200, borderRadius: 8, paddingHorizontal: 9, paddingVertical: 4 },
-  btnEditBayarText: { color: theme.colors.slate700, fontSize: 12, fontFamily: theme.font.sansBold },
+  subHeadText: { fontSize: 13, fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.6 },
+  aksiRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  aksiEdit: { backgroundColor: '#eef4fb', borderWidth: 1, borderColor: '#c7dbf5', borderRadius: 9, width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
+  aksiEditText: { fontSize: 11, fontWeight: '700', color: '#334155' },
+  btnBayar: { alignSelf: 'flex-start', backgroundColor: '#047857', borderRadius: 7, paddingHorizontal: 9, paddingVertical: 4 },
+  btnBayarText: { color: '#fff', fontSize: 11.5, fontWeight: '700' },
+  btnEditBayar: { alignSelf: 'flex-start', backgroundColor: '#e2e8f0', borderRadius: 7, paddingHorizontal: 9, paddingVertical: 4 },
+  btnEditBayarText: { color: '#334155', fontSize: 11.5, fontWeight: '700' },
   bAksi: { width: 60, paddingLeft: 14 },
   cAksi: { width: 48, alignSelf: 'center' },
-  navTitle: { fontSize: 13, fontFamily: theme.font.sansBold, color: theme.colors.slate500, textTransform: 'uppercase', letterSpacing: 0.6 },
-  navHint: { fontSize: 11, color: theme.colors.slate400, marginTop: 2 },
-  chipWrap2: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  navTitle: { fontSize: 12.5, fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.6 },
+  navHint: { fontSize: 11, color: '#94a3b8', marginTop: 2 },
+  chipWrap2: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
   // Chip Navigasi Cepat: TIGA nama per baris (permintaan Jamalul
   // 8 Des 16:06) — lebar tetap 31.5% per chip, nama panjang dipotong
   // satu baris, bukan mendorong chip lain.
-  navChip: { flexBasis: '31.5%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(11,47,91,0.08)', backgroundColor: 'rgba(255,255,255,0.6)', borderRadius: theme.radius.pill, paddingHorizontal: 10, paddingVertical: 9 },
-  navAvatar: { width: 26, height: 26, borderRadius: theme.radius.input, alignItems: 'center', justifyContent: 'center' },
-  navAvatarText: { color: theme.colors.white, fontSize: 13, fontFamily: theme.font.sansBlack },
-  navChipText: { fontSize: 13, fontFamily: theme.font.sansBold, flexShrink: 1 },
+  navChip: { flexBasis: '31.5%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(11,47,91,0.08)', backgroundColor: 'rgba(255,255,255,0.6)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 9 },
+  navAvatar: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+  navAvatarText: { color: '#fff', fontSize: 12.5, fontWeight: '800' },
+  navChipText: { fontSize: 13, fontWeight: '700', flexShrink: 1 },
   pengirimCard: { backgroundColor: theme.colors.card, borderRadius: theme.radius.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', marginBottom: 16, overflow: 'hidden', ...theme.shadowCard, paddingBottom: 14 },
   pengirimHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 15 },
-  avatar: { width: 46, height: 46, borderRadius: theme.radius.input, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: theme.colors.white, fontFamily: theme.font.sansBlack, fontSize: 19 },
-  pengirimNama: { color: theme.colors.white, fontFamily: theme.font.sansBlack, fontSize: 21 },
-  centenganBadge: { alignSelf: 'flex-start', backgroundColor: theme.colors.amber300, color: theme.colors.c78350f, fontSize: 11, fontFamily: theme.font.sansBlack, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden', marginTop: 4 },
-  ongkosLine: { color: theme.colors.sky200, fontSize: 14, marginTop: 2 },
-  ongkosVal: { color: theme.colors.white, fontFamily: theme.font.sansSemi },
-  diluarSub: { color: theme.colors.amber200, fontSize: 14, marginTop: 2 },
-  subHead: { fontSize: 13, fontFamily: theme.font.sansBold, color: theme.colors.slate500, textTransform: 'uppercase', letterSpacing: 0.6, paddingHorizontal: 16, marginTop: 14, marginBottom: 6 },
+  avatar: { width: 46, height: 46, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
+  avatarText: { color: '#fff', fontWeight: '800', fontSize: 19 },
+  pengirimNama: { color: '#fff', fontWeight: '800', fontSize: 21 },
+  centenganBadge: { alignSelf: 'flex-start', backgroundColor: '#fcd34d', color: '#78350f', fontSize: 10.5, fontWeight: '800', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden', marginTop: 4 },
+  ongkosLine: { color: '#bae6fd', fontSize: 14, marginTop: 2 },
+  ongkosVal: { color: '#fff', fontWeight: '600' },
+  diluarSub: { color: '#fde68a', fontSize: 13.5, marginTop: 2 },
+  subHead: { fontSize: 13, fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.6, paddingHorizontal: 16, marginTop: 14, marginBottom: 6 },
   barangHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 16, paddingRight: 12, marginBottom: 4 },
-  barangNama: { fontSize: 16, fontFamily: theme.font.sansBold, color: theme.colors.slate900 },
-  barangSub: { fontSize: 13, color: theme.colors.slate500 },
-  barangWarn: { fontSize: 12, fontFamily: theme.font.sansBold, color: theme.colors.amber600, marginTop: 1 },
+  barangNama: { fontSize: 15.5, fontWeight: '700', color: '#0f172a' },
+  barangSub: { fontSize: 13, color: '#64748b' },
+  barangWarn: { fontSize: 11.5, fontWeight: '700', color: '#d97706', marginTop: 1 },
   thRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 9, backgroundColor: 'rgba(255,255,255,0.42)', borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.05)' },
-  th: { fontSize: 13, fontFamily: theme.font.sansBold, color: theme.colors.slate600, textTransform: 'uppercase', letterSpacing: 0.5 },
+  th: { fontSize: 12.5, fontWeight: '700', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 },
   tdRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingVertical: 11, borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.05)' },
-  td: { fontSize: 16, color: theme.colors.slate800, fontVariant: ['tabular-nums'] },
-  tdNo: { color: theme.colors.slate500, fontSize: 15 },
+  td: { fontSize: 15.5, color: '#1e293b', fontVariant: ['tabular-nums'] },
+  tdNo: { color: '#64748b', fontSize: 14.5 },
   tfRow: { backgroundColor: 'rgba(248,250,252,0.85)' },
-  tfLabel: { fontSize: 13, fontFamily: theme.font.sansBold, color: theme.colors.slate500, textTransform: 'uppercase', textAlign: 'right', paddingRight: 10 },
-  tfVal: { fontFamily: theme.font.sansBold },
+  tfLabel: { fontSize: 13, fontWeight: '700', color: '#64748b', textTransform: 'uppercase', textAlign: 'right', paddingRight: 10 },
+  tfVal: { fontWeight: '700' },
   cNo: { width: 26, textAlign: 'left' },
   bNo: { width: 30 },
   bNama: { flex: 1, paddingRight: 8 },
@@ -930,7 +930,7 @@ const s = StyleSheet.create({
   bQty: { width: 38, textAlign: 'left' },
   bModal: { width: 108, textAlign: 'left', paddingLeft: 12 },
   namaPangkat: { flexDirection: 'row', alignItems: 'flex-start' },
-  modalPangkat: { fontSize: 10, fontFamily: theme.font.sansBold, color: theme.colors.slate400, lineHeight: 12, marginLeft: 2, marginTop: 1 },
+  modalPangkat: { fontSize: 10, fontWeight: '700', color: '#94a3b8', lineHeight: 12, marginLeft: 2, marginTop: 1 },
   cBarang: { width: 106 },
   // Nama diperlebar sedikit (90→110, permintaan Jamalul 8 Des 16:15).
   // Urutan kolom tetap persis web: No, Nama, Qty, Harga, Total —
@@ -948,21 +948,21 @@ const s = StyleSheet.create({
   // percobaan rata tengah 17:57 dibatalkan).
   cStatus: { width: 122, alignSelf: 'center' },
   cRinci: { width: 184 },
-  bayarVal: { fontSize: 16, fontFamily: theme.font.sansSemi, color: theme.colors.slate800, fontVariant: ['tabular-nums'] },
-  bayarSub: { fontSize: 12, color: theme.colors.slate500, marginTop: 1 },
+  bayarVal: { fontSize: 16, fontWeight: '600', color: '#1e293b', fontVariant: ['tabular-nums'] },
+  bayarSub: { fontSize: 12, color: '#64748b', marginTop: 1 },
   // Tanggal+metode kini di bawah tombol Bayar (8 Des 12:47): potongan
   // bertukar tempat ke bawah Jumlah Bayar.
   // Satu baris selalu (16:31) dan tetap besar: font 13 pasti TANPA
   // adjustsFontSizeToFit — fitur itu di Android mengecilkan teks
   // berlebihan (keluhan Jamalul 8 Des 18:03 "kecil lagi", akar masalah
   // yang sama seperti strip dulu). Campuran metode rapat "TF+Cash".
-  bayarSubBawah: { fontSize: 13, color: theme.colors.slate500, marginTop: 3 },
-  potonganText: { fontSize: 12, fontFamily: theme.font.sansSemi, color: theme.colors.emerald700, marginTop: 1 },
-  rinciBaris: { fontSize: 15, color: theme.colors.slate600, fontVariant: ['tabular-nums'], marginBottom: 2 },
-  badge: { alignSelf: 'flex-start', fontSize: 12, fontFamily: theme.font.sansBold, paddingHorizontal: 9, paddingVertical: 4, borderRadius: theme.radius.pill, overflow: 'hidden' },
-  badgeLunas: { backgroundColor: theme.colors.emerald100, color: theme.colors.emerald800 },
-  badgeTu: { backgroundColor: theme.colors.orange100, color: theme.colors.orange800 },
-  belumText: { fontSize: 13, fontStyle: 'italic', color: theme.colors.slate400 },
-  emptyCell: { fontSize: 14, fontStyle: 'italic', color: theme.colors.slate400, textAlign: 'center', paddingVertical: 10, paddingHorizontal: 16 },
-  emptyNote: { fontSize: 14, fontStyle: 'italic', color: theme.colors.slate400, textAlign: 'center', paddingHorizontal: 16, paddingTop: 10 },
+  bayarSubBawah: { fontSize: 13, color: '#64748b', marginTop: 3 },
+  potonganText: { fontSize: 12, fontWeight: '600', color: '#047857', marginTop: 1 },
+  rinciBaris: { fontSize: 14.5, color: '#475569', fontVariant: ['tabular-nums'], marginBottom: 2 },
+  badge: { alignSelf: 'flex-start', fontSize: 12, fontWeight: '700', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, overflow: 'hidden' },
+  badgeLunas: { backgroundColor: '#d1fae5', color: '#065f46' },
+  badgeTu: { backgroundColor: '#ffedd5', color: '#9a3412' },
+  belumText: { fontSize: 13, fontStyle: 'italic', color: '#94a3b8' },
+  emptyCell: { fontSize: 13.5, fontStyle: 'italic', color: '#94a3b8', textAlign: 'center', paddingVertical: 10, paddingHorizontal: 16 },
+  emptyNote: { fontSize: 14, fontStyle: 'italic', color: '#94a3b8', textAlign: 'center', paddingHorizontal: 16, paddingTop: 10 },
 });

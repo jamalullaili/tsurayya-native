@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Alert, Image, Modal, NativeModules, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import { useFocusEffect } from '@react-navigation/native';
-import { FaIcon, PhIcon, RiIcon } from '../components/icons';
+import { PhIcon } from '../components/icons';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { ambilTabel, pakaiVersiData } from '../lib/supabase';
@@ -56,7 +56,7 @@ export interface EntriKaki { l: string; v: string; red?: boolean; kecil?: boolea
 export function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[]): string {
   const body = rows.map((r) => `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri">${escapeHtml(r.desk)}</td><td>${escapeHtml(r.qty)}</td><td class="kanan">${escapeHtml(r.harga)}</td><td class="kanan">${escapeHtml(r.total)}</td></tr>`).join('');
   const foot = footer.map((f) => {
-    if (f.baris) return `<tr style="color:${f.warna || theme.colors.amber700}"><td>${escapeHtml(f.baris.tgl)}</td><td class="kiri">${escapeHtml(f.baris.desk)}</td><td>${escapeHtml(f.baris.qty)}</td><td class="kanan">${escapeHtml(f.baris.harga)}</td><td class="kanan">${escapeHtml(f.baris.total)}</td></tr>`;
+    if (f.baris) return `<tr style="color:${f.warna || '#b45309'}"><td>${escapeHtml(f.baris.tgl)}</td><td class="kiri">${escapeHtml(f.baris.desk)}</td><td>${escapeHtml(f.baris.qty)}</td><td class="kanan">${escapeHtml(f.baris.harga)}</td><td class="kanan">${escapeHtml(f.baris.total)}</td></tr>`;
     const gayaL = `text-align:right${f.red ? ';color:#b91c1c' : ''}${f.kecil ? ';font-size:7pt;font-weight:400' : ''}`;
     const gayaV = `text-align:right${f.red ? ';color:#b91c1c' : ''}`;
     return `<tr><td></td><td></td><td></td><td style="${gayaL}">${escapeHtml(f.l)}</td><td style="${gayaV}">${escapeHtml(f.v)}</td></tr>`;
@@ -484,21 +484,21 @@ function BonTagihan({ navigation }: any) {
         <View style={s.toolbar}>
           <View style={s.segMode}>
             <TouchableOpacity style={[s.segModeBtn, m === 'orang' && s.segModeBtnOn]} onPress={() => setM('orang')} activeOpacity={0.75}>
-              <PhIcon name="user" size={21} color={m === 'orang' ? theme.colors.white : theme.colors.slate600} />
+              <PhIcon name="user" size={21} color={m === 'orang' ? '#fff' : '#475569'} />
             </TouchableOpacity>
             <TouchableOpacity style={[s.segModeBtn, m === 'tanggal' && s.segModeBtnOn]} onPress={() => setM('tanggal')} activeOpacity={0.75}>
-              <PhIcon name="calendar-blank" size={21} color={m === 'tanggal' ? theme.colors.white : theme.colors.slate600} />
+              <PhIcon name="calendar-blank" size={21} color={m === 'tanggal' ? '#fff' : '#475569'} />
             </TouchableOpacity>
           </View>
           <TouchableOpacity style={s.toolBtn} onPress={() => setU(u === 'lama' ? 'baru' : 'lama')} activeOpacity={0.75}>
-            <PhIcon name={u === 'lama' ? 'caret-double-down' : 'caret-double-up'} size={18} color={theme.colors.slate700} />
+            <PhIcon name={u === 'lama' ? 'caret-double-down' : 'caret-double-up'} size={18} color="#334155" />
           </TouchableOpacity>
           <TouchableOpacity style={s.toolBtn} onPress={onSemua} activeOpacity={0.75}>
-            <PhIcon name={semua ? 'arrows-in-simple' : 'arrows-out-simple'} size={19} color={theme.colors.slate700} />
+            <PhIcon name={semua ? 'arrows-in-simple' : 'arrows-out-simple'} size={19} color="#334155" />
           </TouchableOpacity>
           <View style={s.cariBox}>
-            <FaIcon name="cari" size={12} color={theme.colors.slate500} />
-            <TextInput style={s.cariInput} value={nilaiCari} onChangeText={setNilaiCari} placeholder="Cari nama..." placeholderTextColor={theme.colors.slate400} />
+            <Text style={{ fontSize: 10 }}>🔍</Text>
+            <TextInput style={s.cariInput} value={nilaiCari} onChangeText={setNilaiCari} placeholder="Cari nama..." placeholderTextColor="#94a3b8" />
             {nilaiCari ? (
               <TouchableOpacity onPress={() => setNilaiCari('')} activeOpacity={0.7} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
                 <Text style={s.cariX}>✕</Text>
@@ -543,8 +543,8 @@ function BonTagihan({ navigation }: any) {
         aktif={tab}
         onPilih={setTab}
         opsi={[
-          { id: 'belum', label: 'Belum Bayar', sub: `${vm?.pihak ?? 0} pihak`, icon: <PhIcon name="clock-countdown" size={17} color={tab === 'belum' ? theme.colors.white : theme.colors.slate600} /> },
-          { id: 'pembayaran', label: 'Pembayaran', sub: `${vm?.jumlahGrup ?? 0} pembayaran`, icon: <PhIcon name="wallet" size={17} color={tab === 'pembayaran' ? theme.colors.white : theme.colors.slate600} /> },
+          { id: 'belum', label: 'Belum Bayar', sub: `${vm?.pihak ?? 0} pihak`, icon: <PhIcon name="clock-countdown" size={17} color={tab === 'belum' ? '#fff' : '#475569'} /> },
+          { id: 'pembayaran', label: 'Pembayaran', sub: `${vm?.jumlahGrup ?? 0} pembayaran`, icon: <PhIcon name="wallet" size={17} color={tab === 'pembayaran' ? '#fff' : '#475569'} /> },
         ]}
       />
       <StateView loading={loading && !data} error={error} onRetry={() => load(true)} />
@@ -564,7 +564,7 @@ function BonTagihan({ navigation }: any) {
             const open = !!buka[id] || cariTunda.trim() !== '';
             return (
               <View key={id} style={s.grupCard}>
-                {grupHead(id, formatTanggal(g.hari), `${g.items.length} pihak belum bayar`, g.total, theme.colors.rose700, buka, setBuka, cariTunda.trim() !== '')}
+                {grupHead(id, formatTanggal(g.hari), `${g.items.length} pihak belum bayar`, g.total, '#be123c', buka, setBuka, cariTunda.trim() !== '')}
                 {open ? g.items.map((it, i) => (
                   <View key={i} style={s.itemRow}>
                     <View style={{ flex: 1, minWidth: 0 }}>
@@ -582,7 +582,7 @@ function BonTagihan({ navigation }: any) {
                             <Text style={s.cetakBtnText}>Bayar</Text>
                           </TouchableOpacity>
                         <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: it.nama, entriId: it.entriId })}>
-                          <RiIcon name="printer-fill" size={14} color={theme.colors.white} /><Text style={s.cetakBtnText}>Cetak Bon</Text>
+                          <Text style={s.cetakBtnText}>✉ Cetak Bon</Text>
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -595,7 +595,7 @@ function BonTagihan({ navigation }: any) {
             const open = !!buka[id] || cariTunda.trim() !== '';
             return (
               <View key={id} style={s.grupCard}>
-                {grupHead(id, o.nama, `${o.items.length} transaksi belum lunas`, o.total, theme.colors.rose700, buka, setBuka, cariTunda.trim() !== '')}
+                {grupHead(id, o.nama, `${o.items.length} transaksi belum lunas`, o.total, '#be123c', buka, setBuka, cariTunda.trim() !== '')}
                 {open ? (<>
                   {o.items.map((it, i) => (
                     <View key={i} style={s.itemRow}>
@@ -612,7 +612,7 @@ function BonTagihan({ navigation }: any) {
                             <Text style={s.cetakBtnText}>Bayar</Text>
                           </TouchableOpacity>
                           <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: o.nama, entriId: it.entriId })}>
-                            <RiIcon name="printer-fill" size={14} color={theme.colors.white} /><Text style={s.cetakBtnText}>Cetak Bon</Text>
+                            <Text style={s.cetakBtnText}>✉ Cetak Bon</Text>
                           </TouchableOpacity>
                         </View>
                       </View>
@@ -620,7 +620,7 @@ function BonTagihan({ navigation }: any) {
                   ))}
                   <View style={s.grupFooter}>
                     <Text style={s.grupFooterLabel}>Total belum bayar</Text>
-                    <Text style={[s.grupFooterVal, { color: theme.colors.rose700 }]}>{formatRupiah(o.total)}</Text>
+                    <Text style={[s.grupFooterVal, { color: '#be123c' }]}>{formatRupiah(o.total)}</Text>
                   </View>
                 </>) : null}
               </View>
@@ -666,7 +666,7 @@ function BonTagihan({ navigation }: any) {
             const open = !!bukaB[id] || cariBTunda.trim() !== '';
             return (
               <View key={id} style={s.grupCard}>
-                {grupHead(id, o.nama, `${o.items.length} pembayaran`, o.total, theme.colors.emerald700, bukaB, setBukaB, cariBTunda.trim() !== '')}
+                {grupHead(id, o.nama, `${o.items.length} pembayaran`, o.total, '#047857', bukaB, setBukaB, cariBTunda.trim() !== '')}
                 {open ? o.items.map((g) => (
                   <View key={g.key} style={s.itemRow}>
                     <View style={{ flex: 1, minWidth: 0 }}>
@@ -683,7 +683,7 @@ function BonTagihan({ navigation }: any) {
                       <Text style={s.itemMeta}>{g.metode} · {g.jenis}</Text>
                       <View style={s.btnBaris}>
                         <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: g.nama, siklusPayIds: g.payIds })}>
-                          <RiIcon name="printer-fill" size={14} color={theme.colors.white} /><Text style={s.cetakBtnText}>Cetak Bon</Text>
+                          <Text style={s.cetakBtnText}>✉ Cetak Bon</Text>
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -696,7 +696,7 @@ function BonTagihan({ navigation }: any) {
             const open = !!bukaB[id] || cariBTunda.trim() !== '';
             return (
               <View key={id} style={s.grupCard}>
-                {grupHead(id, formatTanggal(g.tgl), `${g.items.length} pembayaran`, g.total, theme.colors.emerald700, bukaB, setBukaB, cariBTunda.trim() !== '')}
+                {grupHead(id, formatTanggal(g.tgl), `${g.items.length} pembayaran`, g.total, '#047857', bukaB, setBukaB, cariBTunda.trim() !== '')}
                 {open ? (<>
                   {g.items.map((it) => (
                     <View key={it.key} style={s.itemRow}>
@@ -714,7 +714,7 @@ function BonTagihan({ navigation }: any) {
                         <Text style={s.itemMeta}>{it.metode} · {it.jenis}</Text>
                         <View style={s.btnBaris}>
                           <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: it.nama, siklusPayIds: it.payIds })}>
-                            <RiIcon name="printer-fill" size={14} color={theme.colors.white} /><Text style={s.cetakBtnText}>Cetak Bon</Text>
+                            <Text style={s.cetakBtnText}>✉ Cetak Bon</Text>
                           </TouchableOpacity>
                         </View>
                       </View>
@@ -722,7 +722,7 @@ function BonTagihan({ navigation }: any) {
                   ))}
                   <View style={s.grupFooter}>
                     <Text style={s.grupFooterLabel}>Total tanggal ini</Text>
-                    <Text style={[s.grupFooterVal, { color: theme.colors.emerald700 }]}>{formatRupiah(g.total)}</Text>
+                    <Text style={[s.grupFooterVal, { color: '#047857' }]}>{formatRupiah(g.total)}</Text>
                   </View>
                 </>) : null}
               </View>
@@ -946,7 +946,7 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
     out.push({ l: '', v: '' });
     for (const t of tukarValid) {
       out.push({
-        l: '', v: '', warna: theme.colors.emerald700,
+        l: '', v: '', warna: '#047857',
         baris: {
           tgl: t.hari && t.hari.length >= 10 ? `${t.hari.slice(8, 10)}/${t.hari.slice(5, 7)}/${t.hari.slice(2, 4)}` : '',
           desk: t.desk || 'Barang', qty: formatAngka(t.qty), harga: formatAngka(t.harga),
@@ -954,15 +954,15 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
         },
       });
     }
-    out.push({ l: 'JUMLAH', v: formatAngka(tukarValid.reduce((a, t) => a + Math.round(t.qty * t.harga), 0)), tebal: true, warna: theme.colors.emerald700 });
+    out.push({ l: 'JUMLAH', v: formatAngka(tukarValid.reduce((a, t) => a + Math.round(t.qty * t.harga), 0)), tebal: true, warna: '#047857' });
   }
   if (cicilanValid.length > 0 || tukarValid.length > 0) {
     const bayar = cicilan.reduce((s, c) => s + c.jumlah, 0);
     const pot = rowsTampil.reduce((s, r) => s + r.potongan, 0);
     const tukarTotal = tukarValid.reduce((s, t) => s + Math.round(t.qty * t.harga), 0);
     const sisaAkhir = jumlahTampil - bayar - tukarTotal;
-    if (sisaAkhir === 0) out.push({ l: '', v: 'LUNAS', tebal: true, warna: theme.colors.emerald700 });
-    else out.push({ l: 'SISA', v: formatAngka(sisaAkhir), tebal: true, ...(sisaAkhir < 0 ? { warna: theme.colors.rose700 } : {}) });
+    if (sisaAkhir === 0) out.push({ l: '', v: 'LUNAS', tebal: true, warna: '#047857' });
+    else out.push({ l: 'SISA', v: formatAngka(sisaAkhir), tebal: true, ...(sisaAkhir < 0 ? { warna: '#be123c' } : {}) });
   }
   for (let i = rowsTampil.length + out.length; i < 13; i++) out.push({ l: '', v: '' });
   return out;
@@ -1224,7 +1224,7 @@ function CetakBon({ route }: any) {
     }
   };
 
-  const labelKolom = { fontSize: 12, fontFamily: theme.font.sansSemi, color: theme.colors.slate600 };
+  const labelKolom = { fontSize: 11.5, fontWeight: '600' as const, color: '#475569' };
 
   return (
     <View style={screenStyles.root}>
@@ -1235,7 +1235,7 @@ function CetakBon({ route }: any) {
             <View style={s.cetakHead}>
               <Text style={s.cetakTitle}>Cetak Bon</Text>
               <TouchableOpacity style={s.buatBtn} activeOpacity={0.85} onPress={() => setPanelOpen((o) => !o)}>
-                <PhIcon name="file-plus" size={15} color={theme.colors.white} />
+                <PhIcon name="file-plus" size={15} color="#fff" />
                 <Text style={s.buatBtnText}>Buat Bon</Text>
               </TouchableOpacity>
             </View>
@@ -1246,7 +1246,7 @@ function CetakBon({ route }: any) {
                 value={kepada}
                 onChangeText={(t) => { setKepada(t); setKontananId(undefined); setManual(null); setKeluar([]); setTukarItems([]); setTukarCari(''); setSiklusPayIds(undefined); }}
                 placeholder="Ketik nama pembeli"
-                placeholderTextColor={theme.colors.slate400}
+                placeholderTextColor="#94a3b8"
               />
               {kepada ? (
                 <TouchableOpacity style={s.kepadaX} activeOpacity={0.7} onPress={() => { setKepada(''); setKontananId(undefined); setManual(null); setKeluar([]); setTukarItems([]); setTukarOpen(false); setSiklusPayIds(undefined); }}>
@@ -1315,7 +1315,7 @@ function CetakBon({ route }: any) {
                           <Text style={[s.editorChipTeks, sudah ? null : s.editorChipTeksOut]} numberOfLines={1}>
                             {`${formatTanggal(b.hari)} · ${b.nama} · ${formatRupiah(Math.round(b.qty * b.modal))}`}
                           </Text>
-                          <Text style={[s.editorChipMark, { color: sudah ? theme.colors.emerald700 : theme.colors.emerald600 }]}>{sudah ? '✓' : '+'}</Text>
+                          <Text style={[s.editorChipMark, { color: sudah ? '#047857' : '#059669' }]}>{sudah ? '✓' : '+'}</Text>
                         </TouchableOpacity>
                       );
                     })}
@@ -1331,7 +1331,7 @@ function CetakBon({ route }: any) {
                   <TouchableOpacity onPress={() => setPanelOpen(false)} activeOpacity={0.7}><Text style={s.panelClose}>×</Text></TouchableOpacity>
                 </View>
                 <Text style={s.label}>Nama Pembeli</Text>
-                <TextInput ref={daftarRef('nama')} style={s.input} value={namaLangsung} onChangeText={setNamaLangsung} placeholder="Nama pembeli" placeholderTextColor={theme.colors.slate400} returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => enterBerikut('nama')} />
+                <TextInput ref={daftarRef('nama')} style={s.input} value={namaLangsung} onChangeText={setNamaLangsung} placeholder="Nama pembeli" placeholderTextColor="#94a3b8" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => enterBerikut('nama')} />
                 <Text style={s.label}>Tanggal</Text>
                 <PemilihTanggal nilai={tanggal} onUbah={setTanggal} />
                 <View style={{ flexDirection: 'row', gap: 6, marginTop: 12 }}>
@@ -1342,9 +1342,9 @@ function CetakBon({ route }: any) {
                 </View>
                 {items.map((r, i) => (
                   <View key={i} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 8 }}>
-                    <TextInput ref={daftarRef(`desk-${i}`)} style={[s.input, { flex: 5 }]} value={r.deskripsi} onChangeText={(t) => setItems((arr) => arr.map((x, j) => (j === i ? { ...x, deskripsi: t } : x)))} placeholder="Nama barang" placeholderTextColor={theme.colors.slate400} returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => enterBerikut(`desk-${i}`)} />
-                    <TextInput ref={daftarRef(`qty-${i}`)} style={[s.input, { flex: 2, textAlign: 'center' }]} value={r.qty} onChangeText={(t) => setItems((arr) => arr.map((x, j) => (j === i ? { ...x, qty: formatKetikDesimal(t) } : x)))} placeholder="Qty" placeholderTextColor={theme.colors.slate400} keyboardType="decimal-pad" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => enterBerikut(`qty-${i}`)} />
-                    <TextInput ref={daftarRef(`harga-${i}`)} style={[s.input, { flex: 4 }]} value={r.harga ? formatKetik(r.harga) : ''} onChangeText={(t) => setItems((arr) => arr.map((x, j) => (j === i ? { ...x, harga: t.replace(/[^\d]/g, '') } : x)))} placeholder="Harga" placeholderTextColor={theme.colors.slate400} keyboardType="numeric" returnKeyType={i === items.length - 1 ? 'done' : 'next'} blurOnSubmit={false} onSubmitEditing={() => enterBerikut(`harga-${i}`)} />
+                    <TextInput ref={daftarRef(`desk-${i}`)} style={[s.input, { flex: 5 }]} value={r.deskripsi} onChangeText={(t) => setItems((arr) => arr.map((x, j) => (j === i ? { ...x, deskripsi: t } : x)))} placeholder="Nama barang" placeholderTextColor="#94a3b8" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => enterBerikut(`desk-${i}`)} />
+                    <TextInput ref={daftarRef(`qty-${i}`)} style={[s.input, { flex: 2, textAlign: 'center' }]} value={r.qty} onChangeText={(t) => setItems((arr) => arr.map((x, j) => (j === i ? { ...x, qty: formatKetikDesimal(t) } : x)))} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => enterBerikut(`qty-${i}`)} />
+                    <TextInput ref={daftarRef(`harga-${i}`)} style={[s.input, { flex: 4 }]} value={r.harga ? formatKetik(r.harga) : ''} onChangeText={(t) => setItems((arr) => arr.map((x, j) => (j === i ? { ...x, harga: t.replace(/[^\d]/g, '') } : x)))} placeholder="Harga" placeholderTextColor="#94a3b8" keyboardType="numeric" returnKeyType={i === items.length - 1 ? 'done' : 'next'} blurOnSubmit={false} onSubmitEditing={() => enterBerikut(`harga-${i}`)} />
                     {items.length > 1 ? (
                       <TouchableOpacity style={s.hapusBtn} onPress={() => setItems((arr) => arr.filter((_, j) => j !== i))} activeOpacity={0.7}><Text style={s.hapusText}>×</Text></TouchableOpacity>
                     ) : <View style={{ width: 30 }} />}
@@ -1378,7 +1378,7 @@ function CetakBon({ route }: any) {
                       <Text style={[s.editorChipTeks, out ? s.editorChipTeksOut : null]} numberOfLines={1}>
                         {`${formatTanggal(r.tgl)} · ${r.desk || '-'} · ${formatRupiah(totalBarisNota(r))}`}
                       </Text>
-                      <Text style={[s.editorChipMark, { color: out ? theme.colors.emerald600 : theme.colors.rose600 }]}>{out ? '+' : '×'}</Text>
+                      <Text style={[s.editorChipMark, { color: out ? '#059669' : '#e11d48' }]}>{out ? '+' : '×'}</Text>
                     </TouchableOpacity>
                   );
                 })}
@@ -1392,7 +1392,7 @@ function CetakBon({ route }: any) {
               <View style={{ flex: 1 }}>
                 <Text style={s.kopNama}>{USAHA.nama}</Text>
                 <Text style={s.kopLine}>{USAHA.tagline}</Text>
-                <Text style={[s.kopLine, { fontFamily: theme.font.sansBlack, fontSize: 14 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{USAHA.blok}</Text>
+                <Text style={[s.kopLine, { fontFamily: theme.font.sansBlack, fontSize: 13.5 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{USAHA.blok}</Text>
                 <Text style={s.kopLine2} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{USAHA.alamat1}</Text>
                 <Text style={s.kopLine2} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{USAHA.alamat2} | Tlp. {USAHA.telp}</Text>
                 <Text style={[s.kopLine2, { fontFamily: theme.font.sansBlack, fontSize: 12 }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>{USAHA.rekening}</Text>
@@ -1424,11 +1424,11 @@ function CetakBon({ route }: any) {
               </View>
               {barisKertas.map((r, i) => (
                 <View key={i} style={s.tr}>
-                  <Text style={[s.tdCell, { flex: 16.5, textAlign: 'center', fontSize: 12 }]} numberOfLines={1}>{r.tgl}</Text>
+                  <Text style={[s.tdCell, { flex: 16.5, textAlign: 'center', fontSize: 11.5 }]} numberOfLines={1}>{r.tgl}</Text>
                   <Text style={[s.tdCell, { flex: 16.5, paddingLeft: 5 }]} numberOfLines={1}>{r.desk}</Text>
                   <Text style={[s.tdCell, { flex: 15.8, textAlign: 'center' }]} numberOfLines={1}>{r.qty}</Text>
                   <Text style={[s.tdCell, { flex: 19.5, textAlign: 'center' }]} numberOfLines={1}>{r.harga}</Text>
-                  <Text style={[s.tdCell, i === barisKertas.length - 1 && footer[0]?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: theme.colors.c333333 } : null, { flex: 31.7, textAlign: 'right', paddingRight: 10 }, r.pot > 0 ? { color: theme.colors.rose700, fontFamily: theme.font.sansBlack } : null]}>
+                  <Text style={[s.tdCell, i === barisKertas.length - 1 && footer[0]?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { flex: 31.7, textAlign: 'right', paddingRight: 10 }, r.pot > 0 ? { color: '#be123c', fontWeight: '800' } : null]}>
 {r.total}</Text>
                 </View>
               ))}
@@ -1454,8 +1454,8 @@ function CetakBon({ route }: any) {
                 const fsV = f.v.length <= 14 ? 15 : 13;
                 const fsL = f.kecil ? (f.l.length <= 9 ? 11.5 : f.l.length <= 11 ? 10 : 9.5) : (f.l.length <= 7 ? 14 : 12.5);
                 if (f.baris) return (
-                <View key={'f' + i} style={[s.tr, { backgroundColor: theme.colors.emerald50 }]}>
-                  <Text style={[s.tdCell, { flex: 16.5, textAlign: 'center', fontSize: 12, color: f.warna }]} numberOfLines={1}>{f.baris.tgl}</Text>
+                <View key={'f' + i} style={[s.tr, { backgroundColor: '#ecfdf5' }]}>
+                  <Text style={[s.tdCell, { flex: 16.5, textAlign: 'center', fontSize: 11.5, color: f.warna }]} numberOfLines={1}>{f.baris.tgl}</Text>
                   <Text style={[s.tdCell, { flex: 16.5, paddingLeft: 5, color: f.warna }]} numberOfLines={1}>{f.baris.desk}</Text>
                   <Text style={[s.tdCell, { flex: 15.8, textAlign: 'center', color: f.warna }]} numberOfLines={1}>{f.baris.qty}</Text>
                   <Text style={[s.tdCell, { flex: 19.5, textAlign: 'center', color: f.warna }]} numberOfLines={1}>{f.baris.harga}</Text>
@@ -1468,8 +1468,8 @@ function CetakBon({ route }: any) {
                   <Text style={[s.tdCell, { flex: 16.5 }]}>{''}</Text>
                   <Text style={[s.tdCell, { flex: 16.5 }]}>{''}</Text>
                   <Text style={[s.tdCell, { flex: 15.8 }]}>{''}</Text>
-                  <Text style={[s.tdCell, s.footLabel, f.warna ? { color: f.warna } : f.red ? { color: theme.colors.rose700 } : null, f.kecil ? { fontFamily: theme.font.sansSemi } : null, { fontSize: fsL, flex: 19.5 }]} numberOfLines={1}>{f.l}</Text>
-                  <Text style={[s.tdCell, s.footVal, f.warna ? { color: f.warna } : f.red ? { color: theme.colors.rose700 } : null, next?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: theme.colors.c333333 } : null, { fontSize: fsV, flex: 31.7, textAlign: 'right', paddingRight: 10 }]} numberOfLines={1}>{f.v}</Text>
+                  <Text style={[s.tdCell, s.footLabel, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, f.kecil ? { fontFamily: theme.font.sansSemi } : null, { fontSize: fsL, flex: 19.5 }]} numberOfLines={1}>{f.l}</Text>
+                  <Text style={[s.tdCell, s.footVal, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, next?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { fontSize: fsV, flex: 31.7, textAlign: 'right', paddingRight: 10 }]} numberOfLines={1}>{f.v}</Text>
                 </View>
                 </React.Fragment>
                 );
@@ -1486,7 +1486,7 @@ function CetakBon({ route }: any) {
             ) : null}
             <View style={s.paperFoot}>
               <View style={s.kontakRow}>
-                <View style={s.kontakIkon}><PhIcon name="phone" size={18} color={theme.colors.white} /></View>
+                <View style={s.kontakIkon}><PhIcon name="phone" size={18} color="#fff" /></View>
                 <View>
                   {USAHA.kontak.map((k) => <Text key={k} style={s.kontakText}>{k}</Text>)}
                 </View>
@@ -1499,7 +1499,7 @@ function CetakBon({ route }: any) {
       </ScrollView>
       {data && kepada.trim() && rowsTampil.length > 0 ? (
         <TouchableOpacity style={s.waBtn} activeOpacity={0.85} onPress={kirimWA} accessibilityLabel="Kirim bon ke WhatsApp">
-          <PhIcon name="whatsapp-logo" size={29} color={theme.colors.white} />
+          <PhIcon name="whatsapp-logo" size={29} color="#fff" />
         </TouchableOpacity>
       ) : null}
     </View>
@@ -1513,133 +1513,133 @@ export default function BonScreen({ route, navigation }: any) {
 }
 
 const s = StyleSheet.create({
-  totalLabel: { fontSize: 12, fontFamily: theme.font.sansSemi, color: theme.colors.slate500, textTransform: 'uppercase', letterSpacing: 0.8 },
-  totalValRose: { fontFamily: theme.font.sansBlack, fontSize: 32, color: theme.colors.rose700, marginTop: 4, fontVariant: ['tabular-nums'] },
-  totalValEmerald: { fontFamily: theme.font.sansBlack, fontSize: 32, color: theme.colors.emerald700, marginTop: 4, fontVariant: ['tabular-nums'] },
-  totalSub: { fontSize: 13, color: theme.colors.slate500, marginTop: 3 },
-  lagiBtn: { alignSelf: 'center', backgroundColor: theme.colors.navy, borderRadius: theme.radius.pill, paddingHorizontal: 22, paddingVertical: 11, marginTop: 4, marginBottom: 18 },
-  lagiBtnText: { color: theme.colors.white, fontFamily: theme.font.sansBold, fontSize: 14 },
-  kosong: { textAlign: 'center', color: theme.colors.slate400, fontStyle: 'italic', fontSize: 14, paddingVertical: 12 },
-  toolbar: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  cariX: { fontSize: 13, color: theme.colors.slate400, fontFamily: theme.font.sansBold, paddingHorizontal: 2 },
+  totalLabel: { fontSize: 12, fontWeight: '600', color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.8 },
+  totalValRose: { fontFamily: theme.font.sansBlack, fontSize: 32, color: '#be123c', marginTop: 4, fontVariant: ['tabular-nums'] },
+  totalValEmerald: { fontFamily: theme.font.sansBlack, fontSize: 32, color: '#047857', marginTop: 4, fontVariant: ['tabular-nums'] },
+  totalSub: { fontSize: 13, color: '#64748b', marginTop: 3 },
+  lagiBtn: { alignSelf: 'center', backgroundColor: '#0b2f5b', borderRadius: 999, paddingHorizontal: 22, paddingVertical: 11, marginTop: 4, marginBottom: 18 },
+  lagiBtnText: { color: '#fff', fontWeight: '700', fontSize: 13.5 },
+  kosong: { textAlign: 'center', color: '#94a3b8', fontStyle: 'italic', fontSize: 14, paddingVertical: 12 },
+  toolbar: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  cariX: { fontSize: 13, color: '#94a3b8', fontWeight: '700', paddingHorizontal: 2 },
   saranRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
-  saranChip: { backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: theme.radius.pill, paddingHorizontal: 11, paddingVertical: 6, ...theme.shadowCard },
-  saranChipT: { fontSize: 13, fontFamily: theme.font.sansBold, color: theme.colors.slate700 },
+  saranChip: { backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 999, paddingHorizontal: 11, paddingVertical: 6, ...theme.shadowCard },
+  saranChipT: { fontSize: 12.5, fontWeight: '700', color: '#334155' },
   segMode: { flexDirection: 'row', backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 12, padding: 2, ...theme.shadowCard },
-  segModeBtn: { width: 52, height: 38, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  segModeBtnOn: { backgroundColor: theme.colors.slate700 },
+  segModeBtn: { width: 52, height: 38, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
+  segModeBtnOn: { backgroundColor: '#334155' },
   toolBtn: { width: 42, height: 42, borderRadius: 12, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', alignItems: 'center', justifyContent: 'center', ...theme.shadowCard },
-  cariBox: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 12, height: 42, paddingHorizontal: 9, ...theme.shadowCard },
-  cariInput: { flex: 1, fontSize: 13, color: theme.colors.slate800, paddingVertical: 0 },
+  cariBox: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 12, height: 42, paddingHorizontal: 9, ...theme.shadowCard },
+  cariInput: { flex: 1, fontSize: 12.5, color: '#1e293b', paddingVertical: 0 },
   btnBaris: { flexDirection: 'row', gap: 6, marginTop: 5 },
   grupCard: { backgroundColor: theme.colors.card, borderRadius: theme.radius.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', marginBottom: 10, overflow: 'hidden', ...theme.shadowCard },
-  grupHead: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: 'rgba(248,250,252,0.85)', paddingHorizontal: 15, paddingVertical: 11 },
-  panah: { fontSize: 13, color: theme.colors.slate500 },
-  grupJudul: { fontSize: 16, fontFamily: theme.font.sansBlack, color: theme.colors.navy },
-  grupSub: { fontSize: 13, color: theme.colors.slate500, marginTop: 1 },
+  grupHead: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: 'rgba(248,250,252,0.85)', paddingHorizontal: 15, paddingVertical: 11 },
+  panah: { fontSize: 13, color: '#64748b' },
+  grupJudul: { fontSize: 16, fontWeight: '800', color: '#0b2f5b' },
+  grupSub: { fontSize: 13, color: '#64748b', marginTop: 1 },
   grupTotal: { fontFamily: theme.font.sansBlack, fontSize: 17, fontVariant: ['tabular-nums'] },
   grupFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'rgba(248,250,252,0.7)', paddingHorizontal: 15, paddingVertical: 9 },
-  grupFooterLabel: { fontSize: 14, fontFamily: theme.font.sansBold, color: theme.colors.slate500 },
-  grupFooterVal: { fontFamily: theme.font.sansBlack, fontSize: 15, fontVariant: ['tabular-nums'] },
+  grupFooterLabel: { fontSize: 13.5, fontWeight: '700', color: '#64748b' },
+  grupFooterVal: { fontFamily: theme.font.sansBlack, fontSize: 14.5, fontVariant: ['tabular-nums'] },
   itemRow: { flexDirection: 'row', gap: 10, paddingHorizontal: 15, paddingVertical: 10, borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.06)' },
   itemNamaRow: { flexDirection: 'row', alignItems: 'center', gap: 6, flexWrap: 'wrap' },
-  itemNama: { fontSize: 16, fontFamily: theme.font.sansBold, color: theme.colors.slate900 },
-  katBadge: { fontSize: 12, fontFamily: theme.font.sansBold, backgroundColor: theme.colors.slate100, color: theme.colors.stone700, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden' },
-  tuBadge: { fontSize: 12, fontFamily: theme.font.sansBold, backgroundColor: theme.colors.orange100, color: theme.colors.orange800, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden' },
-  lunasBadge: { fontSize: 12, fontFamily: theme.font.sansBold, backgroundColor: theme.colors.emerald100, color: theme.colors.emerald800, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden' },
+  itemNama: { fontSize: 15.5, fontWeight: '700', color: '#0f172a' },
+  katBadge: { fontSize: 11.5, fontWeight: '700', backgroundColor: '#f5f5f4', color: '#44403c', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden' },
+  tuBadge: { fontSize: 11.5, fontWeight: '700', backgroundColor: '#ffedd5', color: '#9a3412', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden' },
+  lunasBadge: { fontSize: 11.5, fontWeight: '700', backgroundColor: '#d1fae5', color: '#065f46', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden' },
   saklarRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12, paddingHorizontal: 2 },
-  saklar: { width: 46, height: 27, borderRadius: theme.radius.pill, backgroundColor: theme.colors.slate300, padding: 3, justifyContent: 'center' },
-  saklarOn: { backgroundColor: theme.colors.emerald600 },
-  saklarKnob: { width: 21, height: 21, borderRadius: theme.radius.pill, backgroundColor: theme.colors.white },
+  saklar: { width: 46, height: 27, borderRadius: 999, backgroundColor: '#cbd5e1', padding: 3, justifyContent: 'center' },
+  saklarOn: { backgroundColor: '#059669' },
+  saklarKnob: { width: 21, height: 21, borderRadius: 999, backgroundColor: '#fff' },
   saklarKnobOn: { alignSelf: 'flex-end' },
-  saklarTeks: { fontSize: 14, fontFamily: theme.font.sansSemi, color: theme.colors.slate700 },
+  saklarTeks: { fontSize: 13.5, fontWeight: '600', color: '#334155' },
   metodeRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
-  metodeChip: { paddingHorizontal: 16, height: 38, borderRadius: theme.radius.pill, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.75)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)' },
-  metodeChipOn: { backgroundColor: theme.colors.slate700, borderColor: theme.colors.slate700 },
-  metodeChipT: { fontSize: 14, fontFamily: theme.font.sansBold, color: theme.colors.slate600 },
-  metodeChipTOn: { color: theme.colors.white },
-  rinciText: { fontSize: 13, color: theme.colors.slate500, lineHeight: 17, marginTop: 1 },
+  metodeChip: { paddingHorizontal: 16, height: 38, borderRadius: 999, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.75)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)' },
+  metodeChipOn: { backgroundColor: '#334155', borderColor: '#334155' },
+  metodeChipT: { fontSize: 13.5, fontWeight: '700', color: '#475569' },
+  metodeChipTOn: { color: '#fff' },
+  rinciText: { fontSize: 12.5, color: '#64748b', lineHeight: 17, marginTop: 1 },
   // Tanggal rincian pembayaran dibuat kepala kelompok yang jelas: navy
   // tebal + blok bergaris aksen kiri, detail transaksinya lebih kecil
   // abu menjorok di bawahnya — keluhan Jamalul 9 Des 13:53: tanggal dan
   // transaksi tampak mirip karena warna & hurufnya sama persis.
-  rinciGrup: { borderLeftWidth: 2, borderLeftColor: theme.colors.slate300, paddingLeft: 8, marginTop: 6 },
-  rinciTgl: { fontSize: 14, fontFamily: theme.font.sansBlack, color: theme.colors.navy, marginTop: 1 },
-  itemTgl: { fontSize: 14, color: theme.colors.slate500 },
-  itemValRose: { fontFamily: theme.font.sansBlack, fontSize: 17, color: theme.colors.rose700, fontVariant: ['tabular-nums'] },
-  itemValEmerald: { fontFamily: theme.font.sansBlack, fontSize: 17, color: theme.colors.emerald700, fontVariant: ['tabular-nums'] },
-  itemMeta: { fontSize: 13, color: theme.colors.slate500, marginTop: 2 },
-  cetakBtn: { backgroundColor: theme.colors.navy, borderRadius: 8, paddingHorizontal: 11, paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  cetakBtnText: { color: theme.colors.white, fontSize: 13, fontFamily: theme.font.sansBold },
-  bulanBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 12, height: 40, paddingHorizontal: 11, ...theme.shadowCard },
-  bulanTeks: { fontSize: 13, fontFamily: theme.font.sansSemi, color: theme.colors.slate700 },
-  bulanChevron: { fontSize: 11, color: theme.colors.slate500 },
+  rinciGrup: { borderLeftWidth: 2, borderLeftColor: '#cbd5e1', paddingLeft: 8, marginTop: 6 },
+  rinciTgl: { fontSize: 13.5, fontWeight: '800', color: theme.colors.navy, marginTop: 1 },
+  itemTgl: { fontSize: 13.5, color: '#64748b' },
+  itemValRose: { fontFamily: theme.font.sansBlack, fontSize: 16.5, color: '#be123c', fontVariant: ['tabular-nums'] },
+  itemValEmerald: { fontFamily: theme.font.sansBlack, fontSize: 16.5, color: '#047857', fontVariant: ['tabular-nums'] },
+  itemMeta: { fontSize: 12.5, color: '#64748b', marginTop: 2 },
+  cetakBtn: { backgroundColor: theme.colors.navy, borderRadius: 8, paddingHorizontal: 11, paddingVertical: 7 },
+  cetakBtnText: { color: '#fff', fontSize: 13, fontWeight: '700' },
+  bulanBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 7, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 12, height: 40, paddingHorizontal: 11, ...theme.shadowCard },
+  bulanTeks: { fontSize: 13, fontWeight: '600', color: '#334155' },
+  bulanChevron: { fontSize: 11, color: '#64748b' },
   popupLatar: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', alignItems: 'center', justifyContent: 'center', padding: 22 },
-  popupPanel: { backgroundColor: theme.colors.white, borderRadius: theme.radius.glass, padding: 20, width: '100%', maxWidth: 380 },
+  popupPanel: { backgroundColor: '#ffffff', borderRadius: 28, padding: 20, width: '100%', maxWidth: 380 },
   popupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
-  popupJudul: { fontSize: 19, fontFamily: theme.font.sansBlack, color: theme.colors.navy },
+  popupJudul: { fontSize: 19, fontWeight: '800', color: '#0b2f5b' },
   popupX: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
-  popupXT: { fontSize: 16, color: theme.colors.slate400, fontFamily: theme.font.sansBold },
+  popupXT: { fontSize: 16, color: '#94a3b8', fontWeight: '700' },
   tahunRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, paddingHorizontal: 2 },
-  tahunBtn: { width: 38, height: 38, borderRadius: 12, backgroundColor: theme.colors.slate100, alignItems: 'center', justifyContent: 'center' },
-  tahunBtnT: { fontSize: 19, color: theme.colors.slate700, fontFamily: theme.font.sansBold },
-  tahunTeks: { fontSize: 17, fontFamily: theme.font.sansBlack, color: theme.colors.navy },
+  tahunBtn: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center' },
+  tahunBtnT: { fontSize: 19, color: '#334155', fontWeight: '700' },
+  tahunTeks: { fontSize: 17, fontWeight: '800', color: '#0b2f5b' },
   blnGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  blnSel: { width: '31.5%', backgroundColor: theme.colors.slate100, borderRadius: theme.radius.input, paddingTop: 11, paddingBottom: 8, alignItems: 'center', marginBottom: 8 },
-  blnSelOn: { backgroundColor: theme.colors.slate700 },
+  blnSel: { width: '31.5%', backgroundColor: '#f1f5f9', borderRadius: 14, paddingTop: 11, paddingBottom: 8, alignItems: 'center', marginBottom: 8 },
+  blnSelOn: { backgroundColor: '#334155' },
   blnSelOff: { opacity: 0.38 },
-  blnSelT: { fontSize: 15, fontFamily: theme.font.sansBold, color: theme.colors.slate800 },
-  blnSelTOn: { color: theme.colors.white },
+  blnSelT: { fontSize: 14.5, fontWeight: '700', color: '#1e293b' },
+  blnSelTOn: { color: '#fff' },
   // --- Cetak Bon ---
   cetakCard: { backgroundColor: theme.colors.card, borderRadius: theme.radius.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', padding: 16, marginBottom: 16, ...theme.shadowCard },
   cetakHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  cetakTitle: { fontSize: 15, fontFamily: theme.font.sansBold, color: theme.colors.slate800 },
-  buatBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: theme.colors.emerald600, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
-  buatBtnText: { color: theme.colors.white, fontSize: 12, fontFamily: theme.font.sansBold },
-  label: { fontSize: 12, fontFamily: theme.font.sansSemi, color: theme.colors.slate600, marginTop: 12, marginBottom: 5 },
-  input: { backgroundColor: 'rgba(255,255,255,0.95)', borderWidth: 1, borderColor: theme.colors.slate200, borderRadius: theme.radius.input, paddingHorizontal: 13, paddingVertical: 12, color: theme.colors.text, fontSize: 14 },
-  noteTop: { fontSize: 11, color: theme.colors.slate500, marginTop: 6, lineHeight: 15 },
-  lunasBox: { marginTop: 9, backgroundColor: theme.colors.emerald50, borderWidth: 1, borderColor: theme.colors.ca7f3d0, borderRadius: 10, paddingHorizontal: 11, paddingVertical: 8 },
-  lunasText: { fontSize: 12, fontFamily: theme.font.sansSemi, color: theme.colors.emerald700 },
+  cetakTitle: { fontSize: 15, fontWeight: '700', color: '#1e293b' },
+  buatBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: '#059669', borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
+  buatBtnText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  label: { fontSize: 11.5, fontWeight: '600', color: '#475569', marginTop: 12, marginBottom: 5 },
+  input: { backgroundColor: 'rgba(255,255,255,0.95)', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: theme.radius.input, paddingHorizontal: 13, paddingVertical: 12, color: theme.colors.text, fontSize: 13.5 },
+  noteTop: { fontSize: 11, color: '#64748b', marginTop: 6, lineHeight: 15 },
+  lunasBox: { marginTop: 9, backgroundColor: '#ecfdf5', borderWidth: 1, borderColor: '#a7f3d0', borderRadius: 9, paddingHorizontal: 11, paddingVertical: 8 },
+  lunasText: { fontSize: 11.5, fontWeight: '600', color: '#047857' },
   kontananRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.06)' },
-  panel: { borderWidth: 1, borderColor: theme.colors.ca7f3d0, backgroundColor: 'rgba(236,253,245,0.5)', borderRadius: theme.radius.input, padding: 13, marginTop: 14 },
-  panelTitle: { fontSize: 14, fontFamily: theme.font.sansBold, color: theme.colors.emerald900 },
-  panelClose: { fontSize: 20, color: theme.colors.slate400, lineHeight: 22, paddingHorizontal: 4 },
+  panel: { borderWidth: 1, borderColor: '#a7f3d0', backgroundColor: 'rgba(236,253,245,0.5)', borderRadius: 14, padding: 13, marginTop: 14 },
+  panelTitle: { fontSize: 13.5, fontWeight: '700', color: '#064e3b' },
+  panelClose: { fontSize: 20, color: '#94a3b8', lineHeight: 22, paddingHorizontal: 4 },
   itemBox: { marginTop: 8 },
-  subtotal: { fontSize: 12, fontFamily: theme.font.sansSemi, color: theme.colors.text, marginTop: 2 },
+  subtotal: { fontSize: 12, fontWeight: '600', color: theme.colors.text, marginTop: 2 },
   hapusBtn: { width: 30, height: 38, alignItems: 'center', justifyContent: 'center' },
-  hapusText: { fontSize: 19, fontFamily: theme.font.sansBold, color: theme.colors.rose600 },
-  addBtn: { flex: 1, backgroundColor: 'rgba(255,255,255,0.85)', borderWidth: 1, borderColor: theme.colors.slate200, borderRadius: 10, paddingVertical: 9, alignItems: 'center' },
-  addText: { color: theme.colors.navy, fontFamily: theme.font.sansBold, fontSize: 12 },
+  hapusText: { fontSize: 19, fontWeight: '700', color: '#e11d48' },
+  addBtn: { flex: 1, backgroundColor: 'rgba(255,255,255,0.85)', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 10, paddingVertical: 9, alignItems: 'center' },
+  addText: { color: theme.colors.navy, fontWeight: '700', fontSize: 12 },
   panelBuat: { flex: 1, backgroundColor: theme.colors.navy, borderRadius: 10, paddingVertical: 9, alignItems: 'center' },
-  panelBuatText: { color: theme.colors.white, fontFamily: theme.font.sansBold, fontSize: 12 },
-  totalForm: { fontSize: 15, fontFamily: theme.font.sansBlack, color: theme.colors.text, marginTop: 12, fontVariant: ['tabular-nums'] },
-  notePanel: { fontSize: 11, color: theme.colors.emerald800, marginTop: 8, lineHeight: 15 },
+  panelBuatText: { color: '#fff', fontWeight: '700', fontSize: 12 },
+  totalForm: { fontSize: 15, fontWeight: '800', color: theme.colors.text, marginTop: 12, fontVariant: ['tabular-nums'] },
+  notePanel: { fontSize: 11, color: '#065f46', marginTop: 8, lineHeight: 15 },
   // Gaya baru Cetak Bon (penyamaan ke web 9 Des 13:51):
   kepadaWrap: { flexDirection: 'row', alignItems: 'center', position: 'relative' },
-  kepadaInput: { flex: 1, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 12, height: 44, paddingHorizontal: 12, paddingRight: 34, fontSize: 14, color: theme.colors.slate900, ...theme.shadowCard },
+  kepadaInput: { flex: 1, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 12, height: 44, paddingHorizontal: 12, paddingRight: 34, fontSize: 14, color: '#0f172a', ...theme.shadowCard },
   kepadaX: { position: 'absolute', right: 6, width: 28, height: 28, alignItems: 'center', justifyContent: 'center' },
-  kepadaXTeks: { fontSize: 20, fontFamily: theme.font.sansBold, color: theme.colors.slate400, lineHeight: 22 },
+  kepadaXTeks: { fontSize: 20, fontWeight: '700', color: '#94a3b8', lineHeight: 22 },
   // Bawah editor diberi jarak dari kertas bon (keluhan Jamalul 9 Des
   // 14:52: bagian bawahnya mepet dengan bon).
   editorWrap: { marginTop: 2, marginBottom: 14 },
   editorHead: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
-  editorLabel: { fontSize: 13, fontFamily: theme.font.sansSemi, color: theme.colors.slate600 },
-  editorReset: { fontSize: 12, fontFamily: theme.font.sansBold, color: theme.colors.indigo700 },
+  editorLabel: { fontSize: 12.5, fontWeight: '600', color: '#475569' },
+  editorReset: { fontSize: 11.5, fontWeight: '700', color: '#4338ca' },
   editorGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  editorChip: { width: '49%', flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: theme.colors.white, borderWidth: 1, borderColor: theme.colors.slate200, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 6 },
-  editorChipOut: { borderStyle: 'dashed', borderColor: theme.colors.slate300 },
-  editorChipTeks: { flex: 1, fontSize: 11, color: theme.colors.slate800 },
-  editorChipTeksOut: { color: theme.colors.slate400, textDecorationLine: 'line-through' },
-  editorChipMark: { fontSize: 14, fontFamily: theme.font.sansBlack },
+  editorChip: { width: '49%', flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#fff', borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 9, paddingHorizontal: 8, paddingVertical: 6 },
+  editorChipOut: { borderStyle: 'dashed', borderColor: '#cbd5e1' },
+  editorChipTeks: { flex: 1, fontSize: 11, color: '#1e293b' },
+  editorChipTeksOut: { color: '#94a3b8', textDecorationLine: 'line-through' },
+  editorChipMark: { fontSize: 14, fontWeight: '800' },
   // bottom 100: di atas tab bar melayang agar tidak tertutup (keluhan
   // Jamalul 9 Des 14:47; web memakai bottom-24 di HP untuk alasan sama).
-  waBtn: { position: 'absolute', right: 16, bottom: 100, width: 60, height: 60, borderRadius: theme.radius.glass, backgroundColor: theme.colors.emerald600, alignItems: 'center', justifyContent: 'center', elevation: 6, shadowColor: theme.colors.slate900, shadowOpacity: 0.25, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
+  waBtn: { position: 'absolute', right: 16, bottom: 100, width: 60, height: 60, borderRadius: 30, backgroundColor: '#059669', alignItems: 'center', justifyContent: 'center', elevation: 6, shadowColor: '#0f172a', shadowOpacity: 0.25, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
   // Dua kotak pilihan rentang pembayaran, satu baris (9 Des 13:58):
-  popRentang: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: theme.colors.slate100, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11, marginBottom: 8 },
-  popRentangOn: { backgroundColor: theme.colors.slate700 },
-  popRentangT: { fontSize: 14, fontFamily: theme.font.sansBold, color: theme.colors.slate700 },
-  popRentangTOn: { color: theme.colors.white, fontSize: 14, fontFamily: theme.font.sansBold },
+  popRentang: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#f1f5f9', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11, marginBottom: 8 },
+  popRentangOn: { backgroundColor: '#334155' },
+  popRentangT: { fontSize: 14, fontWeight: '700', color: '#334155' },
+  popRentangTOn: { color: '#fff', fontSize: 14, fontWeight: '700' },
   // Kertas dilebarkan (padding layar 10 + kertas 14) dan bawahnya
   // diberi ruang lega agar teks kaki tidak mepet batas gambar
   // (keluhan Jamalul 9 Des 15:05).
@@ -1648,7 +1648,7 @@ const s = StyleSheet.create({
   // 26/900 serif, 12.5/700, 11/700, rekening 11/800, langkah baris
   // 30/16.5/15.5/14.5/14.5 (perintah Jamalul 9 Des 16:01: web sudah
   // rapi, tinggal ikuti). Logo memakai aset terpangkas margin.
-  paper: { position: 'relative', backgroundColor: theme.colors.white, borderRadius: theme.radius.card, paddingHorizontal: 18, paddingTop: 20, paddingBottom: 20, marginBottom: 16, ...theme.shadowCard },
+  paper: { position: 'relative', backgroundColor: '#ffffff', borderRadius: theme.radius.card, paddingHorizontal: 18, paddingTop: 20, paddingBottom: 20, marginBottom: 16, ...theme.shadowCard },
   stempelLunas: {
     position: 'absolute', top: '52%', left: 0, right: 0, alignItems: 'center',
     transform: [{ rotate: '-14deg' }], zIndex: 5,
@@ -1661,7 +1661,7 @@ const s = StyleSheet.create({
   kopRow: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   kopLogo: { width: 92, height: 92, marginLeft: 22 },
   kopNama: { fontFamily: theme.font.displayBlack, fontSize: 26, color: theme.colors.navy, textAlign: 'center', lineHeight: 30 },
-  kopLine: { fontFamily: theme.font.sansBold, fontSize: 13, color: theme.colors.navy, textAlign: 'center', lineHeight: 16 },
+  kopLine: { fontFamily: theme.font.sansBold, fontSize: 12.5, color: theme.colors.navy, textAlign: 'center', lineHeight: 16 },
   kopLine2: { fontFamily: theme.font.sansBold, fontSize: 11, color: theme.colors.navy, textAlign: 'center', lineHeight: 14.5 },
   kopRule: { borderBottomWidth: 4, borderBottomColor: theme.colors.navy, marginTop: 10, marginBottom: 12 },
   // Kepada Yth seperti gambar jadi web: nama besar tebal, garis titik
@@ -1671,31 +1671,31 @@ const s = StyleSheet.create({
   // sesudahnya di kolom TOTAL (flex 27,9), garis titik di bawah nama
   // selebar kolom TOTAL; tinggi baris 24.
   ythRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
-  ythLabel: { fontFamily: theme.font.sansBlack, fontSize: 16, color: theme.colors.navy },
-  ythNama: { fontFamily: theme.font.sansBlack, fontSize: 16, color: theme.colors.navy },
-  tabel: { borderTopWidth: 1, borderLeftWidth: 1, borderColor: theme.colors.slate500 },
+  ythLabel: { fontFamily: theme.font.sansBlack, fontSize: 15.5, color: theme.colors.navy },
+  ythNama: { fontFamily: theme.font.sansBlack, fontSize: 15.5, color: theme.colors.navy },
+  tabel: { borderTopWidth: 1, borderLeftWidth: 1, borderColor: '#64748b' },
   tr: { flexDirection: 'row' },
-  trHead: { backgroundColor: theme.colors.bonHead },
+  trHead: { backgroundColor: '#4a6a92' },
   // Kepala 13; sel 13.5 SEMI-TEBAL gelap (keluhan 9 Des 15:05: font
   // kurang tebal) dan baris diturunkan (tinggi minimal 28 — sebelumnya
   // 34 dinilai terlalu tinggi).
-  thCell: { fontFamily: theme.font.sansBold, fontSize: 12, color: theme.colors.white, textAlign: 'center', paddingVertical: 8, paddingHorizontal: 3, borderBottomWidth: 1, borderColor: theme.colors.slate600 },
-  tdCell: { fontFamily: theme.font.sansSemi, fontSize: 14, color: theme.colors.slate800, paddingVertical: 5, paddingHorizontal: 3, borderBottomWidth: 1, borderColor: theme.colors.slate400, minHeight: 26, fontVariant: ['tabular-nums'] },
+  thCell: { fontFamily: theme.font.sansBold, fontSize: 12, color: '#fff', textAlign: 'center', paddingVertical: 8, paddingHorizontal: 3, borderBottomWidth: 1, borderColor: '#475569' },
+  tdCell: { fontFamily: theme.font.sansSemi, fontSize: 13.5, color: '#1e293b', paddingVertical: 5, paddingHorizontal: 3, borderBottomWidth: 1, borderColor: '#94a3b8', minHeight: 26, fontVariant: ['tabular-nums'] },
   // Garis vertikal tabel FIX (perintah Jamalul 9 Des 20:33): digambar
   // sebagai garis absolut di posisi persen kolom yang tetap, BUKAN
   // border per sel — border per sel terbukti bergeser di baris kaki
   // (terukur dari screenshotnya: batas kolom baris JUMLAH/TU bergeser
   // +3 s.d. +12px dari baris isi). Garis horizontal tetap border bawah
   // sel, yang memang lurus.
-  garisV: { position: 'absolute', top: 0, bottom: 0, width: 1, backgroundColor: theme.colors.slate400, zIndex: 1 },
-  garisVHead: { position: 'absolute', top: 0, bottom: 0, width: 1, backgroundColor: theme.colors.slate600, zIndex: 2 },
+  garisV: { position: 'absolute', top: 0, bottom: 0, width: 1, backgroundColor: '#94a3b8', zIndex: 1 },
+  garisVHead: { position: 'absolute', top: 0, bottom: 0, width: 1, backgroundColor: '#475569', zIndex: 2 },
   footLabel: { fontFamily: theme.font.sansBlack, textAlign: 'right', fontSize: 14 },
   footVal: { fontFamily: theme.font.sansBlack, textAlign: 'right', fontSize: 15, fontVariant: ['tabular-nums'] },
   paperFoot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 14, paddingHorizontal: 4 },
-  kontakRow: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 10 },
+  kontakRow: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingLeft: 10 },
   kontakIkon: { width: 33, height: 33, borderRadius: 17, backgroundColor: theme.colors.navy, alignItems: 'center', justifyContent: 'center' },
-  kontakText: { fontFamily: theme.font.sansBlack, fontSize: 12, color: theme.colors.navy, lineHeight: 16 },
-  hormat: { fontFamily: theme.font.sansBlack, fontSize: 15, color: theme.colors.navy, textAlign: 'center' },
+  kontakText: { fontFamily: theme.font.sansBlack, fontSize: 11.5, color: theme.colors.navy, lineHeight: 16 },
+  hormat: { fontFamily: theme.font.sansBlack, fontSize: 14.5, color: theme.colors.navy, textAlign: 'center' },
   cta: { backgroundColor: theme.colors.navy, borderRadius: theme.radius.button, padding: 14, alignItems: 'center', marginBottom: 8 },
-  ctaText: { color: theme.colors.white, fontFamily: theme.font.sansBlack, fontSize: 14 },
+  ctaText: { color: '#fff', fontWeight: '800', fontSize: 14 },
 });
