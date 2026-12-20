@@ -1026,29 +1026,46 @@ function bonSiklus(data: DataBon, nama: string, payIds: string[]): { rows: Baris
   }
   const adaPelunasan = data.pembayaran.some((pp) => paySet.has(pp.id) && pp.niat === 'Lunas');
   // Tombol Cetak Bon mana pun dalam satu siklus (TU maupun
-  // pelunasan) harus menampilkan siklus itu utuh (Jamalul
-  // 20 Des 17:15): nomor siklus dari pembayaran yang diketuk,
-  // isinya semua transaksi bernomor siklus sama.
-  const siklusNos = new Set<number>();
-  for (const id of payIds) (alok.siklusBayar.get(id) ?? []).forEach((no) => siklusNos.add(no));
-  const itemsSiklus = siklusNos.size
-    ? semua.filter((it) => { const no = alokItem(it)?.siklusNo; return no != null && siklusNos.has(no); })
-    : [];
-  // TU tanpa pelunasan: siklusnya masih terbuka, bon menampilkan
-  // semua transaksi siklus berjalan (yang tersentuh TU + yang belum
-  // lunas), JUMLAH totalnya, TU sebagai cicilan, SISA sisanya.
-  const items = itemsSiklus.length
-    ? itemsSiklus
+  // pelunasan) menampilkan siklus itu utuh (Jamalul 20 Des
+  // 17:15-17:23, kasus TU H. SK hanya tampil 1 transaksi):
+  // perluas dari pembayaran yang diketuk lewat grup pelunasan,
+  // targetnya, dan pembayaran penutup tiap transaksi, berulang
+  // sampai tidak ada yang baru. Nomor siklus mesin tidak bisa
+  // dipakai: pelunasan per transaksi memecah sisa ke nomor baru.
+  const payByIdAwal = new Map(data.pembayaran.map((pp) => [pp.id, pp]));
+  const itemIds = new Set<string>();
+  let berubah = true;
+  while (berubah) {
+    berubah = false;
+    const tambahPay = (id: string | null | undefined) => {
+      if (id && !paySet.has(id) && payByIdAwal.has(id)) { paySet.add(id); berubah = true; }
+    };
+    const tambahItem = (id: string) => { if (!itemIds.has(id)) { itemIds.add(id); berubah = true; } };
+    for (const pp of data.pembayaran) {
+      if (!paySet.has(pp.id)) continue;
+      if (pp.grup_id) data.pembayaran.filter((x) => x.grup_id === pp.grup_id).forEach((x) => tambahPay(x.id));
+      (pp.target_ids ?? []).forEach(tambahItem);
+    }
+    for (const it of semua) {
+      const a = alokItem(it);
+      if (!a) continue;
+      const tersentuhPay = a.rincian.some((r) => paySet.has(r.payId) && !idSaldoTu.has(r.payId))
+        || (!!a.lunasPayId && paySet.has(a.lunasPayId));
+      if (tersentuhPay) tambahItem(it.id);
+      if (itemIds.has(it.id)) {
+        tambahPay(a.lunasPayId);
+        a.rincian.forEach((r) => { if (!idSaldoTu.has(r.payId)) tambahPay(r.payId); });
+      }
+    }
+  }
+  const adaLunasSiklus = data.pembayaran.some((pp) => paySet.has(pp.id) && pp.niat === 'Lunas');
+  // Belum ada pelunasan: siklus masih terbuka, transaksi baru
+  // yang belum lunas ikut tampil dan terus nambah.
+  const items = itemIds.size
+    ? semua.filter((it) => itemIds.has(it.id) || (!adaLunasSiklus && !(alokItem(it)?.lunas ?? false)))
     : adaPelunasan
       ? semua.filter((it) => targetIds.has(it.id) || tersentuh.includes(it))
       : semua.filter((it) => tersentuh.includes(it) || !(alokItem(it)?.lunas ?? false));
-  // Penyeimbang/saldo TU se-siklus ikut dihitung walau tombol yang
-  // diketuk pembayaran TU-nya, bukan pelunasannya.
-  if (siklusNos.size) {
-    for (const pp of data.pembayaran) {
-      if ((alok.siklusBayar.get(pp.id) ?? []).some((no) => siklusNos.has(no))) paySet.add(pp.id);
-    }
-  }
   const trxById = new Map(data.trx.map((t) => [t.id, t]));
   const dilById = new Map(data.diluar.map((x) => [x.id, x]));
   const rows: BarisNota[] = [];
