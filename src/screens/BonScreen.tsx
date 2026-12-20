@@ -965,7 +965,7 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
     const k = jenis + '|' + c.tgl;
     grup.set(k, (grup.get(k) ?? 0) + c.jumlah);
   }
-  for (const [k, jml] of grup) {
+  for (const [k, jml] of grup.size === 1 && bayarAwal > 0 && bayarAwal >= total - potAwal ? [] : grup) {
     const [jenis, tgl] = k.split('|');
     // Tanggal label cicilan DD/MM/YY — pakai tahun lagi (perintah
     // Jamalul 9 Des 20:39, membatalkan penyingkatan DD/MM 18:56;
