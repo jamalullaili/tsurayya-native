@@ -1,0 +1,178 @@
+import { formatAngka, formatModalSingkat, formatTanggal } from './format';
+import type { HasilAlokasi } from './hitung';
+import type { Diluar, Pembayaran } from './types';
+
+// Logika kertas bon yang murni hitungan (tanpa React Native), dipisah
+// dari BonScreen agar bisa diuji harness uji/uji-bayar.js dengan kode
+// aslinya, bukan replika (audit 21 Des: harness tertinggal dari aturan).
+
+export interface BarisNota {
+  tgl: string; desk: string; qty: number | null; harga: number | null;
+  nominal?: number; potongan: number;
+  kunciItem?: string; // 'P:<id>' / 'D:<id>' — item sumber baris ini
+  kunciBaris?: string; // identitas stabil per baris (editor Transaksi)
+  potonganPerBaris?: boolean;
+}
+export interface Cicilan { tgl: string; metode: string; jumlah: number; jenis?: string }
+export interface BarisTukar { desk: string; qty: number; harga: number; hari?: string }
+export interface BarisBonPdf { tgl: string; desk: string; qty: string; harga: string; total: string; pot?: number; bayar?: string }
+export interface EntriKaki { l: string; v: string; red?: boolean; kecil?: boolean; tebal?: boolean; baris?: BarisBonPdf; warna?: string; lingkaran?: boolean }
+
+export const totalBarisNota = (r: BarisNota) => (r.nominal !== undefined ? r.nominal : (r.qty ?? 0) * (r.harga ?? 0));
+
+/** Baris bon untuk satu Diluar. Diluar banyak item: SEMUA sub-baris
+ *  membawa kunciItem yang sama dan potongan dibagi sebanding total
+ *  tiap sub-baris — dulu hanya item pertama yang berkunci, jadi
+ *  mengeluarkan satu sub-baris lewat editor Transaksi membuat kaki
+ *  bon melawan cicilan/potongan item penuh (audit 21 Des temuan 6). */
+export function buatBarisDiluar(x: Diluar, potongan: number, awalanDesk: string): BarisNota[] {
+  const desk = (sub: string) => (awalanDesk ? (sub ? `${awalanDesk} · ${sub}` : awalanDesk) : sub);
+  const items = x.items ?? [];
+  if (x.mode === 'nominal' || !items.length) {
+    return [{
+      tgl: x.hari || '', desk: desk(''), qty: null, harga: null,
+      nominal: Number(x.nominal) || 0, potongan,
+      kunciItem: 'D:' + x.id, kunciBaris: 'D:' + x.id + ':0',
+    }];
+  }
+  const subTotal = items.map((sub) => (Number(sub.berat ?? sub.qty) || 0) * (Number(sub.harga) || 0));
+  const total = subTotal.reduce((s, v) => s + v, 0);
+  let potTerbagi = 0;
+  return items.map((sub, idx) => {
+    const terakhir = idx === items.length - 1;
+    const pot = total > 0
+      ? (terakhir ? potongan - potTerbagi : Math.round((potongan * subTotal[idx]) / total))
+      : (idx === 0 ? potongan : 0);
+    potTerbagi += pot;
+    return {
+      tgl: x.hari || '', desk: desk(sub.nama || ''),
+      qty: Number(sub.berat ?? sub.qty) || 0, harga: Number(sub.harga) || 0,
+      potongan: pot, kunciItem: 'D:' + x.id, kunciBaris: 'D:' + x.id + ':' + idx,
+      potonganPerBaris: items.length === 1,
+    };
+  });
+}
+
+/** Cicilan untuk baris yang TAMPIL sesudah editor Transaksi
+ *  mengeluarkan sebagian baris: porsi rincian alokasi tiap item,
+ *  diskalakan sebanding bagian item yang masih tampil (Diluar banyak
+ *  item yang dikeluarkan sebagian sub-barisnya). */
+export function cicilanDariBarisTampil(
+  rowsMentah: BarisNota[], rowsTampil: BarisNota[],
+  alok: HasilAlokasi, pembayaran: Pembayaran[],
+): Cicilan[] {
+  const totalMentah = new Map<string, number>();
+  for (const r of rowsMentah) if (r.kunciItem) totalMentah.set(r.kunciItem, (totalMentah.get(r.kunciItem) ?? 0) + totalBarisNota(r));
+  const totalTampil = new Map<string, number>();
+  for (const r of rowsTampil) if (r.kunciItem) totalTampil.set(r.kunciItem, (totalTampil.get(r.kunciItem) ?? 0) + totalBarisNota(r));
+  const payById = new Map(pembayaran.map((pp) => [pp.id, pp]));
+  const hasil: Cicilan[] = [];
+  for (const [kunci, tampil] of totalTampil) {
+    const mentah = totalMentah.get(kunci) ?? 0;
+    if (mentah <= 0 || tampil <= 0) continue;
+    const [kind, id] = [kunci.slice(0, 1), kunci.slice(2)];
+    const a = kind === 'D' ? alok.diluar.get(id) : alok.trx.get(id);
+    for (const x of a?.rincian ?? []) {
+      if (x.jumlah <= 0) continue;
+      const jumlah = Math.round((x.jumlah * tampil) / mentah);
+      if (jumlah <= 0) continue;
+      const pp = payById.get(x.payId);
+      hasil.push({ tgl: pp?.tgl || x.tgl || '', metode: pp?.metode || 'Cash', jumlah, jenis: x.jenis });
+    }
+  }
+  return hasil;
+}
+
+// Harga bayar pangkat (Jamalul 20 Des 20:11 WIB): potongan baris ini
+// mengandung kelipatan Rp1.000 per kilo DAN harga bayarnya sendiri
+// kelipatan Rp1.000, jadi tampilannya tidak pernah desimal (mis. harga
+// 85.500 dipotong 1.000/kg = 84.500 tidak ditandai). Potongan Diluar
+// banyak item bukan potongan per baris, jadi tidak melahirkan tanda.
+export function hargaBayarPangkat(r: BarisNota): string | undefined {
+  if (!r.potonganPerBaris || !(r.potongan > 0) || !r.qty || !r.harga) return undefined;
+  // Potongan bisa campuran: kelipatan 1rb/kg ditambah potongan biasa
+  // (Nasikin 20 Des: motong 1rb/kg + 10rb biasa) — pangkatnya harga
+  // bayar dari bagian kelipatan ribunya saja. Toleransi seperseribu
+  // rupiah per kilo untuk qty berkoma: 12.300 / 12,3 kg hitungan
+  // float-nya 999,999… dan tanpa toleransi tandanya hilang, padahal
+  // pas 1rb/kg; potongan kurang Rp1 pun tidak ikut terangkat.
+  const perKiloBulat = Math.floor((r.potongan / r.qty + 0.001) / 1000) * 1000;
+  if (perKiloBulat < 1000) return undefined;
+  const bayar = r.harga - perKiloBulat;
+  if (bayar <= 0 || bayar % 1000 !== 0) return undefined;
+  return formatModalSingkat(bayar);
+}
+
+/** Kaki bon aturan final Jamalul:
+ *  - JUMLAH = total asli baris tampil (hanya bila baris > 1; satu
+ *    transaksi tanpa JUMLAH).
+ *  - Baris TU/CASH/TF tampil bila cicilan > 1, atau ada tukar, atau
+ *    belum lunas / kelebihan bayar; satu cicilan yang melunasi
+ *    disembunyikan (LUNAS saja cukup).
+ *  - LUNAS hijau dilingkari = bayar + tukar; POTONGAN di bawahnya
+ *    sebesar JUMLAH − LUNAS agar ketemu.
+ *  - Sisa bertanda: negatif merah (kelebihan / Jamalul yang bayar),
+ *    baris cicilannya tetap tampil sebagai penjelasan. */
+export function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[] = []): EntriKaki[] {
+  const out: EntriKaki[] = [];
+  const total = rowsTampil.reduce((s, r) => s + totalBarisNota(r), 0);
+  const pot = rowsTampil.reduce((s, r) => s + r.potongan, 0);
+  const cicilanValid = cicilan.filter((c) => c.jumlah > 0);
+  const bayar = cicilanValid.reduce((s, c) => s + c.jumlah, 0);
+  const tukarValid = tukar.filter((t) => t.qty > 0 && t.harga > 0);
+  const tukarTotal = tukarValid.reduce((a, t) => a + Math.round(t.qty * t.harga), 0);
+  const sisaAkhir = total - pot - bayar - tukarTotal;
+  // Tertutup TU/tukar penuh BUKAN lunas: LUNAS hanya bila ada
+  // pembayaran berniat Lunas yang menutupnya (selain itu SISA 0).
+  const lunasPenuh = sisaAkhir === 0 && cicilanValid.some((c) => c.jenis === 'Lunas');
+
+  if (rowsTampil.length > 1) out.push({ l: 'JUMLAH', v: formatAngka(total), tebal: true });
+
+  const grup = new Map<string, number>();
+  for (const c of cicilanValid) {
+    const jenis = c.jenis === 'Lunas' ? ((c.metode || '').toLowerCase() === 'tf' ? 'TF' : 'CASH') : (c.metode || '').toLowerCase() === 'tukar' ? 'TUKAR' : (c.metode || '').toLowerCase() === 'tf' ? 'TF' : 'TU';
+    const k = jenis + '|' + c.tgl;
+    grup.set(k, (grup.get(k) ?? 0) + c.jumlah);
+  }
+  // Satu cicilan yang melunasi tanpa tukar disembunyikan; dua TU
+  // tanggal sama tetap dua cicilan walau tergabung satu baris grup
+  // (audit 21 Des: dulu grup.size===1 menyembunyikannya).
+  const sembunyikanCicilan = lunasPenuh && cicilanValid.length === 1 && tukarValid.length === 0;
+  if (!sembunyikanCicilan) {
+    for (const [k, jml] of grup) {
+      const [jenis, tgl] = k.split('|');
+      const dm = tgl.length >= 10 ? `${tgl.slice(8, 10)}/${tgl.slice(5, 7)}/${tgl.slice(2, 4)}` : formatTanggal(tgl);
+      out.push({ l: `${jenis}-${dm}`, v: '- ' + formatAngka(jml), red: true, kecil: true });
+    }
+  }
+
+  // Tukar barang (Jamalul 17 Des 05:05): barang centengan tampil
+  // sebagai baris bon sendiri hijau, totalnya berlabel JUMLAH.
+  if (tukarValid.length) {
+    out.push({ l: '', v: '' });
+    for (const t of tukarValid) {
+      out.push({
+        l: '', v: '', warna: '#047857',
+        baris: {
+          tgl: t.hari && t.hari.length >= 10 ? `${t.hari.slice(8, 10)}/${t.hari.slice(5, 7)}/${t.hari.slice(2, 4)}` : '',
+          desk: t.desk || 'Barang', qty: formatAngka(t.qty), harga: formatAngka(t.harga),
+          total: formatAngka(Math.round(t.qty * t.harga)),
+        },
+      });
+    }
+    out.push({ l: 'JUMLAH', v: formatAngka(tukarTotal), tebal: true, warna: '#047857' });
+  }
+
+  if (cicilanValid.length > 0 || tukarValid.length > 0) {
+    if (lunasPenuh) {
+      out.push({ l: 'LUNAS', v: formatAngka(bayar + tukarTotal), tebal: true, warna: '#047857', lingkaran: true });
+      const potTampil = total - (bayar + tukarTotal);
+      if (potTampil > 0) out.push({ l: 'POTONGAN', v: '- ' + formatAngka(potTampil), red: true, kecil: true });
+    } else {
+      out.push({ l: 'SISA', v: formatAngka(sisaAkhir), tebal: true, ...(sisaAkhir < 0 ? { warna: '#be123c' } : {}) });
+      if (pot > 0) out.push({ l: 'POTONGAN', v: '- ' + formatAngka(pot), red: true, kecil: true });
+    }
+  }
+  for (let i = rowsTampil.length + out.length; i < 13; i++) out.push({ l: '', v: '' });
+  return out;
+}
