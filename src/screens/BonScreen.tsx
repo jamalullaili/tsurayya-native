@@ -56,15 +56,19 @@ export const USAHA = {
   kontak: ['081217931081', '089525786091', '087810254999'],
 };
 
-export interface BarisBonPdf { tgl: string; desk: string; qty: string; harga: string; total: string; }
+export interface BarisBonPdf { tgl: string; desk: string; qty: string; harga: string; total: string; pot?: number; }
 export interface EntriKaki { l: string; v: string; red?: boolean; kecil?: boolean; tebal?: boolean; baris?: BarisBonPdf; warna?: string; }
 
 export function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[]): string {
-  const body = rows.map((r) => `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri">${escapeHtml(r.desk)}</td><td>${escapeHtml(r.qty)}</td><td class="kanan">${escapeHtml(r.harga)}</td><td class="kanan">${escapeHtml(r.total)}</td></tr>`).join('');
+  // Warna kertas cetak sama dengan layar: total baris kena potongan
+  // merah tebal, LUNAS hijau, SISA minus merah (audit 20 Des malam —
+  // sebelumnya warna kaki selain merah hilang di PDF/cetak).
+  const body = rows.map((r) => `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri">${escapeHtml(r.desk)}</td><td>${escapeHtml(r.qty)}</td><td class="kanan">${escapeHtml(r.harga)}</td><td class="kanan"${r.pot ? ' style="color:#be123c;font-weight:800"' : ''}>${escapeHtml(r.total)}</td></tr>`).join('');
   const foot = footer.map((f) => {
     if (f.baris) return `<tr style="color:${f.warna || '#b45309'}"><td>${escapeHtml(f.baris.tgl)}</td><td class="kiri">${escapeHtml(f.baris.desk)}</td><td>${escapeHtml(f.baris.qty)}</td><td class="kanan">${escapeHtml(f.baris.harga)}</td><td class="kanan">${escapeHtml(f.baris.total)}</td></tr>`;
-    const gayaL = `text-align:right${f.red ? ';color:#b91c1c' : ''}${f.kecil ? ';font-size:7pt;font-weight:400' : ''}`;
-    const gayaV = `text-align:right${f.red ? ';color:#b91c1c' : ''}`;
+    const warnaKaki = f.warna || (f.red ? '#b91c1c' : '');
+    const gayaL = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}${f.kecil ? ';font-size:7pt;font-weight:400' : ''}`;
+    const gayaV = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}`;
     return `<tr><td></td><td></td><td></td><td style="${gayaL}">${escapeHtml(f.l)}</td><td style="${gayaV}">${escapeHtml(f.v)}</td></tr>`;
   }).join('');
   // Ukuran A6 105x148mm seperti @page di bon-cetak-css web.
@@ -799,7 +803,7 @@ function BonTagihan({ navigation }: any) {
 // editor Transaksi (ketuk untuk mengeluarkan baris dari bon), kertas bon
 // dengan kaki persis bpFooter() web, tombol WA melayang.
 // ============================================================================
-interface BarisNota { tgl: string; desk: string; qty: number | null; harga: number | null; nominal?: number; potongan: number }
+interface BarisNota { tgl: string; desk: string; qty: number | null; harga: number | null; nominal?: number; potongan: number; kunciItem?: string }
 interface Cicilan { tgl: string; metode: string; jumlah: number; jenis?: string }
 
 const totalBarisNota = (r: BarisNota) => (r.nominal !== undefined ? r.nominal : (r.qty ?? 0) * (r.harga ?? 0));
@@ -825,11 +829,11 @@ function notaAktifBon(data: DataBon, nama: string, entriId?: string): { hasHisto
     if (!t && !x) return { hasHistory: true, allLunas: false, rows: [], cicilan: [], pilihKontanan: true };
     const rows: BarisNota[] = [];
     if (t) {
-      rows.push({ tgl: t.hari || '', desk: data.namaBarang.get(t.id) || '', qty: Number(t.qty) || 0, harga: Number(t.harga) || 0, potongan: alok.trx.get(t.id)?.potongan ?? 0 });
+      rows.push({ tgl: t.hari || '', desk: data.namaBarang.get(t.id) || '', qty: Number(t.qty) || 0, harga: Number(t.harga) || 0, potongan: alok.trx.get(t.id)?.potongan ?? 0, kunciItem: 'P:' + t.id });
     } else if (x) {
       const pot = alok.diluar.get(x.id)?.potongan ?? 0;
-      if (x.mode === 'nominal') rows.push({ tgl: x.hari || '', desk: '', qty: null, harga: null, nominal: Number(x.nominal) || 0, potongan: pot });
-      else (x.items ?? []).forEach((sub, idx) => rows.push({ tgl: x.hari || '', desk: sub.nama || '', qty: Number(sub.berat ?? sub.qty) || 0, harga: Number(sub.harga) || 0, potongan: idx === 0 ? pot : 0 }));
+      if (x.mode === 'nominal') rows.push({ tgl: x.hari || '', desk: '', qty: null, harga: null, nominal: Number(x.nominal) || 0, potongan: pot, kunciItem: 'D:' + x.id });
+      else (x.items ?? []).forEach((sub, idx) => rows.push({ tgl: x.hari || '', desk: sub.nama || '', qty: Number(sub.berat ?? sub.qty) || 0, harga: Number(sub.harga) || 0, potongan: idx === 0 ? pot : 0, kunciItem: idx === 0 ? 'D:' + x.id : undefined }));
     }
     const a = t ? alok.trx.get(t.id) : alok.diluar.get(x!.id);
     const payById = new Map(data.pembayaran.map((pp) => [pp.id, pp]));
@@ -886,16 +890,16 @@ function notaAktifBon(data: DataBon, nama: string, entriId?: string): { hasHisto
     if (it.kind === 'P') {
       const t = trxById.get(it.id);
       if (!t) continue;
-      rows.push({ tgl: it.hari, desk: tandaPengambil(t.pengecer, data.namaBarang.get(it.id) || ''), qty: Number(t.qty) || 0, harga: Number(t.harga) || 0, potongan: alok.trx.get(it.id)?.potongan ?? 0 });
+      rows.push({ tgl: it.hari, desk: tandaPengambil(t.pengecer, data.namaBarang.get(it.id) || ''), qty: Number(t.qty) || 0, harga: Number(t.harga) || 0, potongan: alok.trx.get(it.id)?.potongan ?? 0, kunciItem: 'P:' + it.id });
     } else {
       const x = dilById.get(it.id);
       if (!x) continue;
       const pot = alok.diluar.get(it.id)?.potongan ?? 0;
       if (x.mode === 'nominal') {
-        rows.push({ tgl: it.hari, desk: tandaPengambil(x.nama, ''), qty: null, harga: null, nominal: Number(x.nominal) || 0, potongan: pot });
+        rows.push({ tgl: it.hari, desk: tandaPengambil(x.nama, ''), qty: null, harga: null, nominal: Number(x.nominal) || 0, potongan: pot, kunciItem: 'D:' + it.id });
       } else {
         (x.items ?? []).forEach((sub, idx) => {
-          rows.push({ tgl: it.hari, desk: tandaPengambil(x.nama, sub.nama || ''), qty: Number(sub.berat ?? sub.qty) || 0, harga: Number(sub.harga) || 0, potongan: idx === 0 ? pot : 0 });
+          rows.push({ tgl: it.hari, desk: tandaPengambil(x.nama, sub.nama || ''), qty: Number(sub.berat ?? sub.qty) || 0, harga: Number(sub.harga) || 0, potongan: idx === 0 ? pot : 0, kunciItem: idx === 0 ? 'D:' + it.id : undefined });
         });
       }
     }
@@ -1081,13 +1085,13 @@ function bonSiklus(data: DataBon, nama: string, payIds: string[]): { rows: Baris
   for (const it of items) {
     if (it.kind === 'P') {
       const t = trxById.get(it.id);
-      if (t) rows.push({ tgl: it.hari, desk: tandaPengambil(t.pengecer, data.namaBarang.get(it.id) || ''), qty: Number(t.qty) || 0, harga: Number(t.harga) || 0, potongan: alok.trx.get(it.id)?.potongan ?? 0 });
+      if (t) rows.push({ tgl: it.hari, desk: tandaPengambil(t.pengecer, data.namaBarang.get(it.id) || ''), qty: Number(t.qty) || 0, harga: Number(t.harga) || 0, potongan: alok.trx.get(it.id)?.potongan ?? 0, kunciItem: 'P:' + it.id });
     } else {
       const x = dilById.get(it.id);
       if (!x) continue;
       const pot = alok.diluar.get(it.id)?.potongan ?? 0;
-      if (x.mode === 'nominal') rows.push({ tgl: it.hari, desk: tandaPengambil(x.nama, ''), qty: null, harga: null, nominal: Number(x.nominal) || 0, potongan: pot });
-      else (x.items ?? []).forEach((sub, idx) => rows.push({ tgl: it.hari, desk: tandaPengambil(x.nama, sub.nama || ''), qty: Number(sub.berat ?? sub.qty) || 0, harga: Number(sub.harga) || 0, potongan: idx === 0 ? pot : 0 }));
+      if (x.mode === 'nominal') rows.push({ tgl: it.hari, desk: tandaPengambil(x.nama, ''), qty: null, harga: null, nominal: Number(x.nominal) || 0, potongan: pot, kunciItem: 'D:' + it.id });
+      else (x.items ?? []).forEach((sub, idx) => rows.push({ tgl: it.hari, desk: tandaPengambil(x.nama, sub.nama || ''), qty: Number(sub.berat ?? sub.qty) || 0, harga: Number(sub.harga) || 0, potongan: idx === 0 ? pot : 0, kunciItem: idx === 0 ? 'D:' + it.id : undefined }));
     }
   }
   const payById = new Map(data.pembayaran.map((pp) => [pp.id, pp]));
@@ -1199,7 +1203,28 @@ function CetakBon({ route }: any) {
   const tukarBaris: BarisTukar[] = tukarItems
     .map((r) => ({ desk: r.deskripsi.trim(), qty: keDesimal(r.qty), harga: Number(r.harga) || 0, hari: r.hari }))
     .filter((r) => r.qty > 0 && r.harga > 0);
-  const footer = kakiBon(rowsTampil, manual ? [] : (siklus?.cicilan ?? auto?.cicilan ?? []), tukarBaris);
+  // Baris dikeluarkan lewat editor Transaksi: TU/cash di kaki bon
+  // harus porsi baris yang TAMPIL saja (pola notaBayar web), bukan
+  // pembayaran siklus penuh — kalau tidak, JUMLAH sebagian bertemu
+  // LUNAS/POTONGAN siklus penuh dan angkanya tidak ketemu.
+  const cicilanTampil: Cicilan[] = (() => {
+    if (manual) return [];
+    if (!keluar.length || !data) return siklus?.cicilan ?? auto?.cicilan ?? [];
+    const payById = new Map(data.pembayaran.map((pp) => [pp.id, pp]));
+    const hasil: Cicilan[] = [];
+    for (const r of rowsTampil) {
+      if (!r.kunciItem) continue;
+      const [kind, id] = [r.kunciItem.slice(0, 1), r.kunciItem.slice(2)];
+      const a = kind === 'D' ? data.alok.diluar.get(id) : data.alok.trx.get(id);
+      for (const x of a?.rincian ?? []) {
+        if (x.jumlah <= 0) continue;
+        const pp = payById.get(x.payId);
+        hasil.push({ tgl: pp?.tgl || x.tgl || '', metode: pp?.metode || 'Cash', jumlah: x.jumlah, jenis: x.jenis });
+      }
+    }
+    return hasil;
+  })();
+  const footer = kakiBon(rowsTampil, cicilanTampil, tukarBaris);
   // Baris kertas: tanggal hanya tampil pada baris pertama tanggal yang
   // sama (tglTampil web).
   const barisKertasTagihan = rowsTampil.map((r, i) => ({
