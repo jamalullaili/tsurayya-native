@@ -575,8 +575,8 @@ export default function NotaScreen({ route }: any) {
         aktif={tab}
         onPilih={(id) => setTab(id)}
         opsi={[
-          { id: 'nota', label: 'Nota', sub: 'Nota per tanggal', icon: <PhIcon name="file-text" size={17} color={tab === 'nota' ? '#fff' : theme.colors.slate600} /> },
-          { id: 'rekap', label: 'Rekap', sub: 'Rekap bulanan', icon: <PhIcon name="chart-bar" size={17} color={tab === 'rekap' ? '#fff' : theme.colors.slate600} /> },
+          { id: 'nota', label: 'Nota', sub: 'Nota per tanggal', icon: <PhIcon name="file-text" size={17} color={tab === 'nota' ? theme.colors.white : theme.colors.slate600} /> },
+          { id: 'rekap', label: 'Rekap', sub: 'Rekap bulanan', icon: <PhIcon name="chart-bar" size={17} color={tab === 'rekap' ? theme.colors.white : theme.colors.slate600} /> },
         ]}
       />
       {tab === 'nota' ? (
@@ -638,7 +638,7 @@ export default function NotaScreen({ route }: any) {
                 const labaP = (lunasP ? bayarP : vm.jualP(p)) - vm.modalP(p) - (p.jenis === 'Centengan' ? 0 : (Number(p.ongkos) || 0));
                 const u = vm.unitHari(p);
                 const stTagihan = !u || u.total <= 0 ? '-' : u.lunas ? 'Lunas' : (u.aktif || u.alloc > 0) ? 'TU' : 'Belum';
-                const boxBg = stTagihan === 'Lunas' ? [theme.colors.emerald50, '#6ee7b7'] : stTagihan === 'TU' ? [theme.colors.orange50, '#fdba74'] : stTagihan === 'Belum' ? [theme.colors.rose50, theme.colors.rose300] : ['#fafaf9', theme.colors.slate200];
+                const boxBg = stTagihan === 'Lunas' ? [theme.colors.emerald50, theme.colors.emerald300] : stTagihan === 'TU' ? [theme.colors.orange50, theme.colors.orange300] : stTagihan === 'Belum' ? [theme.colors.rose50, theme.colors.rose300] : [theme.colors.stone50, theme.colors.slate200];
                 const badgeBg = stTagihan === 'Lunas' ? [theme.colors.emerald100, theme.colors.emerald800] : stTagihan === 'TU' ? [theme.colors.orange100, theme.colors.orange800] : stTagihan === 'Belum' ? [theme.colors.rose100, theme.colors.rose800] : [theme.colors.slate100, theme.colors.slate500];
                 return (
                   <View key={p.id} style={[s.pengirimCard, sorotNyala.includes(kunciNama(p.nama)) && s.kartuSorot]}
@@ -774,7 +774,7 @@ export default function NotaScreen({ route }: any) {
                                 onChangeText={(v) => setPecahRows((prev) => prev.map((x, i) => (i === kk ? { ...x, modal: v.replace(/[^\d]/g, '') ? formatAngka(Number(v.replace(/[^\d]/g, ''))) : '' } : x)))} />
                               {pecahRows.length > 2 ? (
                                 <TouchableOpacity onPress={() => setPecahRows((prev) => prev.filter((_, i) => i !== kk))} activeOpacity={0.7}>
-                                  <FaIcon name="trash" size={13} color="#e11d48" />
+                                  <FaIcon name="trash" size={13} color={theme.colors.rose600} />
                                 </TouchableOpacity>
                               ) : null}
                             </View>
@@ -784,7 +784,7 @@ export default function NotaScreen({ route }: any) {
                               <Text style={s.pecahBtnTeks}>+ Tambah nota</Text>
                             </TouchableOpacity>
                             <TouchableOpacity style={[s.pecahBtnNavy, !valid && { opacity: 0.4 }]} activeOpacity={0.8} disabled={!valid} onPress={() => simpanPecah(pecahUntuk)}>
-                              <Text style={[s.pecahBtnTeks, { color: '#fff' }]}>Simpan pecahan</Text>
+                              <Text style={[s.pecahBtnTeks, { color: theme.colors.white }]}>Simpan pecahan</Text>
                             </TouchableOpacity>
                             <TouchableOpacity style={s.pecahBtn} activeOpacity={0.8} onPress={() => setPecahUntuk(null)}>
                               <Text style={s.pecahBtnTeks}>Batal</Text>
@@ -843,7 +843,7 @@ export default function NotaScreen({ route }: any) {
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                   <Text style={[s.rekapTotal, { flex: 1 }]}>{formatRupiah(rekapAktif ? (data!.unitByNama.get(kunciNama(rekapAktif)) ? [...data!.unitByNama.get(kunciNama(rekapAktif))!.values()].filter((u) => rekapBulan === '' || u.hari.startsWith(rekapBulan)).reduce((a, u) => a + Math.max(0, u.total - u.alloc - u.potongan), 0) : 0) : rekap.total)}</Text>
                   <TouchableOpacity style={s.waBtn} activeOpacity={0.8} onPress={kirimRekapWA} accessibilityLabel="Kirim WhatsApp">
-                    <PhIcon name="whatsapp-logo" size={24} color="#ffffff" />
+                    <PhIcon name="whatsapp-logo" size={24} color={theme.colors.white} />
                   </TouchableOpacity>
                 </View>
                 {rekapAktif ? (() => {
@@ -867,15 +867,15 @@ export default function NotaScreen({ route }: any) {
                   {(['Pengirim', 'Centengan'] as const).map((j) => (
                     <TouchableOpacity key={j} style={[s.segmentBtn, rekapJenis === j && s.segmentBtnOn]} activeOpacity={0.75}
                       onPress={() => { setRekapJenis(j); setRekapAktif(''); }}>
-                      <Text style={[s.segmentText, rekapJenis === j && { color: '#fff' }]}>{j}</Text>
+                      <Text style={[s.segmentText, rekapJenis === j && { color: theme.colors.white }]}>{j}</Text>
                     </TouchableOpacity>
                   ))}
                 </View>
                 <TouchableOpacity style={s.toolBtn} activeOpacity={0.75} onPress={() => setRekapUrut((u) => (u === 'lama' ? 'baru' : 'lama'))}>
-                  <PhIcon name={rekapUrut === 'lama' ? 'caret-double-down' : 'caret-double-up'} size={17} color="#334155" />
+                  <PhIcon name={rekapUrut === 'lama' ? 'caret-double-down' : 'caret-double-up'} size={17} color={theme.colors.slate700} />
                 </TouchableOpacity>
                 <TouchableOpacity style={s.toolBtn} activeOpacity={0.75} onPress={toggleSemua}>
-                  <PhIcon name={semuaTerbuka ? 'arrows-in-simple' : 'arrows-out-simple'} size={17} color="#334155" />
+                  <PhIcon name={semuaTerbuka ? 'arrows-in-simple' : 'arrows-out-simple'} size={17} color={theme.colors.slate700} />
                 </TouchableOpacity>
                 <View style={s.bulanBox}>
                   <TouchableOpacity onPress={() => geserBulan(-1)} style={s.bulanBtn} activeOpacity={0.7}><Text style={s.bulanBtnT}>‹</Text></TouchableOpacity>
@@ -899,7 +899,7 @@ export default function NotaScreen({ route }: any) {
                         return (
                           <TouchableOpacity key={n} activeOpacity={0.75} onPress={() => setRekapAktif((a) => (a === n ? '' : n))}
                             style={[s.namaChip, on && { backgroundColor: warna, borderColor: warna }]}>
-                            <Text numberOfLines={1} style={[s.namaChipText, on && { color: '#fff' }]}>{n}</Text>
+                            <Text numberOfLines={1} style={[s.namaChipText, on && { color: theme.colors.white }]}>{n}</Text>
                           </TouchableOpacity>
                         );
                       })}
@@ -989,13 +989,13 @@ export default function NotaScreen({ route }: any) {
             </View>
             <TouchableOpacity activeOpacity={0.75} style={[s.bulanOpsi, rekapBulan === '' && s.bulanOpsiOn]}
               onPress={() => { setRekapBulan(''); setRekapAktif(''); setBulanPopup(false); }}>
-              <Text style={[s.bulanOpsiT, rekapBulan === '' && { color: '#fff' }]}>Semua bulan</Text>
-              {rekapBulan === '' ? <Text style={{ color: '#fff', fontFamily: theme.font.sansBlack, fontSize: 14 }}>✓</Text> : null}
+              <Text style={[s.bulanOpsiT, rekapBulan === '' && { color: theme.colors.white }]}>Semua bulan</Text>
+              {rekapBulan === '' ? <Text style={{ color: theme.colors.white, fontFamily: theme.font.sansBlack, fontSize: 14 }}>✓</Text> : null}
             </TouchableOpacity>
             <TouchableOpacity activeOpacity={0.75} style={[s.bulanOpsi, rekapLunas && s.bulanOpsiOn]}
               onPress={() => setRekapLunas((v) => !v)}>
-              <Text style={[s.bulanOpsiT, rekapLunas && { color: '#fff' }]}>Tampilkan yang sudah lunas</Text>
-              {rekapLunas ? <Text style={{ color: '#fff', fontFamily: theme.font.sansBlack, fontSize: 14 }}>✓</Text> : null}
+              <Text style={[s.bulanOpsiT, rekapLunas && { color: theme.colors.white }]}>Tampilkan yang sudah lunas</Text>
+              {rekapLunas ? <Text style={{ color: theme.colors.white, fontFamily: theme.font.sansBlack, fontSize: 14 }}>✓</Text> : null}
             </TouchableOpacity>
             <View style={s.tahunRow}>
               <TouchableOpacity style={s.tahunBtn} activeOpacity={0.7} onPress={() => setTahunPopup((t) => t - 1)}><Text style={s.tahunBtnT}>‹</Text></TouchableOpacity>
@@ -1011,7 +1011,7 @@ export default function NotaScreen({ route }: any) {
                   <TouchableOpacity key={lb} activeOpacity={0.75} disabled={!ada}
                     style={[s.blnSel, on && s.bulanOpsiOn]}
                     onPress={() => { setRekapBulan(b); setRekapAktif(''); setBulanPopup(false); }}>
-                    <Text style={[s.blnSelT, !ada && { color: theme.colors.cc3ccd8 }, on && { color: '#fff' }]}>{lb}</Text>
+                    <Text style={[s.blnSelT, !ada && { color: theme.colors.cc3ccd8 }, on && { color: theme.colors.white }]}>{lb}</Text>
                     <View style={[s.titik, bulanTunggakan.has(b) ? (on ? { backgroundColor: theme.colors.rose300 } : { backgroundColor: theme.colors.rose600 }) : { backgroundColor: 'transparent' }]} />
                   </TouchableOpacity>
                 );
@@ -1046,14 +1046,14 @@ const s = StyleSheet.create({
   warnStrip: { marginTop: 10, marginHorizontal: 10, backgroundColor: 'rgba(254,243,199,0.8)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7 },
   warnStripText: { fontSize: 12, fontFamily: theme.font.sansBold, color: theme.colors.amber800, textAlign: 'center' },
   avatar: { width: 46, height: 46, borderRadius: theme.radius.input, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: '#fff', fontFamily: theme.font.sansBlack, fontSize: 19 },
+  avatarText: { color: theme.colors.white, fontFamily: theme.font.sansBlack, fontSize: 19 },
   ongkosLine: { color: theme.colors.sky200, fontSize: 14, marginTop: 2 },
-  ongkosVal: { color: '#fff', fontFamily: theme.font.sansSemi },
+  ongkosVal: { color: theme.colors.white, fontFamily: theme.font.sansSemi },
   kosongBesar: { textAlign: 'center', color: theme.colors.slate400, fontSize: 15, lineHeight: 21 },
   kosong: { textAlign: 'center', color: theme.colors.slate400, fontStyle: 'italic', fontSize: 13 },
   pengirimCard: { backgroundColor: theme.colors.card, borderRadius: theme.radius.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', marginBottom: 16, overflow: 'hidden', ...theme.shadowCard, paddingBottom: 14 },
   pengirimHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 15 },
-  pengirimNama: { color: '#fff', fontFamily: theme.font.sansBlack, fontSize: 21 },
+  pengirimNama: { color: theme.colors.white, fontFamily: theme.font.sansBlack, fontSize: 21 },
   centenganBadge: { alignSelf: 'flex-start', backgroundColor: theme.colors.amber300, color: theme.colors.c78350f, fontSize: 10, fontFamily: theme.font.sansBlack, borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden', marginTop: 3 },
   headLabaLabel: { fontSize: 11, fontFamily: theme.font.sansSemi, color: theme.colors.white, textTransform: 'uppercase', letterSpacing: 0.8 },
   headLabaVal: { fontFamily: theme.font.sansBlack, fontSize: 15, color: theme.colors.white, fontVariant: ['tabular-nums'], marginTop: 1 },
@@ -1078,7 +1078,7 @@ const s = StyleSheet.create({
   tagihanLabel: { fontSize: 13, fontFamily: theme.font.sansBold, color: theme.colors.c57534e, textTransform: 'uppercase', letterSpacing: 0.7 },
   badge: { fontSize: 11, fontFamily: theme.font.sansBold, paddingHorizontal: 8, paddingVertical: 3, borderRadius: theme.radius.pill, overflow: 'hidden' },
   tagihanVal: { fontSize: 26, fontFamily: theme.font.sansBlack, color: theme.colors.slate900, marginTop: 3, fontVariant: ['tabular-nums'] },
-  tagihanSisa: { fontSize: 13, fontFamily: theme.font.sansSemi, color: '#c2410c', marginTop: 2 },
+  tagihanSisa: { fontSize: 13, fontFamily: theme.font.sansSemi, color: theme.colors.orange700, marginTop: 2 },
   tagihanDetail: { fontSize: 13, color: theme.colors.c57534e, marginTop: 2 },
   rekapLabel: { fontSize: 11, fontFamily: theme.font.sansSemi, color: theme.colors.slate500, textTransform: 'uppercase', letterSpacing: 0.8 },
   rekapTotal: { fontSize: 26, fontFamily: theme.font.sansBlack, color: theme.colors.rose700, marginTop: 4, fontVariant: ['tabular-nums'] },
@@ -1123,7 +1123,7 @@ const s = StyleSheet.create({
   chipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 12 },
   namaChip: { width: '31.5%', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.6)', borderWidth: 1, borderColor: 'rgba(11,47,91,0.08)', borderRadius: theme.radius.pill, paddingHorizontal: 10, paddingVertical: 9 },
   chipAvatar: { width: 26, height: 26, borderRadius: theme.radius.input, alignItems: 'center', justifyContent: 'center' },
-  chipAvatarText: { color: '#fff', fontSize: 13, fontFamily: theme.font.sansBlack },
+  chipAvatarText: { color: theme.colors.white, fontSize: 13, fontFamily: theme.font.sansBlack },
   namaChipOn: { backgroundColor: theme.colors.slate700, borderColor: theme.colors.slate700 },
   namaChipText: { fontSize: 13, fontFamily: theme.font.sansBold, color: theme.colors.slate800, textAlign: 'center' },
   petunjuk: { fontSize: 13, fontStyle: 'italic', color: theme.colors.slate500, textAlign: 'center', paddingVertical: 6 },
@@ -1145,7 +1145,7 @@ const s = StyleSheet.create({
   modalPangkat: { fontSize: 10, fontFamily: theme.font.sansBold, color: theme.colors.slate400, lineHeight: 12, marginLeft: 2, marginTop: 1 },
   btnBayarNota: { backgroundColor: theme.colors.navy, borderRadius: theme.radius.pill, paddingHorizontal: 13, paddingVertical: 7, shadowColor: theme.colors.navy, shadowOpacity: 0.3, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 3 },
   btnBayarNotaTeks: { color: theme.colors.white, fontSize: 13, fontFamily: theme.font.sansBlack },
-  ketBadge: { backgroundColor: theme.colors.white, borderWidth: 1, borderColor: '#d6d3d1', color: '#292524', fontSize: 11, fontFamily: theme.font.sansBold, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8, overflow: 'hidden' },
+  ketBadge: { backgroundColor: theme.colors.white, borderWidth: 1, borderColor: theme.colors.stone300, color: theme.colors.stone800, fontSize: 11, fontFamily: theme.font.sansBold, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8, overflow: 'hidden' },
   pecahPanel: { marginHorizontal: 16, marginTop: 12, borderWidth: 1, borderColor: theme.colors.slate200, backgroundColor: theme.colors.slate50, borderRadius: theme.radius.input, padding: 14, gap: 8 },
   pecahJudul: { fontSize: 14, fontFamily: theme.font.sansBlack, color: theme.colors.slate900 },
   pecahBaris: { flexDirection: 'row', alignItems: 'center', gap: 8 },

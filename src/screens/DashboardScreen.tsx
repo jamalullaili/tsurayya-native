@@ -343,19 +343,19 @@ export default function DashboardScreen({ navigation }: any) {
         <GlassCard style={{ paddingVertical: 14, paddingHorizontal: 4 }}>
           <View style={s.stripRow}>
             <TouchableOpacity style={s.stripCell} activeOpacity={0.7} onPress={() => navigation.navigate('Laba')}>
-              <PhIcon name="chart-line-up" size={19} color="#047857" />
+              <PhIcon name="chart-line-up" size={19} color={theme.colors.emerald700} />
               <Text style={s.stripLabel}>Laba Bulan Ini</Text>
               <Text style={[s.stripVal, { color: labaBulanIni >= 0 ? theme.colors.emerald700 : theme.colors.rose700, fontSize: ukuranNilaiStrip(labaBulanIni) }]} numberOfLines={1}>{formatRupiah(labaBulanIni)}</Text>
             </TouchableOpacity>
             <View style={s.stripDivider} />
             <TouchableOpacity style={s.stripCell} activeOpacity={0.7} onPress={() => navigation.navigate('Bon')}>
-              <PhIcon name="wallet" size={19} color="#be123c" />
+              <PhIcon name="wallet" size={19} color={theme.colors.rose700} />
               <Text style={s.stripLabel}>Belum Bayar</Text>
               <Text style={[s.stripVal, { color: theme.colors.rose700, fontSize: ukuranNilaiStrip(tagihan) }]} numberOfLines={1}>{formatRupiah(tagihan)}</Text>
             </TouchableOpacity>
             <View style={s.stripDivider} />
             <TouchableOpacity style={s.stripCell} activeOpacity={0.7} onPress={() => navigation.navigate('Nota')}>
-              <PhIcon name="clock-countdown" size={19} color="#b45309" />
+              <PhIcon name="clock-countdown" size={19} color={theme.colors.amber700} />
               <Text style={s.stripLabel}>Setoran Belum Lunas</Text>
               <Text style={[s.stripVal, { color: theme.colors.slate900, fontSize: ukuranNilaiStrip(setoranBelumTotal) }]} numberOfLines={1}>{formatRupiah(setoranBelumTotal)}</Text>
             </TouchableOpacity>
@@ -401,7 +401,7 @@ export default function DashboardScreen({ navigation }: any) {
       {/* Penyimpanan & Cadangan — akordeon di bawah kalender, persis web */}
       <GlassCard style={{ padding: 14 }}>
         <TouchableOpacity style={s.storeHead} activeOpacity={0.75} onPress={() => setStorageOpen((o) => !o)}>
-          <View style={s.storeIcon}><FaIcon name="database" size={19} color="#334155" /></View>
+          <View style={s.storeIcon}><FaIcon name="database" size={19} color={theme.colors.slate700} /></View>
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={s.storeTitle}>Penyimpanan &amp; Cadangan</Text>
             <Text style={s.storeStatus}>{pesanBackup(backupTerakhir)}</Text>
@@ -621,7 +621,7 @@ const s = StyleSheet.create({
   // Kaligrafi memakai font TERTANAM Aref Ruqaa — font yang sama dengan web
   // (di web: font-family 'Aref Ruqaa'). Aref Ruqaa punya metrik tinggi, jadi
   // lineHeight dibuat longgar agar tanda baca/diakritik Arab tidak terpotong.
-  bismillah: { textAlign: 'center', fontFamily: theme.font.arabic, fontSize: 32, color: '#111111', marginVertical: 10, lineHeight: 56 },
+  bismillah: { textAlign: 'center', fontFamily: theme.font.arabic, fontSize: 32, color: theme.colors.bismillah, marginVertical: 10, lineHeight: 56 },
   // border-t-4 border-t-[#0b2f5b] pada kartu kop web.
   kop: { paddingVertical: 22, borderTopWidth: 4, borderTopColor: theme.colors.navy },
   kopRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
@@ -633,7 +633,7 @@ const s = StyleSheet.create({
   // di RN didekati dengan spasi ganda antar-kata + letterSpacing.
   kopTagline: { fontSize: 12, fontFamily: theme.font.sansSemi, color: theme.colors.c101623, marginTop: 4, letterSpacing: 0.8, textAlign: 'justify' },
   kopBlok: { fontSize: 23, fontFamily: theme.font.sansBlack, color: theme.colors.c101623, marginTop: 6, letterSpacing: 0.4 },
-  kopAlamat: { fontSize: 12, color: '#4b4237', marginTop: 2, lineHeight: 16, textAlign: 'justify' },
+  kopAlamat: { fontSize: 12, color: theme.colors.kopAlamat, marginTop: 2, lineHeight: 16, textAlign: 'justify' },
   calTitle: { fontSize: 19, fontFamily: theme.font.sansBlack, color: theme.colors.navy },
   calSub: { fontSize: 13, color: theme.colors.muted, marginTop: 5, lineHeight: 19 },
   calHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16, marginBottom: 10 },
@@ -644,7 +644,7 @@ const s = StyleSheet.create({
   calDayWarn: { position: 'absolute', top: 0, right: 1, fontSize: 13, fontFamily: theme.font.sansBlack, color: theme.colors.amber600 },
   calGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   calCell: { width: '14.28%', textAlign: 'center' },
-  calDow: { fontSize: 12, fontFamily: theme.font.sansSemi, color: '#a39e93', paddingVertical: 6 },
+  calDow: { fontSize: 12, fontFamily: theme.font.sansSemi, color: theme.colors.calDow, paddingVertical: 6 },
   calCellWrap: { width: '14.28%', padding: 1 },
   // Sel hari: kotak rounded sedang (radius 14) — lingkaran penuh (radius 999/20
   // pada ubin ~44px) ditolak Jamalul 7 Des 23:05: "terlalu bulet, ga bagus".
@@ -661,7 +661,7 @@ const s = StyleSheet.create({
   // Ring khusus hari ini (saran disetujui 8 Des): lingkaran garis navy tebal,
   // hanya bila hari ini bukan tanggal terpilih (yang terpilih sudah gelap).
   calDayToday: { borderWidth: 2.5, borderColor: theme.colors.navy },
-  dot: { width: 6, height: 6, borderRadius: 4, backgroundColor: '#10b981', marginTop: 2 },
+  dot: { width: 6, height: 6, borderRadius: 4, backgroundColor: theme.colors.greenDot, marginTop: 2 },
   dotPlaceholder: { width: 6, height: 6, marginTop: 2 },
   storeHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   storeIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.65)', alignItems: 'center', justifyContent: 'center' },
@@ -676,14 +676,14 @@ const s = StyleSheet.create({
   storeBox: { backgroundColor: 'rgba(255,255,255,0.55)', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.9)' },
   storeBoxText: { fontSize: 12, color: theme.colors.slate600, lineHeight: 17 },
   storeBtn: { marginTop: 8, alignSelf: 'flex-start', backgroundColor: theme.colors.navy, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 7 },
-  storeBtnText: { color: '#fff', fontFamily: theme.font.sansBold, fontSize: 12 },
+  storeBtnText: { color: theme.colors.white, fontFamily: theme.font.sansBold, fontSize: 12 },
   // Tombol aksi akordeon Penyimpanan (mengikuti btn-navy / btn-light web).
   actRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
   actBtn: { flex: 1, borderRadius: 10, paddingVertical: 9, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
   actBtnNavy: { backgroundColor: theme.colors.navy },
   actBtnLight: { backgroundColor: 'rgba(255,255,255,0.7)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)' },
   actBtnMati: { opacity: 0.5 },
-  actBtnText: { color: '#fff', fontFamily: theme.font.sansBold, fontSize: 12 },
+  actBtnText: { color: theme.colors.white, fontFamily: theme.font.sansBold, fontSize: 12 },
   actBtnTextDark: { color: theme.colors.slate700, fontFamily: theme.font.sansBold, fontSize: 12 },
   storeNote: { fontSize: 10, color: theme.colors.slate400, lineHeight: 14, marginTop: 8 },
   driveFile: { borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, backgroundColor: 'rgba(255,255,255,0.45)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.8)' },

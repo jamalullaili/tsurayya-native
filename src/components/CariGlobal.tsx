@@ -158,9 +158,9 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
           {!pilih ? (
             <>
               <View style={s.cariRow}>
-                <FaIcon name="cari" size={14} color="#64748b" />
+                <FaIcon name="cari" size={14} color={theme.colors.slate500} />
                 <TextInput style={s.input} value={query} onChangeText={setQuery} autoFocus
-                  placeholder="Cari pengecer, centengan..." placeholderTextColor="#94a3b8" />
+                  placeholder="Cari pengecer, centengan..." placeholderTextColor={theme.colors.slate400} />
                 {query ? (
                   <TouchableOpacity onPress={() => setQuery('')} activeOpacity={0.7}><Text style={s.x}>✕</Text></TouchableOpacity>
                 ) : null}
@@ -221,7 +221,7 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
               <View style={s.kakiRow}>
                 <TouchableOpacity style={s.btnNavy} activeOpacity={0.85}
                   onPress={() => { onTutup(); navigation.navigate('CetakBon', { kepada: pilih.nama }); }}>
-                  <RiIcon name="printer-fill" size={15} color="#ffffff" /><Text style={s.btnNavyT}>Cetak Bon</Text>
+                  <RiIcon name="printer-fill" size={15} color={theme.colors.white} /><Text style={s.btnNavyT}>Cetak Bon</Text>
                 </TouchableOpacity>
                 <View style={{ flex: 1 }} />
                 <TouchableOpacity style={s.btnLight} activeOpacity={0.85} onPress={() => setPilih(null)}>
@@ -241,7 +241,7 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
 
 const s = StyleSheet.create({
   latar: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', justifyContent: 'flex-start', paddingHorizontal: 14, paddingTop: 64 },
-  panel: { backgroundColor: '#fff', borderRadius: theme.radius.card, padding: 16, maxWidth: 560, width: '100%', alignSelf: 'center', ...theme.shadowCard },
+  panel: { backgroundColor: theme.colors.white, borderRadius: theme.radius.card, padding: 16, maxWidth: 560, width: '100%', alignSelf: 'center', ...theme.shadowCard },
   cariRow: { flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: theme.colors.slate100, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 4 },
   input: { flex: 1, fontSize: 14, color: theme.colors.navy, paddingVertical: 8 },
   x: { fontSize: 15, color: theme.colors.slate400, fontFamily: theme.font.sansBold, paddingHorizontal: 4 },
@@ -250,7 +250,7 @@ const s = StyleSheet.create({
   hasilNama: { fontSize: 14, fontFamily: theme.font.sansBold, color: theme.colors.navy },
   hasilInfo: { fontSize: 11, color: theme.colors.slate400, marginTop: 1 },
   lencana: { borderRadius: theme.radius.pill, paddingHorizontal: 9, paddingVertical: 3 },
-  lencanaBiru: { backgroundColor: '#e0f2fe' },
+  lencanaBiru: { backgroundColor: theme.colors.sky100 },
   lencanaAbu: { backgroundColor: theme.colors.slate100 },
   lencanaT: { fontSize: 11, fontFamily: theme.font.sansBold },
   kosong: { fontSize: 13, color: theme.colors.slate400, fontStyle: 'italic', paddingVertical: 12 },
@@ -274,7 +274,7 @@ const s = StyleSheet.create({
   lunasHeadT: { fontSize: 13, fontFamily: theme.font.sansSemi, color: theme.colors.stone700 },
   kakiRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 12, borderTopWidth: 1, borderTopColor: theme.colors.slate100, paddingTop: 12 },
   btnNavy: { backgroundColor: theme.colors.navy, borderRadius: 10, paddingHorizontal: 13, paddingVertical: 8, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  btnNavyT: { color: '#fff', fontSize: 12, fontFamily: theme.font.sansBold },
+  btnNavyT: { color: theme.colors.white, fontSize: 12, fontFamily: theme.font.sansBold },
   btnLight: { backgroundColor: theme.colors.slate100, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 8 },
   btnLightT: { fontSize: 12, fontFamily: theme.font.sansBold, color: theme.colors.slate700 },
 });

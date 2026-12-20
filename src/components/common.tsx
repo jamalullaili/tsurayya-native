@@ -58,12 +58,12 @@ export function AppHeader({ onSearchPress, sticky, tanggal }: { onSearchPress?: 
       {/* Pill tanggal bisa diketuk: mengubah tanggal Penjualan & Nota
           dari header menu mana pun (Jamalul 12 Des 01:39). */}
       <TouchableOpacity style={s.pill} onPress={() => setKalBuka(true)} activeOpacity={0.7}>
-        <PhIcon name="calendar-blank" size={15} color="#0b2f5b" />
+        <PhIcon name="calendar-blank" size={15} color={theme.colors.navy} />
         <Text style={s.pillText}>{teksTanggal}</Text>
       </TouchableOpacity>
       {kalBuka ? <PopupKalender tanggal={tanggalAktif} onPilih={(iso) => { setTanggalBersama(iso); setKalBuka(false); }} onTutup={() => setKalBuka(false)} /> : null}
       <TouchableOpacity style={[s.pill, s.searchPill]} onPress={() => setCariBuka(true)} activeOpacity={0.7}>
-        <FaIcon name="cari" size={13} color="#0b2f5b" />
+        <FaIcon name="cari" size={13} color={theme.colors.navy} />
         <Text style={s.searchText} numberOfLines={1}>Cari pengecer, centengan...</Text>
       </TouchableOpacity>
       <CariGlobal buka={cariBuka} onTutup={() => setCariBuka(false)} />
@@ -98,7 +98,7 @@ export function ScreenHeader({ title }: { title: string }) {
       <Image source={LOGO} style={s.headerLogo} resizeMode="contain" />
       <Text style={[s.headerBrand, { fontSize: 17 }]} numberOfLines={1}>{title}</Text>
       <View style={s.pill}>
-        <PhIcon name="calendar-blank" size={15} color="#0b2f5b" />
+        <PhIcon name="calendar-blank" size={15} color={theme.colors.navy} />
         <Text style={s.pillText}>{formatTanggalPill()}</Text>
       </View>
     </View>
@@ -329,7 +329,7 @@ const s = StyleSheet.create({
   c: { padding: 24, alignItems: 'center', gap: 10 },
   t: { color: theme.colors.muted, fontSize: 14, textAlign: 'center', lineHeight: 20 },
   b: { backgroundColor: theme.colors.navy, borderRadius: theme.radius.button, paddingHorizontal: 16, paddingVertical: 10 },
-  bt: { color: '#fff', fontFamily: theme.font.sansBold },
+  bt: { color: theme.colors.white, fontFamily: theme.font.sansBold },
   card: {
     backgroundColor: theme.colors.card, borderRadius: theme.radius.card,
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)',

@@ -289,7 +289,7 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
             </TouchableOpacity>
           </View>
           <TextInput
-            style={s.input} value={jumlah} placeholder="Rp 0" placeholderTextColor="#94a3b8"
+            style={s.input} value={jumlah} placeholder="Rp 0" placeholderTextColor={theme.colors.slate400}
             keyboardType="number-pad" onChangeText={(v) => setJumlah(formatKetik(v))}
             returnKeyType="done" onSubmitEditing={() => { if (st.ok) simpan(); }}
           />
@@ -332,10 +332,10 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
                 </Text>
               </View>
               <TouchableOpacity style={s.riwayatBtn} activeOpacity={0.8} onPress={() => masukEdit(r)}>
-                <FaIcon name="pen" size={12} color="#0b2f5b" />
+                <FaIcon name="pen" size={12} color={theme.colors.navy} />
               </TouchableOpacity>
               <TouchableOpacity style={s.riwayatBtnHapus} activeOpacity={0.8} onPress={() => hapusBaris(r)}>
-                <FaIcon name="trash" size={12} color="#e11d48" />
+                <FaIcon name="trash" size={12} color={theme.colors.rose600} />
               </TouchableOpacity>
             </View>
           ))}

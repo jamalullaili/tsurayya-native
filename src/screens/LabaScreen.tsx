@@ -207,8 +207,8 @@ export default function LabaScreen() {
           aktif={tab}
           onPilih={(id) => setTab(id as 'laba' | 'um')}
           opsi={[
-            { id: 'laba', label: 'Laba', sub: 'Per bulan & rincian harian', icon: <PhIcon name="chart-line-up" size={17} color={tab === 'laba' ? '#fff' : theme.colors.slate600} /> },
-            { id: 'um', label: 'Uang Makan', sub: 'Anak buah & rekap kehadiran', icon: <RiIcon name="hand-coin-fill" size={17} color={tab === 'um' ? '#fff' : theme.colors.slate600} /> },
+            { id: 'laba', label: 'Laba', sub: 'Per bulan & rincian harian', icon: <PhIcon name="chart-line-up" size={17} color={tab === 'laba' ? theme.colors.white : theme.colors.slate600} /> },
+            { id: 'um', label: 'Uang Makan', sub: 'Anak buah & rekap kehadiran', icon: <RiIcon name="hand-coin-fill" size={17} color={tab === 'um' ? theme.colors.white : theme.colors.slate600} /> },
           ]}
         />
       </View>
@@ -228,13 +228,13 @@ export default function LabaScreen() {
         </TouchableOpacity>
         <View style={s.stripRow}>
           <View style={s.stripCell}>
-            <PhIcon name="chart-bar" size={19} color="#0f172a" />
+            <PhIcon name="chart-bar" size={19} color={theme.colors.slate900} />
             <Text style={s.stripLabel}>Penjualan</Text>
             <Text style={[s.stripVal, { color: theme.colors.slate900, fontSize: ukuranStrip(tot.jual) }]} numberOfLines={1}>{formatRupiah(tot.jual)}</Text>
           </View>
           <View style={s.stripDivider} />
           <View style={s.stripCell}>
-            <PhIcon name="wallet" size={19} color="#b45309" />
+            <PhIcon name="wallet" size={19} color={theme.colors.amber700} />
             <Text style={s.stripLabel}>Modal + Ongkos + Makan</Text>
             <Text style={[s.stripVal, { color: theme.colors.amber700, fontSize: ukuranStrip(tot.modal + tot.ongkos + tot.makan) }]} numberOfLines={1}>{formatRupiah(tot.modal + tot.ongkos + tot.makan)}</Text>
           </View>
@@ -314,8 +314,8 @@ export default function LabaScreen() {
               return (
                 <TouchableOpacity key={k} activeOpacity={0.75} style={[s.bulanOpsi, on && s.bulanOpsiOn]}
                   onPress={() => { setBulanPilih(k); setBulanPopup(false); }}>
-                  <Text style={[s.bulanOpsiT, on && { color: '#fff' }]}>{lb}</Text>
-                  {on ? <Text style={{ color: '#fff', fontFamily: theme.font.sansBlack, fontSize: 14 }}>✓</Text> : null}
+                  <Text style={[s.bulanOpsiT, on && { color: theme.colors.white }]}>{lb}</Text>
+                  {on ? <Text style={{ color: theme.colors.white, fontFamily: theme.font.sansBlack, fontSize: 14 }}>✓</Text> : null}
                 </TouchableOpacity>
               );
             })}
@@ -333,7 +333,7 @@ export default function LabaScreen() {
                   <TouchableOpacity key={lb} activeOpacity={0.75} disabled={!ada}
                     style={[s.blnSel, on && s.blnSelOn]}
                     onPress={() => { setBulanPilih(b); setBulanPopup(false); }}>
-                    <Text style={[s.blnSelT, !ada && { color: theme.colors.cc3ccd8 }, on && { color: '#fff' }]}>{lb}</Text>
+                    <Text style={[s.blnSelT, !ada && { color: theme.colors.cc3ccd8 }, on && { color: theme.colors.white }]}>{lb}</Text>
                   </TouchableOpacity>
                 );
               })}

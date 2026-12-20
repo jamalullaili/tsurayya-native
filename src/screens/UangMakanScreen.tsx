@@ -302,7 +302,7 @@ export function UangMakanIsi() {
                   </TouchableOpacity>
                   {a.nyata ? (
                     <TouchableOpacity activeOpacity={0.7} onPress={() => hapusAnak(a)}>
-                      <FaIcon name="trash" size={13} color="#e11d48" />
+                      <FaIcon name="trash" size={13} color={theme.colors.rose600} />
                     </TouchableOpacity>
                   ) : null}
                 </View>
@@ -393,10 +393,10 @@ export function UangMakanIsi() {
                           <>
                             <TouchableOpacity activeOpacity={0.7}
                               onPress={() => { const prev = bayarOrang(a.id).filter((x) => x.id !== b.id && String(x.tanggal) < String(b.tanggal)).slice(-1)[0]; setForm({ anakId: a.id, tanggal: String(b.tanggal), jumlah: formatKetik(String(Number(b.jumlah) || '')), editId: b.id, mulai: prev ? isoDari(new Date(new Date(String(prev.tanggal) + 'T12:00:00').getTime() + 86400000)) : awalAnak(a.id) }); }}>
-                              <FaIcon name="pen" size={13} color="#0b2f5b" />
+                              <FaIcon name="pen" size={13} color={theme.colors.navy} />
                             </TouchableOpacity>
                             <TouchableOpacity activeOpacity={0.7} onPress={() => hapusBayar(b)}>
-                              <FaIcon name="trash" size={13} color="#e11d48" />
+                              <FaIcon name="trash" size={13} color={theme.colors.rose600} />
                             </TouchableOpacity>
                           </>
                         ) : null}
@@ -468,7 +468,7 @@ const s = StyleSheet.create({
   subJudul: { fontSize: 12, color: theme.colors.slate500, marginTop: 3, lineHeight: 16 },
   kepalaBtn: { alignItems: 'flex-end', gap: 8 },
   btnNavy: { backgroundColor: theme.colors.navy, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 9, alignItems: 'center' },
-  btnNavyTxt: { color: '#fff', fontSize: 13, fontFamily: theme.font.sansBold },
+  btnNavyTxt: { color: theme.colors.white, fontSize: 13, fontFamily: theme.font.sansBold },
   hapusTxt: { color: theme.colors.rose600, fontSize: 12, fontFamily: theme.font.sansSemi },
   editTxt: { color: theme.colors.indigo700, fontSize: 12, fontFamily: theme.font.sansSemi },
   formBox: { backgroundColor: 'rgba(248,250,252,0.85)', borderRadius: theme.radius.input, padding: 13, marginTop: 13, gap: 10 },

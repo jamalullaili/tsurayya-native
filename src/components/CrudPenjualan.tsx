@@ -119,7 +119,7 @@ type IsiProps = {
 function InputTeks({ value, onChangeText, placeholder, refInput, onEnter, enterTerakhir }: IsiProps) {
   return (
     <TextInput
-      ref={refInput} style={s.input} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#94a3b8"
+      ref={refInput} style={s.input} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor={theme.colors.slate400}
       returnKeyType={onEnter ? (enterTerakhir ? 'done' : 'next') : undefined}
       onSubmitEditing={onEnter} blurOnSubmit={!onEnter || !!enterTerakhir}
     />
@@ -134,7 +134,7 @@ function InputAngka({ value, onChangeText, placeholder, refInput, onEnter, enter
   return (
     <TextInput
       ref={refInput}
-      style={s.input} value={lokal} placeholder={placeholder} placeholderTextColor="#94a3b8"
+      style={s.input} value={lokal} placeholder={placeholder} placeholderTextColor={theme.colors.slate400}
       onFocus={() => setFokus(true)}
       onBlur={() => { setFokus(false); if (timer.current) clearTimeout(timer.current); onChangeText(formatKetik(lokal)); }}
       keyboardType="number-pad"
@@ -177,7 +177,7 @@ function InputDisc({ value, onChangeText }: { value: string; onChangeText: (v: s
         if (timer.current) clearTimeout(timer.current);
         timer.current = setTimeout(() => { timer.current = null; kirim(t); }, 250);
       }}
-      placeholder="Rp 0" placeholderTextColor="#a8a29e" keyboardType="number-pad" style={s.discInput} />
+      placeholder="Rp 0" placeholderTextColor={theme.colors.ca8a29e} keyboardType="number-pad" style={s.discInput} />
   );
 }
 
@@ -185,7 +185,7 @@ function InputDesimal({ value, onChangeText, placeholder, refInput, onEnter, ent
   return (
     <TextInput
       ref={refInput}
-      style={s.input} value={value} placeholder={placeholder} placeholderTextColor="#94a3b8"
+      style={s.input} value={value} placeholder={placeholder} placeholderTextColor={theme.colors.slate400}
       keyboardType="decimal-pad" onChangeText={(v) => onChangeText(formatKetikDesimal(v))}
       returnKeyType={onEnter ? (enterTerakhir ? 'done' : 'next') : undefined}
       onSubmitEditing={onEnter} blurOnSubmit={!onEnter || !!enterTerakhir}
@@ -1462,7 +1462,7 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
             const sedang = editIds ? g.rows.some((r) => editIds.includes(r.id)) : false;
             const first = g.rows.find((r) => r.niat === 'Lunas') ?? g.rows[0];
             return (
-              <View key={g.gk} style={[s.riwayatBaris, sedang ? { backgroundColor: '#eef2ff' } : null]}>
+              <View key={g.gk} style={[s.riwayatBaris, sedang ? { backgroundColor: theme.colors.indigo50 } : null]}>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={s.riwayatJumlah}>{formatRupiah(g.total)}{sedang ? ' · sedang diedit' : ''}</Text>
                   <Text style={s.riwayatSub}>{formatTanggal(first.tgl)} · {first.metode === 'Tf' ? 'Tf' : 'Cash'}</Text>
@@ -1470,8 +1470,8 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
                 <View style={[s.lencana, first.niat === 'TU' ? s.lencanaTU : s.lencanaLunas]}>
                   <Text style={[s.lencanaTeks, first.niat === 'TU' ? { color: theme.colors.orange800 } : { color: theme.colors.emerald800 }]}>{first.niat === 'TU' ? 'TU' : 'Lunas'}</Text>
                 </View>
-                <TouchableOpacity style={s.riwayatBtn} onPress={() => masukEdit(g.rows)} activeOpacity={0.7}><FaIcon name="pen" size={12} color="#0b2f5b" /></TouchableOpacity>
-                <TouchableOpacity style={s.riwayatBtnHapus} onPress={() => hapusGrup(g.rows, g.total)} activeOpacity={0.7}><FaIcon name="trash" size={12} color="#e11d48" /></TouchableOpacity>
+                <TouchableOpacity style={s.riwayatBtn} onPress={() => masukEdit(g.rows)} activeOpacity={0.7}><FaIcon name="pen" size={12} color={theme.colors.navy} /></TouchableOpacity>
+                <TouchableOpacity style={s.riwayatBtnHapus} onPress={() => hapusGrup(g.rows, g.total)} activeOpacity={0.7}><FaIcon name="trash" size={12} color={theme.colors.rose600} /></TouchableOpacity>
               </View>
             );
           })}
@@ -1588,7 +1588,7 @@ const s = StyleSheet.create({
   cekTertutup: { fontSize: 10, fontFamily: theme.font.sansBold, color: theme.colors.orange800, marginTop: 1 },
   discBaris: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 30, paddingBottom: 9 },
   discLabel: { flex: 1, fontSize: 12, fontFamily: theme.font.sansBold, color: theme.colors.emerald700 },
-  discInput: { width: 110, backgroundColor: theme.colors.green50, borderWidth: 1, borderColor: '#bbf7d0', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7, fontSize: 14, fontFamily: theme.font.sansBold, color: theme.colors.emerald800, textAlign: 'right' },
+  discInput: { width: 110, backgroundColor: theme.colors.green50, borderWidth: 1, borderColor: theme.colors.green200, borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7, fontSize: 14, fontFamily: theme.font.sansBold, color: theme.colors.emerald800, textAlign: 'right' },
   discInfo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 12 },
   discInfoTeks: { flex: 1, fontSize: 13, color: theme.colors.slate500 },
   discInfoLink: { fontSize: 13, fontFamily: theme.font.sansBlack, color: theme.colors.indigo700, textDecorationLine: 'underline' },

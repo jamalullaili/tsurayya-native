@@ -484,21 +484,21 @@ function BonTagihan({ navigation }: any) {
         <View style={s.toolbar}>
           <View style={s.segMode}>
             <TouchableOpacity style={[s.segModeBtn, m === 'orang' && s.segModeBtnOn]} onPress={() => setM('orang')} activeOpacity={0.75}>
-              <PhIcon name="user" size={21} color={m === 'orang' ? '#fff' : theme.colors.slate600} />
+              <PhIcon name="user" size={21} color={m === 'orang' ? theme.colors.white : theme.colors.slate600} />
             </TouchableOpacity>
             <TouchableOpacity style={[s.segModeBtn, m === 'tanggal' && s.segModeBtnOn]} onPress={() => setM('tanggal')} activeOpacity={0.75}>
-              <PhIcon name="calendar-blank" size={21} color={m === 'tanggal' ? '#fff' : theme.colors.slate600} />
+              <PhIcon name="calendar-blank" size={21} color={m === 'tanggal' ? theme.colors.white : theme.colors.slate600} />
             </TouchableOpacity>
           </View>
           <TouchableOpacity style={s.toolBtn} onPress={() => setU(u === 'lama' ? 'baru' : 'lama')} activeOpacity={0.75}>
-            <PhIcon name={u === 'lama' ? 'caret-double-down' : 'caret-double-up'} size={18} color="#334155" />
+            <PhIcon name={u === 'lama' ? 'caret-double-down' : 'caret-double-up'} size={18} color={theme.colors.slate700} />
           </TouchableOpacity>
           <TouchableOpacity style={s.toolBtn} onPress={onSemua} activeOpacity={0.75}>
-            <PhIcon name={semua ? 'arrows-in-simple' : 'arrows-out-simple'} size={19} color="#334155" />
+            <PhIcon name={semua ? 'arrows-in-simple' : 'arrows-out-simple'} size={19} color={theme.colors.slate700} />
           </TouchableOpacity>
           <View style={s.cariBox}>
-            <FaIcon name="cari" size={12} color="#64748b" />
-            <TextInput style={s.cariInput} value={nilaiCari} onChangeText={setNilaiCari} placeholder="Cari nama..." placeholderTextColor="#94a3b8" />
+            <FaIcon name="cari" size={12} color={theme.colors.slate500} />
+            <TextInput style={s.cariInput} value={nilaiCari} onChangeText={setNilaiCari} placeholder="Cari nama..." placeholderTextColor={theme.colors.slate400} />
             {nilaiCari ? (
               <TouchableOpacity onPress={() => setNilaiCari('')} activeOpacity={0.7} hitSlop={{ top: 6, bottom: 6, left: 6, right: 6 }}>
                 <Text style={s.cariX}>✕</Text>
@@ -543,8 +543,8 @@ function BonTagihan({ navigation }: any) {
         aktif={tab}
         onPilih={setTab}
         opsi={[
-          { id: 'belum', label: 'Belum Bayar', sub: `${vm?.pihak ?? 0} pihak`, icon: <PhIcon name="clock-countdown" size={17} color={tab === 'belum' ? '#fff' : theme.colors.slate600} /> },
-          { id: 'pembayaran', label: 'Pembayaran', sub: `${vm?.jumlahGrup ?? 0} pembayaran`, icon: <PhIcon name="wallet" size={17} color={tab === 'pembayaran' ? '#fff' : theme.colors.slate600} /> },
+          { id: 'belum', label: 'Belum Bayar', sub: `${vm?.pihak ?? 0} pihak`, icon: <PhIcon name="clock-countdown" size={17} color={tab === 'belum' ? theme.colors.white : theme.colors.slate600} /> },
+          { id: 'pembayaran', label: 'Pembayaran', sub: `${vm?.jumlahGrup ?? 0} pembayaran`, icon: <PhIcon name="wallet" size={17} color={tab === 'pembayaran' ? theme.colors.white : theme.colors.slate600} /> },
         ]}
       />
       <StateView loading={loading && !data} error={error} onRetry={() => load(true)} />
@@ -582,7 +582,7 @@ function BonTagihan({ navigation }: any) {
                             <Text style={s.cetakBtnText}>Bayar</Text>
                           </TouchableOpacity>
                         <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: it.nama, entriId: it.entriId })}>
-                          <RiIcon name="printer-fill" size={14} color="#ffffff" /><Text style={s.cetakBtnText}>Cetak Bon</Text>
+                          <RiIcon name="printer-fill" size={14} color={theme.colors.white} /><Text style={s.cetakBtnText}>Cetak Bon</Text>
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -612,7 +612,7 @@ function BonTagihan({ navigation }: any) {
                             <Text style={s.cetakBtnText}>Bayar</Text>
                           </TouchableOpacity>
                           <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: o.nama, entriId: it.entriId })}>
-                            <RiIcon name="printer-fill" size={14} color="#ffffff" /><Text style={s.cetakBtnText}>Cetak Bon</Text>
+                            <RiIcon name="printer-fill" size={14} color={theme.colors.white} /><Text style={s.cetakBtnText}>Cetak Bon</Text>
                           </TouchableOpacity>
                         </View>
                       </View>
@@ -683,7 +683,7 @@ function BonTagihan({ navigation }: any) {
                       <Text style={s.itemMeta}>{g.metode} · {g.jenis}</Text>
                       <View style={s.btnBaris}>
                         <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: g.nama, siklusPayIds: g.payIds })}>
-                          <RiIcon name="printer-fill" size={14} color="#ffffff" /><Text style={s.cetakBtnText}>Cetak Bon</Text>
+                          <RiIcon name="printer-fill" size={14} color={theme.colors.white} /><Text style={s.cetakBtnText}>Cetak Bon</Text>
                         </TouchableOpacity>
                       </View>
                     </View>
@@ -714,7 +714,7 @@ function BonTagihan({ navigation }: any) {
                         <Text style={s.itemMeta}>{it.metode} · {it.jenis}</Text>
                         <View style={s.btnBaris}>
                           <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: it.nama, siklusPayIds: it.payIds })}>
-                            <RiIcon name="printer-fill" size={14} color="#ffffff" /><Text style={s.cetakBtnText}>Cetak Bon</Text>
+                            <RiIcon name="printer-fill" size={14} color={theme.colors.white} /><Text style={s.cetakBtnText}>Cetak Bon</Text>
                           </TouchableOpacity>
                         </View>
                       </View>
@@ -1235,7 +1235,7 @@ function CetakBon({ route }: any) {
             <View style={s.cetakHead}>
               <Text style={s.cetakTitle}>Cetak Bon</Text>
               <TouchableOpacity style={s.buatBtn} activeOpacity={0.85} onPress={() => setPanelOpen((o) => !o)}>
-                <PhIcon name="file-plus" size={15} color="#fff" />
+                <PhIcon name="file-plus" size={15} color={theme.colors.white} />
                 <Text style={s.buatBtnText}>Buat Bon</Text>
               </TouchableOpacity>
             </View>
@@ -1246,7 +1246,7 @@ function CetakBon({ route }: any) {
                 value={kepada}
                 onChangeText={(t) => { setKepada(t); setKontananId(undefined); setManual(null); setKeluar([]); setTukarItems([]); setTukarCari(''); setSiklusPayIds(undefined); }}
                 placeholder="Ketik nama pembeli"
-                placeholderTextColor="#94a3b8"
+                placeholderTextColor={theme.colors.slate400}
               />
               {kepada ? (
                 <TouchableOpacity style={s.kepadaX} activeOpacity={0.7} onPress={() => { setKepada(''); setKontananId(undefined); setManual(null); setKeluar([]); setTukarItems([]); setTukarOpen(false); setSiklusPayIds(undefined); }}>
@@ -1331,7 +1331,7 @@ function CetakBon({ route }: any) {
                   <TouchableOpacity onPress={() => setPanelOpen(false)} activeOpacity={0.7}><Text style={s.panelClose}>×</Text></TouchableOpacity>
                 </View>
                 <Text style={s.label}>Nama Pembeli</Text>
-                <TextInput ref={daftarRef('nama')} style={s.input} value={namaLangsung} onChangeText={setNamaLangsung} placeholder="Nama pembeli" placeholderTextColor="#94a3b8" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => enterBerikut('nama')} />
+                <TextInput ref={daftarRef('nama')} style={s.input} value={namaLangsung} onChangeText={setNamaLangsung} placeholder="Nama pembeli" placeholderTextColor={theme.colors.slate400} returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => enterBerikut('nama')} />
                 <Text style={s.label}>Tanggal</Text>
                 <PemilihTanggal nilai={tanggal} onUbah={setTanggal} />
                 <View style={{ flexDirection: 'row', gap: 6, marginTop: 12 }}>
@@ -1342,9 +1342,9 @@ function CetakBon({ route }: any) {
                 </View>
                 {items.map((r, i) => (
                   <View key={i} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 8 }}>
-                    <TextInput ref={daftarRef(`desk-${i}`)} style={[s.input, { flex: 5 }]} value={r.deskripsi} onChangeText={(t) => setItems((arr) => arr.map((x, j) => (j === i ? { ...x, deskripsi: t } : x)))} placeholder="Nama barang" placeholderTextColor="#94a3b8" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => enterBerikut(`desk-${i}`)} />
-                    <TextInput ref={daftarRef(`qty-${i}`)} style={[s.input, { flex: 2, textAlign: 'center' }]} value={r.qty} onChangeText={(t) => setItems((arr) => arr.map((x, j) => (j === i ? { ...x, qty: formatKetikDesimal(t) } : x)))} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => enterBerikut(`qty-${i}`)} />
-                    <TextInput ref={daftarRef(`harga-${i}`)} style={[s.input, { flex: 4 }]} value={r.harga ? formatKetik(r.harga) : ''} onChangeText={(t) => setItems((arr) => arr.map((x, j) => (j === i ? { ...x, harga: t.replace(/[^\d]/g, '') } : x)))} placeholder="Harga" placeholderTextColor="#94a3b8" keyboardType="numeric" returnKeyType={i === items.length - 1 ? 'done' : 'next'} blurOnSubmit={false} onSubmitEditing={() => enterBerikut(`harga-${i}`)} />
+                    <TextInput ref={daftarRef(`desk-${i}`)} style={[s.input, { flex: 5 }]} value={r.deskripsi} onChangeText={(t) => setItems((arr) => arr.map((x, j) => (j === i ? { ...x, deskripsi: t } : x)))} placeholder="Nama barang" placeholderTextColor={theme.colors.slate400} returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => enterBerikut(`desk-${i}`)} />
+                    <TextInput ref={daftarRef(`qty-${i}`)} style={[s.input, { flex: 2, textAlign: 'center' }]} value={r.qty} onChangeText={(t) => setItems((arr) => arr.map((x, j) => (j === i ? { ...x, qty: formatKetikDesimal(t) } : x)))} placeholder="Qty" placeholderTextColor={theme.colors.slate400} keyboardType="decimal-pad" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => enterBerikut(`qty-${i}`)} />
+                    <TextInput ref={daftarRef(`harga-${i}`)} style={[s.input, { flex: 4 }]} value={r.harga ? formatKetik(r.harga) : ''} onChangeText={(t) => setItems((arr) => arr.map((x, j) => (j === i ? { ...x, harga: t.replace(/[^\d]/g, '') } : x)))} placeholder="Harga" placeholderTextColor={theme.colors.slate400} keyboardType="numeric" returnKeyType={i === items.length - 1 ? 'done' : 'next'} blurOnSubmit={false} onSubmitEditing={() => enterBerikut(`harga-${i}`)} />
                     {items.length > 1 ? (
                       <TouchableOpacity style={s.hapusBtn} onPress={() => setItems((arr) => arr.filter((_, j) => j !== i))} activeOpacity={0.7}><Text style={s.hapusText}>×</Text></TouchableOpacity>
                     ) : <View style={{ width: 30 }} />}
@@ -1486,7 +1486,7 @@ function CetakBon({ route }: any) {
             ) : null}
             <View style={s.paperFoot}>
               <View style={s.kontakRow}>
-                <View style={s.kontakIkon}><PhIcon name="phone" size={18} color="#fff" /></View>
+                <View style={s.kontakIkon}><PhIcon name="phone" size={18} color={theme.colors.white} /></View>
                 <View>
                   {USAHA.kontak.map((k) => <Text key={k} style={s.kontakText}>{k}</Text>)}
                 </View>
@@ -1499,7 +1499,7 @@ function CetakBon({ route }: any) {
       </ScrollView>
       {data && kepada.trim() && rowsTampil.length > 0 ? (
         <TouchableOpacity style={s.waBtn} activeOpacity={0.85} onPress={kirimWA} accessibilityLabel="Kirim bon ke WhatsApp">
-          <PhIcon name="whatsapp-logo" size={29} color="#fff" />
+          <PhIcon name="whatsapp-logo" size={29} color={theme.colors.white} />
         </TouchableOpacity>
       ) : null}
     </View>
@@ -1518,7 +1518,7 @@ const s = StyleSheet.create({
   totalValEmerald: { fontFamily: theme.font.sansBlack, fontSize: 32, color: theme.colors.emerald700, marginTop: 4, fontVariant: ['tabular-nums'] },
   totalSub: { fontSize: 13, color: theme.colors.slate500, marginTop: 3 },
   lagiBtn: { alignSelf: 'center', backgroundColor: theme.colors.navy, borderRadius: theme.radius.pill, paddingHorizontal: 22, paddingVertical: 11, marginTop: 4, marginBottom: 18 },
-  lagiBtnText: { color: '#fff', fontFamily: theme.font.sansBold, fontSize: 14 },
+  lagiBtnText: { color: theme.colors.white, fontFamily: theme.font.sansBold, fontSize: 14 },
   kosong: { textAlign: 'center', color: theme.colors.slate400, fontStyle: 'italic', fontSize: 14, paddingVertical: 12 },
   toolbar: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   cariX: { fontSize: 13, color: theme.colors.slate400, fontFamily: theme.font.sansBold, paddingHorizontal: 2 },
@@ -1550,14 +1550,14 @@ const s = StyleSheet.create({
   saklarRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 12, paddingHorizontal: 2 },
   saklar: { width: 46, height: 27, borderRadius: theme.radius.pill, backgroundColor: theme.colors.slate300, padding: 3, justifyContent: 'center' },
   saklarOn: { backgroundColor: theme.colors.emerald600 },
-  saklarKnob: { width: 21, height: 21, borderRadius: theme.radius.pill, backgroundColor: '#fff' },
+  saklarKnob: { width: 21, height: 21, borderRadius: theme.radius.pill, backgroundColor: theme.colors.white },
   saklarKnobOn: { alignSelf: 'flex-end' },
   saklarTeks: { fontSize: 14, fontFamily: theme.font.sansSemi, color: theme.colors.slate700 },
   metodeRow: { flexDirection: 'row', gap: 8, marginBottom: 12 },
   metodeChip: { paddingHorizontal: 16, height: 38, borderRadius: theme.radius.pill, justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.75)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)' },
   metodeChipOn: { backgroundColor: theme.colors.slate700, borderColor: theme.colors.slate700 },
   metodeChipT: { fontSize: 14, fontFamily: theme.font.sansBold, color: theme.colors.slate600 },
-  metodeChipTOn: { color: '#fff' },
+  metodeChipTOn: { color: theme.colors.white },
   rinciText: { fontSize: 13, color: theme.colors.slate500, lineHeight: 17, marginTop: 1 },
   // Tanggal rincian pembayaran dibuat kepala kelompok yang jelas: navy
   // tebal + blok bergaris aksen kiri, detail transaksinya lebih kecil
@@ -1570,7 +1570,7 @@ const s = StyleSheet.create({
   itemValEmerald: { fontFamily: theme.font.sansBlack, fontSize: 17, color: theme.colors.emerald700, fontVariant: ['tabular-nums'] },
   itemMeta: { fontSize: 13, color: theme.colors.slate500, marginTop: 2 },
   cetakBtn: { backgroundColor: theme.colors.navy, borderRadius: 8, paddingHorizontal: 11, paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  cetakBtnText: { color: '#fff', fontSize: 13, fontFamily: theme.font.sansBold },
+  cetakBtnText: { color: theme.colors.white, fontSize: 13, fontFamily: theme.font.sansBold },
   bulanBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 12, height: 40, paddingHorizontal: 11, ...theme.shadowCard },
   bulanTeks: { fontSize: 13, fontFamily: theme.font.sansSemi, color: theme.colors.slate700 },
   bulanChevron: { fontSize: 11, color: theme.colors.slate500 },
@@ -1589,13 +1589,13 @@ const s = StyleSheet.create({
   blnSelOn: { backgroundColor: theme.colors.slate700 },
   blnSelOff: { opacity: 0.38 },
   blnSelT: { fontSize: 15, fontFamily: theme.font.sansBold, color: theme.colors.slate800 },
-  blnSelTOn: { color: '#fff' },
+  blnSelTOn: { color: theme.colors.white },
   // --- Cetak Bon ---
   cetakCard: { backgroundColor: theme.colors.card, borderRadius: theme.radius.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', padding: 16, marginBottom: 16, ...theme.shadowCard },
   cetakHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   cetakTitle: { fontSize: 15, fontFamily: theme.font.sansBold, color: theme.colors.slate800 },
   buatBtn: { flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: theme.colors.emerald600, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 8 },
-  buatBtnText: { color: '#fff', fontSize: 12, fontFamily: theme.font.sansBold },
+  buatBtnText: { color: theme.colors.white, fontSize: 12, fontFamily: theme.font.sansBold },
   label: { fontSize: 12, fontFamily: theme.font.sansSemi, color: theme.colors.slate600, marginTop: 12, marginBottom: 5 },
   input: { backgroundColor: 'rgba(255,255,255,0.95)', borderWidth: 1, borderColor: theme.colors.slate200, borderRadius: theme.radius.input, paddingHorizontal: 13, paddingVertical: 12, color: theme.colors.text, fontSize: 14 },
   noteTop: { fontSize: 11, color: theme.colors.slate500, marginTop: 6, lineHeight: 15 },
@@ -1603,7 +1603,7 @@ const s = StyleSheet.create({
   lunasText: { fontSize: 12, fontFamily: theme.font.sansSemi, color: theme.colors.emerald700 },
   kontananRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10, borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.06)' },
   panel: { borderWidth: 1, borderColor: theme.colors.ca7f3d0, backgroundColor: 'rgba(236,253,245,0.5)', borderRadius: theme.radius.input, padding: 13, marginTop: 14 },
-  panelTitle: { fontSize: 14, fontFamily: theme.font.sansBold, color: '#064e3b' },
+  panelTitle: { fontSize: 14, fontFamily: theme.font.sansBold, color: theme.colors.emerald900 },
   panelClose: { fontSize: 20, color: theme.colors.slate400, lineHeight: 22, paddingHorizontal: 4 },
   itemBox: { marginTop: 8 },
   subtotal: { fontSize: 12, fontFamily: theme.font.sansSemi, color: theme.colors.text, marginTop: 2 },
@@ -1612,7 +1612,7 @@ const s = StyleSheet.create({
   addBtn: { flex: 1, backgroundColor: 'rgba(255,255,255,0.85)', borderWidth: 1, borderColor: theme.colors.slate200, borderRadius: 10, paddingVertical: 9, alignItems: 'center' },
   addText: { color: theme.colors.navy, fontFamily: theme.font.sansBold, fontSize: 12 },
   panelBuat: { flex: 1, backgroundColor: theme.colors.navy, borderRadius: 10, paddingVertical: 9, alignItems: 'center' },
-  panelBuatText: { color: '#fff', fontFamily: theme.font.sansBold, fontSize: 12 },
+  panelBuatText: { color: theme.colors.white, fontFamily: theme.font.sansBold, fontSize: 12 },
   totalForm: { fontSize: 15, fontFamily: theme.font.sansBlack, color: theme.colors.text, marginTop: 12, fontVariant: ['tabular-nums'] },
   notePanel: { fontSize: 11, color: theme.colors.emerald800, marginTop: 8, lineHeight: 15 },
   // Gaya baru Cetak Bon (penyamaan ke web 9 Des 13:51):
@@ -1627,7 +1627,7 @@ const s = StyleSheet.create({
   editorLabel: { fontSize: 13, fontFamily: theme.font.sansSemi, color: theme.colors.slate600 },
   editorReset: { fontSize: 12, fontFamily: theme.font.sansBold, color: theme.colors.indigo700 },
   editorGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
-  editorChip: { width: '49%', flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: '#fff', borderWidth: 1, borderColor: theme.colors.slate200, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 6 },
+  editorChip: { width: '49%', flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: theme.colors.white, borderWidth: 1, borderColor: theme.colors.slate200, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 6 },
   editorChipOut: { borderStyle: 'dashed', borderColor: theme.colors.slate300 },
   editorChipTeks: { flex: 1, fontSize: 11, color: theme.colors.slate800 },
   editorChipTeksOut: { color: theme.colors.slate400, textDecorationLine: 'line-through' },
@@ -1639,7 +1639,7 @@ const s = StyleSheet.create({
   popRentang: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: theme.colors.slate100, borderRadius: 12, paddingHorizontal: 14, paddingVertical: 11, marginBottom: 8 },
   popRentangOn: { backgroundColor: theme.colors.slate700 },
   popRentangT: { fontSize: 14, fontFamily: theme.font.sansBold, color: theme.colors.slate700 },
-  popRentangTOn: { color: '#fff', fontSize: 14, fontFamily: theme.font.sansBold },
+  popRentangTOn: { color: theme.colors.white, fontSize: 14, fontFamily: theme.font.sansBold },
   // Kertas dilebarkan (padding layar 10 + kertas 14) dan bawahnya
   // diberi ruang lega agar teks kaki tidak mepet batas gambar
   // (keluhan Jamalul 9 Des 15:05).
@@ -1675,11 +1675,11 @@ const s = StyleSheet.create({
   ythNama: { fontFamily: theme.font.sansBlack, fontSize: 16, color: theme.colors.navy },
   tabel: { borderTopWidth: 1, borderLeftWidth: 1, borderColor: theme.colors.slate500 },
   tr: { flexDirection: 'row' },
-  trHead: { backgroundColor: '#4a6a92' },
+  trHead: { backgroundColor: theme.colors.bonHead },
   // Kepala 13; sel 13.5 SEMI-TEBAL gelap (keluhan 9 Des 15:05: font
   // kurang tebal) dan baris diturunkan (tinggi minimal 28 — sebelumnya
   // 34 dinilai terlalu tinggi).
-  thCell: { fontFamily: theme.font.sansBold, fontSize: 12, color: '#fff', textAlign: 'center', paddingVertical: 8, paddingHorizontal: 3, borderBottomWidth: 1, borderColor: theme.colors.slate600 },
+  thCell: { fontFamily: theme.font.sansBold, fontSize: 12, color: theme.colors.white, textAlign: 'center', paddingVertical: 8, paddingHorizontal: 3, borderBottomWidth: 1, borderColor: theme.colors.slate600 },
   tdCell: { fontFamily: theme.font.sansSemi, fontSize: 14, color: theme.colors.slate800, paddingVertical: 5, paddingHorizontal: 3, borderBottomWidth: 1, borderColor: theme.colors.slate400, minHeight: 26, fontVariant: ['tabular-nums'] },
   // Garis vertikal tabel FIX (perintah Jamalul 9 Des 20:33): digambar
   // sebagai garis absolut di posisi persen kolom yang tetap, BUKAN
@@ -1697,5 +1697,5 @@ const s = StyleSheet.create({
   kontakText: { fontFamily: theme.font.sansBlack, fontSize: 12, color: theme.colors.navy, lineHeight: 16 },
   hormat: { fontFamily: theme.font.sansBlack, fontSize: 15, color: theme.colors.navy, textAlign: 'center' },
   cta: { backgroundColor: theme.colors.navy, borderRadius: theme.radius.button, padding: 14, alignItems: 'center', marginBottom: 8 },
-  ctaText: { color: '#fff', fontFamily: theme.font.sansBlack, fontSize: 14 },
+  ctaText: { color: theme.colors.white, fontFamily: theme.font.sansBlack, fontSize: 14 },
 });

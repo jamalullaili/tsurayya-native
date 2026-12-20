@@ -48,7 +48,7 @@ function NamaInput({ nilai, onUbah, daftar, placeholder, tebal }: {
   return (
     <View style={{ flex: 1, minWidth: 0 }}>
       <TextInput value={nilai} onChangeText={onUbah} style={[s.input, tebal ? { fontFamily: theme.font.sansBlack } : null]}
-        placeholder={placeholder} placeholderTextColor="#94a3b8" />
+        placeholder={placeholder} placeholderTextColor={theme.colors.slate400} />
       {saran.length ? (
         <View style={s.saranRow}>
           {saran.map((n) => (
@@ -271,7 +271,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                 <>
                   <Text style={s.teks}>Fitur ini membaca foto buku catatanmu memakai AI gambar Gemini. Masukkan <Text style={{ fontFamily: theme.font.sansBlack }}>kunci API Gemini punyamu</Text> (gratis) — tersimpan hanya di HP ini, tidak dikirim ke mana-mana selain ke Google saat membaca foto.</Text>
                   <Text style={s.label}>Kunci API Gemini</Text>
-                  <TextInput value={kunciIsi} onChangeText={setKunciIsi} placeholder="Tempel kunci (diawali AIza…)" placeholderTextColor="#94a3b8" style={s.input} autoCapitalize="none" autoCorrect={false} />
+                  <TextInput value={kunciIsi} onChangeText={setKunciIsi} placeholder="Tempel kunci (diawali AIza…)" placeholderTextColor={theme.colors.slate400} style={s.input} autoCapitalize="none" autoCorrect={false} />
                   <TouchableOpacity style={s.btnUtama} activeOpacity={0.85} onPress={() => Linking.openURL('https://aistudio.google.com/apikey')}>
                     <Text style={s.btnUtamaTeks}>Ambil kunci gratis di Google AI Studio</Text>
                   </TouchableOpacity>
@@ -308,7 +308,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
 
               {langkah === 'proses' ? (
                 <View style={{ alignItems: 'center', paddingVertical: 34 }}>
-                  <ActivityIndicator size="large" color="#0b2f5b" />
+                  <ActivityIndicator size="large" color={theme.colors.navy} />
                   <Text style={[s.teks, { marginTop: 14, textAlign: 'center' }]}>{statusBaca || 'Sedang membaca tulisan tanganmu…'}{'\n'}Biasanya 10–30 detik.</Text>
                 </View>
               ) : null}
@@ -328,7 +328,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                       {p.jenis !== 'Centengan' ? (
                         <View style={s.baris}>
                           <Text style={s.kolomLabel}>Ongkos</Text>
-                          <TextInput value={p.ongkos} onChangeText={(v) => setP(i, (x) => ({ ...x, ongkos: formatKetik(v) }))} style={[s.input, { flex: 1 }]} placeholder="Ongkos" placeholderTextColor="#94a3b8" keyboardType="numeric" />
+                          <TextInput value={p.ongkos} onChangeText={(v) => setP(i, (x) => ({ ...x, ongkos: formatKetik(v) }))} style={[s.input, { flex: 1 }]} placeholder="Ongkos" placeholderTextColor={theme.colors.slate400} keyboardType="numeric" />
                         </View>
                       ) : null}
                       <View style={s.jenisRow}>
@@ -360,9 +360,9 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                               <Text style={[s.labelKolom, { flex: 1.4 }]}>Modal/kg</Text>
                             </View>
                             <View style={s.baris}>
-                              <TextInput value={b.dus} onChangeText={(v) => setB(i, k, (x) => ({ ...x, dus: formatKetik(v) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Dus" placeholderTextColor="#94a3b8" keyboardType="numeric" />
-                              <TextInput value={b.qtyTotal} onChangeText={(v) => setB(i, k, (x) => ({ ...x, qtyTotal: formatKetikDesimal(v) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" />
-                              <TextInput value={b.modal} onChangeText={(v) => setB(i, k, (x) => ({ ...x, modal: formatKetik(v) }))} style={[s.input, { flex: 1.4 }]} placeholder="Modal/kg" placeholderTextColor="#94a3b8" keyboardType="numeric" />
+                              <TextInput value={b.dus} onChangeText={(v) => setB(i, k, (x) => ({ ...x, dus: formatKetik(v) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Dus" placeholderTextColor={theme.colors.slate400} keyboardType="numeric" />
+                              <TextInput value={b.qtyTotal} onChangeText={(v) => setB(i, k, (x) => ({ ...x, qtyTotal: formatKetikDesimal(v) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Qty" placeholderTextColor={theme.colors.slate400} keyboardType="decimal-pad" />
+                              <TextInput value={b.modal} onChangeText={(v) => setB(i, k, (x) => ({ ...x, modal: formatKetik(v) }))} style={[s.input, { flex: 1.4 }]} placeholder="Modal/kg" placeholderTextColor={theme.colors.slate400} keyboardType="numeric" />
                             </View>
                             {takKlop ? <Text style={s.ingat}>Jumlah pembeli {formatAngka(jumlah)} ≠ total buku {formatAngka(totalBuku)} — periksa lagi</Text> : null}
                             {b.pembeli.length ? <Text style={[s.labelKolom, { textAlign: 'left', marginTop: 4, marginBottom: 4 }]}>Pembeli</Text> : null}
@@ -381,9 +381,9 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                                   </View>
                                   <View style={s.baris}>
                                     <Text style={s.kolomLabel}>Qty</Text>
-                                    <TextInput value={r.qty} onChangeText={(v) => setBaris(i, k, l, (x) => ({ ...x, qty: formatKetikDesimal(v) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" />
+                                    <TextInput value={r.qty} onChangeText={(v) => setBaris(i, k, l, (x) => ({ ...x, qty: formatKetikDesimal(v) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Qty" placeholderTextColor={theme.colors.slate400} keyboardType="decimal-pad" />
                                     <Text style={s.kolomLabel}>Harga</Text>
-                                    <TextInput value={r.harga} onChangeText={(v) => setBaris(i, k, l, (x) => ({ ...x, harga: formatKetik(v) }))} style={[s.input, { flex: 1.4 }]} placeholder="Harga" placeholderTextColor="#94a3b8" keyboardType="numeric" />
+                                    <TextInput value={r.harga} onChangeText={(v) => setBaris(i, k, l, (x) => ({ ...x, harga: formatKetik(v) }))} style={[s.input, { flex: 1.4 }]} placeholder="Harga" placeholderTextColor={theme.colors.slate400} keyboardType="numeric" />
                                   </View>
                                   <Text style={s.barisInfo}>
                                     = {rp(total)}
@@ -438,9 +438,9 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                           </View>
                           <View style={s.baris}>
                             <Text style={s.kolomLabel}>Qty</Text>
-                            <TextInput value={it.qty} onChangeText={(v) => setD(i, (x) => ({ ...x, items: x.items.map((y, j) => (j === k ? { ...y, qty: formatKetikDesimal(v) } : y)) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" />
+                            <TextInput value={it.qty} onChangeText={(v) => setD(i, (x) => ({ ...x, items: x.items.map((y, j) => (j === k ? { ...y, qty: formatKetikDesimal(v) } : y)) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Qty" placeholderTextColor={theme.colors.slate400} keyboardType="decimal-pad" />
                             <Text style={s.kolomLabel}>Harga</Text>
-                            <TextInput value={it.harga} onChangeText={(v) => setD(i, (x) => ({ ...x, items: x.items.map((y, j) => (j === k ? { ...y, harga: formatKetik(v) } : y)) }))} style={[s.input, { flex: 1.4 }]} placeholder="Harga" placeholderTextColor="#94a3b8" keyboardType="numeric" />
+                            <TextInput value={it.harga} onChangeText={(v) => setD(i, (x) => ({ ...x, items: x.items.map((y, j) => (j === k ? { ...y, harga: formatKetik(v) } : y)) }))} style={[s.input, { flex: 1.4 }]} placeholder="Harga" placeholderTextColor={theme.colors.slate400} keyboardType="numeric" />
                           </View>
                           <Text style={s.barisInfo}>= {rp(Math.round(keDesimal(it.qty) * keAngka(it.harga)))}</Text>
                         </View>
@@ -523,8 +523,8 @@ const s = StyleSheet.create({
   ingat: { fontSize: 12, fontFamily: theme.font.sansBold, color: theme.colors.red600, marginBottom: 7 },
   potonganInfo: { fontSize: 12, fontFamily: theme.font.sansSemi, color: theme.colors.amber700, marginLeft: 4, marginTop: -5, marginBottom: 7 },
   lapakKotak: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.colors.cfdf2f8 },
-  lapakTeks: { fontSize: 14, fontFamily: theme.font.sansBlack, color: '#be185d' },
-  btnX: { width: 28, height: 28, borderRadius: theme.radius.input, backgroundColor: '#fee2e2', alignItems: 'center', justifyContent: 'center' },
+  lapakTeks: { fontSize: 14, fontFamily: theme.font.sansBlack, color: theme.colors.pink700 },
+  btnX: { width: 28, height: 28, borderRadius: theme.radius.input, backgroundColor: theme.colors.red100, alignItems: 'center', justifyContent: 'center' },
   btnXTeks: { color: theme.colors.red600, fontSize: 15, fontFamily: theme.font.sansBlack, lineHeight: 17 },
   saranRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 6 },
   saranChip: { backgroundColor: theme.colors.biruLembut, borderWidth: 1, borderColor: theme.colors.biruMuda, borderRadius: theme.radius.pill, paddingHorizontal: 10, paddingVertical: 5 },
