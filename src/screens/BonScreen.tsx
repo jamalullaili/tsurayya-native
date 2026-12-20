@@ -933,7 +933,6 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
   // potongan tidak ditampilkan, hanya warna total barisnya dibedakan.
   const jumlahTampil = bayarAwal >= total - potAwal && bayarAwal > 0 ? bayarAwal : total - potAwal;
   if (rowsTampil.length > 1) out.push({ l: 'JUMLAH', v: formatAngka(total), tebal: true });
-  if (potAwal > 0) out.push({ l: 'POTONGAN', v: '- ' + formatAngka(potAwal), red: true, kecil: true });
   const cicilanValid = cicilan.filter((c) => c.jumlah > 0);
   const grup = new Map<string, number>();
   for (const c of cicilanValid) {
@@ -976,6 +975,7 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
     const sisaAkhir = jumlahTampil - bayar - tukarTotal;
     if (sisaAkhir === 0) out.push({ l: 'LUNAS', v: formatAngka(bayar + tukarTotal), tebal: true, warna: '#047857' });
     else out.push({ l: 'SISA', v: formatAngka(sisaAkhir), tebal: true, ...(sisaAkhir < 0 ? { warna: '#be123c' } : {}) });
+    if (pot > 0) out.push({ l: 'POTONGAN', v: '- ' + formatAngka(pot), red: true, kecil: true });
   }
   for (let i = rowsTampil.length + out.length; i < 13; i++) out.push({ l: '', v: '' });
   return out;
