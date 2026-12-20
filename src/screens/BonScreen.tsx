@@ -4,6 +4,8 @@ import { captureRef } from 'react-native-view-shot';
 import { useFocusEffect } from '@react-navigation/native';
 import { FaIcon, PhIcon, RiIcon } from '../components/icons';
 import * as Print from 'expo-print';
+import { Asset } from 'expo-asset';
+import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 import { ambilTabel, pakaiVersiData } from '../lib/supabase';
 import type { BarangMasuk, BonItem, Diluar, Pembayaran, Pengirim, TransaksiPengecer } from '../lib/types';
@@ -60,44 +62,83 @@ export const USAHA = {
   kontak: ['081217931081', '089525786091', '087810254999'],
 };
 
-export function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[]): string {
-  // Warna kertas cetak sama dengan layar: total baris kena potongan
-  // merah tebal, LUNAS hijau, SISA minus merah (audit 20 Des malam —
-  // sebelumnya warna kaki selain merah hilang di PDF/cetak).
-  const body = rows.map((r) => `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri">${escapeHtml(r.desk)}</td><td>${escapeHtml(r.qty)}</td><td class="kanan">${escapeHtml(r.harga)}${r.bayar ? `<sup style="font-size:7pt;color:#047857;font-weight:800"> ${escapeHtml(r.bayar)}</sup>` : ''}</td><td class="kanan"${r.pot ? ' style="color:#be123c;font-weight:800"' : ''}>${escapeHtml(r.total)}</td></tr>`).join('');
+export function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gambar?: { logo?: string; coretan?: string }): string {
+  // PDF/cetak semirip kertas layar (audit 21 Des temuan 10): kop
+  // berlogo, Yth di kolom TOTAL, tukar berlatar hijau lembut,
+  // lingkaran LUNAS gambar coretan asli, stempel LUNAS miring samar,
+  // dan tinggi mengalir antar halaman (siklus panjang tidak terpotong).
+  const body = rows.map((r) => `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri">${escapeHtml(r.desk)}</td><td>${escapeHtml(r.qty)}</td><td>${escapeHtml(r.harga)}${r.bayar ? `<sup style="font-size:7pt;color:#047857;font-weight:800"> ${escapeHtml(r.bayar)}</sup>` : ''}</td><td class="kanan"${r.pot ? ' style="color:#be123c;font-weight:800"' : ''}>${escapeHtml(r.total)}</td></tr>`).join('');
   const foot = footer.map((f) => {
-    if (f.baris) return `<tr style="color:${f.warna || '#b45309'}"><td>${escapeHtml(f.baris.tgl)}</td><td class="kiri">${escapeHtml(f.baris.desk)}</td><td>${escapeHtml(f.baris.qty)}</td><td class="kanan">${escapeHtml(f.baris.harga)}</td><td class="kanan">${escapeHtml(f.baris.total)}</td></tr>`;
-    const warnaKaki = f.warna || (f.red ? '#b91c1c' : '');
-    const gayaL = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}${f.kecil ? ';font-size:7pt;font-weight:400' : ''}`;
-    const gayaV = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}`;
-    return `<tr><td></td><td></td><td></td><td style="${gayaL}">${escapeHtml(f.l)}</td><td style="${gayaV}">${f.lingkaran ? `<span style="border:1.5pt solid #047857;border-radius:50%;padding:1pt 6pt">${escapeHtml(f.v)}</span>` : escapeHtml(f.v)}</td></tr>`;
+    if (f.baris) return `<tr style="color:${f.warna || '#047857'};background:#ecfdf5"><td>${escapeHtml(f.baris.tgl)}</td><td class="kiri">${escapeHtml(f.baris.desk)}</td><td>${escapeHtml(f.baris.qty)}</td><td>${escapeHtml(f.baris.harga)}</td><td class="kanan">${escapeHtml(f.baris.total)}</td></tr>`;
+    const warnaKaki = f.warna || (f.red ? '#be123c' : '');
+    const gayaL = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}${f.kecil ? ';font-size:7.5pt;font-weight:400' : ''}`;
+    const gayaV = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}${f.kecil ? ';font-size:7.5pt;font-weight:400' : ''}`;
+    const nilai = f.lingkaran
+      ? (gambar?.coretan
+        ? `<span style="position:relative;display:inline-block;padding:1pt 8pt"><img src="${gambar.coretan}" style="position:absolute;left:-14pt;right:-14pt;top:-9pt;bottom:-9pt;width:calc(100% + 28pt);height:calc(100% + 18pt)">${escapeHtml(f.v)}</span>`
+        : `<span style="position:relative;display:inline-block;padding:1pt 8pt"><svg style="position:absolute;left:-10pt;top:-6pt;width:calc(100% + 20pt);height:calc(100% + 12pt)" viewBox="0 0 120 40" preserveAspectRatio="none"><path d="M62 4 C30 2 6 8 5 19 C4 31 34 38 64 37 C96 36 116 30 115 18 C114 7 88 3 56 5" fill="none" stroke="#047857" stroke-width="2.4" stroke-linecap="round"/></svg>${escapeHtml(f.v)}</span>`)
+      : escapeHtml(f.v);
+    return `<tr><td></td><td></td><td></td><td style="${gayaL}">${escapeHtml(f.l)}</td><td style="${gayaV}">${nilai}</td></tr>`;
   }).join('');
+  const adaLunas = footer.some((f) => f.l === 'LUNAS');
   // Ukuran A6 105x148mm seperti @page di bon-cetak-css web.
   return `<!doctype html><html><head><meta charset="utf-8"><style>
     @page { size: 105mm 148mm; margin: 0; }
     body { margin:0; font-family: Arial, sans-serif; color:#0b2f5b; }
-    .bp { width:105mm; height:148mm; padding:6mm; box-sizing:border-box; display:flex; flex-direction:column; }
-    .judul { font-family: 'Playfair Display', Georgia, serif; font-weight:900; font-size:19pt; text-align:center; margin:0; }
-    .c { text-align:center; margin:0; font-size:9pt; font-weight:700; } .c2 { text-align:center; margin:0; font-size:8pt; font-weight:700; }
+    .bp { position:relative; width:105mm; min-height:148mm; padding:6mm; box-sizing:border-box; display:flex; flex-direction:column; }
+    .kop { display:flex; align-items:center; }
+    .kop img { width:24mm; height:24mm; object-fit:contain; margin-left:4mm; }
+    .kopTeks { flex:1; text-align:center; }
+    .judul { font-family: 'Playfair Display', Georgia, serif; font-weight:900; font-size:19pt; margin:0; }
+    .c { margin:0; font-size:9pt; font-weight:700; } .c2 { margin:0; font-size:8pt; font-weight:700; }
     .garis { height:1.1mm; background:#0b2f5b; margin:2mm 0; }
-    .yth { font-size:9pt; font-weight:700; margin-bottom:1.5mm; }
+    .yth { display:flex; align-items:flex-end; margin-bottom:1.5mm; font-weight:800; }
+    .ythL { width:68.3%; text-align:right; padding-right:1mm; box-sizing:border-box; font-size:10.5pt; }
+    .ythN { width:31.7%; border-bottom:0.35mm dotted #0b2f5b; padding:0 0 0.6mm 1mm; box-sizing:border-box; font-size:10.5pt; white-space:nowrap; overflow:hidden; }
     table { width:100%; border-collapse:collapse; font-size:9px; }
+    thead { display:table-header-group; }
+    tr { page-break-inside:avoid; }
     th,td { border:0.25mm solid #555; padding:1mm; text-align:center; } th { background:#4a6a92; color:#fff; }
     td.kiri{text-align:left} td.kanan{text-align:right} tfoot td{font-weight:700}
-    .foot { margin-top:auto; display:flex; justify-content:space-between; align-items:center; font-size:8pt; font-weight:700; }
+    .stempel { position:absolute; top:46%; left:0; right:0; text-align:center; transform:rotate(-14deg); z-index:5; pointer-events:none; }
+    .stempel span { display:inline-block; font-size:40pt; font-weight:900; letter-spacing:4pt; color:rgba(4,120,87,0.15); border:1.4mm solid rgba(4,120,87,0.15); border-radius:3mm; padding:1mm 5mm 1mm 8mm; }
+    .foot { margin-top:auto; padding-top:4mm; display:flex; justify-content:space-between; align-items:center; font-size:8pt; font-weight:700; }
   </style></head><body><div class="bp">
-    <p class="judul">${USAHA.nama}</p>
-    <p class="c">${USAHA.tagline}</p><p class="c">${USAHA.blok}</p>
-    <p class="c2">${USAHA.alamat1}</p>
-    <p class="c2">${USAHA.alamat2} | Tlp. ${USAHA.telp}</p>
-    <p class="c2">${USAHA.rekening}</p>
+    <div class="kop">${gambar?.logo ? `<img src="${gambar.logo}">` : ''}<div class="kopTeks">
+      <p class="judul">${USAHA.nama}</p>
+      <p class="c">${USAHA.tagline}</p><p class="c">${USAHA.blok}</p>
+      <p class="c2">${USAHA.alamat1}</p>
+      <p class="c2">${USAHA.alamat2} | Tlp. ${USAHA.telp}</p>
+      <p class="c2">${USAHA.rekening}</p>
+    </div></div>
     <div class="garis"></div>
-    <div class="yth">Kepada Yth : ${escapeHtml(kepada || '-')}</div>
-    <table><thead><tr><th>TGL</th><th>Barang</th><th>QTY</th><th>HARGA</th><th>TOTAL HARGA</th></tr></thead>
+    <div class="yth"><div class="ythL">Kepada Yth :</div><div class="ythN">${escapeHtml(kepada || '-')}</div></div>
+    <table><colgroup><col style="width:16.5%"><col style="width:16.5%"><col style="width:15.8%"><col style="width:19.5%"><col style="width:31.7%"></colgroup>
+    <thead><tr><th>TGL</th><th>Barang</th><th>QTY</th><th>HARGA</th><th>TOTAL HARGA</th></tr></thead>
     <tbody>${body}</tbody>
     <tfoot>${foot}</tfoot></table>
+    ${adaLunas ? '<div class="stempel"><span>LUNAS</span></div>' : ''}
     <div class="foot"><div>☎ ${USAHA.kontak.join('<br>&nbsp;&nbsp; ')}</div><div style="text-align:center">Hormat Kami<br><br>Rudi</div></div>
   </div></body></html>`;
+}
+
+// Logo + coretan lingkaran ditanam sebagai data URI agar PDF sama
+// dengan kertas layar; gagal memuat = PDF tetap jalan tanpa gambar.
+let gambarBonCache: Promise<{ logo?: string; coretan?: string }> | null = null;
+function muatGambarBon(): Promise<{ logo?: string; coretan?: string }> {
+  if (!gambarBonCache) {
+    const satu = async (modul: number): Promise<string | undefined> => {
+      try {
+        const aset = Asset.fromModule(modul);
+        await aset.downloadAsync();
+        if (!aset.localUri) return undefined;
+        const b64 = await FileSystem.readAsStringAsync(aset.localUri, { encoding: FileSystem.EncodingType.Base64 });
+        return `data:image/png;base64,${b64}`;
+      } catch { return undefined; }
+    };
+    gambarBonCache = (async () => ({ logo: await satu(LOGO), coretan: await satu(CORETAN) }))();
+  }
+  return gambarBonCache;
 }
 
 // ============================================================================
@@ -1213,7 +1254,7 @@ function CetakBon({ route }: any) {
 
   const buatPdf = async (): Promise<string | null> => {
     if (!kepada.trim() || rowsTampil.length === 0) { Alert.alert('Cetak Bon', 'Isi nama pembeli dulu sampai baris bonnya muncul.'); return null; }
-    const html = bonHtml(kepada, barisKertas, footer);
+    const html = bonHtml(kepada, barisKertas, footer, await muatGambarBon());
     const { uri } = await Print.printToFileAsync({ html, width: 298, height: 420 });
     return uri;
   };
