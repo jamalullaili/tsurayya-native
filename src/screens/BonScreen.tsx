@@ -203,7 +203,7 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
     if (!p.tgl) continue; // baris Rp0 penanda konversi TU tetap masuk payIds siklus
     if (!((p.kind || 'P') === 'P' || p.kind === 'D')) continue;
     const nama = (p.nama || '-').trim();
-    const key = kunciGrup(nama) + '|' + p.tgl + '|' + (p.metode || 'Cash');
+    const key = (p.grup_id ?? (kunciGrup(nama) === 'kontanan' ? 'kontanan|' + ((p.target_ids ?? [])[0] ?? p.id) : kunciGrup(nama) + '|' + p.tgl + '|' + (p.metode || 'Cash')));
     let g = grupMap.get(key);
     if (!g) {
       g = { key, nama: namaInduk(nama), tgl: p.tgl, jumlah: 0, metodeSet: new Set(), jenisSet: new Set(), rinciMap: new Map(), payIds: [], namaLengkap: new Set(), namaTarget: new Set() };
@@ -861,7 +861,7 @@ function notaAktifBon(data: DataBon, nama: string, entriId?: string): { hasHisto
     const payById = new Map(data.pembayaran.map((pp) => [pp.id, pp]));
     const cicilan: Cicilan[] = (a?.rincian ?? []).filter((r) => r.jumlah > 0).map((r) => {
       const pp = payById.get(r.payId);
-      return { tgl: pp?.tgl || '', metode: pp?.metode || 'Cash', jumlah: r.jumlah };
+      return { tgl: pp?.tgl || '', metode: pp?.metode || 'Cash', jumlah: r.jumlah, jenis: r.jenis };
     });
     return { hasHistory: true, allLunas: false, rows, cicilan };
   }
@@ -939,7 +939,7 @@ function notaAktifBon(data: DataBon, nama: string, entriId?: string): { hasHisto
   }
   const cicilan: Cicilan[] = activePayments
     .filter((c) => (porsi.get(c.id) ?? 0) > 0)
-    .map((c) => ({ tgl: c.tgl || '', metode: c.metode || 'Cash', jumlah: c.niat === 'TU' ? (Number(c.jumlah) || 0) : (porsi.get(c.id) ?? 0), jenis: c.niat ?? undefined }));
+    .map((c) => ({ tgl: c.tgl || '', metode: c.metode || 'Cash', jumlah: porsi.get(c.id) ?? 0, jenis: c.niat ?? undefined }));
   return { hasHistory: true, allLunas: false, rows, cicilan };
 }
 
@@ -999,7 +999,7 @@ function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[
     const pot = rowsTampil.reduce((s, r) => s + r.potongan, 0);
     const tukarTotal = tukarValid.reduce((s, t) => s + Math.round(t.qty * t.harga), 0);
     const sisaAkhir = jumlahTampil - bayar - tukarTotal;
-    if (sisaAkhir === 0) out.push({ l: 'LUNAS', v: formatAngka(bayar + tukarTotal), tebal: true, warna: '#047857', lingkaran: true });
+    if (sisaAkhir === 0 && cicilan.some((c) => c.jenis === 'Lunas')) out.push({ l: 'LUNAS', v: formatAngka(bayar + tukarTotal), tebal: true, warna: '#047857', lingkaran: true });
     else out.push({ l: 'SISA', v: formatAngka(sisaAkhir), tebal: true, ...(sisaAkhir < 0 ? { warna: '#be123c' } : {}) });
     // Potongan yang tampil harus ketemu: JUMLAH asli - LUNAS.
     const potTampil = sisaAkhir === 0 ? total - (bayar + tukarTotal) : pot;

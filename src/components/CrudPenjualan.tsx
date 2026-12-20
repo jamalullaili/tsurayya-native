@@ -1012,8 +1012,10 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
         for (const id of alokPenuh.perBayar.get(p.id) ?? []) itemSentuh.add(id);
         for (const id of p.target_ids ?? []) itemSentuh.add(id);
       }
+      const tglInti = semua.pembayaran.filter((p) => inti.has(p.grup_id ?? p.id)).reduce((a, p) => ((p.tgl ?? '') > a ? (p.tgl ?? '') : a), '');
       for (const p of semua.pembayaran) {
-        if (kunciGrup(p.nama) !== k) continue;
+        if (kunciGrup(p.nama) !== k || ((p.kind || 'P') === 'D' ? 'D' : 'P') !== side) continue;
+        if (tglInti && (p.tgl ?? '') > tglInti) continue;
         const gk = p.grup_id ?? p.id;
         if (inti.has(gk)) continue;
         const ids = [...(alokPenuh.perBayar.get(p.id) ?? []), ...(p.target_ids ?? [])];
