@@ -349,10 +349,10 @@ const s = StyleSheet.create({
   headerStickyBlur: { backgroundColor: 'rgba(255,255,255,0.32)' },
   headerSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 30 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
-  headerLogo: { width: 38, height: 38 },
+  headerLogo: { width: 44, height: 44 },
   // Judul header memakai Playfair Display Black tertanam (pendekatan Georgia webfont);
   // fontWeight normal karena bobot sudah dari file font static-nya.
-  headerBrand: { fontFamily: theme.font.displayBlack, fontSize: 17, flex: 1, color: theme.colors.navy, flexShrink: 1, minWidth: 0, letterSpacing: 0.3 },
+  headerBrand: { fontFamily: theme.font.displayBlack, fontSize: 19, flex: 1, color: theme.colors.navy, flexShrink: 1, minWidth: 0, letterSpacing: 0.3 },
   // Kedua pill (tanggal & pencarian) memakai TINGGI TETAP yang sama (34) dan
   // konten terpusat vertikal, jadi garis dasarnya sejajar. Ikon emoji & teks
   // memakai lineHeight rapat + includeFontPadding:false agar di Android
