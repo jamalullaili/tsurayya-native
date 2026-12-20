@@ -15,6 +15,17 @@ const ukuranStrip = (n: number) => {
   const t = formatRupiah(n).length;
   return t <= 10 ? 19 : t <= 12 ? 17.5 : t <= 14 ? 15.5 : 14.5;
 };
+// Ukuran pasti angka tabel rincian dari panjang teks: total sebulan
+// bisa >= Rp100jt (11+ huruf) dan dulu terpotong digitnya di kolom
+// ~90px huruf 15 (audit 21 Des temuan 13).
+const ukuranAngka = (n: number, dasar: number) => {
+  const t = formatAngka(n).length;
+  return t <= 10 ? dasar : t <= 12 ? dasar - 1.5 : t <= 14 ? dasar - 3 : dasar - 4;
+};
+// Warna laba final (Jamalul 18 Des): laba lunas hijau, masih omset
+// amber, rugi merah — rugi tetap merah walau belum lunas.
+const warnaLaba = (untung: number, semuaLunas: boolean) =>
+  untung < 0 ? '#dc2626' : semuaLunas ? '#047857' : '#d97706';
 
 const NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const bulanLabel = (key: string) => `${NAMA_BULAN[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`;
@@ -189,7 +200,8 @@ export default function LabaScreen() {
     jual: a.jual + h.jual, modal: a.modal + h.modal, ongkos: a.ongkos + h.ongkos, makan: a.makan + h.makan,
     bayar: a.bayar + h.bayar, kurang: a.kurang + h.kurang, untung: a.untung + h.untung,
   }), { jual: 0, modal: 0, ongkos: 0, makan: 0, bayar: 0, kurang: 0, untung: 0 });
-  const labaColor = (n: number) => (n >= 0 ? '#047857' : '#dc2626');
+  const periodeLunas = hariRows.length > 0 && hariRows.every((h) => h.semuaLunas);
+  const labaColor = warnaLaba(tot.untung, periodeLunas);
   // Kartu atas hanya menampilkan periode terpilih saja (perintah Jamalul
   // 9 Des 11:37) — satu baris, tidak memanjang seiring bulan bertambah.
   const bulanIni = ringkas;
@@ -231,10 +243,10 @@ export default function LabaScreen() {
         </TouchableOpacity>
         <View style={s.labaRow}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <PhIcon name="chart-line-up" size={19} color={labaColor(tot.untung)} />
+            <PhIcon name="chart-line-up" size={19} color={labaColor} />
             <Text style={s.labaRowLabel}>Laba</Text>
           </View>
-          <Text style={[s.labaRowVal, { color: labaColor(tot.untung) }]} numberOfLines={1}>{formatRupiah(tot.untung)}</Text>
+          <Text style={[s.labaRowVal, { color: labaColor, fontSize: formatRupiah(tot.untung).length > 15 ? 20 : 24 }]} numberOfLines={1}>{formatRupiah(tot.untung)}</Text>
         </View>
         <View style={s.stripGarisH} />
         <View style={s.stripRow}>
@@ -276,25 +288,25 @@ export default function LabaScreen() {
             {hariRows.length === 0 ? <Text style={[s.emptyData, { paddingHorizontal: 20, textAlign: 'left' }]}>Belum ada data di periode ini.</Text> : hariRows.map((h) => (
               <View key={h.key} style={[s.tdRow, { paddingHorizontal: 20 }]}>
                 <Text style={[s.td, s.cTgl, { fontWeight: '600' }]}>{formatTanggal(h.key)}</Text>
-                <Text style={[s.td, s.cNum]}>{formatAngka(h.jual)}</Text>
-                <Text style={[s.td, s.cNum]}>{formatAngka(h.modal)}</Text>
-                <Text style={[s.td, s.cOngkos]}>{formatAngka(h.ongkos)}</Text>
-                <Text style={[s.td, s.cOngkos]}>{formatAngka(h.makan)}</Text>
-                <Text style={[s.td, s.cNum, { color: '#047857' }]}>{formatAngka(h.bayar)}</Text>
-                <Text style={[s.td, s.cNum, { color: '#be123c' }]}>{formatAngka(h.kurang)}</Text>
-                <Text style={[s.tdLaba, s.cNum, { color: h.semuaLunas ? labaColor(h.untung) : '#d97706' }]}>{formatAngka(h.untung)}</Text>
+                <Text numberOfLines={1} style={[s.td, s.cNum, { fontSize: ukuranAngka(h.jual, 14.5) }]}>{formatAngka(h.jual)}</Text>
+                <Text numberOfLines={1} style={[s.td, s.cNum, { fontSize: ukuranAngka(h.modal, 14.5) }]}>{formatAngka(h.modal)}</Text>
+                <Text numberOfLines={1} style={[s.td, s.cOngkos, { fontSize: ukuranAngka(h.ongkos, 14.5) }]}>{formatAngka(h.ongkos)}</Text>
+                <Text numberOfLines={1} style={[s.td, s.cOngkos, { fontSize: ukuranAngka(h.makan, 14.5) }]}>{formatAngka(h.makan)}</Text>
+                <Text numberOfLines={1} style={[s.td, s.cNum, { color: '#047857', fontSize: ukuranAngka(h.bayar, 14.5) }]}>{formatAngka(h.bayar)}</Text>
+                <Text numberOfLines={1} style={[s.td, s.cNum, { color: '#be123c', fontSize: ukuranAngka(h.kurang, 14.5) }]}>{formatAngka(h.kurang)}</Text>
+                <Text numberOfLines={1} style={[s.tdLaba, s.cNum, { color: warnaLaba(h.untung, h.semuaLunas), fontSize: ukuranAngka(h.untung, 15.5) }]}>{formatAngka(h.untung)}</Text>
               </View>
             ))}
             {bulanAktif ? (
               <View style={[s.tdRow, s.totalRow, { paddingHorizontal: 20 }]}>
                 <Text style={[s.tfLabel, s.cTgl]}>Total</Text>
-                <Text numberOfLines={1} style={[s.tdBulan, s.cNum]}>{formatAngka(tot.jual)}</Text>
-                <Text numberOfLines={1} style={[s.tdBulan, s.cNum]}>{formatAngka(tot.modal)}</Text>
-                <Text numberOfLines={1} style={[s.tdBulan, s.cOngkos]}>{formatAngka(tot.ongkos)}</Text>
-                <Text numberOfLines={1} style={[s.tdBulan, s.cOngkos]}>{formatAngka(tot.makan)}</Text>
-                <Text numberOfLines={1} style={[s.tdBulan, s.cNum]}>{formatAngka(tot.bayar)}</Text>
-                <Text numberOfLines={1} style={[s.tdBulan, s.cNum]}>{formatAngka(tot.kurang)}</Text>
-                <Text numberOfLines={1} style={[s.tdBulan, s.cNum]}>{formatAngka(tot.untung)}</Text>
+                <Text numberOfLines={1} style={[s.tdBulan, s.cNum, { fontSize: ukuranAngka(tot.jual, 15) }]}>{formatAngka(tot.jual)}</Text>
+                <Text numberOfLines={1} style={[s.tdBulan, s.cNum, { fontSize: ukuranAngka(tot.modal, 15) }]}>{formatAngka(tot.modal)}</Text>
+                <Text numberOfLines={1} style={[s.tdBulan, s.cOngkos, { fontSize: ukuranAngka(tot.ongkos, 15) }]}>{formatAngka(tot.ongkos)}</Text>
+                <Text numberOfLines={1} style={[s.tdBulan, s.cOngkos, { fontSize: ukuranAngka(tot.makan, 15) }]}>{formatAngka(tot.makan)}</Text>
+                <Text numberOfLines={1} style={[s.tdBulan, s.cNum, { fontSize: ukuranAngka(tot.bayar, 15) }]}>{formatAngka(tot.bayar)}</Text>
+                <Text numberOfLines={1} style={[s.tdBulan, s.cNum, { fontSize: ukuranAngka(tot.kurang, 15) }]}>{formatAngka(tot.kurang)}</Text>
+                <Text numberOfLines={1} style={[s.tdBulan, s.cNum, { color: labaColor, fontSize: ukuranAngka(tot.untung, 15) }]}>{formatAngka(tot.untung)}</Text>
               </View>
             ) : null}
           </View>
@@ -380,8 +392,8 @@ const s = StyleSheet.create({
   tfLabel: { fontSize: 11, fontWeight: '700', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 },
   cTgl: { width: 64 },
   // Semua kolom rincian RATA KIRI persis web (perintah Jamalul 9 Des 11:33).
-  cNum: { width: 102, textAlign: 'right', paddingRight: 12 },
-  cOngkos: { width: 84, textAlign: 'right', paddingRight: 12 },
+  cNum: { width: 110, textAlign: 'right', paddingRight: 12 },
+  cOngkos: { width: 92, textAlign: 'right', paddingRight: 12 },
   emptyData: { textAlign: 'center', fontStyle: 'italic', color: '#94a3b8', fontSize: 13, paddingVertical: 14 },
   // Popup pemilih bulan-tahun — sama dengan popup Rekap Nota.
   popupLatar: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', alignItems: 'center', justifyContent: 'center', padding: 22 },
