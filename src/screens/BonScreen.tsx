@@ -7,7 +7,7 @@ import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 import { ambilTabel, pakaiVersiData } from '../lib/supabase';
 import type { BarangMasuk, BonItem, Diluar, Pembayaran, Pengirim, TransaksiPengecer } from '../lib/types';
-import { escapeHtml, formatAngka, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
+import { escapeHtml, formatAngka, formatModalSingkat, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
 import { buatAlokasi, isLapak, kunciGrup, kunciNama, namaInduk, rincianDiluar, sisaDiluar, sisaTrx, totalDiluar, type HasilAlokasi } from '../lib/hitung';
 import { AppHeader, Card, StateView, TabKartuDua, screenStyles } from '../components/common';
 import { theme } from '../theme';
@@ -63,7 +63,7 @@ export function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[]
   // Warna kertas cetak sama dengan layar: total baris kena potongan
   // merah tebal, LUNAS hijau, SISA minus merah (audit 20 Des malam —
   // sebelumnya warna kaki selain merah hilang di PDF/cetak).
-  const body = rows.map((r) => `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri">${escapeHtml(r.desk)}</td><td>${escapeHtml(r.qty)}</td><td class="kanan">${escapeHtml(r.harga)}</td><td class="kanan"${r.pot ? ' style="color:#be123c;font-weight:800"' : ''}>${escapeHtml(r.total)}${r.bayar ? `<br><span style="font-size:7pt;color:#047857">bayar ${escapeHtml(r.bayar)}</span>` : ''}</td></tr>`).join('');
+  const body = rows.map((r) => `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri">${escapeHtml(r.desk)}</td><td>${escapeHtml(r.qty)}</td><td class="kanan">${escapeHtml(r.harga)}${r.bayar ? `<br><span style="font-size:7pt;color:#047857;font-weight:800">${escapeHtml(r.bayar)}</span>` : ''}</td><td class="kanan"${r.pot ? ' style="color:#be123c;font-weight:800"' : ''}>${escapeHtml(r.total)}</td></tr>`).join('');
   const foot = footer.map((f) => {
     if (f.baris) return `<tr style="color:${f.warna || '#b45309'}"><td>${escapeHtml(f.baris.tgl)}</td><td class="kiri">${escapeHtml(f.baris.desk)}</td><td>${escapeHtml(f.baris.qty)}</td><td class="kanan">${escapeHtml(f.baris.harga)}</td><td class="kanan">${escapeHtml(f.baris.total)}</td></tr>`;
     const warnaKaki = f.warna || (f.red ? '#b91c1c' : '');
@@ -1235,7 +1235,7 @@ function CetakBon({ route }: any) {
     desk: r.desk,
     qty: r.qty ? formatAngka(r.qty) : '',
     harga: r.harga ? formatAngka(r.harga) : '',
-    total: totalBarisNota(r) ? formatAngka(totalBarisNota(r)) : '', pot: r.potongan || 0, bayar: r.potongan > 0 ? formatAngka(totalBarisNota(r) - r.potongan) : undefined,
+    total: totalBarisNota(r) ? formatAngka(totalBarisNota(r)) : '', pot: r.potongan || 0, bayar: r.potongan > 0 && r.qty && r.harga ? formatModalSingkat(r.harga - r.potongan / r.qty) : undefined,
   }));
   const barisKertas = barisKertasTagihan;
 
@@ -1502,9 +1502,9 @@ function CetakBon({ route }: any) {
                   <Text style={[s.tdCell, { flex: 16.5, textAlign: 'center', fontSize: 11.5 }]} numberOfLines={1}>{r.tgl}</Text>
                   <Text style={[s.tdCell, { flex: 16.5, paddingLeft: 5 }]} numberOfLines={1}>{r.desk}</Text>
                   <Text style={[s.tdCell, { flex: 15.8, textAlign: 'center' }]} numberOfLines={1}>{r.qty}</Text>
-                  <Text style={[s.tdCell, { flex: 19.5, textAlign: 'center' }]} numberOfLines={1}>{r.harga}</Text>
+                  <Text style={[s.tdCell, { flex: 19.5, textAlign: 'center' }]}>{r.harga}{r.bayar ? <Text style={{ fontSize: 10, color: '#047857', fontWeight: '800' }}>{'\n' + r.bayar}</Text> : null}</Text>
                   <Text style={[s.tdCell, i === barisKertas.length - 1 && footer[0]?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { flex: 31.7, textAlign: 'right', paddingRight: 10 }, r.pot > 0 ? { color: '#be123c', fontWeight: '800' } : null]}>
-{r.total}{r.bayar ? <Text style={{ fontSize: 10, color: '#047857', fontWeight: '700' }}>{'\nbayar ' + r.bayar}</Text> : null}</Text>
+{r.total}</Text>
                 </View>
               ))}
               {footer.map((f, i) => {
