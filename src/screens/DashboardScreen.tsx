@@ -102,7 +102,8 @@ export default function DashboardScreen({ navigation }: any) {
   const [backupTerakhir, setBackupTerakhir] = useState(0);
   const [cadBusy, setCadBusy] = useState<string | null>(null);
   const [cadStatus, setCadStatus] = useState('');
-  const drive = useGoogleDrive();
+  // Backup Drive hanya admin (keputusan Jamalul 22 Des 2026).
+  const drive = useGoogleDrive(peran === 'admin');
   const [driveStatus, setDriveStatus] = useState('');
   const [driveFiles, setDriveFiles] = useState<DriveFile[]>([]);
   const [drivePilih, setDrivePilih] = useState('');
@@ -220,7 +221,7 @@ export default function DashboardScreen({ navigation }: any) {
     return () => clearTimeout(timer);
   }, [hariIni, segarkanHariIni]);
   useFocusEffect(useCallback(() => { segarkanHariIni(); load(); }, [load, segarkanHariIni]));
-  useFocusEffect(useCallback(() => { bacaBackupTerakhir().then(setBackupTerakhir).catch(() => {}); }, []));
+  useFocusEffect(useCallback(() => { if (!bacaSaja) bacaBackupTerakhir().then(setBackupTerakhir).catch(() => {}); }, [bacaSaja]));
 
   // ---- Penyimpanan & Cadangan: perangkat ----
   const terapkanPemulihan = useCallback((teks: string, sumber: string) => {
@@ -259,6 +260,7 @@ export default function DashboardScreen({ navigation }: any) {
   }, [load, bacaSaja]);
 
   const onSimpanJson = useCallback(async () => {
+    if (bacaSaja) { Alert.alert('Mode hanya lihat', 'Akun ini hanya bisa melihat data, tidak bisa menyimpan cadangan JSON.'); return; }
     setCadBusy('json'); setCadStatus('');
     try {
       const { nama, tersimpan } = await simpanJsonCadangan();
@@ -272,25 +274,27 @@ export default function DashboardScreen({ navigation }: any) {
       }
     } catch (e: any) { Alert.alert('Simpan JSON gagal', e?.message ?? 'Terjadi kesalahan.'); }
     finally { setCadBusy(null); }
-  }, []);
+  }, [bacaSaja]);
 
   const onMuatJson = useCallback(async () => {
+    if (bacaSaja) { Alert.alert('Mode hanya lihat', 'Akun ini hanya bisa melihat data, tidak bisa memulihkan cadangan.'); return; }
     try {
       const hasil = await DocumentPicker.getDocumentAsync({ type: 'application/json', copyToCacheDirectory: true });
       if (hasil.canceled || !hasil.assets?.length) return;
       const teks = await bacaTeksFile(hasil.assets[0].uri);
       terapkanPemulihan(teks, 'berkas perangkat');
     } catch (e: any) { Alert.alert('Muat JSON gagal', e?.message ?? 'Berkas tidak bisa dibaca.'); }
-  }, [terapkanPemulihan]);
+  }, [terapkanPemulihan, bacaSaja]);
 
   const onEksporCsv = useCallback(async () => {
+    if (bacaSaja) { Alert.alert('Mode hanya lihat', 'Akun ini hanya bisa melihat data, tidak bisa mengekspor CSV.'); return; }
     setCadBusy('csv'); setCadStatus('');
     try {
       const nama = await eksporCsvCadangan();
       setCadStatus(`Ekspor ${nama} disiapkan untuk dibagikan.`);
     } catch (e: any) { Alert.alert('Ekspor CSV gagal', e?.message ?? 'Terjadi kesalahan.'); }
     finally { setCadBusy(null); }
-  }, []);
+  }, [bacaSaja]);
 
   // ---- Penyimpanan & Cadangan: Google Drive ----
   useEffect(() => { if (drive.galatAuth) setDriveStatus(`Gagal: ${drive.galatAuth}`); }, [drive.galatAuth]);
@@ -309,7 +313,7 @@ export default function DashboardScreen({ navigation }: any) {
     setDrivePilih((pilih) => (files.some((f) => f.id === pilih) ? pilih : (files[0]?.id ?? '')));
   }, []);
   useEffect(() => {
-    if (!drive.terhubung || driveSapaRef.current) return;
+    if (bacaSaja || !drive.terhubung || driveSapaRef.current) return;
     driveSapaRef.current = true;
     (async () => {
       setDriveBusy(true);
@@ -321,9 +325,10 @@ export default function DashboardScreen({ navigation }: any) {
       finally { setDriveBusy(false); }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drive.terhubung, drive.versiToken]);
+  }, [bacaSaja, drive.terhubung, drive.versiToken]);
 
   const onDriveBackup = useCallback(async () => {
+    if (bacaSaja) { Alert.alert('Mode hanya lihat', 'Akun ini hanya bisa melihat data, tidak bisa backup ke Google Drive.'); return; }
     if (!drive.terhubung) { setDriveStatus('Hubungkan Google Drive dulu.'); return; }
     setDriveBusy(true); setDriveStatus('Membuat backup ke Google Drive...');
     try {
@@ -338,9 +343,10 @@ export default function DashboardScreen({ navigation }: any) {
       setDriveStatus(`✓ Backup Drive berhasil · ${new Date().toLocaleString('id-ID')}`);
     } catch (e: any) { setDriveStatus(`Backup gagal: ${e?.message ?? e}`); }
     finally { setDriveBusy(false); }
-  }, [drive, terapkanDaftarDrive]);
+  }, [bacaSaja, drive, terapkanDaftarDrive]);
 
   const onDriveList = useCallback(async () => {
+    if (bacaSaja) { Alert.alert('Mode hanya lihat', 'Akun ini hanya bisa melihat data, tidak bisa melihat backup Google Drive.'); return; }
     if (!drive.terhubung) { setDriveStatus('Hubungkan Google Drive dulu.'); return; }
     setDriveBusy(true);
     try {
@@ -349,9 +355,10 @@ export default function DashboardScreen({ navigation }: any) {
       setDriveStatus(`${files.length} cadangan ditemukan di Google Drive.`);
     } catch (e: any) { setDriveStatus(`Gagal membaca backup: ${e?.message ?? e}`); }
     finally { setDriveBusy(false); }
-  }, [drive, terapkanDaftarDrive]);
+  }, [bacaSaja, drive, terapkanDaftarDrive]);
 
   const onDriveRestore = useCallback(async () => {
+    if (bacaSaja) { Alert.alert('Mode hanya lihat', 'Akun ini hanya bisa melihat data, tidak bisa memulihkan cadangan.'); return; }
     if (!drive.terhubung) return;
     // Pilihan harus benar-benar ada di daftar terakhir.
     if (!drivePilih || !driveFiles.some((f) => f.id === drivePilih)) {
@@ -365,7 +372,7 @@ export default function DashboardScreen({ navigation }: any) {
       terapkanPemulihan(teks, 'Google Drive');
     } catch (e: any) { setDriveStatus(`Pemulihan gagal: ${e?.message ?? e}. Data aplikasi tidak diubah.`); }
     finally { setDriveBusy(false); }
-  }, [drive, drivePilih, driveFiles, terapkanPemulihan]);
+  }, [bacaSaja, drive, drivePilih, driveFiles, terapkanPemulihan]);
 
   const onKeluar = useCallback(async () => {
     if (keluarBusy || driveBusy || cadBusy !== null) return;
@@ -376,12 +383,13 @@ export default function DashboardScreen({ navigation }: any) {
   }, [keluarBusy, driveBusy, cadBusy, signOut]);
 
   const onHubungkanDrive = useCallback(async () => {
+    if (bacaSaja) { Alert.alert('Mode hanya lihat', 'Akun ini hanya bisa melihat data, tidak bisa menghubungkan Google Drive.'); return; }
     if (hubungBusy || driveBusy || cadBusy !== null) return;
     setHubungBusy(true);
     try { await drive.hubungkan(); }
     catch (e: any) { setDriveStatus(`Gagal: ${e?.message ?? e}`); }
     finally { setHubungBusy(false); }
-  }, [hubungBusy, driveBusy, cadBusy, drive]);
+  }, [bacaSaja, hubungBusy, driveBusy, cadBusy, drive]);
 
   const geser = (n: number) => setCal((c) => {
     const d = new Date(c.y, c.m + n, 1);
@@ -508,9 +516,9 @@ export default function DashboardScreen({ navigation }: any) {
         <TouchableOpacity style={s.storeHead} activeOpacity={0.75} onPress={() => setStorageOpen((o) => !o)}>
           <View style={s.storeIcon}><FaIcon name="database" size={19} color="#334155" /></View>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={s.storeTitle}>Penyimpanan &amp; Cadangan</Text>
-            <Text style={s.storeStatus}>{pesanBackup(backupTerakhir)}</Text>
-            <Text style={s.storeSub}>Lokal · Cloud · Google Drive · JSON</Text>
+            <Text style={s.storeTitle}>{bacaSaja ? 'Penyimpanan & Akun' : 'Penyimpanan & Cadangan'}</Text>
+            <Text style={s.storeStatus}>{bacaSaja ? 'Akun hanya lihat — ekspor & cadangan khusus admin.' : pesanBackup(backupTerakhir)}</Text>
+            <Text style={s.storeSub}>{bacaSaja ? 'Lokal · Cloud' : 'Lokal · Cloud · Google Drive · JSON'}</Text>
           </View>
           <Text style={s.storeLink}>{storageOpen ? 'Tutup' : 'Lihat semua'}</Text>
           <FaIcon name="chevron-down" size={15} color={theme.colors.muted} style={{ transform: [{ rotate: storageOpen ? '180deg' : '0deg' }] }} />
@@ -529,7 +537,9 @@ export default function DashboardScreen({ navigation }: any) {
                     {peran === 'admin' ? 'Peran: Admin — bisa tambah, edit, hapus & bayar.' : 'Peran: Hanya lihat — tidak bisa mengubah data.'}
                   </Text>
                 ) : null}
-                <Text style={[s.storeBoxText, { marginTop: 4 }]}>Cadangan cloud aplikasi tersimpan sebagai berkas JSON di Google Drive — gunakan bagian Google Drive di bawah, terhubung ke akun Google yang sama.</Text>
+                {!bacaSaja ? (
+                  <Text style={[s.storeBoxText, { marginTop: 4 }]}>Cadangan cloud aplikasi tersimpan sebagai berkas JSON di Google Drive — gunakan bagian Google Drive di bawah, terhubung ke akun Google yang sama.</Text>
+                ) : null}
                 {session?.user.email ? (
                   <TouchableOpacity style={[s.storeBtn, (keluarBusy || driveBusy || cadBusy !== null) && s.actBtnMati]} activeOpacity={0.8}
                     disabled={keluarBusy || driveBusy || cadBusy !== null} onPress={onKeluar}
@@ -539,6 +549,7 @@ export default function DashboardScreen({ navigation }: any) {
                 ) : null}
               </View>
             </View>
+            {!bacaSaja ? (
             <View style={s.storeCard}>
               <View style={s.storeCardHead}>
                 <Text style={s.storeCardTitle}>Google Drive · Backup tambahan</Text>
@@ -578,6 +589,8 @@ export default function DashboardScreen({ navigation }: any) {
               ) : null}
               <Text style={s.storeNote}>Menyimpan maksimal 30 cadangan terbaru. Pemulihan meminta konfirmasi dan tidak menghapus cadangan lain.</Text>
             </View>
+            ) : null}
+            {!bacaSaja ? (
             <View style={s.storeCard}>
               <Text style={[s.storeCardTitle, { marginBottom: 8 }]}>Cadangan perangkat</Text>
               <View style={s.actRow}>
@@ -593,6 +606,7 @@ export default function DashboardScreen({ navigation }: any) {
               </TouchableOpacity>
               {cadStatus ? <Text style={[s.storeBoxText, { marginTop: 8 }]}>{cadStatus}</Text> : null}
             </View>
+            ) : null}
           </View>
         ) : null}
       </GlassCard>

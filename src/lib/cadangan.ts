@@ -3,6 +3,7 @@ import * as Sharing from 'expo-sharing';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ambilTabel, invalidateCache, supabase, TABEL_ATS } from './supabase';
 import { buatAlokasi, statusTrx } from './hitung';
+import { peranDariEmail } from './peran';
 import type { BarangMasuk, Diluar, Pembayaran, Pengirim, TransaksiPengecer } from './types';
 
 // ============================================================================
@@ -62,7 +63,19 @@ async function ambilSemuaBaris(tabel: string, kolom = '*'): Promise<Array<Record
   return hasil;
 }
 
+/** Ekspor/cadangan/pemulihan hanya admin (keputusan Jamalul 22 Des
+ *  2026). Dicek di fungsi ini sendiri, bukan hanya tombolnya
+ *  disembunyikan: akun hanya-lihat tidak bisa menjalankannya lewat
+ *  jalur mana pun, termasuk handler lama yang masih terpasang. */
+async function pastikanAdminCadangan(): Promise<void> {
+  const { data } = await supabase.auth.getSession();
+  if (peranDariEmail(data.session?.user?.email) !== 'admin') {
+    throw new Error('Hanya admin yang bisa mengekspor, mencadangkan, atau memulihkan data.');
+  }
+}
+
 export async function kumpulkanCadangan(): Promise<CadanganAts> {
+  await pastikanAdminCadangan();
   const tabel: CadanganAts['tabel'] = {};
   for (const t of TABEL_ATS) tabel[t] = await ambilSemuaBaris(t);
   return { app: 'ATS-TSURAYYA', format: FORMAT_CADANGAN, versi: 1, exportedAt: new Date().toISOString(), tabel };
@@ -144,6 +157,7 @@ export async function simpanJsonCadangan(): Promise<{ nama: string; tersimpan: b
 
 /** Ekspor Excel (CSV): baris transaksi pengecer, kolom persis web. */
 export async function eksporCsvCadangan(): Promise<string> {
+  await pastikanAdminCadangan();
   const [trx, barang, pengirim, diluar, pembayaran] = await Promise.all([
     ambilTabel<TransaksiPengecer>('transaksi_pengecer', 1500, { segar: true }),
     ambilTabel<BarangMasuk>('barang_masuk', 800, { segar: true }),
@@ -235,6 +249,7 @@ const URUTAN_TULIS = [
  * Mengembalikan jumlah baris yang ditulis.
  */
 export async function pulihkanCadangan(data: CadanganAts): Promise<number> {
+  await pastikanAdminCadangan();
   // Periksa kelengkapan SEBELUM menulis apa pun (validasiCadangan sudah
   // melakukannya; penjaga ini untuk pemanggil langsung).
   for (const t of URUTAN_TULIS) {

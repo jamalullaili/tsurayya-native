@@ -42,7 +42,23 @@ export interface DriveFile { id: string; name: string; createdTime?: string; }
 
 interface TokenTersimpan { token: string; kedaluwarsa: number; }
 
-export function useGoogleDrive() {
+/** Buang token Drive + state login yang menggantung. Dipanggil saat
+ *  keluar, ganti akun, dan akun hanya-lihat masuk: token milik admin
+ *  tidak boleh diwarisi akun berikutnya di HP yang sama. */
+export async function hapusTokenDrive(): Promise<void> {
+  await Promise.all([
+    SecureStore.deleteItemAsync(KUNCI_TOKEN).catch(() => {}),
+    SecureStore.deleteItemAsync(KUNCI_STATE).catch(() => {}),
+  ]);
+}
+
+/** `aktif` hanya true untuk admin (keputusan Jamalul 22 Des 2026):
+ *  akun hanya-lihat tidak memulihkan token tersimpan, tidak menerima
+ *  token balik OAuth, dan semua operasi Drive-nya ditolak di sini —
+ *  termasuk menghapus cadangan lama lewat pruneBackups. */
+export function useGoogleDrive(aktif: boolean) {
+  const aktifRef = useRef(aktif);
+  aktifRef.current = aktif;
   const [token, setToken] = useState<string | null>(null);
   const [kedaluwarsa, setKedaluwarsa] = useState(0);
   const [galatAuth, setGalatAuth] = useState<string | null>(null);
@@ -57,8 +73,14 @@ export function useGoogleDrive() {
     setToken(null);
     setKedaluwarsa(0);
     folderRef.current = null;
-    await SecureStore.deleteItemAsync(KUNCI_TOKEN).catch(() => {});
+    await hapusTokenDrive();
   }, []);
+
+  // Bukan admin (atau baru berganti jadi hanya-lihat selagi layar
+  // terbuka): token yang sedang terpasang dibuang seketika.
+  useEffect(() => {
+    if (!aktif) void putuskan();
+  }, [aktif, putuskan]);
 
   // Token berganti (akun lain / login ulang) atau mati: folder Drive
   // milik token lama tidak boleh dipakai lagi.
@@ -115,8 +137,9 @@ export function useGoogleDrive() {
     { authorizationEndpoint: 'https://accounts.google.com/o/oauth2/v2/auth' },
   );
 
-  // Pulihkan token tersimpan yang belum kedaluwarsa.
+  // Pulihkan token tersimpan yang belum kedaluwarsa (admin saja).
   useEffect(() => {
+    if (!aktif) return;
     (async () => {
       try {
         const mentah = await SecureStore.getItemAsync(KUNCI_TOKEN);
@@ -126,7 +149,7 @@ export function useGoogleDrive() {
         else await SecureStore.deleteItemAsync(KUNCI_TOKEN);
       } catch { /* token tidak bisa dibaca: anggap belum terhubung */ }
     })();
-  }, []);
+  }, [aktif]);
 
   // Token balik dari oauth.html tiba sebagai tautan dalam, BUKAN lewat
   // sesi browser AuthSession (alamat baliknya https, jadi browser tidak
@@ -138,6 +161,8 @@ export function useGoogleDrive() {
       if (!url) return;
       const hasil = uraiUrlOAuth(url);
       if (!hasil) return;
+      // Token balik yang tiba saat bukan admin dibuang, tidak disimpan.
+      if (!aktifRef.current) { await hapusTokenDrive(); return; }
       const pending = await SecureStore.getItemAsync(KUNCI_STATE).catch(() => null);
       if (!pending || hasil.state !== pending) return;
       await SecureStore.deleteItemAsync(KUNCI_STATE).catch(() => {});
@@ -158,7 +183,7 @@ export function useGoogleDrive() {
   }, []);
 
   useEffect(() => {
-    if (!response) return;
+    if (!response || !aktifRef.current) return;
     if (response.type === 'success' && response.params?.access_token) {
       const t = response.params.access_token;
       const detik = Number(response.params.expires_in) || 3600;
@@ -186,6 +211,7 @@ export function useGoogleDrive() {
   }, [response]);
 
   const hubungkan = useCallback(async () => {
+    if (!aktifRef.current) { setGalatAuth('Hanya admin yang bisa menghubungkan Google Drive.'); return; }
     setGalatAuth(null);
     if (!request) { setGalatAuth('Permintaan login belum siap, coba lagi sebentar.'); return; }
     await SecureStore.setItemAsync(KUNCI_STATE, stateLogin).catch(() => {});
@@ -193,6 +219,7 @@ export function useGoogleDrive() {
   }, [request, promptAsync, stateLogin]);
 
   const driveRequest = useCallback(async (url: string, options: RequestInit = {}): Promise<Response> => {
+    if (!aktifRef.current) throw new Error('Hanya admin yang bisa memakai backup Google Drive.');
     if (!token) throw new Error('Belum terhubung ke Google Drive.');
     const res = await fetch(url, { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` } });
     if (!res.ok) {
@@ -259,7 +286,7 @@ export function useGoogleDrive() {
   }, [driveRequest]);
 
   return {
-    terhubung: !!token,
+    terhubung: aktif && !!token,
     versiToken,
     galatAuth,
     hubungkan,

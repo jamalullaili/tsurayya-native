@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useRef, useState } from 'r
 import type { Session } from '@supabase/supabase-js';
 import { supabase, tetapkanPemilikCache } from '../lib/supabase';
 import { peranDariEmail, type Peran } from '../lib/peran';
+import { hapusTokenDrive } from '../lib/drive';
 
 interface AuthCtx {
   session: Session | null;
@@ -31,6 +32,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const terapkanSesi = async (s: Session | null) => {
       const urutan = ++urutanSesiRef.current;
       const idBaru = s?.user?.id ?? null;
+      // Token Drive milik admin dibuang SEBELUM sesi baru dipasang
+      // bila akun berganti atau akun yang masuk hanya-lihat, agar
+      // tidak diwarisi akun berikutnya di HP yang sama (keputusan
+      // Jamalul 22 Des 2026). Sesi admin yang sama (termasuk pulih
+      // saat aplikasi dibuka lagi) tokennya tetap.
+      const gantiAkun = userIdRef.current !== undefined && userIdRef.current !== idBaru;
+      if (gantiAkun || (s && peranDariEmail(s.user.email) !== 'admin')) {
+        await hapusTokenDrive();
+      }
       if (userIdRef.current !== idBaru) {
         await tetapkanPemilikCache(idBaru);
         if (urutan !== urutanSesiRef.current) return;
@@ -59,6 +69,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Apa pun hasil keluarnya, cache akun ini tidak boleh tampil ke
       // akun berikutnya di perangkat yang sama.
       userIdRef.current = null;
+      await hapusTokenDrive();
       await tetapkanPemilikCache(null);
     }
   };
