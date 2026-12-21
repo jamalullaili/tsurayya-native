@@ -98,7 +98,12 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
         ? `<span style="position:relative;display:inline-block;padding:1pt 8pt"><img src="${gambar.coretan}" style="position:absolute;left:-14pt;right:-14pt;top:-9pt;bottom:-9pt;width:calc(100% + 28pt);height:calc(100% + 18pt)">${escapeHtml(f.v)}</span>`
         : `<span style="position:relative;display:inline-block;padding:1pt 8pt"><svg style="position:absolute;left:-10pt;top:-6pt;width:calc(100% + 20pt);height:calc(100% + 12pt)" viewBox="0 0 120 40" preserveAspectRatio="none"><path d="M62 4 C30 2 6 8 5 19 C4 31 34 38 64 37 C96 36 116 30 115 18 C114 7 88 3 56 5" fill="none" stroke="#047857" stroke-width="2.4" stroke-linecap="round"/></svg>${escapeHtml(f.v)}</span>`)
       : escapeHtml(f.v);
-    return `<tr><td></td><td></td><td></td><td style="${gayaL}">${escapeHtml(f.l)}</td><td style="${gayaV}">${nilai}</td></tr>`;
+    // Label LUNAS bertanggal (pelunasan langsung tanpa TU) lebih
+    // panjang dari kolom HARGA: melebar ke kolom QTY yang kosong.
+    const label = f.lTampil ?? f.l;
+    return f.lTampil
+      ? `<tr><td></td><td></td><td colspan="2" style="${gayaL}">${escapeHtml(label)}</td><td style="${gayaV}">${nilai}</td></tr>`
+      : `<tr><td></td><td></td><td></td><td style="${gayaL}">${escapeHtml(label)}</td><td style="${gayaV}">${nilai}</td></tr>`;
   }).join('');
   const adaLunas = footer.some((f) => f.l === 'LUNAS');
   // Huruf Yth PDF mengecil mengikuti panjang nama (skala pt dari
@@ -1657,7 +1662,8 @@ function CetakBon({ route, navigation }: any) {
                 // Tanpa "Rp" nilai kaki pendek (9–12 huruf) — satu
                 // ukuran wajar 15 untuk semua, pengaman 13 bila belasan.
                 const fsV = f.v.length <= 14 ? 15 : 13;
-                const fsL = f.kecil ? (f.l.length <= 9 ? 11.5 : f.l.length <= 11 ? 10 : 9.5) : (f.l.length <= 7 ? 14 : 12.5);
+                const labelKaki = f.lTampil ?? f.l;
+                const fsL = f.kecil ? (labelKaki.length <= 9 ? 11.5 : labelKaki.length <= 11 ? 10 : 9.5) : (labelKaki.length <= 7 ? 14 : 12.5);
                 if (f.baris) return (
                 <View key={'f' + i} style={[s.tr, { backgroundColor: '#ecfdf5' }]}>
                   <Text style={[s.tdCell, { flex: 16.5, textAlign: 'center', fontSize: 11.5, color: f.warna }]} numberOfLines={1}>{f.baris.tgl}</Text>
@@ -1672,8 +1678,10 @@ function CetakBon({ route, navigation }: any) {
                 <View style={s.tr}>
                   <Text style={[s.tdCell, { flex: 16.5 }]}>{''}</Text>
                   <Text style={[s.tdCell, { flex: 16.5 }]}>{''}</Text>
-                  <Text style={[s.tdCell, { flex: 15.8 }]}>{''}</Text>
-                  <Text style={[s.tdCell, s.footLabel, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, f.kecil ? { fontFamily: theme.font.sansSemi } : null, { fontSize: fsL, flex: 19.5 }]} numberOfLines={1}>{f.l}</Text>
+                  {/* Label LUNAS bertanggal melebar ke kolom QTY kosong
+                      agar tidak terpotong di kolom HARGA saja. */}
+                  {f.lTampil ? null : <Text style={[s.tdCell, { flex: 15.8 }]}>{''}</Text>}
+                  <Text style={[s.tdCell, s.footLabel, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, f.kecil ? { fontFamily: theme.font.sansSemi } : null, { fontSize: fsL, flex: f.lTampil ? 35.3 : 19.5 }]} numberOfLines={1}>{labelKaki}</Text>
                   {f.lingkaran ? (
                   <View style={[s.tdCell, { flex: 31.7, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 4 }]}>
                     <View style={{ position: 'relative', paddingHorizontal: 14, paddingVertical: 4 }}>

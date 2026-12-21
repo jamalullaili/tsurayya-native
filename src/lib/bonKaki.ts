@@ -17,7 +17,7 @@ export interface BarisNota {
 export interface Cicilan { tgl: string; metode: string; jumlah: number; jenis?: string; payId?: string }
 export interface BarisTukar { desk: string; qty: number; harga: number; hari?: string }
 export interface BarisBonPdf { tgl: string; desk: string; qty: string; harga: string; total: string; pot?: number; bayar?: string; totalBayar?: string }
-export interface EntriKaki { l: string; v: string; red?: boolean; kecil?: boolean; tebal?: boolean; baris?: BarisBonPdf; warna?: string; lingkaran?: boolean }
+export interface EntriKaki { l: string; lTampil?: string; v: string; red?: boolean; kecil?: boolean; tebal?: boolean; baris?: BarisBonPdf; warna?: string; lingkaran?: boolean }
 
 export const totalBarisNota = (r: BarisNota) => (r.nominal !== undefined ? r.nominal : (r.qty ?? 0) * (r.harga ?? 0));
 
@@ -379,7 +379,12 @@ export function hargaBayarPangkat(r: BarisNota): string | undefined {
  *    transaksi tanpa JUMLAH).
  *  - Baris TU/CASH/TF tampil bila cicilan > 1, atau ada tukar, atau
  *    belum lunas / kelebihan bayar; satu cicilan yang melunasi
- *    disembunyikan (LUNAS saja cukup).
+ *    disembunyikan agar nominalnya tidak dobel dengan LUNAS, tetapi
+ *    tanggal bayarnya pindah ke label penutup (LUNAS-DD/MM/YY) —
+ *    pelunasan langsung tanpa TU sebelumnya tidak ada tanggalnya
+ *    sama sekali di kaki bon (Jamalul 22 Des). Berlaku juga
+ *    pelunasan Rp0 (potongan penuh / konversi TU) yang tanggal
+ *    pelunasannya tidak tampil di baris cicilan mana pun.
  *  - POTONGAN tampil SEBELUM baris penutup (LUNAS/SISA) agar kaki
  *    bon terbaca urut dari atas: JUMLAH − cicilan − POTONGAN =
  *    SISA, atau JUMLAH − POTONGAN = LUNAS (Jamalul 22 Des: POTONGAN
@@ -442,13 +447,20 @@ export function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: Bari
   const sembunyikanCicilan = lunasPenuh && tukarValid.length === 0
     && (kunciGrupCicilan.length === 0
       || (kunciGrupCicilan.length === 1 && /^(CASH|TF)\|/.test(kunciGrupCicilan[0])));
+  const dmDari = (tgl: string) => (tgl.length >= 10 ? `${tgl.slice(8, 10)}/${tgl.slice(5, 7)}/${tgl.slice(2, 4)}` : formatTanggal(tgl));
   if (!sembunyikanCicilan) {
     for (const [k, jml] of grup) {
       const [jenis, tgl] = k.split('|');
-      const dm = tgl.length >= 10 ? `${tgl.slice(8, 10)}/${tgl.slice(5, 7)}/${tgl.slice(2, 4)}` : formatTanggal(tgl);
-      out.push({ l: `${jenis}-${dm}`, v: '- ' + formatAngka(jml), red: true, kecil: true });
+      out.push({ l: `${jenis}-${dmDari(tgl)}`, v: '- ' + formatAngka(jml), red: true, kecil: true });
     }
   }
+  // Tanggal pelunasan yang belum tampil di baris cicilan mana pun
+  // (cicilan tunggal disembunyikan, atau penanda Rp0 konversi TU /
+  // potongan penuh): pindah ke label LUNAS, nominal tetap satu kali.
+  const tglLunasTampilDiCicilan = !sembunyikanCicilan
+    && kunciGrupCicilan.some((k) => /^(CASH|TF)\|/.test(k));
+  const tglPelunasan = cicilan.filter((c) => c.jenis === 'Lunas' && c.tgl).map((c) => c.tgl).sort().pop();
+  const labelLunas = tglPelunasan && !tglLunasTampilDiCicilan ? `LUNAS-${dmDari(tglPelunasan)}` : undefined;
 
   // Tukar barang (Jamalul 17 Des 05:05): barang centengan tampil
   // sebagai baris bon sendiri hijau, totalnya berlabel JUMLAH.
@@ -474,7 +486,7 @@ export function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: Bari
     const potTampil = lunasPenuh ? total - (bayar + tukarTotal) : pot;
     if (potTampil > 0) out.push({ l: 'POTONGAN', v: '- ' + formatAngka(potTampil), red: true, kecil: true });
     if (lunasPenuh) {
-      out.push({ l: 'LUNAS', v: formatAngka(bayar + tukarTotal), tebal: true, warna: '#047857', lingkaran: true });
+      out.push({ l: 'LUNAS', ...(labelLunas ? { lTampil: labelLunas } : {}), v: formatAngka(bayar + tukarTotal), tebal: true, warna: '#047857', lingkaran: true });
     } else {
       out.push({ l: 'SISA', v: formatAngka(sisaAkhir), tebal: true, ...(sisaAkhir < 0 ? { warna: '#be123c' } : {}) });
     }

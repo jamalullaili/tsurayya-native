@@ -1095,6 +1095,41 @@ console.log('=== Skenario AI: jumlah bayar baris bon tampil (Jamalul 22 Des) ===
   cek('AI Nasikin jumlah bayar total baris', jumlahBayarBaris(nasikin, 2), 5430000);
 }
 
+console.log('=== Skenario AJ: lunas langsung tanpa TU ada tanggalnya (Jamalul 22 Des) ===');
+{
+  const barisAj = (total, potongan = 0) => ({ tgl: '2026-12-16', desk: 'Ori', qty: 100, harga: total / 100, potongan, kunciItem: 'P:aj' + total, lunas: true });
+  // Langsung lunas Cash satu pembayaran: baris CASH disembunyikan
+  // agar nominal tidak dobel, tanggalnya pindah ke label LUNAS.
+  const langsung = kakiBon([barisAj(10000000), barisAj(5000000)],
+    [{ tgl: '2026-12-22', metode: 'Cash', jumlah: 15000000, jenis: 'Lunas' }]);
+  cek('AJ langsung: tanpa baris CASH dobel', langsung.some((f) => f.l.startsWith('CASH')), false);
+  cek('AJ langsung: label LUNAS bertanggal', langsung.find((f) => f.l === 'LUNAS')?.lTampil, 'LUNAS-22/12/26');
+  cek('AJ langsung: LUNAS sekali nominal penuh', langsung.filter((f) => f.l === 'LUNAS').map((f) => f.v).join(','), '15.000.000');
+  // Langsung lunas TF berpotongan: POTONGAN sebelum LUNAS bertanggal.
+  const tfPot = kakiBon([barisAj(10000000, 20000)],
+    [{ tgl: '2026-12-21', metode: 'TF', jumlah: 9980000, jenis: 'Lunas' }]);
+  cek('AJ TF potongan: urutan POTONGAN lalu LUNAS bertanggal',
+    tfPot.filter((f) => f.l).map((f) => f.lTampil ?? f.l).join('|'), 'POTONGAN|LUNAS-21/12/26');
+  // Potongan penuh (penanda Lunas Rp0): tanggal pelunasan tetap ada.
+  const potPenuh = kakiBon([barisAj(10000000, 10000000)],
+    [{ tgl: '2026-12-20', metode: 'Cash', jumlah: 0, jenis: 'Lunas' }]);
+  cek('AJ potongan penuh: LUNAS 0 bertanggal', potPenuh.find((f) => f.l === 'LUNAS')?.lTampil + '/' + potPenuh.find((f) => f.l === 'LUNAS')?.v, 'LUNAS-20/12/26/0');
+  // TU + konversi Rp0: TU tampil bertanggal, tanggal pelunasan di label.
+  const konv = kakiBon([barisAj(10000000)], [
+    { tgl: '2026-12-18', metode: 'Cash', jumlah: 10000000, jenis: 'TU' },
+    { tgl: '2026-12-22', metode: 'Cash', jumlah: 0, jenis: 'Lunas' },
+  ]);
+  cek('AJ konversi TU: TU tampil, LUNAS bertanggal pelunasan',
+    konv.filter((f) => f.l).map((f) => f.lTampil ?? f.l).join('|'), 'TU-18/12/26|LUNAS-22/12/26');
+  // TU + CASH: tanggal pelunasan sudah di baris CASH, label polos.
+  const tuCash = kakiBon([barisAj(10000000), barisAj(5000000)], [
+    { tgl: '2026-12-18', metode: 'Cash', jumlah: 10000000, jenis: 'TU' },
+    { tgl: '2026-12-22', metode: 'Cash', jumlah: 5000000, jenis: 'Lunas' },
+  ]);
+  cek('AJ TU+CASH: label LUNAS polos tidak dobel tanggal', tuCash.find((f) => f.l === 'LUNAS')?.lTampil, undefined);
+  cek('AJ TU+CASH: CASH bertanggal tampil', tuCash.some((f) => f.l === 'CASH-22/12/26'), true);
+}
+
 console.log(gagal ? `\nHASIL: ${gagal} GAGAL` : '\nHASIL: SEMUA LULUS');
 process.exit(gagal ? 1 : 0);
 
