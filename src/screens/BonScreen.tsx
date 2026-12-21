@@ -11,7 +11,7 @@ import { ambilTabel, pakaiVersiData } from '../lib/supabase';
 import type { BarangMasuk, Diluar, Pembayaran, Pengirim, TransaksiPengecer } from '../lib/types';
 import { escapeHtml, formatAngka, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
 import { buatAlokasi, isLapak, kunciGrup, kunciNama, namaInduk, sisaDiluar, sisaTrx, totalDiluar, type HasilAlokasi } from '../lib/hitung';
-import { buatBarisDiluar, cicilanDariBarisTampil, hargaBayarPangkat, kakiBon, nilaiTampilBelumBayar, totalBarisNota, type BarisBonPdf, type BarisNota, type BarisTukar, type Cicilan, type EntriKaki } from '../lib/bonKaki';
+import { buatBarisDiluar, cicilanBonDariPembayaran, cicilanDariBarisTampil, hargaBayarPangkat, kakiBon, nilaiTampilBelumBayar, totalBarisNota, type BarisBonPdf, type BarisNota, type BarisTukar, type Cicilan, type EntriKaki } from '../lib/bonKaki';
 import { AppHeader, Card, StateView, TabKartuDua, screenStyles } from '../components/common';
 import { theme } from '../theme';
 import { setTanggalBersama } from '../lib/tanggalBersama';
@@ -963,17 +963,7 @@ function notaAktifBon(data: DataBon, nama: string, entriId?: string): { hasHisto
     } else if (x) {
       rows.push(...buatBarisDiluar(x, alok.diluar.get(x.id)?.potongan ?? 0, '', alok.diluar.get(x.id)?.lunas ?? false));
     }
-    const a = t ? alok.trx.get(t.id) : alok.diluar.get(x!.id);
-    const payById = new Map(data.pembayaran.map((pp) => [pp.id, pp]));
-    const cicilan: Cicilan[] = (a?.rincian ?? []).filter((r) => r.jumlah > 0).map((r) => {
-      const pp = payById.get(r.payId);
-      return { tgl: pp?.tgl || '', metode: normMetode(pp?.metode), jumlah: r.jumlah, jenis: r.jenis, payId: r.payId };
-    });
-    // Konversi TU Rp0: penanda Lunas agar kaki bon tidak SISA 0.
-    if (a?.lunas && a.lunasPayId && !cicilan.some((c) => c.payId === a.lunasPayId && c.jenis === 'Lunas')) {
-      const pp = payById.get(a.lunasPayId);
-      cicilan.push({ tgl: pp?.tgl || '', metode: normMetode(pp?.metode), jumlah: 0, jenis: 'Lunas', payId: a.lunasPayId });
-    }
+    const cicilan = cicilanBonDariPembayaran(rows, data.pembayaran, alok);
     return { hasHistory: true, allLunas: false, rows, cicilan };
   }
   const { alok } = data;
@@ -1034,23 +1024,11 @@ function notaAktifBon(data: DataBon, nama: string, entriId?: string): { hasHisto
       rows.push(...buatBarisDiluar(x, alok.diluar.get(it.id)?.potongan ?? 0, awalanPengambil(x.nama), alok.diluar.get(it.id)?.lunas ?? false));
     }
   }
-  // Cicilan bon = pembayaran yang uangnya benar-benar masuk ke item
-  // yang TAMPIL sebagai baris bon, sebesar PORSI yang masuk ke baris
-  // itu — bukan jumlah penuh pembayaran (keluhan Jamalul 9 Des 15:29:
-  // TU yang tampil belum benar; aturan lama menampilkan jumlah penuh
-  // pembayaran / menyaring pakai target yang tak cocok untuk simpanan
-  // aplikasi yang target_ids TU-nya kosong).
-  const porsi = new Map<string, number>();
-  for (const it of activeItems) {
-    const a = it.kind === 'P' ? alok.trx.get(it.id) : alok.diluar.get(it.id);
-    for (const r of a?.rincian ?? []) if (r.jumlah > 0) porsi.set(r.payId, (porsi.get(r.payId) ?? 0) + r.jumlah);
-  }
-  const cicilan: Cicilan[] = activePayments
-    .filter((c) => (porsi.get(c.id) ?? 0) > 0
-      // Penanda konversi TU Rp0 item tampil yang sudah lunas.
-      || (c.niat === 'Lunas' && activeItems.some((it) =>
-        (it.kind === 'P' ? alok.trx : alok.diluar).get(it.id)?.lunasPayId === c.id)))
-    .map((c) => ({ tgl: c.tgl || '', metode: normMetode(c.metode), jumlah: porsi.get(c.id) ?? 0, jenis: c.niat ?? undefined, payId: c.id }));
+  // Cicilan bon = uang pembayaran ASLI grup yang menyentuh item
+  // tampil (TU/CASH tidak dikurangi potongan — Jamalul 22 Des),
+  // porsinya saja bila TU lintas siklus. Satu derivasi bersama
+  // cicilanBonDariPembayaran untuk semua jalur bon.
+  const cicilan = cicilanBonDariPembayaran(rows, data.pembayaran, alok, activePayments.map((c) => c.id));
   return { hasHistory: true, allLunas: false, rows, cicilan };
 }
 
@@ -1198,65 +1176,12 @@ function bonSiklus(data: DataBon, nama: string, payIds: string[], entriId?: stri
       rows.push(...buatBarisDiluar(x, alok.diluar.get(it.id)?.potongan ?? 0, awalanPengambil(x.nama), alok.diluar.get(it.id)?.lunas ?? false));
     }
   }
-  // Cicilan = PORSI rincian alokasi item siklus ini saja. TU lintas
-  // siklus tampil sebesar porsi yang masuk siklus ini, bukan jumlah
-  // penuh pembayaran TU-nya (sisanya milik siklus berikut).
-  const cicilan: Cicilan[] = [];
-  const tuPerPay = new Map<string, number>();
-  const lunasPerPay = new Map<string, number>();
-  for (const it of items) {
-    for (const r of alokItem(it)?.rincian ?? []) {
-      if (r.jumlah <= 0 || idSaldoTu.has(r.payId)) continue;
-      const peta = r.jenis === 'TU' ? tuPerPay : lunasPerPay;
-      peta.set(r.payId, (peta.get(r.payId) ?? 0) + r.jumlah);
-    }
-  }
-  for (const [payId, jumlah] of tuPerPay) {
-    const pp = payById.get(payId);
-    cicilan.push({ tgl: pp?.tgl || '', metode: normMetode(pp?.metode), jumlah, jenis: 'TU', payId });
-  }
-  for (const [payId, jumlah] of lunasPerPay) {
-    const pp = payById.get(payId);
-    // Uang sebenarnya baris pelunasan (sama Pembayaran Bon): baris
-    // konversi TU berpotongan hanya terhitung porsi Lunas-nya.
-    let tampil = jumlah;
-    if (pp && (pp.target_ids ?? []).length === 1) {
-      const a = ((pp.kind || 'P') === 'D' ? alok.diluar : alok.trx).get((pp.target_ids ?? [])[0]);
-      if (a && a.lunasPayId === pp.id && a.rincian.some((x) => x.jenis === 'TU')) {
-        const teralokasi = a.rincian.filter((x) => x.payId === pp.id && x.jenis === 'Lunas').reduce((s2, x) => s2 + x.jumlah, 0);
-        tampil = Math.min(jumlah, Number(pp.jumlah) || 0, teralokasi);
-      }
-    }
-    cicilan.push({ tgl: pp?.tgl || '', metode: normMetode(pp?.metode), jumlah: tampil, jenis: 'Lunas', payId });
-  }
-  // Penyeimbang negatif potongan TU se-grup pelunasan: Cash yang
-  // tampil harus uang tunai persis (porsi Lunas dikurangi
-  // penyeimbang). Saldo positif tidak lagi dikurangkan dari TU:
-  // cicilan TU di atas sudah porsi siklus ini saja.
-  for (const pp of data.pembayaran) {
-    if (!paySet.has(pp.id) || !idSaldoTu.has(pp.id)) continue;
-    const jml = Number(pp.jumlah) || 0;
-    if (jml >= 0) continue;
-    let sisaKurangi = -jml;
-    for (let i = cicilan.length - 1; i >= 0 && sisaKurangi > 0; i--) {
-      if (cicilan[i].jenis !== 'Lunas') continue;
-      const kurangi = Math.min(cicilan[i].jumlah, sisaKurangi);
-      cicilan[i] = { ...cicilan[i], jumlah: cicilan[i].jumlah - kurangi };
-      sisaKurangi -= kurangi;
-    }
-  }
-  // Penanda pelunasan Rp0 (konversi TU penuh/potongan penuh) item
-  // siklus ini yang pembayaran penutupnya tidak punya cicilan uang.
-  for (const it of items) {
-    const a = alokItem(it);
-    if (!a?.lunas || !a.lunasPayId || !paySet.has(a.lunasPayId)) continue;
-    if (cicilan.some((c) => c.payId === a.lunasPayId && c.jenis === 'Lunas')) continue;
-    const pp = payById.get(a.lunasPayId);
-    cicilan.push({ tgl: pp?.tgl || '', metode: normMetode(pp?.metode), jumlah: 0, jenis: 'Lunas', payId: a.lunasPayId });
-  }
-  const cicilanBersih = cicilan.filter((c) => c.jumlah > 0 || c.jenis === 'Lunas');
-  cicilanBersih.sort((a, b) => a.tgl.localeCompare(b.tgl));
-  return { rows, cicilan: cicilanBersih };
+  // Cicilan = uang pembayaran ASLI grup siklus ini (TU/CASH tidak
+  // dikurangi potongan — Jamalul 22 Des: TU Bandi 10jt, bukan
+  // 9.980.000), porsinya saja bila TU lintas siklus. Satu derivasi
+  // bersama cicilanBonDariPembayaran untuk layar/PDF/WA.
+  const cicilan = cicilanBonDariPembayaran(rows, data.pembayaran, alok, [...paySet]);
+  return { rows, cicilan };
 }
 
 function CetakBon({ route, navigation }: any) {

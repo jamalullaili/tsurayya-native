@@ -8,7 +8,7 @@
 //     --outDir /tmp/ujibayar --module commonjs --target es2020 --skipLibCheck
 //   cp uji/uji-bayar.js /tmp/ujibayar/uji.js && node /tmp/ujibayar/uji.js
 const { buatAlokasi, sisaTrx, sisaDiluar, totalDiluar, kunciNama, namaInduk, kunciGrup, kunciItemGrup, discGrup, pembayaranTanpaGrupEdit, riwayatGrupIds, kunciTerbuka, batasTanggalBayar, idSaldoTuGrup, warnaPengirim, PALET_PENGIRIM } = require('./hitung.js');
-const { buatBarisDiluar, cicilanDariBarisTampil, kakiBon, hargaBayarPangkat, nilaiTampilBelumBayar } = require('./bonKaki.js');
+const { buatBarisDiluar, cicilanBonDariPembayaran, cicilanDariBarisTampil, kakiBon, hargaBayarPangkat, nilaiTampilBelumBayar } = require('./bonKaki.js');
 
 let gagal = 0;
 const cek = (label, aktual, harap) => {
@@ -914,32 +914,107 @@ console.log('=== Skenario AF: Belum Bayar tertutup TU tampil total, bukan nol (J
   cek('AF Kontanan tertutup TU tidak nol', nilaiTampilBelumBayar(1000000, 0, true).utama, 1000000);
 }
 
-console.log('=== Skenario AG: kaki bon Bandi, potongan dobel data lama (Jamalul 22 Des) ===');
+console.log('=== Skenario AG: kaki bon Bandi, TU/CASH uang asli (Jamalul 22 Des) ===');
 {
-  // Screenshot 22 Des 04:43: JUMLAH 15.920.000, TU-11/12 -9.980.000,
-  // CASH-13/12 -5.900.000, lalu SISA 20.000 dan POTONGAN -20.000 di
-  // bawahnya tanpa LUNAS/stempel. Data lama: TU asli 10.000.000 +
-  // CASH 5.920.000, potongan 10rb x2 di baris tertutup TU terhitung
-  // dobel di rincian. Seluruh baris sudah ditutup pelunasan, jadi
-  // kaki harus JUMLAH, TU, CASH, POTONGAN, LUNAS (stempel ikut LUNAS
-  // di layar/PDF/WA karena satu footer yang sama).
-  const barisBandi = (tgl, desk, qty, harga, potongan = 0) => ({ tgl, desk, qty, harga, potongan, kunciItem: 'P:bandi' + desk + tgl, lunas: true });
-  const bandi = kakiBon([
-    barisBandi('2026-12-08', 'Tv', 40, 68000, 10000),
-    barisBandi('2026-12-08', 'Spa', 60, 50000),
-    barisBandi('2026-12-09', 'Tm', 60, 52000, 10000),
-    barisBandi('2026-12-10', 'SPA', 60, 55000),
-    barisBandi('2026-12-11', 'Spa', 60, 63000),
-  ], [
-    { tgl: '2026-12-11', metode: 'Cash', jumlah: 9980000, jenis: 'TU' },
-    { tgl: '2026-12-13', metode: 'Cash', jumlah: 5900000, jenis: 'Lunas' },
-  ]);
-  const urut = bandi.filter((f) => f.l).map((f) => f.l).join('|');
-  cek('AG urutan kaki JUMLAH TU CASH POTONGAN LUNAS', urut, 'JUMLAH|TU-11/12/26|CASH-13/12/26|POTONGAN|LUNAS');
+  // Screenshot 22 Des 04:43: JUMLAH 15.920.000, TU-11/12 tampil
+  // -9.980.000, CASH-13/12 -5.900.000, SISA 20.000, POTONGAN
+  // -20.000. Jamalul: "TU nya jadi kepotong dong, padahal TU nya
+  // 10jt". Uang aslinya TU 10.000.000 + CASH 5.920.000 = JUMLAH
+  // penuh; potongan 10rb x2 di baris tertutup TU tersimpan dobel.
+  // Cicilan kaki bon harus uang pembayaran asli grupnya, bukan
+  // rincian alokasi yang sudah dikurangi potongan (TU rincian
+  // 9.980.000), dan POTONGAN dobel tidak tampil.
+  const itemBandi = [
+    trx('bandi-a', 'Bandi', '2026-12-08', 2720000, 3001, 'Tv'),
+    trx('bandi-b', 'Bandi', '2026-12-08', 3000000, 3002, 'Spa'),
+    trx('bandi-c', 'Bandi', '2026-12-09', 3120000, 3003, 'Tm'),
+    trx('bandi-d', 'Bandi', '2026-12-10', 3300000, 3004, 'SPA'),
+    trx('bandi-e', 'Bandi', '2026-12-11', 3780000, 3005, 'Spa'),
+  ];
+  itemBandi[0].qty = 40; itemBandi[0].harga = 68000;
+  itemBandi[1].qty = 60; itemBandi[1].harga = 50000;
+  itemBandi[2].qty = 60; itemBandi[2].harga = 52000;
+  itemBandi[3].qty = 60; itemBandi[3].harga = 55000;
+  itemBandi[4].qty = 60; itemBandi[4].harga = 63000;
+  const tuBandi = pay('tuBandi', 'Bandi', '2026-12-11', 10000000, 'TU', 3011);
+  const grupBandi = [
+    pay('gBandi-a', 'Bandi', '2026-12-13', 2710000, 'Lunas', 3021, { potongan: true, target_ids: ['bandi-a'], grup_id: 'gBandi' }),
+    pay('gBandi-b', 'Bandi', '2026-12-13', 3000000, 'Lunas', 3022, { target_ids: ['bandi-b'], grup_id: 'gBandi' }),
+    pay('gBandi-c', 'Bandi', '2026-12-13', 3110000, 'Lunas', 3023, { potongan: true, target_ids: ['bandi-c'], grup_id: 'gBandi' }),
+    pay('gBandi-d', 'Bandi', '2026-12-13', 2140000, 'Lunas', 3024, { target_ids: ['bandi-d'], grup_id: 'gBandi' }),
+    pay('gBandi-e', 'Bandi', '2026-12-13', 3780000, 'Lunas', 3025, { target_ids: ['bandi-e'], grup_id: 'gBandi' }),
+  ];
+  const bayarBandi = [tuBandi, ...grupBandi];
+  const alokBandi = buatAlokasi(bayarBandi.slice(), itemBandi.slice(), []);
+  const rowsBandi = itemBandi.map((t) => ({
+    tgl: t.hari, desk: 'Spa', qty: t.qty, harga: t.harga,
+    potongan: alokBandi.trx.get(t.id).potongan, kunciItem: 'P:' + t.id,
+    lunas: alokBandi.trx.get(t.id).lunas,
+  }));
+  cek('AG rincian TU memang terpotong potongan (sumber salah tampil)',
+    itemBandi.reduce((sum, t) => sum + alokBandi.trx.get(t.id).rincian.filter((x) => x.jenis === 'TU').reduce((a, x) => a + x.jumlah, 0), 0), 9980000);
+  const cicilanBandi = cicilanBonDariPembayaran(rowsBandi, bayarBandi, alokBandi, bayarBandi.map((x) => x.id));
+  cek('AG cicilan TU uang asli 10jt', cicilanBandi.find((c) => c.jenis === 'TU')?.jumlah, 10000000);
+  cek('AG cicilan CASH uang asli 5.920.000', cicilanBandi.find((c) => c.jenis === 'Lunas')?.jumlah, 5920000);
+  const bandi = kakiBon(rowsBandi, cicilanBandi);
+  cek('AG urutan kaki JUMLAH TU CASH LUNAS', bandi.filter((f) => f.l).map((f) => f.l).join('|'), 'JUMLAH|TU-11/12/26|CASH-13/12/26|LUNAS');
   cek('AG JUMLAH asli', bandi.find((f) => f.l === 'JUMLAH')?.v, '15.920.000');
-  cek('AG POTONGAN sebelum LUNAS dan kaki ketemu (JUMLAH-LUNAS)', bandi.find((f) => f.l === 'POTONGAN')?.v, '- 40.000');
-  cek('AG LUNAS dilingkari', bandi.find((f) => f.l === 'LUNAS')?.v + '/' + bandi.find((f) => f.l === 'LUNAS')?.lingkaran, '15.880.000/true');
+  cek('AG TU tampil 10jt bukan 9.980.000', bandi.find((f) => f.l.startsWith('TU-'))?.v, '- 10.000.000');
+  cek('AG CASH tampil 5.920.000', bandi.find((f) => f.l.startsWith('CASH-'))?.v, '- 5.920.000');
+  cek('AG LUNAS uang penuh dilingkari', bandi.find((f) => f.l === 'LUNAS')?.v + '/' + bandi.find((f) => f.l === 'LUNAS')?.lingkaran, '15.920.000/true');
+  cek('AG tanpa POTONGAN dobel', bandi.some((f) => f.l === 'POTONGAN'), false);
   cek('AG tanpa SISA', bandi.some((f) => f.l === 'SISA'), false);
+  // Jalur editor (baris utuh) derivasi yang sama.
+  const bandiEditor = kakiBon(rowsBandi, cicilanDariBarisTampil(rowsBandi, rowsBandi, alokBandi, bayarBandi));
+  cek('AG editor: TU tetap 10jt', bandiEditor.find((f) => f.l.startsWith('TU-'))?.v, '- 10.000.000');
+  cek('AG editor: LUNAS tetap penuh', bandiEditor.find((f) => f.l === 'LUNAS')?.v, '15.920.000');
+
+  // Kasus NORMAL berpotongan di transaksi tertutup TU (pola Q):
+  // TU asli + CASH asli + POTONGAN = JUMLAH, TU tidak kepotong.
+  const A = trx('agqa', 'H. SK', '2026-12-09', 10000000, 3101, 'Ori');
+  const B = trx('agqb', 'H. SK', '2026-12-11', 5636000, 3102, 'Spa');
+  const tuQ = pay('tuAgQ', 'H. SK', '2026-12-13', 10000000, 'TU', 3111);
+  const grupQ = simpanPecah('H. SK', '2026-12-16', [
+    { key: 'Pagqa', rid: 'agqa', side: 'P', sisa: 0, total: 10000000, status: 'TU' },
+    { key: 'Pagqb', rid: 'agqb', side: 'P', sisa: 5636000, total: 5636000, status: 'Belum' },
+  ], { Pagqa: 36000, Pagqb: 0 }, 'gAgQ', 5600000);
+  const bayarQ = [tuQ, ...grupQ];
+  const alokQ = buatAlokasi(bayarQ.slice(), [A, B], []);
+  const rowsQ = [A, B].map((t) => ({
+    tgl: t.hari, desk: 'Ori', qty: 100, harga: t.total / 100,
+    potongan: alokQ.trx.get(t.id).potongan, kunciItem: 'P:' + t.id, lunas: alokQ.trx.get(t.id).lunas,
+  }));
+  const cicilanQ = cicilanBonDariPembayaran(rowsQ, bayarQ, alokQ, bayarQ.map((x) => x.id));
+  cek('AG normal: cicilan TU asli 10jt', cicilanQ.find((c) => c.jenis === 'TU')?.jumlah, 10000000);
+  cek('AG normal: cicilan CASH asli 5,6jt', cicilanQ.find((c) => c.jenis === 'Lunas')?.jumlah, 5600000);
+  const kakiQ = kakiBon(rowsQ, cicilanQ);
+  cek('AG normal: urutan JUMLAH TU CASH POTONGAN LUNAS',
+    kakiQ.filter((f) => f.l).map((f) => f.l).join('|'), 'JUMLAH|TU-13/12/26|CASH-16/12/26|POTONGAN|LUNAS');
+  cek('AG normal: TU + CASH + POTONGAN = JUMLAH',
+    10000000 + 5600000 + 36000, 15636000);
+  cek('AG normal: POTONGAN 36rb', kakiQ.find((f) => f.l === 'POTONGAN')?.v, '- 36.000');
+  cek('AG normal: LUNAS TU+CASH', kakiQ.find((f) => f.l === 'LUNAS')?.v, '15.600.000');
+  // Editor mengeluarkan baris cash: TU asli tetap, tanpa POTONGAN dobel.
+  const kakiQEditor = kakiBon([rowsQ[0]], cicilanDariBarisTampil(rowsQ, [rowsQ[0]], alokQ, bayarQ));
+  cek('AG editor keluar B: TU asli 10jt', kakiQEditor.find((f) => f.l.startsWith('TU-'))?.v, '- 10.000.000');
+  cek('AG editor keluar B: LUNAS 10jt', kakiQEditor.find((f) => f.l === 'LUNAS')?.v, '10.000.000');
+  cek('AG editor keluar B: tanpa POTONGAN dobel', kakiQEditor.some((f) => f.l === 'POTONGAN'), false);
+
+  // TU lintas siklus: porsi siklus ini saja, tetap uang asli porsinya.
+  const X = trx('agx', 'Budi', '2026-12-01', 8000000, 3201, 'Ori');
+  const Y = trx('agy', 'Budi', '2026-12-05', 5000000, 3202, 'Spa');
+  const tuLintas = pay('tuAgLintas', 'Budi', '2026-12-03', 10000000, 'TU', 3211);
+  const konvX = pay('gAgX', 'Budi', '2026-12-04', 0, 'Lunas', 3212, { target_ids: ['agx'], grup_id: 'gAgX' });
+  const cashY = pay('gAgY', 'Budi', '2026-12-06', 3000000, 'Lunas', 3213, { target_ids: ['agy'], grup_id: 'gAgY' });
+  const bayarLintas = [tuLintas, konvX, cashY];
+  const alokLintas = buatAlokasi(bayarLintas.slice(), [X, Y], []);
+  const rowX = { tgl: X.hari, desk: 'Ori', qty: 100, harga: 80000, potongan: 0, kunciItem: 'P:agx', lunas: alokLintas.trx.get('agx').lunas };
+  const rowY = { tgl: Y.hari, desk: 'Spa', qty: 100, harga: 50000, potongan: 0, kunciItem: 'P:agy', lunas: alokLintas.trx.get('agy').lunas };
+  const cicilanX = cicilanBonDariPembayaran([rowX], bayarLintas, alokLintas, ['tuAgLintas', 'gAgX']);
+  cek('AG TU lintas: siklus A porsi 8jt', cicilanX.find((c) => c.jenis === 'TU')?.jumlah, 8000000);
+  const cicilanY = cicilanBonDariPembayaran([rowY], bayarLintas, alokLintas, ['tuAgLintas', 'gAgY']);
+  cek('AG TU lintas: siklus B porsi 2jt', cicilanY.find((c) => c.jenis === 'TU')?.jumlah, 2000000);
+  cek('AG TU lintas: CASH B 3jt', cicilanY.find((c) => c.jenis === 'Lunas')?.jumlah, 3000000);
   // Pelunasan sebagian sungguhan: sisa lebih besar dari potongan,
   // baris belum semua lunas -> tetap SISA, POTONGAN sebelumnya.
   const sebagian = kakiBon([
