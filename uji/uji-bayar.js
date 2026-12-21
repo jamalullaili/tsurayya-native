@@ -745,7 +745,7 @@ console.log('=== Skenario AA: kaki bon konversi TU Rp0, float, TU-TF, editor Rp1
     { tgl: '2026-12-16', metode: 'Cash', jumlah: 0, jenis: 'Lunas' },
   ]);
   cek('AA potongan TU: LUNAS 9jt', konvPot.find((f) => f.l === 'LUNAS')?.v, '9.000.000');
-  cek('AA potongan TU: POTONGAN di bawah LUNAS', konvPot.find((f) => f.l === 'POTONGAN')?.v, '- 1.000.000');
+  cek('AA potongan TU: POTONGAN tampil', konvPot.find((f) => f.l === 'POTONGAN')?.v, '- 1.000.000');
   // Potongan penuh bayar Rp0.
   const potPenuh = kakiBon([baris(10000000, 10000000)], [
     { tgl: '2026-12-16', metode: 'Cash', jumlah: 0, jenis: 'Lunas' },
@@ -912,6 +912,59 @@ console.log('=== Skenario AF: Belum Bayar tertutup TU tampil total, bukan nol (J
   cek('AF belum bayar biasa tanpa keterangan', biasa.sisaTampil, null);
   // Kontanan tertutup TU per transaksi: sama, tidak nol.
   cek('AF Kontanan tertutup TU tidak nol', nilaiTampilBelumBayar(1000000, 0, true).utama, 1000000);
+}
+
+console.log('=== Skenario AG: kaki bon Bandi, potongan dobel data lama (Jamalul 22 Des) ===');
+{
+  // Screenshot 22 Des 04:43: JUMLAH 15.920.000, TU-11/12 -9.980.000,
+  // CASH-13/12 -5.900.000, lalu SISA 20.000 dan POTONGAN -20.000 di
+  // bawahnya tanpa LUNAS/stempel. Data lama: TU asli 10.000.000 +
+  // CASH 5.920.000, potongan 10rb x2 di baris tertutup TU terhitung
+  // dobel di rincian. Seluruh baris sudah ditutup pelunasan, jadi
+  // kaki harus JUMLAH, TU, CASH, POTONGAN, LUNAS (stempel ikut LUNAS
+  // di layar/PDF/WA karena satu footer yang sama).
+  const barisBandi = (tgl, desk, qty, harga, potongan = 0) => ({ tgl, desk, qty, harga, potongan, kunciItem: 'P:bandi' + desk + tgl, lunas: true });
+  const bandi = kakiBon([
+    barisBandi('2026-12-08', 'Tv', 40, 68000, 10000),
+    barisBandi('2026-12-08', 'Spa', 60, 50000),
+    barisBandi('2026-12-09', 'Tm', 60, 52000, 10000),
+    barisBandi('2026-12-10', 'SPA', 60, 55000),
+    barisBandi('2026-12-11', 'Spa', 60, 63000),
+  ], [
+    { tgl: '2026-12-11', metode: 'Cash', jumlah: 9980000, jenis: 'TU' },
+    { tgl: '2026-12-13', metode: 'Cash', jumlah: 5900000, jenis: 'Lunas' },
+  ]);
+  const urut = bandi.filter((f) => f.l).map((f) => f.l).join('|');
+  cek('AG urutan kaki JUMLAH TU CASH POTONGAN LUNAS', urut, 'JUMLAH|TU-11/12/26|CASH-13/12/26|POTONGAN|LUNAS');
+  cek('AG JUMLAH asli', bandi.find((f) => f.l === 'JUMLAH')?.v, '15.920.000');
+  cek('AG POTONGAN sebelum LUNAS dan kaki ketemu (JUMLAH-LUNAS)', bandi.find((f) => f.l === 'POTONGAN')?.v, '- 40.000');
+  cek('AG LUNAS dilingkari', bandi.find((f) => f.l === 'LUNAS')?.v + '/' + bandi.find((f) => f.l === 'LUNAS')?.lingkaran, '15.880.000/true');
+  cek('AG tanpa SISA', bandi.some((f) => f.l === 'SISA'), false);
+  // Pelunasan sebagian sungguhan: sisa lebih besar dari potongan,
+  // baris belum semua lunas -> tetap SISA, POTONGAN sebelumnya.
+  const sebagian = kakiBon([
+    { tgl: '2026-12-08', desk: 'Tv', qty: 100, harga: 100000, potongan: 100000, kunciItem: 'P:ag1', lunas: true },
+    { tgl: '2026-12-09', desk: 'Spa', qty: 100, harga: 100000, potongan: 0, kunciItem: 'P:ag2', lunas: false },
+  ], [{ tgl: '2026-12-13', metode: 'Cash', jumlah: 9000000, jenis: 'Lunas' }]);
+  cek('AG sebagian: urutan POTONGAN sebelum SISA',
+    sebagian.filter((f) => f.l).map((f) => f.l).join('|'), 'JUMLAH|CASH-13/12/26|POTONGAN|SISA');
+  cek('AG sebagian: SISA sebenarnya', sebagian.find((f) => f.l === 'SISA')?.v, '10.900.000');
+  cek('AG sebagian: tanpa LUNAS', sebagian.some((f) => f.l === 'LUNAS'), false);
+  // Sisa kebetulan <= potongan tetapi ada baris belum lunas: bukan
+  // data dobel, tetap SISA (tidak dilabeli LUNAS).
+  const kecil = kakiBon([
+    { tgl: '2026-12-08', desk: 'Tv', qty: 100, harga: 100000, potongan: 100000, kunciItem: 'P:ag3', lunas: true },
+    { tgl: '2026-12-09', desk: 'Spa', qty: 1, harga: 50000, potongan: 0, kunciItem: 'P:ag4', lunas: false },
+  ], [{ tgl: '2026-12-13', metode: 'Cash', jumlah: 9900000, jenis: 'Lunas' }]);
+  cek('AG sisa kecil baris belum lunas: SISA 50rb', kecil.find((f) => f.l === 'SISA')?.v, '50.000');
+  cek('AG sisa kecil baris belum lunas: tanpa LUNAS', kecil.some((f) => f.l === 'LUNAS'), false);
+  // Lunas normal berpotongan: POTONGAN sebelum LUNAS juga.
+  const normal = kakiBon([
+    { tgl: '2026-12-16', desk: 'Ori', qty: 100, harga: 100000, potongan: 20000, kunciItem: 'P:ag5', lunas: true },
+    { tgl: '2026-12-16', desk: 'Rm', qty: 100, harga: 100000, potongan: 0, kunciItem: 'P:ag6', lunas: true },
+  ], [{ tgl: '2026-12-16', metode: 'Cash', jumlah: 19980000, jenis: 'Lunas' }]);
+  cek('AG lunas normal: POTONGAN sebelum LUNAS',
+    normal.filter((f) => f.l).map((f) => f.l).join('|'), 'JUMLAH|POTONGAN|LUNAS');
 }
 
 console.log(gagal ? `\nHASIL: ${gagal} GAGAL` : '\nHASIL: SEMUA LULUS');

@@ -154,8 +154,12 @@ export function hargaBayarPangkat(r: BarisNota): string | undefined {
  *  - Baris TU/CASH/TF tampil bila cicilan > 1, atau ada tukar, atau
  *    belum lunas / kelebihan bayar; satu cicilan yang melunasi
  *    disembunyikan (LUNAS saja cukup).
- *  - LUNAS hijau dilingkari = bayar + tukar; POTONGAN di bawahnya
- *    sebesar JUMLAH − LUNAS agar ketemu.
+ *  - POTONGAN tampil SEBELUM baris penutup (LUNAS/SISA) agar kaki
+ *    bon terbaca urut dari atas: JUMLAH − cicilan − POTONGAN =
+ *    SISA, atau JUMLAH − POTONGAN = LUNAS (Jamalul 22 Des: POTONGAN
+ *    di bawah SISA membuat bon Bandi terbaca hancur).
+ *  - LUNAS hijau dilingkari = bayar + tukar; POTONGAN-nya sebesar
+ *    JUMLAH − LUNAS agar ketemu.
  *  - Sisa bertanda: negatif merah (kelebihan / Jamalul yang bayar),
  *    baris cicilannya tetap tampil sebagai penjelasan. */
 export function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: BarisTukar[] = []): EntriKaki[] {
@@ -174,11 +178,22 @@ export function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: Bari
   const sisaAkhir = total - pot - bayar - tukarTotal;
   // Tertutup TU/tukar penuh BUKAN lunas: LUNAS hanya bila ada
   // pembayaran berniat Lunas yang menutupnya (selain itu SISA 0).
+  const semuaBarisLunas = rowsTampil.length > 0 && rowsTampil.every((r) => r.lunas);
   const lunasPenuh = adaLunas && (sisaAkhir === 0
     // Editor mengeluarkan sebagian sub-baris Diluar: pembulatan
     // sebanding cicilan/potongan bisa menggeser Rp1; itemnya sendiri
     // sudah lunas menurut alokasi, jadi tetap LUNAS.
-    || (rowsTampil.length > 0 && rowsTampil.every((r) => r.lunas) && Math.abs(sisaAkhir) <= 1));
+    || (semuaBarisLunas && Math.abs(sisaAkhir) <= 1)
+    // Data lama tidak konsisten (Bandi 13 Des, screenshot Jamalul
+    // 22 Des): potongan baris tertutup TU terhitung dobel — rincian
+    // TU dan cash sama-sama berkurang potongan — sehingga sisa
+    // akhir persis sebesar potongan padahal seluruh baris sudah
+    // ditutup pelunasan. Siklus begitu tetap LUNAS (POTONGAN tampil
+    // JUMLAH − LUNAS agar kaki ketemu), bukan SISA sebesar potongan
+    // lalu POTONGAN di bawahnya. Syarat semua baris lunas menjaga
+    // pelunasan sebagian yang sisanya kebetulan ≤ potongan tetap
+    // tampil SISA.
+    || (semuaBarisLunas && sisaAkhir > 0 && sisaAkhir <= pot));
 
   if (rowsTampil.length > 1) out.push({ l: 'JUMLAH', v: formatAngka(total), tebal: true });
 
@@ -227,13 +242,15 @@ export function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: Bari
   }
 
   if (cicilanValid.length > 0 || tukarValid.length > 0 || adaLunas) {
+    // POTONGAN sebelum penutup: lunas sebesar JUMLAH − LUNAS (data
+    // lama dobel potongan ikut ketemu), belum lunas sebesar potongan
+    // barisnya.
+    const potTampil = lunasPenuh ? total - (bayar + tukarTotal) : pot;
+    if (potTampil > 0) out.push({ l: 'POTONGAN', v: '- ' + formatAngka(potTampil), red: true, kecil: true });
     if (lunasPenuh) {
       out.push({ l: 'LUNAS', v: formatAngka(bayar + tukarTotal), tebal: true, warna: '#047857', lingkaran: true });
-      const potTampil = total - (bayar + tukarTotal);
-      if (potTampil > 0) out.push({ l: 'POTONGAN', v: '- ' + formatAngka(potTampil), red: true, kecil: true });
     } else {
       out.push({ l: 'SISA', v: formatAngka(sisaAkhir), tebal: true, ...(sisaAkhir < 0 ? { warna: '#be123c' } : {}) });
-      if (pot > 0) out.push({ l: 'POTONGAN', v: '- ' + formatAngka(pot), red: true, kecil: true });
     }
   }
   for (let i = rowsTampil.length + out.length; i < 13; i++) out.push({ l: '', v: '' });
