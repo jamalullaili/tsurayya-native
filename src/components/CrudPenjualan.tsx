@@ -3,6 +3,7 @@ import { FaIcon } from './icons';
 import { Alert, KeyboardAvoidingView, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { ambilTabel, invalidateCache, supabase } from '../lib/supabase';
+import { rpcHapusGrupPembayaran, rpcSimpanGrupPembayaran } from '../lib/rpcPembayaran';
 import { useAuth } from '../context/AuthContext';
 import type { BarangMasuk, Diluar, Pembayaran, Pengirim, TransaksiPengecer } from '../lib/types';
 import { batasTanggalBayar, buatAlokasi, discGrup, idSaldoTuGrup, isLapak, kunciGrup, kunciItemGrup, kunciNama, kunciTerbuka, namaInduk, pembayaranTanpaGrupEdit, riwayatGrupIds, sisaDiluar, sisaTrx, totalDiluar } from '../lib/hitung';
@@ -1301,14 +1302,13 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
     setDisc(d1);
   };
 
-  // Hapus grup tanpa RPC atomik (tidak ada RPC Supabase untuk ini;
-  // membuat RPC baru butuh izin Jamalul): pembayaran dihapus DULU
-  // dalam satu request, rincian sesudahnya. Bila request kedua gagal,
-  // yang tertinggal hanya rincian yatim dari pembayaran yang sudah
-  // mati — bukan pembayaran hidup tanpa rincian. Rincian dicoba dua
-  // kali; mesin alokasi tidak membaca rincian P/D, jadi kegagalan
-  // bersih-bersihnya tidak mengubah angka apa pun.
+  // Hapus grup lewat RPC atomik (disetujui Jamalul 22 Des 2026):
+  // pembayaran + rinciannya dihapus lunak dalam satu transaksi
+  // server. Fallback batch lama hanya bila RPC belum diterapkan:
+  // pembayaran dihapus dulu, rincian sesudahnya, dicoba dua kali.
   const hapusGrupTulis = async (ids: string[]) => {
+    const rpc = await rpcHapusGrupPembayaran(ids);
+    if (rpc.ok) return;
     await lemparBilaGagal(supabase.from('pembayaran').update({ dihapus: true }).in('id', ids));
     try {
       await lemparBilaGagal(supabase.from('pembayaran_rincian').update({ dihapus: true }).in('pembayaran_id', ids));
@@ -1338,16 +1338,11 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
   const simpan = jalankan(async () => {
     if (!k) throw new Error('Nama pembeli kosong atau hanya tanda baca.');
     if (!stEfektif.ok) throw new Error(`Belum bisa disimpan — status: ${stEfektif.teks}.`);
-    // Tanpa RPC atomik, simpan grup dibuat seaman mungkin sisi
-    // aplikasi (audit 21 Des temuan 8): semua baris pembayaran baru
-    // ditulis dalam SATU insert batch dan semua rinciannya dalam satu
-    // insert batch (satu request = satu transaksi di server per
-    // tabel), grup lama yang diedit dihapus sesudahnya, dan bila ada
-    // langkah gagal sebelum grup lama terhapus, baris baru dibersihkan
-    // lagi (rollback lunak) agar tidak ada pembayaran dobel/sebagian.
-    // Batasnya: bila koneksi putus tepat sesudah server menulis tapi
-    // sebelum jawaban sampai, rollback pun bisa gagal — itu hanya
-    // bisa ditutup RPC atomik di Supabase.
+    // Simpan grup lewat RPC atomik (disetujui Jamalul 22 Des 2026):
+    // baris baru + rincian + hapus grup lama satu transaksi server,
+    // semua jadi atau semua batal. Fallback batch lama (insert batch
+    // + hapus grup lama + rollback lunak) hanya bila RPC belum
+    // diterapkan di Supabase.
     const barisBaru: Array<Record<string, unknown>> = [];
     const rincianBaru: Array<Record<string, unknown>> = [];
     if (pakaiSplit) {
@@ -1440,12 +1435,19 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
       if (!idBaruSemua.length) return;
       try { await hapusGrupTulis(idBaruSemua); } catch { /* best effort */ }
     };
+    // RPC di luar try rollback: bila jawabannya hilang di jalan,
+    // hasilnya tidak diketahui dan baris baru TIDAK boleh dibersihkan
+    // (bisa saja transaksinya sudah jadi di server).
+    const rpc = barisBaru.length
+      ? await rpcSimpanGrupPembayaran(barisBaru, rincianBaru, editIds ?? [])
+      : { ok: false, belumAda: true };
     try {
-      if (barisBaru.length) await lemparBilaGagal(supabase.from('pembayaran').insert(barisBaru));
-      if (rincianBaru.length) await lemparBilaGagal(supabase.from('pembayaran_rincian').insert(rincianBaru));
-      // Grup lama dihapus sesudah baris baru utuh; pembayaran lama
-      // dulu (satu request), rincian lama bersih-bersih sesudahnya.
-      if (editIds) await hapusGrupTulis(editIds);
+      if (!rpc.ok) {
+        if (barisBaru.length) await lemparBilaGagal(supabase.from('pembayaran').insert(barisBaru));
+        if (rincianBaru.length) await lemparBilaGagal(supabase.from('pembayaran_rincian').insert(rincianBaru));
+        // Grup lama dihapus sesudah baris baru utuh.
+        if (editIds) await hapusGrupTulis(editIds);
+      }
     } catch (e) {
       // Gagal sebelum grup lama terhapus: bersihkan baris baru agar
       // keadaan kembali seperti sebelum Simpan. (Bila hapus grup lama
