@@ -116,12 +116,40 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
     () => hitungUnitSetoran(data.pengirim, data.barang, data.setoran, data.pecahan),
     [data.pengirim, data.barang, data.setoran, data.pecahan],
   );
-  const hasil = useMemo(
-    () => (editId
-      ? hitungUnitSetoran(data.pengirim, data.barang, data.setoran.filter((s) => s.id !== editId), data.pecahan)
-      : hasilPenuh),
-    [data.pengirim, data.barang, data.setoran, data.pecahan, editId, hasilPenuh],
-  );
+  // Unit yang disentuh satu pembayaran menurut alokasi penuh:
+  // target tanggal_tagihan-nya, unit yang rincian alokasinya memuat
+  // pembayaran itu, dan unit yang pembayaran itu penutupnya.
+  const unitDisentuh = (row: SetoranPengirim): Set<string> => {
+    const out = new Set<string>((row.tanggal_tagihan ?? []).filter(Boolean));
+    for (const u of hasilPenuh.unitByNama.get(k)?.values() ?? []) {
+      if (u.lunasPayId === row.id || u.rincian.some((r) => r.payId === row.id)) out.add(u.hari);
+    }
+    return out;
+  };
+  // Setoran yang dihitung saat satu baris dikeluarkan untuk diedit.
+  // Pembayaran sesudah baris itu (KU maupun Lunas, termasuk tanggal
+  // sama — pola P. Eman di Penjualan) yang di data penuh tidak
+  // menyentuh unit baris ini adalah untuk siklus berikutnya: jangan
+  // mengalir ke unit yang diedit hanya karena barisnya dikeluarkan.
+  // Pembayaran yang memang menyentuh unit itu tetap dihitung.
+  const setoranTanpaEdit = (row: SetoranPengirim): SetoranPengirim[] => {
+    const subjek = unitDisentuh(row);
+    if (row.niat === 'Lunas' && subjek.size === 0 && row.hari) subjek.add(row.hari);
+    return data.setoran.filter((s) => {
+      if (s.id === row.id) return false;
+      if (!row.tanggal || namaDariId.get(s.pengirim_id ?? '') !== k) return true;
+      if ((s.tanggal || '') < row.tanggal) return true;
+      return [...unitDisentuh(s)].some((h) => subjek.has(h));
+    });
+  };
+
+  const hasil = useMemo(() => {
+    const rowEdit = editId ? data.setoran.find((s) => s.id === editId) : undefined;
+    return rowEdit
+      ? hitungUnitSetoran(data.pengirim, data.barang, setoranTanpaEdit(rowEdit), data.pecahan)
+      : hasilPenuh;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data.pengirim, data.barang, data.setoran, data.pecahan, editId, hasilPenuh, k, namaDariId]);
   const items = useMemo(() => buatItems(hasil.unitByNama.get(k)), [hasil, k]);
 
   const j = keAngka(jumlah);
@@ -129,17 +157,31 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
   const targetJumlah = jenis === 'Lunas'
     ? terpilih.reduce((a, i) => a + i.sisa, 0)
     : items.reduce((a, i) => a + i.sisa, 0);
-  const st = statusSetoran(jenis, j, targetJumlah, terpilih.length > 0, potonganFlag);
+  const stDasar = statusSetoran(jenis, j, targetJumlah, terpilih.length > 0, potonganFlag);
+  // Pelunasan bertanggal sebelum unit terpilih tertua tidak menemukan
+  // tagihannya di mesin alokasi (unitnya belum ada pada tanggal itu)
+  // dan uangnya menggantung — blokir Simpan, tanggal sama tetap boleh.
+  const unitTertua = terpilih.reduce((a, i) => (!a || i.hari < a ? i.hari : a), '');
+  const tglTerlaluAwal = jenis === 'Lunas' && !!unitTertua && !!tgl && tgl < unitTertua;
+  const st = tglTerlaluAwal ? { ...stDasar, teks: 'Tanggal terlalu awal', ok: false } : stDasar;
 
   // Riwayat pembayaran relevan dengan unit hari fokus (relevan() web).
+  // Baris Lunas yang menargetkan unit fokus selalu tampil walau mesin
+  // tidak mencatatnya sebagai penutup — Lunas Rp0 (dilewati mesin)
+  // dan Lunas bertanggal sebelum unitnya ada (uang menggantung)
+  // harus tetap bisa diedit/dihapus, bukan hilang dari riwayat.
   const riwayat = useMemo(() => {
     const u = hasilPenuh.unitByNama.get(k)?.get(target.hariFokus);
-    if (!u) return [];
     const pays = hasilPenuh.paysByNama.get(k) ?? [];
     return data.setoran
       .filter((s) => namaDariId.get(s.pengirim_id ?? '') === k)
       .filter((s) => {
-        if (s.niat === 'Lunas') return u.lunasPayId === s.id;
+        if (s.niat === 'Lunas') {
+          return u?.lunasPayId === s.id
+            || (s.tanggal_tagihan ?? []).includes(target.hariFokus)
+            || (!(s.tanggal_tagihan ?? []).length && s.hari === target.hariFokus);
+        }
+        if (!u) return false;
         if (u.rincian.some((r) => r.payId === s.id)) return true;
         if (u.lunas && u.siklusNo != null) {
           const info = pays.find((p) => p.id === s.id);
@@ -174,7 +216,7 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
   };
 
   const masukEdit = (row: SetoranPengirim) => {
-    const tanpa = hitungUnitSetoran(data.pengirim, data.barang, data.setoran.filter((s) => s.id !== row.id), data.pecahan);
+    const tanpa = hitungUnitSetoran(data.pengirim, data.barang, setoranTanpaEdit(row), data.pecahan);
     const itemsEdit = buatItems(tanpa.unitByNama.get(k));
     setEditId(row.id);
     setJenis(row.niat === 'Lunas' ? 'Lunas' : 'TU');
@@ -182,8 +224,13 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
     setJumlah(formatAngka(Number(row.jumlah) || 0));
     setMetode(row.metode === 'Cash' ? 'Cash' : 'Tf');
     setPotonganFlag(!!row.potongan);
+    // Centangan dari tanggal_tagihan; baris warisan tanpa
+    // tanggal_tagihan dicentang dari unit yang ditutupnya menurut
+    // alokasi penuh (pola grup warisan Penjualan), bukan kosong.
+    const target = (row.tanggal_tagihan ?? []).filter(Boolean);
+    const centang = target.length ? target : [...unitDisentuh(row)];
     setPilih(row.niat === 'Lunas'
-      ? new Set((row.tanggal_tagihan ?? []).filter((h) => itemsEdit.some((i) => i.id === h)))
+      ? new Set(centang.filter((h) => itemsEdit.some((i) => i.id === h)))
       : new Set());
   };
 
@@ -199,10 +246,17 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
       tanggal_tagihan: tt.length ? tt : [tgl], dihapus: false,
     };
     // Tulis baris baru dulu, hapus baris lama sesudahnya (pelajaran
-    // insiden Lipi: kegagalan di tengah tidak mengotori data).
-    await lemparBilaGagal(supabase.from('setoran_pengirim').insert(baris));
-    if (editId) {
-      await lemparBilaGagal(supabase.from('setoran_pengirim').update({ dihapus: true }).eq('id', editId));
+    // insiden Lipi: kegagalan di tengah tidak mengotori data). Bila
+    // hapus baris lama gagal, baris baru dibersihkan lagi (rollback
+    // lunak) agar tidak ada setoran dobel.
+    try {
+      await lemparBilaGagal(supabase.from('setoran_pengirim').insert(baris));
+      if (editId) {
+        await lemparBilaGagal(supabase.from('setoran_pengirim').update({ dihapus: true }).eq('id', editId));
+      }
+    } catch (e) {
+      try { await supabase.from('setoran_pengirim').update({ dihapus: true }).eq('id', baris.id); } catch { /* best effort */ }
+      throw e;
     }
   });
 
@@ -376,7 +430,6 @@ const s = StyleSheet.create({
   riwayatBaris: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 9, borderTopWidth: 1, borderTopColor: '#f5f5f4', borderRadius: 8, paddingHorizontal: 4 },
   riwayatJumlah: { fontSize: 13.5, fontWeight: '800', color: '#1c1917' },
   riwayatSub: { fontSize: 11, color: '#78716c', marginTop: 1 },
-  riwayatAksi: { fontSize: 13.5, fontWeight: '800', color: '#0b2f5b' },
   riwayatBtn: { backgroundColor: '#eef4fb', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
   riwayatBtnHapus: { backgroundColor: '#fff1f2', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },
 });

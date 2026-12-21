@@ -4,7 +4,7 @@ import { useFocusEffect, useNavigation, useRoute } from '@react-navigation/nativ
 import { ambilTabel, pakaiVersiData } from '../lib/supabase';
 import type { BarangMasuk, Diluar, PecahanNota, Pembayaran, PembayaranRincian, Pengirim, TransaksiPengecer, UangMakanAbsen, UangMakanBayar } from '../lib/types';
 import { formatAngka, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
-import { bayarTrx, buatAlokasi, buatLapakBayar, sisaTrx, type HasilAlokasi, makanHarianMap } from '../lib/hitung';
+import { bayarTrx, buatAlokasi, buatLapakBayar, hitungLabaPerBulan, sisaTrx, type HasilAlokasi, type LabaBulanRow, makanHarianMap } from '../lib/hitung';
 import { AppHeader, GlassCard, StateView, TabKartuDua, screenStyles } from '../components/common';
 import { PhIcon, RiIcon } from '../components/icons';
 import { UangMakanIsi } from './UangMakanScreen';
@@ -30,8 +30,7 @@ const warnaLaba = (untung: number, semuaLunas: boolean) =>
 const NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const bulanLabel = (key: string) => `${NAMA_BULAN[Number(key.slice(5, 7)) - 1]} ${key.slice(0, 4)}`;
 
-interface HariRow { key: string; jual: number; modal: number; ongkos: number; makan: number; bayar: number; kurang: number; untung: number; semuaLunas: boolean; }
-interface BulanRow { key: string; label: string; hari: number; untung: number; }
+interface HariRow { key: string; jual: number; modal: number; ongkos: number; makan: number; bayar: number; kurang: number; untung: number; semuaLunas: boolean; adaJual: boolean; }
 interface Data {
   trx: TransaksiPengecer[]; barang: BarangMasuk[]; pengirim: Pengirim[]; diluar: Diluar[];
   makan: UangMakanBayar[]; absen: UangMakanAbsen[]; alok: HasilAlokasi;
@@ -49,8 +48,9 @@ interface Data {
  * (makanHarianMap di hitung.ts).
  *
  * Tampilan diseragamkan dengan Penjualan & Nota (perintah Jamalul 9 Des 11:26),
- * lalu disederhanakan atas koreksinya 11:31–11:37; seluruh kolom tabel
- * Rincian RATA KIRI persis web (sebelumnya rata kanan).
+ * lalu disederhanakan atas koreksinya 11:31–11:37; kolom angka tabel
+ * Rincian rata kanan, header rata tengah (rapihan manual Jamalul
+ * 20 Des).
  * Perintah Jamalul 9 Des 19:58 mengubah dua hal: (1) layar ini kini punya
  * DUA TAB seragam Nota/Bon (TabKartuDua) — "Laba" dan "Uang Makan" (menu
  * Uang Makan pindah ke sini; ubin Dashboard membuka tab itu langsung);
@@ -71,9 +71,9 @@ export default function LabaScreen() {
   useFocusEffect(useCallback(() => {
     if (route.params?.tab === 'um') {
       setTab('um');
-      navigation.setParams({ tab: undefined });
+      navigation.setParams({ tab: undefined, nonce: undefined });
     }
-  }, [route.params?.tab, navigation]));
+  }, [route.params?.tab, route.params?.nonce, navigation]));
   const [data, setData] = useState<Data | null>(null);
   const [bulanPilih, setBulanPilih] = useState('');
   const [bulanPopup, setBulanPopup] = useState(false);
@@ -114,7 +114,7 @@ export default function LabaScreen() {
   useFocusEffect(useCallback(() => { load(); }, [load]));
 
   const { bulanRows, hariRows, bulanAktif, modeRange, ringkas } = useMemo(() => {
-    const kosong = { bulanRows: [] as BulanRow[], hariRows: [] as HariRow[], bulanAktif: '', modeRange: 0, ringkas: null as null | { label: string; hari: number; untung: number } };
+    const kosong = { bulanRows: [] as LabaBulanRow[], hariRows: [] as HariRow[], bulanAktif: '', modeRange: 0, ringkas: null as null | { label: string; hari: number; untung: number } };
     if (!data) return kosong;
     const today = hariIniISO();
     const makanMap = makanHarianMap(data.makan, data.absen, today);
@@ -142,7 +142,7 @@ export default function LabaScreen() {
       const kurang = t.reduce((a, x) => a + sisaTrx(x, data.alok), 0);
       const makan = makanMap.get(d) ?? 0;
       const semuaLunas = t.length > 0 && t.every((x) => sisaTrx(x, data.alok) <= 0);
-      return { key: d, jual, modal, ongkos, makan, bayar, kurang, semuaLunas, untung: (semuaLunas ? bayar : jual) - modal - ongkos - makan };
+      return { key: d, jual, modal, ongkos, makan, bayar, kurang, semuaLunas, adaJual: t.length > 0, untung: (semuaLunas ? bayar : jual) - modal - ongkos - makan };
     };
     const hariDetail = (m: string): HariRow[] => {
       const days = new Set<string>();
@@ -153,22 +153,12 @@ export default function LabaScreen() {
       for (const d of makanMap.keys()) if (d.startsWith(m)) days.add(d);
       return [...days].sort().map(barisHari);
     };
-    const bulanSet = new Set<string>();
-    for (const t of data.trx) { const h = hariTrx(t); if (h && h <= today) bulanSet.add(h.slice(0, 7)); }
-    for (const b of data.barang) if (b.hari && b.hari <= today) bulanSet.add(b.hari.slice(0, 7));
-    for (const p of data.pengirim) if (p.hari && p.hari <= today) bulanSet.add(p.hari.slice(0, 7));
-    for (const x of data.diluar) if (x.hari && x.hari <= today) bulanSet.add(x.hari.slice(0, 7));
-    for (const u of data.makan) if (u.tanggal && u.tanggal <= today) bulanSet.add(u.tanggal.slice(0, 7));
-    const keys = [...bulanSet].sort();
-    const rows: BulanRow[] = keys.map((m) => {
-      const hd = hariDetail(m);
-      const hariCatatan = new Set<string>();
-      for (const t of data.trx) { const h = hariTrx(t); if (h && h <= today && h.startsWith(m)) hariCatatan.add(h); }
-      for (const b of data.barang) if (b.hari && b.hari <= today && b.hari.startsWith(m)) hariCatatan.add(b.hari);
-      for (const pp of data.pengirim) if (pp.hari && pp.hari <= today && pp.hari.startsWith(m)) hariCatatan.add(pp.hari);
-      for (const x of data.diluar) if (x.hari && x.hari <= today && x.hari.startsWith(m)) hariCatatan.add(x.hari);
-      return { key: m, label: bulanLabel(m), hari: hariCatatan.size, untung: hd.reduce((a, h) => a + h.untung, 0) };
-    });
+    // Laba per bulan dari fungsi bersama di hitung.ts — rumus yang
+    // sama persis dengan rincian harian di bawah dan Dashboard,
+    // tidak dihitung ulang terpisah di layar ini. Hasilnya bulan
+    // terbaru dulu.
+    const rows = hitungLabaPerBulan(data, NAMA_BULAN, today);
+    const keys = rows.map((r) => r.key).sort();
     const aktif = bulanPilih && keys.includes(bulanPilih) ? bulanPilih : (keys.length ? keys[keys.length - 1] : '');
     // Mode rentang (perintah Jamalul 9 Des 11:38): pilihan "Seminggu
     // terakhir" ('7H') / "2 minggu terakhir" ('14H') di pemilih — rincian
@@ -193,14 +183,15 @@ export default function LabaScreen() {
       const br = rows.find((r) => r.key === aktif);
       ring = br ? { label: br.label, hari: br.hari, untung: br.untung } : null;
     }
-    return { bulanRows: [...rows].reverse(), hariRows: rincian, bulanAktif: aktif, modeRange: range, ringkas: ring };
+    return { bulanRows: rows, hariRows: rincian, bulanAktif: aktif, modeRange: range, ringkas: ring };
   }, [data, bulanPilih]);
 
   const tot = hariRows.reduce((a, h) => ({
     jual: a.jual + h.jual, modal: a.modal + h.modal, ongkos: a.ongkos + h.ongkos, makan: a.makan + h.makan,
     bayar: a.bayar + h.bayar, kurang: a.kurang + h.kurang, untung: a.untung + h.untung,
   }), { jual: 0, modal: 0, ongkos: 0, makan: 0, bayar: 0, kurang: 0, untung: 0 });
-  const periodeLunas = hariRows.length > 0 && hariRows.every((h) => h.semuaLunas);
+  const periodeLunas = hariRows.some((h) => h.adaJual)
+    && hariRows.every((h) => !h.adaJual || h.semuaLunas);
   const labaColor = warnaLaba(tot.untung, periodeLunas);
   // Kartu atas hanya menampilkan periode terpilih saja (perintah Jamalul
   // 9 Des 11:37) — satu baris, tidak memanjang seiring bulan bertambah.
@@ -374,7 +365,6 @@ const s = StyleSheet.create({
   stripDivider: { width: 1, backgroundColor: 'rgba(11,47,91,0.10)', marginVertical: 2 },
   stripLabel: { fontSize: 10.5, fontWeight: '600', color: '#64748b', marginTop: 5, textAlign: 'center', lineHeight: 13 },
   stripVal: { fontFamily: theme.font.sansBlack, marginTop: 3, fontVariant: ['tabular-nums'], textAlign: 'center', letterSpacing: -0.3 },
-  cardTitle: { fontSize: 15.5, fontWeight: '800', color: '#0f172a', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10 },
   cardTitle2: { fontSize: 15.5, fontWeight: '800', color: '#0f172a' },
   rinciHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10 },
   bulanBox: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 12, height: 38, paddingHorizontal: 12, ...theme.shadowCard },
@@ -384,14 +374,13 @@ const s = StyleSheet.create({
   thTengah: { textAlign: 'center', paddingRight: 12 },
   th: { fontSize: 12, fontWeight: '700', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 },
   tdRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 9, borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.05)' },
-  tdRowAktif: { backgroundColor: 'rgba(51,65,85,0.08)' },
   totalRow: { borderTopWidth: 2, borderTopColor: 'rgba(11,47,91,0.15)', backgroundColor: 'rgba(255,255,255,0.5)' },
   td: { fontSize: 14.5, color: '#334155', fontVariant: ['tabular-nums'] },
   tdBulan: { fontSize: 15, fontWeight: '600', color: theme.colors.ink, fontVariant: ['tabular-nums'] },
   tdLaba: { fontFamily: theme.font.sansBlack, fontSize: 15.5, fontVariant: ['tabular-nums'] },
   tfLabel: { fontSize: 11, fontWeight: '700', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 },
   cTgl: { width: 64 },
-  // Semua kolom rincian RATA KIRI persis web (perintah Jamalul 9 Des 11:33).
+  // Kolom angka rincian rata kanan (rapihan manual Jamalul 20 Des).
   cNum: { width: 110, textAlign: 'right', paddingRight: 12 },
   cOngkos: { width: 92, textAlign: 'right', paddingRight: 12 },
   emptyData: { textAlign: 'center', fontStyle: 'italic', color: '#94a3b8', fontSize: 13, paddingVertical: 14 },

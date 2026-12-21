@@ -7,7 +7,7 @@
 //   npx tsc src/lib/hitung.ts src/lib/format.ts src/lib/bonKaki.ts \
 //     --outDir /tmp/ujibayar --module commonjs --target es2020 --skipLibCheck
 //   cp uji/uji-bayar.js /tmp/ujibayar/uji.js && node /tmp/ujibayar/uji.js
-const { buatAlokasi, sisaTrx, sisaDiluar, totalDiluar, kunciNama, namaInduk, kunciGrup, kunciItemGrup, discGrup, pembayaranTanpaGrupEdit, riwayatGrupIds, kunciTerbuka, batasTanggalBayar, idSaldoTuGrup } = require('./hitung.js');
+const { buatAlokasi, sisaTrx, sisaDiluar, totalDiluar, kunciNama, namaInduk, kunciGrup, kunciItemGrup, discGrup, pembayaranTanpaGrupEdit, riwayatGrupIds, kunciTerbuka, batasTanggalBayar, idSaldoTuGrup, warnaPengirim, PALET_PENGIRIM } = require('./hitung.js');
 const { buatBarisDiluar, cicilanDariBarisTampil, kakiBon, hargaBayarPangkat } = require('./bonKaki.js');
 
 let gagal = 0;
@@ -790,6 +790,107 @@ console.log('=== Skenario AA: kaki bon konversi TU Rp0, float, TU-TF, editor Rp1
   const rowsA = [{ tgl: A.hari, desk: 'Ori', qty: 100, harga: 100000, potongan: 0, kunciItem: 'P:aaa', lunas: alokA.trx.get('aaa').lunas }];
   const kakiA = kakiBon(rowsA, cicilanDariBarisTampil(rowsA, rowsA, alokA, [tuA, konvA]));
   cek('AA editor konversi TU: LUNAS tampil', kakiA.find((f) => f.l === 'LUNAS')?.v, '10.000.000');
+}
+
+console.log('=== Skenario AB: Kontanan target terhapus tidak mengalir ke Kontanan lain ===');
+{
+  const K1 = trx('abk1', 'Kontanan', '2026-12-05', 500000, 2001, 'Ori');
+  const K2 = trx('abk2', 'Kontanan', '2026-12-05', 700000, 2002, 'Rm');
+  // TU terikat transaksi yang sudah terhapus: target mentah terisi,
+  // jadi bukan warisan tanpa ikatan — K1/K2 orang lain, tidak disentuh.
+  const tuHilang = pay('abtu', 'Kontanan', '2026-12-05', 500000, 'TU', 2011, { target_ids: ['abk-terhapus'] });
+  const a1 = buatAlokasi([tuHilang], [K1, K2], []);
+  cek('AB TU target terhapus: K1 tetap Belum', a1.trx.get('abk1').status, 'Belum');
+  cek('AB TU target terhapus: K1 sisa penuh', sisaTrx(K1, a1), 500000);
+  cek('AB TU target terhapus: K2 tetap Belum', a1.trx.get('abk2').status, 'Belum');
+  // Pelunasan target terhapus juga tidak menutup Kontanan lain.
+  const lunHilang = pay('ablun', 'Kontanan', '2026-12-06', 500000, 'Lunas', 2012, { target_ids: ['abk-terhapus'], grup_id: 'abG' });
+  const a2 = buatAlokasi([lunHilang], [K1, K2], []);
+  cek('AB Lunas target terhapus: K1 tidak lunas', a2.trx.get('abk1').lunas, false);
+  cek('AB Lunas target terhapus: K2 tidak lunas', a2.trx.get('abk2').lunas, false);
+  // Sisi Diluar sama: TU Kontanan target terhapus tidak mengalir.
+  const D1 = { id: 'abd1', nama: 'Kontanan', hari: '2026-12-05', mode: 'nominal', nominal: 400000, items: [], id_lama: '2003' };
+  const tuD = { id: 'abtuD', nama: 'Kontanan', kind: 'D', tgl: '2026-12-05', jumlah: 400000, niat: 'TU', metode: 'Cash', potongan: false, target_ids: ['abd-terhapus'], grup_id: null, id_lama: '2013' };
+  const a3 = buatAlokasi([tuD], [K1], [D1]);
+  cek('AB TU Diluar target terhapus: Diluar tetap Belum', a3.diluar.get('abd1').status, 'Belum');
+  cek('AB TU Diluar target terhapus: sisa penuh', sisaDiluar(D1, a3), 400000);
+  // Target campuran (satu terhapus, satu ada): yang ada tetap terikat.
+  const tuCampur = pay('abtu2', 'Kontanan', '2026-12-05', 700000, 'TU', 2014, { target_ids: ['abk-terhapus', 'abk2'] });
+  const a4 = buatAlokasi([tuCampur], [K1, K2], []);
+  cek('AB target campuran: K2 tertutup TU ikatannya', a4.trx.get('abk2').status, 'TU');
+  cek('AB target campuran: K1 tidak ikut', a4.trx.get('abk1').status, 'Belum');
+}
+console.log('=== Skenario AC: totalDiluar rupiah bulat per entri ===');
+{
+  cek('AC qty berkoma float dibulatkan', totalDiluar({ mode: 'rincian', nominal: 0, items: [{ nama: 'Ori', berat: 10.7, harga: 85000 }] }), 909500);
+  // Per entri, bukan per item: 500,5 + 500,5 = 1.001 (per item jadi 1.002).
+  cek('AC pembulatan per entri bukan per item', totalDiluar({ mode: 'rincian', nominal: 0, items: [{ berat: 0.5, harga: 1001 }, { berat: 0.5, harga: 1001 }] }), 1001);
+  cek('AC nominal dibulatkan', totalDiluar({ mode: 'nominal', nominal: 1000.5, items: [] }), 1001);
+  cek('AC tanpa item memakai nominal bulat', totalDiluar({ mode: 'rincian', nominal: 999.4, items: [] }), 999);
+  const D = { id: 'acd1', nama: 'Sari', hari: '2026-12-02', mode: 'rincian', nominal: 0, items: [{ nama: 'Ori', berat: 10.7, harga: 85000 }], id_lama: '2101' };
+  const lunD = { id: 'aclunD', nama: 'Sari', kind: 'D', tgl: '2026-12-03', jumlah: 909500, niat: 'Lunas', metode: 'Cash', potongan: false, target_ids: ['acd1'], grup_id: 'acG', id_lama: '2111' };
+  const aD = buatAlokasi([lunD], [], [D]);
+  cek('AC Diluar qty berkoma lunas pas', aD.diluar.get('acd1').lunas, true);
+  cek('AC sisa Diluar 0 persis', sisaDiluar(D, aD), 0);
+  // Cap potongan <50rb hanya mesin Nota: Penjualan tetap tanpa cap.
+  const T = trx('act1', 'Budi', '2026-12-02', 3000000, 2102, 'Ori');
+  const lun = pay('aclun', 'Budi', '2026-12-03', 2900000, 'Lunas', 2112, { potongan: true, target_ids: ['act1'], grup_id: 'acG2' });
+  const aT = buatAlokasi([lun], [T], []);
+  cek('AC Penjualan potongan 100rb tetap lunas (tanpa cap)', aT.trx.get('act1').lunas, true);
+  cek('AC Penjualan potongan tercatat 100rb', aT.trx.get('act1').potongan, 100000);
+}
+console.log('=== Skenario AD: pembulatan cicilan sisa-terbesar, jumlah porsi pas ===');
+{
+  const alokPalsu = (rincian) => ({
+    trx: new Map([['x', { jumlah: rincian.reduce((s, r) => s + r.jumlah, 0), potongan: 0, lunas: false, status: 'TU', tgl: null, metode: 'Cash', rincian, siklusNo: 1, lunasPayId: null }]]),
+    diluar: new Map(), perBayar: new Map(), siklusBayar: new Map(),
+  });
+  const barisNom = (nominal) => ({ tgl: '2026-12-16', desk: 'Ori', qty: null, harga: null, nominal, potongan: 0, kunciItem: 'P:x' });
+  const pays = [
+    { id: 'pa', tgl: '2026-12-13', metode: 'Cash' },
+    { id: 'pb', tgl: '2026-12-14', metode: 'Cash' },
+    { id: 'pc', tgl: '2026-12-15', metode: 'Cash' },
+  ];
+  // Dua porsi eksak 1,5 + 1,5: total pas 3, bukan 2 + 2.
+  const c1 = cicilanDariBarisTampil([barisNom(4)], [barisNom(3)],
+    alokPalsu([{ payId: 'pa', tgl: '', jumlah: 2, jenis: 'TU' }, { payId: 'pb', tgl: '', jumlah: 2, jenis: 'Lunas' }]), pays);
+  cek('AD porsi 1,5+1,5 jadi 2+1', c1.map((c) => c.jumlah).join(','), '2,1');
+  cek('AD jumlah porsi pas total tampil', c1.reduce((s, c) => s + c.jumlah, 0), 3);
+  // Tiga porsi 0,5: total pas 2 (dibulatkan), bukan 1+1+1.
+  const c2 = cicilanDariBarisTampil([barisNom(2)], [barisNom(1)],
+    alokPalsu([{ payId: 'pa', tgl: '', jumlah: 1, jenis: 'TU' }, { payId: 'pb', tgl: '', jumlah: 1, jenis: 'TU' }, { payId: 'pc', tgl: '', jumlah: 1, jenis: 'Lunas' }]), pays);
+  cek('AD tiga porsi 0,5 jumlahnya 2', c2.reduce((s, c) => s + c.jumlah, 0), 2);
+  cek('AD porsi nol tidak tampil', c2.length, 2);
+  // Tiga porsi 1/3: satu rupiah tampil, tidak hilang semua.
+  const c3 = cicilanDariBarisTampil([barisNom(3)], [barisNom(1)],
+    alokPalsu([{ payId: 'pa', tgl: '', jumlah: 1, jenis: 'TU' }, { payId: 'pb', tgl: '', jumlah: 1, jenis: 'TU' }, { payId: 'pc', tgl: '', jumlah: 1, jenis: 'Lunas' }]), pays);
+  cek('AD tiga porsi sepertiga jumlahnya 1', c3.reduce((s, c) => s + c.jumlah, 0), 1);
+  // Tampil utuh: porsi tidak berubah.
+  const c4 = cicilanDariBarisTampil([barisNom(100000)], [barisNom(100000)],
+    alokPalsu([{ payId: 'pa', tgl: '', jumlah: 60000, jenis: 'TU' }, { payId: 'pb', tgl: '', jumlah: 40000, jenis: 'Lunas' }]), pays);
+  cek('AD tampil utuh porsi tetap', c4.map((c) => c.jumlah).join(','), '60000,40000');
+  // Kaki bon dari porsi sisa-terbesar: LUNAS pas total tampil.
+  const kaki = kakiBon([{ ...barisNom(3), lunas: true }], c1);
+  cek('AD kaki bon LUNAS pas 3', kaki.find((f) => f.l === 'LUNAS')?.v, '3');
+}
+console.log('=== Skenario AE: warna pengirim hash kunci nama, tetap persis kunci ===');
+{
+  const pg = (nama, jenis = 'Pengirim') => ({ id: 'p-' + nama, nama, jenis, hari: '2026-12-01', ongkos: 0 });
+  cek('AE P. Imam Kbm biru terkunci', warnaPengirim(pg('P. Imam Kbm'), []), PALET_PENGIRIM[0]);
+  cek('AE ejaan beda spasi/titik kunci sama tetap biru', warnaPengirim(pg('p imam kbm'), []), PALET_PENGIRIM[0]);
+  cek('AE P. Karmidi Blt hijau terkunci', warnaPengirim(pg('P. Karmidi Blt'), []), PALET_PENGIRIM[1]);
+  cek('AE P. Kayun Tmgg indigo terkunci', warnaPengirim(pg('P. Kayun Tmgg'), []), PALET_PENGIRIM[2]);
+  // Mengandung kata imam saja bukan pengirim tetap: ikut hash.
+  cek('AE Imamudin bukan biru terkunci', warnaPengirim(pg('Imamudin'), []), PALET_PENGIRIM[4]);
+  cek('AE P. Kayun tanpa Tmgg bukan indigo terkunci', warnaPengirim(pg('P. Kayun'), []), PALET_PENGIRIM[4]);
+  // Hash: warna sama walau urutan/isi daftar pengirim berubah.
+  const salaman = pg('Salaman');
+  const daftar1 = [pg('Budi'), salaman, pg('H. Rudi')];
+  const daftar2 = [pg('H. Rudi'), pg('Ani'), salaman];
+  cek('AE warna hash tetap antar daftar', warnaPengirim(salaman, daftar1), warnaPengirim(salaman, daftar2));
+  cek('AE warna hash Salaman', warnaPengirim(salaman, []), PALET_PENGIRIM[7]);
+  cek('AE kunci nama sama ejaan beda warna sama', warnaPengirim(pg('H. Rudi'), []), warnaPengirim(pg('h rudi'), []));
+  cek('AE Centengan tetap cokelat', warnaPengirim(pg('P. Imam Kbm', 'Centengan'), []), '#b45309');
 }
 
 console.log(gagal ? `\nHASIL: ${gagal} GAGAL` : '\nHASIL: SEMUA LULUS');

@@ -8,7 +8,7 @@ import { hitungBelumLengkap } from '../lib/belumLengkap';
 import { formatAngka, formatModalSingkat, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
 import {
   bayarTrx, buatAlokasi, buatLapakBayar, isLapak, rincianDiluar, sisaDiluar, sisaTrx, statusDiluar, statusTrx,
-  kunciGrup, namaInduk, totalDiluar, warnaPengirim, type Alokasi, type HasilAlokasi,
+  kunciGrup, totalDiluar, warnaPengirim, type Alokasi, type HasilAlokasi,
 } from '../lib/hitung';
 import { AppHeader, BannerTanggal, Card, GlassCard, StateView, TabKartuDua, screenStyles } from '../components/common';
 import { PenjualanCrudModal, type CrudTarget } from '../components/CrudPenjualan';
@@ -116,7 +116,8 @@ function labelMetode(a: Alokasi | undefined, byPay: Map<string, string>): string
 export default function PenjualanScreen({ route, navigation }: any) {
   const tanggalParam: string | undefined = route?.params?.tanggal;
   const [tanggal, setTanggal] = pakaiTanggalBersama();
-  useEffect(() => { if (tanggalParam) setTanggal(tanggalParam); }, [tanggalParam]);
+  const nonceParam: number | undefined = route?.params?.nonce;
+  useEffect(() => { if (tanggalParam) { setTanggal(tanggalParam); navigation?.setParams?.({ tanggal: undefined, nonce: undefined }); } }, [tanggalParam, nonceParam]);
 
   // Lompat dari tombol Bayar di menu Bon (permintaan Jamalul 9 Des 13:24):
   // gulir otomatis ke baris transaksi tujuan dan sorot ±2,8 detik, pola
@@ -312,25 +313,43 @@ export default function PenjualanScreen({ route, navigation }: any) {
     // Tiap nama membawa target loncat (kartu pengirim pemiliknya, atau
     // Diluar) karena chip nama Belum Bayar bisa diketuk untuk loncat ke
     // kartunya — permintaan Jamalul 8 Des 01:06.
-    const chipMap = new Map<string, { nama: string; namaSet: Set<string>; target: string }>();
+    const chipMap = new Map<string, { id: string; nama: string; namaSet: Set<string>; target: string }>();
     for (const t of data.trx) {
       if (!trxHariIni(t) || isLapak(t)) continue;
       if (sisaTrx(t, data.alok) > 0 && t.pengecer) {
-        const key = kunciGrup(t.pengecer);
+        const b = data.barang.find((bb) => bb.id === t.barang_masuk_id);
+        // Kontanan bukan satu orang: chip-nya per transaksi, tidak
+        // digabung jadi satu chip untuk semua pembeli kontan hari itu.
+        const kontanan = kunciGrup(t.pengecer) === 'kontanan';
+        const key = kontanan ? 'kontanan-P-' + t.id : kunciGrup(t.pengecer);
         if (!chipMap.has(key)) {
-          const b = data.barang.find((bb) => bb.id === t.barang_masuk_id);
-          chipMap.set(key, { nama: t.pengecer.trim(), namaSet: new Set(), target: b ? 'pengirim-' + b.pengirim_id : 'section-diluar' });
+          chipMap.set(key, {
+            id: key,
+            nama: kontanan ? `${t.pengecer.trim()}${b?.nama ? ' · ' + b.nama : ''} · ${formatRupiah(Math.round(sisaTrx(t, data.alok)))}` : t.pengecer.trim(),
+            namaSet: new Set(), target: b ? 'pengirim-' + b.pengirim_id : 'section-diluar',
+          });
         }
-        chipMap.get(key)!.namaSet.add(t.pengecer.trim());
-        chipMap.get(key)!.nama = [...chipMap.get(key)!.namaSet].join(' · ');
+        if (!kontanan) {
+          chipMap.get(key)!.namaSet.add(t.pengecer.trim());
+          chipMap.get(key)!.nama = [...chipMap.get(key)!.namaSet].join(' · ');
+        }
       }
     }
     for (const x of dayDiluar) {
       if (sisaDiluar(x, data.alok) > 0 && x.nama) {
-        const key = kunciGrup(x.nama);
-        if (!chipMap.has(key)) chipMap.set(key, { nama: x.nama.trim(), namaSet: new Set(), target: 'section-diluar' });
-        chipMap.get(key)!.namaSet.add(x.nama.trim());
-        chipMap.get(key)!.nama = [...chipMap.get(key)!.namaSet].join(' · ');
+        const kontanan = kunciGrup(x.nama) === 'kontanan';
+        const key = kontanan ? 'kontanan-D-' + x.id : kunciGrup(x.nama);
+        if (!chipMap.has(key)) {
+          chipMap.set(key, {
+            id: key,
+            nama: kontanan ? `${x.nama.trim()} · Diluar · ${formatRupiah(Math.round(sisaDiluar(x, data.alok)))}` : x.nama.trim(),
+            namaSet: new Set(), target: 'section-diluar',
+          });
+        }
+        if (!kontanan) {
+          chipMap.get(key)!.namaSet.add(x.nama.trim());
+          chipMap.get(key)!.nama = [...chipMap.get(key)!.namaSet].join(' · ');
+        }
       }
     }
     // Ringkasan hari terpilih untuk strip 3 angka (unsur Opsi 2).
@@ -362,14 +381,17 @@ export default function PenjualanScreen({ route, navigation }: any) {
       const bs = dayBarang(p);
       const ada = bs.some((b) => {
         const pcs = data.pecahan.filter((pc) => pc.barang_masuk_id === b.id);
+        const qtyPecahan = pcs.reduce((a, pc) => a + Math.max(0, Number(pc.qty) || 0), 0);
         const modalKosong = pcs.length
           ? pcs.some((pc) => (Number(pc.qty) || 0) > 0 && (Number(pc.modal) || 0) <= 0)
+            || (qtyPecahan < (Number(b.qty) || 0) - 0.001 && (Number(b.modal) || 0) <= 0)
           : (Number(b.modal) || 0) <= 0;
         const terjual = dayTrx(b).reduce((a, t) => a + (Number(t.qty) || 0), 0);
-        const qtyTakKlop = (Number(b.qty) || 0) > 0 && (terjual - (Number(b.qty) || 0) > 0.001
-          || ((Number(b.qty) || 0) - terjual > 0.001 && tanggal < hariIniISO()));
+        const qtyTakKlop = terjual - (Number(b.qty) || 0) > 0.001
+          || ((Number(b.qty) || 0) - terjual > 0.001 && tanggal < hariIniISO());
         const hargaNol = dayTrx(b).some((t) => (Number(t.qty) || 0) > 0 && ((Number(t.harga) || 0) <= 0 || (Number(t.total) || 0) <= 0));
-        return modalKosong || qtyTakKlop || hargaNol;
+        const adaQty = (Number(b.qty) || 0) > 0 || terjual > 0.001;
+        return (adaQty && modalKosong) || qtyTakKlop || hargaNol;
       });
       if (ada) pengirimWarn.add(p.id);
     }
@@ -454,7 +476,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
               <Text style={s.stripPanelTitle}>Belum Bayar &amp; TU — {formatTanggal(tanggal)}</Text>
               <View style={s.chipWrap}>
                 {vm.chips.length ? vm.chips.map((c) => (
-                  <TouchableOpacity key={c.nama} style={s.chipNama} activeOpacity={0.7} onPress={() => pilihNavigasi(c.target)}>
+                  <TouchableOpacity key={c.id} style={s.chipNama} activeOpacity={0.7} onPress={() => pilihNavigasi(c.target)}>
                     <Text style={s.chipNamaText}>{c.nama}</Text>
                   </TouchableOpacity>
                 )) : <Text style={s.kosong}>Tidak ada yang belum bayar di tanggal ini.</Text>}
@@ -850,7 +872,6 @@ const s = StyleSheet.create({
   lapakHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginHorizontal: -14, marginTop: -14, marginBottom: 6, paddingHorizontal: 14, paddingVertical: 10, borderTopLeftRadius: theme.radius.card, borderTopRightRadius: theme.radius.card },
   lapakNama: { fontFamily: theme.font.sansBlack, fontSize: 16, flex: 1, minWidth: 0, color: '#ffffff' },
   lapakRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 7 },
-  lapakBarang: { fontSize: 14.5, fontWeight: '700', color: '#1e293b' },
   lapakKet: { fontSize: 12.5, color: '#64748b', marginTop: 1 },
   lapakNilai: { fontSize: 14.5, fontWeight: '700', color: '#1e293b' },
   warnStrip: { marginBottom: 12, backgroundColor: 'rgba(254,243,199,0.85)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7 },
@@ -884,7 +905,6 @@ const s = StyleSheet.create({
   subHeadText: { fontSize: 13, fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.6 },
   aksiRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   aksiEdit: { backgroundColor: '#eef4fb', borderWidth: 1, borderColor: '#c7dbf5', borderRadius: 9, width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
-  aksiEditText: { fontSize: 11, fontWeight: '700', color: '#334155' },
   btnBayar: { alignSelf: 'flex-start', backgroundColor: '#047857', borderRadius: 7, paddingHorizontal: 9, paddingVertical: 4 },
   btnBayarText: { color: '#fff', fontSize: 11.5, fontWeight: '700' },
   btnEditBayar: { alignSelf: 'flex-start', backgroundColor: '#e2e8f0', borderRadius: 7, paddingHorizontal: 9, paddingVertical: 4 },
@@ -892,25 +912,19 @@ const s = StyleSheet.create({
   bAksi: { width: 60, paddingLeft: 14 },
   cAksi: { width: 48, alignSelf: 'center' },
   navTitle: { fontSize: 12.5, fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.6 },
-  navHint: { fontSize: 11, color: '#94a3b8', marginTop: 2 },
   chipWrap2: { flexDirection: 'row', flexWrap: 'wrap', gap: 9 },
   // Chip Navigasi Cepat: TIGA nama per baris (permintaan Jamalul
   // 8 Des 16:06) — lebar tetap 31.5% per chip, nama panjang dipotong
   // satu baris, bukan mendorong chip lain.
   navChip: { flexBasis: '31.5%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: 'rgba(11,47,91,0.08)', backgroundColor: 'rgba(255,255,255,0.6)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 9 },
-  navAvatar: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  navAvatarText: { color: '#fff', fontSize: 12.5, fontWeight: '800' },
   navChipText: { fontSize: 13, fontWeight: '700', flexShrink: 1 },
   pengirimCard: { backgroundColor: theme.colors.card, borderRadius: theme.radius.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', marginBottom: 16, overflow: 'hidden', ...theme.shadowCard, paddingBottom: 14 },
   pengirimHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 15 },
-  avatar: { width: 46, height: 46, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: '#fff', fontWeight: '800', fontSize: 19 },
   pengirimNama: { color: '#fff', fontWeight: '800', fontSize: 21 },
   centenganBadge: { alignSelf: 'flex-start', backgroundColor: '#fcd34d', color: '#78350f', fontSize: 10.5, fontWeight: '800', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden', marginTop: 4 },
   ongkosLine: { color: '#bae6fd', fontSize: 14, marginTop: 2 },
   ongkosVal: { color: '#fff', fontWeight: '600' },
   diluarSub: { color: '#fde68a', fontSize: 13.5, marginTop: 2 },
-  subHead: { fontSize: 13, fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.6, paddingHorizontal: 16, marginTop: 14, marginBottom: 6 },
   barangHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 16, paddingRight: 12, marginBottom: 4 },
   barangNama: { fontSize: 15.5, fontWeight: '700', color: '#0f172a' },
   barangSub: { fontSize: 13, color: '#64748b' },
@@ -931,15 +945,12 @@ const s = StyleSheet.create({
   bModal: { width: 108, textAlign: 'left', paddingLeft: 12 },
   namaPangkat: { flexDirection: 'row', alignItems: 'flex-start' },
   modalPangkat: { fontSize: 10, fontWeight: '700', color: '#94a3b8', lineHeight: 12, marginLeft: 2, marginTop: 1 },
-  cBarang: { width: 106 },
   // Nama diperlebar sedikit (90→110, permintaan Jamalul 8 Des 16:15).
   // Urutan kolom tetap persis web: No, Nama, Qty, Harga, Total —
   // percobaan menukar Harga/Total pada 16:15 dikoreksi Jamalul 16:23
   // ("Kebalik") dan dikembalikan.
   cNama: { width: 110 },
-  cDus: { width: 48 },
   cQty: { width: 46 },
-  cModal: { width: 116 },
   cHarga: { width: 84 },
   cTotal: { width: 104 },
   cBayar: { width: 118 },
@@ -949,7 +960,6 @@ const s = StyleSheet.create({
   cStatus: { width: 122, alignSelf: 'center' },
   cRinci: { width: 184 },
   bayarVal: { fontSize: 16, fontWeight: '600', color: '#1e293b', fontVariant: ['tabular-nums'] },
-  bayarSub: { fontSize: 12, color: '#64748b', marginTop: 1 },
   // Tanggal+metode kini di bawah tombol Bayar (8 Des 12:47): potongan
   // bertukar tempat ke bawah Jumlah Bayar.
   // Satu baris selalu (16:31) dan tetap besar: font 13 pasti TANPA
@@ -959,10 +969,6 @@ const s = StyleSheet.create({
   bayarSubBawah: { fontSize: 13, color: '#64748b', marginTop: 3 },
   potonganText: { fontSize: 12, fontWeight: '600', color: '#047857', marginTop: 1 },
   rinciBaris: { fontSize: 14.5, color: '#475569', fontVariant: ['tabular-nums'], marginBottom: 2 },
-  badge: { alignSelf: 'flex-start', fontSize: 12, fontWeight: '700', paddingHorizontal: 9, paddingVertical: 4, borderRadius: 999, overflow: 'hidden' },
-  badgeLunas: { backgroundColor: '#d1fae5', color: '#065f46' },
-  badgeTu: { backgroundColor: '#ffedd5', color: '#9a3412' },
-  belumText: { fontSize: 13, fontStyle: 'italic', color: '#94a3b8' },
   emptyCell: { fontSize: 13.5, fontStyle: 'italic', color: '#94a3b8', textAlign: 'center', paddingVertical: 10, paddingHorizontal: 16 },
   emptyNote: { fontSize: 14, fontStyle: 'italic', color: '#94a3b8', textAlign: 'center', paddingHorizontal: 16, paddingTop: 10 },
 });

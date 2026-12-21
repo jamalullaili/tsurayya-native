@@ -126,30 +126,53 @@ function InputTeks({ value, onChangeText, placeholder, refInput, onEnter, enterT
 }
 
 function InputAngka({ value, onChangeText, placeholder, refInput, onEnter, enterTerakhir }: IsiProps) {
-  const [fokus, setFokus] = React.useState(false);
-  const [lokal, setLokal] = React.useState(value);
+  // Nilai uang lama bisa berkoma desimal ("1.234,5"): tampilkan
+  // dibulatkan, jangan sampai koma dibuang dan terbaca 10x lipat.
+  const normal = (v: string) => (v ? formatKetik(String(Math.round(keDesimal(v)))) : '');
+  const [lokal, setLokal] = React.useState(() => normal(value));
   const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  React.useEffect(() => { if (!fokus) setLokal(value); }, [value, fokus]);
+  // Nilai terakhir yang dikirim komponen ini ke induk (pola InputDisc):
+  // perubahan `value` dari luar (Isi sisa, masuk Edit, reset form)
+  // diikuti dan kiriman tertunda dibatalkan, agar ketikan lama tidak
+  // menimpa nilai baru saat timer/blur jalan.
+  const terkirim = React.useRef(value);
+  React.useEffect(() => {
+    if (value !== terkirim.current) {
+      terkirim.current = value;
+      if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+      setLokal(normal(value));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [value]);
+  // Cleanup: timer kiriman tertunda mati saat popup ditutup/unmount.
+  React.useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  const kirim = (teks: string) => { const f = formatKetik(teks); terkirim.current = f; onChangeText(f); };
+  const flush = () => {
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    if (formatKetik(lokal) !== terkirim.current) kirim(lokal);
+  };
   return (
     <TextInput
       ref={refInput}
       style={s.input} value={lokal} placeholder={placeholder} placeholderTextColor="#94a3b8"
-      onFocus={() => setFokus(true)}
-      onBlur={() => { setFokus(false); if (timer.current) clearTimeout(timer.current); onChangeText(formatKetik(lokal)); }}
+      onBlur={flush}
       keyboardType="number-pad"
       onChangeText={(v) => {
         setLokal(formatKetik(v));
         if (timer.current) clearTimeout(timer.current);
-        timer.current = setTimeout(() => onChangeText(formatKetik(v)), 250);
+        timer.current = setTimeout(() => { timer.current = null; kirim(v); }, 250);
       }}
       returnKeyType={onEnter ? (enterTerakhir ? 'done' : 'next') : undefined}
-      onSubmitEditing={onEnter} blurOnSubmit={!onEnter || !!enterTerakhir}
+      // Enter: kirim ketikan terakhir DULU (flush), baru aksi Enter —
+      // ditunda sekejap agar state induk sempat ter-commit, kalau
+      // tidak Simpan/pindah kolom membaca nilai sebelum ketikan ini.
+      onSubmitEditing={onEnter ? () => { flush(); setTimeout(onEnter, 0); } : undefined}
+      blurOnSubmit={!onEnter || !!enterTerakhir}
     />
   );
 }
 
 function InputDisc({ value, onChangeText }: { value: string; onChangeText: (v: string) => void }) {
-  const [fokus, setFokus] = React.useState(false);
   const [lokal, setLokal] = React.useState(value);
   const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   // Nilai terakhir yang dikirim komponen ini ke induk. Perubahan `value`
@@ -169,8 +192,7 @@ function InputDisc({ value, onChangeText }: { value: string; onChangeText: (v: s
   const kirim = (t: string) => { const f = formatKetik(t); terkirim.current = f; onChangeText(f); };
   return (
     <TextInput value={lokal}
-      onFocus={() => setFokus(true)}
-      onBlur={() => { setFokus(false); if (timer.current) { clearTimeout(timer.current); timer.current = null; } if (formatKetik(lokal) !== terkirim.current) kirim(lokal); }}
+      onBlur={() => { if (timer.current) { clearTimeout(timer.current); timer.current = null; } if (formatKetik(lokal) !== terkirim.current) kirim(lokal); }}
       onChangeText={(t) => {
         setLokal(formatKetik(t));
         if (timer.current) clearTimeout(timer.current);
@@ -213,8 +235,23 @@ export function Pilihan({ opsi, nilai, onPilih }: { opsi: Array<{ nilai: string;
  *  mengetik "h. sk" tersimpan mengikuti ejaan nama lama "H. SK" bila
  *  orangnya sama, agar tidak muncul nama kembar beda kapital. */
 export function ejaanNama(nama: string, daftar: string[]): string {
-  const q = kunciNama(nama);
-  return daftar.find((nm) => kunciNama(nm) === q) ?? nama.trim();
+  const bersih = nama.trim();
+  const q = kunciNama(bersih);
+  const persis = daftar.find((nm) => kunciNama(nm) === q);
+  if (persis) return persis;
+  // Anak baru dari bos lama: "Budi (hj nani)" -> bosnya memakai ejaan
+  // lama "Hj. Nani" walau nama lengkapnya belum pernah ada, agar satu
+  // bon tidak pecah hanya karena ejaan bosnya beda spasi/titik/kapital.
+  const kurung = bersih.match(/^(.+?)\s*\(([^()]+)\)\s*$/);
+  if (kurung && kurung[1].trim()) {
+    const bosLama = daftar.map((nm) => namaInduk(nm))
+      .find((bos) => kunciNama(bos) === kunciNama(kurung[2]));
+    const anakLama = daftar
+      .map((nm) => { const m = nm.match(/^(.+?)\s*\(([^()]+)\)\s*$/); return m ? m[1].trim() : nm.trim(); })
+      .find((anak) => kunciNama(anak) === kunciNama(kurung[1]));
+    if (bosLama || anakLama) return `${anakLama ?? kurung[1].trim()} (${bosLama ?? kurung[2].trim()})`;
+  }
+  return bersih;
 }
 
 /** Chip saran nama — mengetuk mengisi kolom nama (ejaan selalu benar). */
@@ -290,7 +327,7 @@ export function Kerangka({ judul, onClose, onSimpan, onSimpanLagi, onHapus, onBa
   // menonjol; "Batal edit" teks kecil di atas baris itu. Pola ini satu
   // untuk SEMUA popup CRUD agar seragam.
   return (
-    <Modal transparent animationType="none" onRequestClose={onClose}>
+    <Modal transparent animationType="none" onRequestClose={() => { if (!sibuk) onClose(); }}>
       {/* behavior=padding: di Android tepi-ke-tepi jendela tidak menyusut
           saat keyboard naik, jadi tanpa ini bagian bawah popup (kolom
           terakhir + tombol Simpan) tertutup keyboard (keluhan Jamalul
@@ -301,7 +338,7 @@ export function Kerangka({ judul, onClose, onSimpan, onSimpanLagi, onHapus, onBa
         <View style={s.kartu}>
           <View style={s.kepala}>
             <Text style={s.judul}>{judul}</Text>
-            <TouchableOpacity onPress={onClose} activeOpacity={0.7} style={s.tutup}><Text style={s.tutupTeks}>×</Text></TouchableOpacity>
+            <TouchableOpacity onPress={onClose} activeOpacity={0.7} style={[s.tutup, sibuk ? { opacity: 0.35 } : null]} disabled={sibuk}><Text style={s.tutupTeks}>×</Text></TouchableOpacity>
           </View>
           <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled">
             <View style={s.isi}>{children}</View>
@@ -348,22 +385,27 @@ export function Kerangka({ judul, onClose, onSimpan, onSimpanLagi, onHapus, onBa
 
 export function pakaiSimpan(onSaved: () => void, onBerubah: () => void, tabelBerubah?: string | string[]) {
   const [sibuk, setSibuk] = useState(false);
+  // Penjaga anti-dobel pakai ref: state `sibuk` belum tentu ter-render
+  // saat ketukan kedua (Simpan/Enter) masuk, ref berubah seketika.
+  const sibukRef = useRef(false);
   const jalankan = (fn: () => Promise<void>) => async () => {
-    if (sibuk) return;
+    if (sibukRef.current) return;
+    sibukRef.current = true;
     setSibuk(true);
     // Hanya tabel yang berubah yang dibuang dari cache (15 Des): membuang
     // semua tabel membuat setiap simpan memuat ulang seluruh riwayat.
     try { await fn(); invalidateCache(tabelBerubah); onSaved(); }
     catch (e: any) { Alert.alert('Gagal menyimpan', e?.message ?? 'Terjadi kesalahan'); }
-    finally { setSibuk(false); }
+    finally { sibukRef.current = false; setSibuk(false); }
   };
   /** Simpan tanpa menutup popup (untuk "Simpan & tambah lagi"). */
   const lanjut = (fn: () => Promise<void>) => async () => {
-    if (sibuk) return;
+    if (sibukRef.current) return;
+    sibukRef.current = true;
     setSibuk(true);
     try { await fn(); invalidateCache(tabelBerubah); onBerubah(); }
     catch (e: any) { Alert.alert('Gagal menyimpan', e?.message ?? 'Terjadi kesalahan'); }
-    finally { setSibuk(false); }
+    finally { sibukRef.current = false; setSibuk(false); }
   };
   const konfirmasiHapus = (pesan: string, fn: () => Promise<void>) => {
     Alert.alert('Hapus data', pesan, [
@@ -387,16 +429,20 @@ function FormPengirim({ target, tanggal, onClose, onSaved, onBerubah }: {
   const namaRef = useRef<TextInput>(null);
   const ongkosRef = useRef<TextInput>(null);
   const [centenganLama, setCentenganLama] = useState<string[]>([]);
+  const [pengirimLama, setPengirimLama] = useState<string[]>([]);
   useEffect(() => {
     let hidup = true;
     ambilTabel('pengirim').then((rows: any[]) => {
       if (!hidup) return;
       const set = new Map<string, string>();
+      const semua = new Map<string, string>();
       for (const x of rows) {
         const nm = String(x.nama || '').trim();
+        if (nm && !semua.has(kunciNama(nm))) semua.set(kunciNama(nm), nm);
         if (x.jenis === 'Centengan' && nm && !set.has(kunciNama(nm))) set.set(kunciNama(nm), nm);
       }
       setCentenganLama([...set.values()].sort((a, c) => a.localeCompare(c)));
+      setPengirimLama([...semua.values()]);
     }).catch(() => {});
     return () => { hidup = false; };
   }, []);
@@ -409,13 +455,32 @@ function FormPengirim({ target, tanggal, onClose, onSaved, onBerubah }: {
 
   const simpan = jalankan(async () => {
     if (!nama.trim()) throw new Error('Nama pengirim belum diisi.');
-    const nilai = { nama: ejaanNama(nama, [...PENGIRIM_TETAP, ...centenganLama]), jenis, ongkos: jenis === 'Centengan' ? 0 : keAngka(ongkos) };
+    const hari = d?.hari ?? tanggal;
+    const nilai = { nama: ejaanNama(nama, [...PENGIRIM_TETAP, ...pengirimLama]), jenis, ongkos: jenis === 'Centengan' ? 0 : keAngka(ongkos) };
+    // Pengirim dobel nama+tanggal dicegah: cek data segar hari itu
+    // (beda kapital/spasi/titik dianggap nama yang sama). Tambah baru
+    // yang ternyata sudah ada digabung ke baris lama dengan ejaan
+    // lamanya; edit yang menabrak baris lain diblokir agar barang dua
+    // baris tidak tercampur diam-diam.
+    const { data: seHari, error: errCek } = await supabase.from('pengirim')
+      .select('*').eq('hari', hari).eq('dihapus', false);
+    if (errCek) throw new Error(errCek.message);
+    const dobel = (seHari ?? []).find((x: any) => x.id !== d?.id && kunciNama(String(x.nama || '')) === kunciNama(nilai.nama));
+    if (dobel) {
+      if (d) throw new Error(`Pengirim "${dobel.nama}" sudah ada di tanggal ini.`);
+      await lemparBilaGagal(supabase.from('pengirim')
+        .update({ nama: String(dobel.nama || nilai.nama), jenis, ongkos: nilai.ongkos > 0 ? nilai.ongkos : (Number(dobel.ongkos) || 0) }).eq('id', dobel.id));
+      return;
+    }
     if (d) await lemparBilaGagal(supabase.from('pengirim').update(nilai).eq('id', d.id));
-    else await lemparBilaGagal(supabase.from('pengirim').insert({ id: idBaru(), id_lama: idLamaBaru(), hari: tanggal, ...nilai, dihapus: false }));
+    else await lemparBilaGagal(supabase.from('pengirim').insert({ id: idBaru(), id_lama: idLamaBaru(), hari, ...nilai, dihapus: false }));
   });
 
   const hapus = d ? () => konfirmasiHapus(`Hapus pengirim "${d.nama}" beserta barang & transaksinya di hari ini?`, async () => {
-    const { data: bs } = await supabase.from('barang_masuk').select('id').eq('pengirim_id', d.id).eq('hari', d.hari ?? tanggal);
+    const { data: bs, error: errBarang } = await supabase.from('barang_masuk').select('id').eq('pengirim_id', d.id).eq('hari', d.hari ?? tanggal);
+    // Error query barang tidak boleh ditelan: tanpa daftar barangnya,
+    // pengirim terhapus tetapi barang/transaksinya tertinggal yatim.
+    if (errBarang) throw new Error(errBarang.message);
     const bids = (bs ?? []).map((b: any) => b.id);
     if (bids.length) {
       await lemparBilaGagal(supabase.from('transaksi_pengecer').update({ dihapus: true }).in('barang_masuk_id', bids));
@@ -577,6 +642,9 @@ function FormPengecer({ target, semua, onClose, onSaved, onBerubah }: {
     // Ketik "Klowor (hj" -> saran nama bos yang sudah ada, ketuk jadi
     // "Klowor (Hj. Nani)" (Jamalul 18 Des).
     const kurung = nama.match(/^(.+?)\s*\(([^()]*)$/);
+    // Saran bos baru muncul sesudah ada huruf di dalam kurung; baru
+    // mengetik "(" saja tidak memunculkan daftar bos.
+    if (kurung && !/[A-Za-z]/.test(kurung[2])) return [];
     if (kurung) {
       const q = kunciNama(kurung[2]);
       const bosSet = new Map<string, string>();
@@ -718,6 +786,9 @@ function FormDiluar({ target, tanggal, semua, onClose, onSaved, onBerubah }: {
     // Ketik "Klowor (hj" -> saran nama bos yang sudah ada, ketuk jadi
     // "Klowor (Hj. Nani)" (Jamalul 18 Des).
     const kurung = nama.match(/^(.+?)\s*\(([^()]*)$/);
+    // Saran bos baru muncul sesudah ada huruf di dalam kurung; baru
+    // mengetik "(" saja tidak memunculkan daftar bos.
+    if (kurung && !/[A-Za-z]/.test(kurung[2])) return [];
     if (kurung) {
       const q = kunciNama(kurung[2]);
       const bosSet = new Map<string, string>();
@@ -847,6 +918,18 @@ function FormBayar(props: {
 }) {
   const [siap, setSiap] = useState(false);
   useEffect(() => { const t = setTimeout(() => setSiap(true), 30); return () => clearTimeout(t); }, []);
+  // Nama kosong/hanya tanda baca tidak punya kunci grup: pembayaran
+  // untuk nama seperti itu akan menggabungkan semua baris tak bernama
+  // jadi satu bon. Blokir di sini, jangan buka form Bayar-nya.
+  if (!kunciGrup(props.target.nama)) {
+    return (
+      <Kerangka judul="Pembayaran" onClose={props.onClose} onSimpan={() => {}} simpanDisabled sibuk={false}>
+        <Text style={{ textAlign: 'center', color: '#be123c', fontWeight: '700', paddingVertical: 24 }}>
+          Nama pembeli masih kosong atau hanya tanda baca. Isi nama yang benar dulu lewat Edit barisnya, baru catat pembayaran.
+        </Text>
+      </Kerangka>
+    );
+  }
   if (!siap) {
     return (
       <Kerangka judul={`Pembayaran - ${props.target.nama}`} onClose={props.onClose} onSimpan={() => {}} simpanDisabled sibuk={false}>
@@ -1099,8 +1182,12 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
         : (() => { const x = semua.diluar.find((xx) => xx.id === tIds[0]); return x ? sisaDiluar(x, alokEdit) : 1; })();
       return sisa <= 0;
     };
-    setJumlah(formatAngka(rows.reduce((a, r) => (barisKonversi(r) ? a : a + (Number(r.jumlah) || 0)), 0)));
-    setMetode(first.metode === 'Tf' ? 'Tf' : 'Cash');
+    // Dibulatkan: total lama bisa berkoma desimal ("1.234,5") dan
+    // kolom angka membuang koma sehingga terbaca 10x lipat.
+    setJumlah(formatAngka(Math.round(rows.reduce((a, r) => (barisKonversi(r) ? a : a + (Number(r.jumlah) || 0)), 0))));
+    // Metode lama bisa tertulis 'TF'/'tf'/'Tf': semuanya Tf, jangan
+    // berubah jadi Cash hanya karena dibuka di Edit Bayar.
+    setMetode(/^tf$/i.test(String(first.metode || '').trim()) ? 'Tf' : 'Cash');
     setJenis(rows.some((r) => r.niat === 'Lunas') ? 'Lunas' : 'TU');
     setPotongan(!!first.potongan);
     // Centangan dari transaksi yang benar-benar ditutup grup ini
@@ -1117,7 +1204,7 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
     // Isi ulang potongan per transaksi grup ini, hanya untuk item
     // tercentang — potongan item lain tidak ikut terisi.
     const d0: Record<string, string> = {};
-    for (const [key, nilai] of discGrup(rows, alokPenuh, tercentang)) d0[key] = formatAngka(nilai);
+    for (const [key, nilai] of discGrup(rows, alokPenuh, tercentang)) d0[key] = formatAngka(Math.round(nilai));
     setDisc(d0);
   };
 
@@ -1136,7 +1223,9 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
   // Jamalul 8 Des 21:04: "Isi sisa kok semua transaksi, TU-nya ga
   // keitung". Item tertutup TU penuh menyumbang 0; totalnya hanya
   // jadi batas disc pelunasannya.
-  const targetJumlah = jenis === 'Lunas' ? terpilih.reduce((a, i) => a + i.sisa, 0) : items.reduce((a, i) => a + i.sisa, 0);
+  // Uang selalu rupiah bulat: sisa lama berkoma desimal dibulatkan
+  // di target, agar Isi sisa tidak terbaca 10x lipat di kolom angka.
+  const targetJumlah = Math.round(jenis === 'Lunas' ? terpilih.reduce((a, i) => a + i.sisa, 0) : items.reduce((a, i) => a + i.sisa, 0));
   const st = statusBayar(jenis, j, targetJumlah, terpilih.length > 0, potongan);
   // Penjaga tanggal bayar (audit 21 Des temuan 7): tanggal yang
   // dimundurkan melewati tanggal barang/TU penutupnya (Lunas) atau
@@ -1180,14 +1269,13 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
   const discDi = (i: ItemBayar) => keAngka(disc[i.key] ?? '');
   const adaTuPenuh = terpilih.some((i) => i.sisa <= 0 && i.status === 'TU');
   const totalDisc = terpilih.reduce((a, i) => a + discDi(i), 0);
-  const discSisa = terpilih.filter((i) => i.sisa > 0).reduce((a, i) => a + discDi(i), 0);
   const discValid = terpilih.every((i) => discDi(i) <= (i.sisa > 0 ? i.sisa : i.status === 'TU' ? i.total : 0));
   const bisaDisc = jenis === 'Lunas' && terpilih.length > 0 && (st.bisaPotongan || adaTuPenuh);
-  // Model Jamalul 17 Des 07:03 + 12:42: potongan di transaksi
-  // tertutup TU pertama menutup selisih (sisa - Jumlah) bersama
-  // potongan item bersisa — tidak dobel. Kelebihan potongan di
-  // atas selisih barulah jadi saldo TU untuk transaksi berikutnya
-  // yang belum tertutup TU. Jumlah tunai tersimpan persis.
+  // Model Jamalul 17 Des 07:03 + 12:42, ditegaskan tanpa saldo
+  // 17 Des 20:05: potongan di transaksi tertutup TU menutup selisih
+  // (sisa - Jumlah) bersama potongan item bersisa — tidak dobel, dan
+  // total potongan harus pas persis dengan selisih (kurang/lebih
+  // sama-sama Simpan mati). Jumlah tunai tersimpan persis.
   const discTuForm = terpilih.filter((i) => i.sisa <= 0).reduce((a, i) => a + discDi(i), 0);
   const discPas = discValid && jenis === 'Lunas' && terpilih.length > 0
     && j <= targetJumlah && totalDisc === st.selisih;
@@ -1206,10 +1294,10 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
     const bersisa = terpilih.filter((i) => i.sisa > 0);
     const terakhir = bersisa[bersisa.length - 1] ?? terpilih[terpilih.length - 1];
     const d1: Record<string, string> = {};
-    // Potongan transaksi tertutup TU dipertahankan: itu saldo
-    // berikutnya, bukan bagian selisih Jumlah.
+    // Potongan transaksi tertutup TU yang sudah diisi dipertahankan;
+    // sisanya ditaruh di transaksi bersisa terakhir.
     for (const i of terpilih) if (i.sisa <= 0 && discDi(i) > 0) d1[i.key] = disc[i.key];
-    d1[terakhir.key] = formatAngka(Math.max(0, st.selisih - discTuForm));
+    d1[terakhir.key] = formatAngka(Math.round(Math.max(0, st.selisih - discTuForm)));
     setDisc(d1);
   };
 
@@ -1237,13 +1325,18 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
         onPress: lanjut(async () => {
           const ids = rows.map((r) => r.id);
           await hapusGrupTulis(ids);
-          if (editIds && ids.some((id) => editIds.includes(id))) resetForm(ids);
+          // Hapus riwayat mana pun (termasuk grup lain saat form sedang
+          // terisi/mengedit) me-reset form Bayar ke tagihan terbuka
+          // sebenarnya, agar centang/disc/Jumlah lama tidak menempel
+          // ke keadaan sesudah penghapusan.
+          resetForm(ids);
         }),
       },
     ]);
   };
 
   const simpan = jalankan(async () => {
+    if (!k) throw new Error('Nama pembeli kosong atau hanya tanda baca.');
     if (!stEfektif.ok) throw new Error(`Belum bisa disimpan — status: ${stEfektif.teks}.`);
     // Tanpa RPC atomik, simpan grup dibuat seaman mungkin sisi
     // aplikasi (audit 21 Des temuan 8): semua baris pembayaran baru
@@ -1293,12 +1386,11 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
       }
       const discSisaSimpan = terpilih.filter((i) => i.sisa > 0).reduce((a, i) => a + discDi(i), 0);
       const selisihSimpan = Math.max(0, targetJumlah - j);
-      // Dua baris terpisah, JANGAN digabung jadi satu nominal bersih:
-      // (1) penyeimbang negatif sebesar potongan TU yang menutup
-      // selisih, agar nominal tampil = uang tunai persis;
-      // (2) saldo positif sebesar kelebihan potongan di atas
-      // selisih, mengalir ke transaksi berikutnya. Digabung bersih
-      // membuat kelebihan itu hilang (terbukti di simulasi Q).
+      // Baris penyeimbang negatif sebesar potongan TU yang menutup
+      // selisih, agar nominal tampil = uang tunai persis. (Variabel
+      // saldoBerikutnya di bawah selalu 0 pada model tanpa saldo —
+      // total potongan wajib pas selisih — dan dipertahankan hanya
+      // sebagai penjaga bentuk baris lama.)
       const penyeimbang = Math.min(discTu, Math.max(0, selisihSimpan - discSisaSimpan));
       const saldoBerikutnya = Math.max(0, discSisaSimpan + discTu - selisihSimpan);
       for (const jumlahTu of [-penyeimbang, saldoBerikutnya]) {
@@ -1457,7 +1549,7 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
         <View style={{ flex: 1 }}>
           <View style={s.labelBaris}>
             <Label teks="Jumlah (Rp)" />
-            <TouchableOpacity onPress={() => setJumlah(formatAngka(Math.max(0, targetJumlah - (jenis === 'Lunas' ? totalDisc : 0))))} activeOpacity={0.7}>
+            <TouchableOpacity onPress={() => setJumlah(formatAngka(Math.round(Math.max(0, targetJumlah - (jenis === 'Lunas' ? totalDisc : 0)))))} activeOpacity={0.7}>
               <Text style={s.isiSisa}>Isi sisa</Text>
             </TouchableOpacity>
           </View>
@@ -1499,7 +1591,7 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
               <View key={g.gk} style={[s.riwayatBaris, sedang ? { backgroundColor: '#eef2ff' } : null]}>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={s.riwayatJumlah}>{formatRupiah(g.total)}{sedang ? ' · sedang diedit' : ''}</Text>
-                  <Text style={s.riwayatSub}>{formatTanggal(first.tgl)} · {first.metode === 'Tf' ? 'Tf' : 'Cash'}</Text>
+                  <Text style={s.riwayatSub}>{formatTanggal(first.tgl)} · {/^tf$/i.test(String(first.metode || '').trim()) ? 'Tf' : 'Cash'}</Text>
                 </View>
                 <View style={[s.lencana, first.niat === 'TU' ? s.lencanaTU : s.lencanaLunas]}>
                   <Text style={[s.lencanaTeks, first.niat === 'TU' ? { color: '#9a3412' } : { color: '#065f46' }]}>{first.niat === 'TU' ? 'TU' : 'Lunas'}</Text>
@@ -1586,10 +1678,6 @@ const s = StyleSheet.create({
   tglBtn: { width: 34, height: 40, borderRadius: 12, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center' },
   tglBtnTeks: { fontSize: 19, fontWeight: '700', color: '#0b2f5b' },
   tglPill: { fontSize: 14, fontWeight: '700', color: '#0f172a', backgroundColor: '#f1f5f9', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10 },
-  itemKartu: { borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 16, padding: 12, marginTop: 12, backgroundColor: '#ffffff' },
-  itemKepala: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  itemJudul: { fontSize: 13, fontWeight: '800', color: '#0b2f5b' },
-  itemHapus: { fontSize: 13.5, fontWeight: '800', color: '#e11d48' },
   btnItem: { marginTop: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: '#cbd5e1', borderRadius: 12, paddingVertical: 10, alignItems: 'center' },
   btnItemTeks: { fontSize: 13.5, fontWeight: '700', color: '#0369a1' },
   ringkasanBox: { flexDirection: 'row', backgroundColor: '#f8fafc', borderRadius: 16, paddingVertical: 12, marginTop: 6 },
@@ -1610,14 +1698,11 @@ const s = StyleSheet.create({
   cekKotakOn: { backgroundColor: '#0b2f5b', borderColor: '#0b2f5b' },
   cekCentang: { color: '#ffffff', fontSize: 12, fontWeight: '900' },
   cekLabel: { flex: 1, fontSize: 13.5, color: '#1c1917' },
-  cekSisa: { fontSize: 13.5, fontWeight: '800', color: '#be123c' },
   lencana: { paddingHorizontal: 7, paddingVertical: 2, borderRadius: 999 },
   lencanaTU: { backgroundColor: '#ffedd5' },
   lencanaBelum: { backgroundColor: '#ffe4e6' },
   lencanaLunas: { backgroundColor: '#d1fae5' },
   lencanaTeks: { fontSize: 10.5, fontWeight: '800' },
-  potonganBox: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: '#fffbeb', borderWidth: 1, borderColor: '#fde68a', borderRadius: 14, padding: 11, marginTop: 12 },
-  potonganBoxTeks: { flex: 1, fontSize: 12.5, color: '#92400e' },
   cekTotal: { fontSize: 13.5, fontWeight: '800', color: '#334155' },
   cekTertutup: { fontSize: 10, fontWeight: '700', color: '#9a3412', marginTop: 1 },
   discBaris: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 30, paddingBottom: 9 },
@@ -1630,7 +1715,6 @@ const s = StyleSheet.create({
   riwayatBaris: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 9, borderTopWidth: 1, borderTopColor: '#f5f5f4', borderRadius: 8, paddingHorizontal: 4 },
   riwayatJumlah: { fontSize: 13.5, fontWeight: '800', color: '#1c1917' },
   riwayatSub: { fontSize: 11, color: '#78716c', marginTop: 1 },
-  riwayatAksi: { fontSize: 13.5, fontWeight: '800', color: '#0b2f5b' },
   // Tombol Edit/Hapus dibuat pil besar yang gampang diketuk (koreksi
   // Jamalul 8 Des 13:16 — sebelumnya hanya teks kecil 12.5px).
   riwayatBtn: { backgroundColor: '#eef4fb', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },

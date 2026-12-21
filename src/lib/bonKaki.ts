@@ -73,12 +73,30 @@ export function cicilanDariBarisTampil(
     if (mentah <= 0 || tampil <= 0) continue;
     const [kind, id] = [kunci.slice(0, 1), kunci.slice(2)];
     const a = kind === 'D' ? alok.diluar.get(id) : alok.trx.get(id);
-    for (const x of a?.rincian ?? []) {
-      if (x.jumlah <= 0) continue;
-      const jumlah = Math.round((x.jumlah * tampil) / mentah);
-      if (jumlah <= 0) continue;
-      const pp = payById.get(x.payId);
-      hasil.push({ tgl: pp?.tgl || x.tgl || '', metode: pp?.metode || 'Cash', jumlah, jenis: x.jenis, payId: x.payId });
+    // Pembulatan sisa-terbesar per item: porsi tiap cicilan diskala
+    // sebanding bagian tampil, lalu dibulatkan bersama-sama supaya
+    // JUMLAH porsi pas = total teralokasi yang tampil (dibulatkan).
+    // Membulatkan sendiri-sendiri bisa meleset beberapa rupiah
+    // (mis. dua porsi 1,5 jadi 2 + 2 padahal totalnya 3).
+    const calon = (a?.rincian ?? []).filter((x) => x.jumlah > 0).map((x, urutan) => {
+      let eksak = (x.jumlah * tampil) / mentah;
+      const dekat = Math.round(eksak);
+      if (Math.abs(eksak - dekat) < 1e-6) eksak = dekat; // float qty berkoma
+      const bawah = Math.floor(eksak);
+      return { x, urutan, eksak, jumlah: bawah, sisa: eksak - bawah };
+    });
+    const target = Math.round(calon.reduce((s, c) => s + c.eksak, 0));
+    let bagi = target - calon.reduce((s, c) => s + c.jumlah, 0);
+    const urutSisa = [...calon].sort((p, q) => q.sisa - p.sisa || q.eksak - p.eksak || p.urutan - q.urutan);
+    for (const c of urutSisa) {
+      if (bagi <= 0) break;
+      c.jumlah += 1;
+      bagi -= 1;
+    }
+    for (const c of calon) {
+      if (c.jumlah <= 0) continue;
+      const pp = payById.get(c.x.payId);
+      hasil.push({ tgl: pp?.tgl || c.x.tgl || '', metode: pp?.metode || 'Cash', jumlah: c.jumlah, jenis: c.x.jenis, payId: c.x.payId });
     }
   }
   // Penanda pelunasan Rp0 (konversi TU penuh / potongan penuh): item

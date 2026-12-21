@@ -70,12 +70,15 @@ export const kunciGrup = (n: string | null | undefined) =>
   namaInduk(n).toLowerCase().replace(/[^a-z0-9]+/g, '');
 export const isLapak = (t: TransaksiPengecer) => String(t.jenis || '').startsWith('Lapak');
 
-/** totalD() web: nominal langsung, atau Σ berat × harga item rincian. */
+/** totalD() web: nominal langsung, atau Σ berat × harga item rincian.
+ *  Dibulatkan ke rupiah bulat PER ENTRI Diluar (bukan per item):
+ *  qty berkoma hasil float-nya bisa 909.499,999… dan sisa/alokasi
+ *  tidak boleh membawa pecahan rupiah. */
 export function totalDiluar(x: Diluar): number {
-  if (x.mode === 'nominal') return Number(x.nominal) || 0;
+  if (x.mode === 'nominal') return Math.round(Number(x.nominal) || 0);
   const items = x.items || [];
-  if (!items.length) return Number(x.nominal) || 0;
-  return items.reduce((s, i) => s + (Number(i.berat ?? i.qty) || 0) * (Number(i.harga) || 0), 0);
+  if (!items.length) return Math.round(Number(x.nominal) || 0);
+  return Math.round(items.reduce((s, i) => s + (Number(i.berat ?? i.qty) || 0) * (Number(i.harga) || 0), 0));
 }
 
 /** rincian() web untuk baris Diluar. */
@@ -94,7 +97,10 @@ interface PayNama {
   ids: string[]; siklusNos: number[];
   // kind sisi pembayaran + ikatan item mentah dari target_ids (untuk
   // perlakuan khusus Kontanan: TU pun bisa terikat ke satu transaksi).
-  kind: 'P' | 'D'; ikatIds: string[];
+  // ikatMentah = target_ids mentah terisi SEBELUM disaring item yang
+  // masih ada: target yang sudah terhapus tetap ikatan, bukan warisan
+  // tanpa ikatan yang boleh mengalir ke Kontanan lain.
+  kind: 'P' | 'D'; ikatIds: string[]; ikatMentah: boolean;
 }
 interface ItemInti {
   id: string; idNum: number; hari: string; total: number;
@@ -311,6 +317,7 @@ function buatAlokasiInti(
       selectedScope: niat === 'Lunas' && (p.target_ids ?? []).length > 0, ids: [], siklusNos: [],
       kind: kind as 'P' | 'D',
       ikatIds: (p.target_ids || []).filter((u) => targetSet.has(u)),
+      ikatMentah: (p.target_ids ?? []).length > 0,
     });
   });
   for (const list of paysByNama.values()) {
@@ -330,7 +337,9 @@ function buatAlokasiInti(
     // disimpan aplikasi di target_ids). Pembayaran warisan tanpa
     // ikatan (TU maupun pelunasan) berjalan ke item-item sisi itu dari
     // yang tertua seperlunya (mesin membatasi sebesar sisa tiap item),
-    // sama seperti web yang menggabungkan Kontanan.
+    // sama seperti web yang menggabungkan Kontanan. Target mentah
+    // terisi tetapi itemnya sudah terhapus BUKAN warisan: uangnya
+    // tidak mengalir ke Kontanan lain (orangnya berbeda).
     if (k === 'kontanan') {
       const itemP = [...itemTrx.values()].filter((t) => {
         const src = trx.find((x) => x.id === t.id);
@@ -346,7 +355,7 @@ function buatAlokasiInti(
           .sort((a, b) => a.hari.localeCompare(b.hari) || a.idNum - b.idNum);
         const bound = c.niat === 'Lunas' ? c.targetIds : c.ikatIds;
         let targets = bound.length ? sideItems.filter((t) => bound.includes(t.id)) : [];
-        if (!targets.length && !(c.targetIds.length || c.ikatIds.length)) {
+        if (!targets.length && !c.ikatMentah) {
           // Warisan tanpa ikatan: item tertua seperlunya saja, agar
           // sub bernilai 0 tidak menandai item berikutnya lunas/TU.
           let perlu = Math.max(0, c.jumlah);
@@ -461,7 +470,12 @@ export function buatAlokasi(
 export function buatLapakBayar(rincian: PembayaranRincian[]): Map<string, number> {
   const map = new Map<string, number>();
   for (const r of rincian) {
-    if (r.jenis_transaksi === 'L' && r.transaksi_id) map.set(r.transaksi_id, Number(r.jumlah) || 0);
+    // Satu transaksi Lapak bisa punya beberapa baris rincian 'L'
+    // (pembayaran pecah): bayarnya jumlah SEMUA baris itu, bukan
+    // baris terakhir yang menimpa baris sebelumnya.
+    if (r.jenis_transaksi === 'L' && r.transaksi_id) {
+      map.set(r.transaksi_id, (map.get(r.transaksi_id) ?? 0) + (Number(r.jumlah) || 0));
+    }
   }
   return map;
 }
@@ -862,6 +876,11 @@ export function hitungLabaPerBulan(
   const bulanSet = new Set<string>();
   for (const d of daysSet) bulanSet.add(d.slice(0, 7));
   for (const u of data.makan) if (u.tanggal && u.tanggal <= hariIni) bulanSet.add(u.tanggal.slice(0, 7));
+  // Bulan yang hanya berisi sebaran uang makan (hari hadir di antara
+  // dua pembayaran, tanpa transaksi dan tanpa pembayaran makan bulan
+  // itu) tetap dibuat barisnya: hariDetail() sudah menghitung hari
+  // makanMap, tetapi tanpa baris bulannya biaya itu hilang dari total.
+  for (const d of makanMap.keys()) bulanSet.add(d.slice(0, 7));
   return [...bulanSet].sort().map((m) => ({
     key: m,
     label: `${namaBulan[Number(m.slice(5, 7)) - 1]} ${m.slice(0, 4)}`,
@@ -872,23 +891,23 @@ export function hitungLabaPerBulan(
 
 // Palet warna header pengirim persis warnaPengirimP() web; Centengan selalu #b45309.
 export const PALET_PENGIRIM = ['#0369a1', '#047857', '#4338ca', '#475569', '#0f766e', '#6d28d9', '#9d174d', '#4d7c0f'];
-export function warnaPengirim(p: Pengirim, semua: Pengirim[]): string {
+export function warnaPengirim(p: Pengirim, _semua: Pengirim[]): string {
   if (p.jenis === 'Centengan') return '#b45309';
   // Tiga pengirim tetap warnanya dikunci per nama, tidak ikut urutan
   // kemunculan di data (urutan bisa berubah dan warna tertukar —
-  // keluhan Jamalul 18 Des: Karmidi dan Kayun tertukar).
+  // keluhan Jamalul 18 Des: Karmidi dan Kayun tertukar). Pencocokan
+  // kunci PERSIS, bukan includes: nama lain yang mengandung kata
+  // yang sama (mis. Imamudin) bukan pengirim tetap itu.
   const kn = kunciNama(p.nama);
-  if (kn.includes('imam')) return PALET_PENGIRIM[0];
-  if (kn.includes('karmidi')) return PALET_PENGIRIM[1];
-  if (kn.includes('kayun')) return PALET_PENGIRIM[2];
-  const namaUnik: string[] = [];
-  for (const x of semua) {
-    if (x.jenis === 'Centengan') continue;
-    const k = kunciNama(x.nama);
-    if (k && !namaUnik.includes(k)) namaUnik.push(k);
-  }
-  const i = namaUnik.indexOf(kunciNama(p.nama));
-  return PALET_PENGIRIM[(i < 0 ? 0 : i) % PALET_PENGIRIM.length];
+  if (kn === kunciNama('P. Imam Kbm')) return PALET_PENGIRIM[0];
+  if (kn === kunciNama('P. Karmidi Blt')) return PALET_PENGIRIM[1];
+  if (kn === kunciNama('P. Kayun Tmgg')) return PALET_PENGIRIM[2];
+  // Pengirim lain: hash kunci nama, supaya warnanya tetap sama di
+  // semua tanggal/menu walau urutan dan isi daftar pengirim berubah
+  // (dulu indeks kemunculan pertama di daftar yang sedang dimuat).
+  let h = 0;
+  for (let i = 0; i < kn.length; i++) h = (h * 31 + kn.charCodeAt(i)) >>> 0;
+  return PALET_PENGIRIM[h % PALET_PENGIRIM.length];
 }
 
 // ============================================================================
@@ -930,6 +949,11 @@ export interface HasilUnitSetoran {
 interface PayInti {
   id: string; idNum: number; tgl: string; jumlah: number;
   niat: 'TU' | 'Lunas'; potongan: boolean; targetIds: string[];
+  // Target eksplisit dari tanggal_tagihan (bukan fallback [hari
+  // setoran]): hanya pelunasan begini yang boleh menutup unit yang
+  // tanggal tagihannya sesudah tanggal bayar, dan yang Rp0-nya
+  // menutup unit tertutup KU.
+  targetEksplisit: boolean;
   ids: string[]; siklusNos: number[];
 }
 interface UnitInti {
@@ -984,15 +1008,19 @@ export function hitungUnitSetoran(
     const k = namaDariId(s.pengirim_id);
     if (!k) return;
     const jumlah = Number(s.jumlah) || 0;
-    if (jumlah <= 0) return;
     const niat: 'TU' | 'Lunas' = s.niat === 'Lunas' ? 'Lunas' : 'TU';
+    const targetEksplisit = niat === 'Lunas' && !!(s.tanggal_tagihan && s.tanggal_tagihan.length);
+    // Lunas Rp0 bertarget eksplisit adalah konversi unit yang sudah
+    // tertutup KU penuh menjadi lunas — jangan dibuang. Rp0 lain
+    // (TU, Lunas tanpa target) dan negatif tetap tidak masuk mesin.
+    if (jumlah < 0 || (jumlah === 0 && !targetEksplisit)) return;
     const targetIds = niat === 'Lunas'
       ? ((s.tanggal_tagihan && s.tanggal_tagihan.length) ? s.tanggal_tagihan : [s.hari || '']).filter(Boolean)
       : [];
     if (!paysByNama.has(k)) paysByNama.set(k, []);
     paysByNama.get(k)!.push({
       id: s.id, idNum: Number(s.id_lama) || i + 1, tgl: s.tanggal || '', jumlah,
-      niat, potongan: !!s.potongan, targetIds, ids: [], siklusNos: [],
+      niat, potongan: !!s.potongan, targetIds, targetEksplisit, ids: [], siklusNos: [],
     });
   });
   for (const list of paysByNama.values()) {
@@ -1042,9 +1070,15 @@ export function hitungUnitSetoran(
     for (const ev of kejadian) {
       if (ev.tipe === 0) {
         const t = ev.t!;
+        const siklusBaru = !aktif;
         if (!aktif) bukaSiklus();
         aktif!.trxIds.push(t.id); t.siklusNo = aktif!.no; dibuat.add(String(t.id));
         pakaiLot(t);
+        // Unit yang sudah lunas sebelum harinya (pelunasan bertarget
+        // eksplisit bertanggal lebih awal) dan membuka siklusnya
+        // sendiri: siklus itu langsung tertutup, unit berikutnya
+        // siklus baru — sama seperti pelunasan biasa menutup siklus.
+        if (t.lunas && siklusBaru) aktif = null;
         continue;
       }
       const c = ev.c!;
@@ -1066,17 +1100,34 @@ export function hitungUnitSetoran(
         continue;
       }
       // Pembayaran 'Lunas': hanya menutup tagihan yang ditargetkan
-      // (targetIds), memakai saldo TU dulu lalu uangnya sendiri.
+      // (targetIds), memakai saldo KU (TU) dulu lalu uangnya sendiri.
+      // Target eksplisit tetap dialokasikan walau tanggal bayar
+      // sebelum hari tagihannya — uangnya tidak hilang diam-diam;
+      // saldo KU yang sudah ada tetap sah dipakai lebih dulu, dan KU
+      // yang datang sesudahnya tetap saldo untuk tagihan berikutnya
+      // bila unit target sudah tertutup pelunasan ini. Tanpa target
+      // eksplisit, unit yang belum ada tidak ikut pool.
       const hasTarget = c.targetIds.length > 0;
-      const pool = units.filter((t) => !t.lunas && dibuat.has(String(t.id)) &&
+      const pool = units.filter((t) => !t.lunas &&
+        (dibuat.has(String(t.id)) || c.targetEksplisit) &&
         (!hasTarget || c.targetIds.some((id) => String(id) === String(t.id))));
       if (pool.length === 0) continue;
       const need = pool.reduce((s, t) => s + sisaOf(t), 0);
       const saldoTotal = lots.reduce((s, l) => s + l.sisa, 0);
       let uang = c.jumlah;
       const available = saldoTotal + uang;
-      const potonganOk = !!c.potongan && (need - available) > 0;
+      // Potongan Nota memakai aturan web < Rp50.000 (popup Bayar
+      // Setoran Nota juga begitu) — beda dari Penjualan yang cap-nya
+      // dilepas atas keputusan Jamalul; jangan disamakan.
+      const selisih = need - available;
+      const potonganOk = !!c.potongan && selisih > 0 && selisih < 50000;
       for (const t of pool) {
+        // Nomor siklus mengikuti unitnya, bukan siklus aktif saat
+        // bayar: pelunasan awal bertarget unit masa depan belum
+        // punya nomor (diisi belakangan dari unit yang disentuh).
+        const catatSiklus = (pay: PayInti) => {
+          if (t.siklusNo != null && !pay.siklusNos.includes(t.siklusNo)) pay.siklusNos.push(t.siklusNo);
+        };
         let butuh = sisaOf(t);
         for (const l of lots) {
           if (butuh <= 0) break;
@@ -1085,23 +1136,25 @@ export function hitungUnitSetoran(
           l.sisa -= p; butuh -= p; t.alloc += p;
           t.rincianBayar.push({ payId: l.c.id, tgl: l.c.tgl, jumlah: p, jenis: l.c.niat });
           ikut(t, l.c);
-          if (aktif && !l.c.siklusNos.includes(aktif.no)) l.c.siklusNos.push(aktif.no);
+          catatSiklus(l.c);
         }
         if (butuh > 0 && uang > 0) {
           const p = Math.min(butuh, uang);
           uang -= p; butuh -= p; t.alloc += p;
           t.rincianBayar.push({ payId: c.id, tgl: c.tgl, jumlah: p, jenis: 'Lunas' });
           ikut(t, c);
-          if (aktif && !c.siklusNos.includes(aktif.no)) c.siklusNos.push(aktif.no);
+          catatSiklus(c);
         }
         if (butuh > 0 && potonganOk) { t.potongan = butuh; butuh = 0; }
         if (butuh <= 0) {
           t.lunas = true; t.lunasPay = c;
           ikut(t, c);
-          if (aktif && !c.siklusNos.includes(aktif.no)) c.siklusNos.push(aktif.no);
+          catatSiklus(c);
         }
       }
-      if (pool.length && pool.every((t) => t.lunas)) {
+      // Pool yang seluruhnya unit masa depan (pelunasan awal) tidak
+      // menutup/memecah siklus yang sedang berjalan.
+      if (pool.length && pool.every((t) => t.lunas) && pool.some((t) => dibuat.has(String(t.id)))) {
         const terdampak = new Set(pool.map((t) => t.siklusNo).filter((no) => no != null));
         siklus.forEach((sc) => { if (terdampak.has(sc.no)) sc.hasTU = false; });
         if (aktif) {
@@ -1116,6 +1169,16 @@ export function hitungUnitSetoran(
             aktif = null;
           }
         }
+      }
+    }
+    // Pembayaran yang menyentuh unit sebelum unitnya lahir
+    // (pelunasan awal bertarget eksplisit) baru tahu nomor siklus
+    // unit itu sekarang: lengkapi siklusNos dari unit yang disentuh.
+    const unitById = new Map(units.map((t) => [String(t.id), t]));
+    for (const c of pays) {
+      for (const id of c.ids) {
+        const no = unitById.get(String(id))?.siklusNo;
+        if (no != null && !c.siklusNos.includes(no)) c.siklusNos.push(no);
       }
     }
     // Status TU unit mengikuti siklusnya (u.aktif web): satu TU
@@ -1262,6 +1325,9 @@ export function hitungSetoranBelum(
   }
   pengirimCards.sort((a, b) => b.sisa - a.sisa);
   cenRows.sort((a, b) => a.hari.localeCompare(b.hari) || a.nama.localeCompare(b.nama, 'id'));
-  const centenganCard = cenSisa > 0 ? { rows: cenRows, totalTagihan: cenTotal, sisa: cenSisa } : null;
+  // Kartu Centengan tampil selama ada baris belum lunas, walau
+  // sisanya Rp0 karena tertutup KU penuh — sama seperti kartu
+  // pengirim di atas yang tampil dari baris terbukanya, bukan sisa.
+  const centenganCard = cenRows.length ? { rows: cenRows, totalTagihan: cenTotal, sisa: cenSisa } : null;
   return { pengirimCards, centenganCard };
 }

@@ -44,8 +44,40 @@ interface TokenTersimpan { token: string; kedaluwarsa: number; }
 
 export function useGoogleDrive() {
   const [token, setToken] = useState<string | null>(null);
+  const [kedaluwarsa, setKedaluwarsa] = useState(0);
   const [galatAuth, setGalatAuth] = useState<string | null>(null);
+  // Naik tiap token berubah/mati: layar memakai ini untuk membuang
+  // daftar & pilihan cadangan milik sesi/akun Google sebelumnya.
+  const [versiToken, setVersiToken] = useState(0);
   const folderRef = useRef<string | null>(null);
+  const tokenSebelumnyaRef = useRef<string | null>(null);
+
+  const putuskan = useCallback(async (pesan?: string) => {
+    if (pesan) setGalatAuth(pesan);
+    setToken(null);
+    setKedaluwarsa(0);
+    folderRef.current = null;
+    await SecureStore.deleteItemAsync(KUNCI_TOKEN).catch(() => {});
+  }, []);
+
+  // Token berganti (akun lain / login ulang) atau mati: folder Drive
+  // milik token lama tidak boleh dipakai lagi.
+  useEffect(() => {
+    if (tokenSebelumnyaRef.current === token) return;
+    tokenSebelumnyaRef.current = token;
+    folderRef.current = null;
+    setVersiToken((v) => v + 1);
+  }, [token]);
+
+  // Token kedaluwarsa selagi aplikasi terbuka: putuskan tepat waktu,
+  // jangan menunggu 401 pada operasi berikutnya.
+  useEffect(() => {
+    if (!token || !kedaluwarsa) return;
+    const sisa = kedaluwarsa - Date.now();
+    if (sisa <= 0) { void putuskan('Sesi Google Drive kedaluwarsa. Hubungkan lagi.'); return; }
+    const timer = setTimeout(() => { void putuskan('Sesi Google Drive kedaluwarsa. Hubungkan lagi.'); }, Math.min(sisa, 2_147_000_000));
+    return () => clearTimeout(timer);
+  }, [token, kedaluwarsa, putuskan]);
 
   // makeRedirectUri() MELEMPAR error di aplikasi terpasang (standalone)
   // bila skema tautan dalam belum terbaca — di Expo Go aman karena memakai
@@ -90,7 +122,7 @@ export function useGoogleDrive() {
         const mentah = await SecureStore.getItemAsync(KUNCI_TOKEN);
         if (!mentah) return;
         const t = JSON.parse(mentah) as TokenTersimpan;
-        if (t.token && t.kedaluwarsa > Date.now() + 30_000) setToken(t.token);
+        if (t.token && t.kedaluwarsa > Date.now() + 30_000) { setKedaluwarsa(t.kedaluwarsa); setToken(t.token); }
         else await SecureStore.deleteItemAsync(KUNCI_TOKEN);
       } catch { /* token tidak bisa dibaca: anggap belum terhubung */ }
     })();
@@ -114,6 +146,7 @@ export function useGoogleDrive() {
           token: hasil.token, kedaluwarsa: Date.now() + hasil.detik * 1000,
         })).catch(() => {});
         setGalatAuth(null);
+        setKedaluwarsa(Date.now() + hasil.detik * 1000);
         setToken(hasil.token);
       } else if (hasil.error) {
         setGalatAuth(hasil.error);
@@ -132,6 +165,7 @@ export function useGoogleDrive() {
       SecureStore.setItemAsync(KUNCI_TOKEN, JSON.stringify({ token: t, kedaluwarsa: Date.now() + detik * 1000 })).catch(() => {});
       SecureStore.deleteItemAsync(KUNCI_STATE).catch(() => {});
       setGalatAuth(null);
+      setKedaluwarsa(Date.now() + detik * 1000);
       setToken(t);
     } else if (response.type === 'error') {
       setGalatAuth(response.error?.message || response.params?.error_description || response.params?.error || 'Login Google gagal.');
@@ -150,12 +184,6 @@ export function useGoogleDrive() {
       return () => clearTimeout(timer);
     }
   }, [response]);
-
-  const putuskan = useCallback(async () => {
-    setToken(null);
-    folderRef.current = null;
-    await SecureStore.deleteItemAsync(KUNCI_TOKEN).catch(() => {});
-  }, []);
 
   const hubungkan = useCallback(async () => {
     setGalatAuth(null);
@@ -196,7 +224,9 @@ export function useGoogleDrive() {
     const folderId = await ensureFolder();
     const q = encodeURIComponent(`'${folderId}' in parents and trashed=false`);
     const data = await (await driveRequest(`https://www.googleapis.com/drive/v3/files?q=${q}&pageSize=100&orderBy=createdTime desc&fields=files(id,name,createdTime)`)).json();
-    return (data.files || []) as DriveFile[];
+    return ((data.files || []) as DriveFile[]).filter(
+      (f) => f && typeof f.id === 'string' && f.id && typeof f.name === 'string',
+    );
   }, [driveRequest, ensureFolder]);
 
   const uploadJson = useCallback(async (json: string, name: string): Promise<DriveFile> => {
@@ -224,18 +254,18 @@ export function useGoogleDrive() {
   }, [driveRequest, listBackups]);
 
   const downloadText = useCallback(async (id: string): Promise<string> => {
+    if (!id || !id.trim()) throw new Error('Pilihan cadangan tidak valid.');
     return (await driveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(id)}?alt=media`)).text();
   }, [driveRequest]);
 
   return {
     terhubung: !!token,
+    versiToken,
     galatAuth,
     hubungkan,
-    putuskan,
     listBackups,
     uploadJson,
     pruneBackups,
     downloadText,
-    redirectUri: AuthSession.makeRedirectUri(),
   };
 }

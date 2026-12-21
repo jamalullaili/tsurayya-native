@@ -46,8 +46,9 @@ interface FormBayar { anakId: string; tanggal: string; jumlah: string; editId: s
  *    membuka form yang sama; chip hari bisa diketuk untuk mengubah
  *    kehadiran (toggleAbsen); riwayat terlipat menampilkan 3 terakhir +
  *    "Lihat semua"; Hapus anak menghapus anak + riwayatnya.
- * Tulis ke Supabase mengikuti pola CrudNota (insert baris baru ber-id
- * baru; hapus = soft-delete dihapus=true).
+ * Tulis ke Supabase: pemberian baru insert ber-id baru, edit/hapus
+ * soft-delete dihapus=true; baris penanda periode (tidak_hadir=false)
+ * tidak pernah ikut ter-toggle chip hari.
  */
 export function UangMakanIsi({ header }: { header?: React.ReactNode }) {
   // Akun hanya-lihat: semua tulisan Uang Makan dikunci di jalankan().
@@ -176,16 +177,28 @@ export function UangMakanIsi({ header }: { header?: React.ReactNode }) {
   };
 
   const toggleAbsen = (h: string, a: { id: string; nama: string; nyata: boolean }) => {
-    if (h > batas) return;
+    if (h > batas || bacaSaja) return;
     jalankan(async () => {
       const anakId = await pastikanAnakNyata(a);
-      const row = absen.find((x) => x.hari === h && x.anak_id === anakId);
-      if (row) {
-        await lemparBilaGagal(supabase.from('uang_makan_absen').update({ tidak_hadir: !row.tidak_hadir }).eq('id', row.id));
+      const rowsHari = absen.filter((x) => x.hari === h && x.anak_id === anakId);
+      const tidakRows = rowsHari.filter((x) => x.tidak_hadir);
+      const penandaRows = rowsHari.filter((x) => !x.tidak_hadir);
+      // Baris penanda periode mulai (tidak_hadir=false) TIDAK pernah
+      // di-toggle: menandai tidak hadir di hari penanda menambah
+      // baris tidak_hadir sendiri, penandanya tetap utuh. Kembali
+      // hadir = baris tidak_hadir dihapus lunak, bukan dibalik jadi
+      // false (itu akan melahirkan penanda baru). Baris dobel hari
+      // yang sama (tidak_hadir maupun penanda) dibersihkan sekalian.
+      const hapusIds = penandaRows.slice(1).map((x) => x.id);
+      if (tidakRows.length) {
+        hapusIds.push(...tidakRows.map((x) => x.id));
       } else {
         await lemparBilaGagal(supabase.from('uang_makan_absen').insert({
           id: idBaru(), id_lama: idLamaBaru(), anak_id: anakId, hari: h, tidak_hadir: true,
         }));
+      }
+      if (hapusIds.length) {
+        await lemparBilaGagal(supabase.from('uang_makan_absen').update({ dihapus: true }).in('id', hapusIds));
       }
       invalidateCache('uang_makan_absen');
     });
@@ -195,6 +208,7 @@ export function UangMakanIsi({ header }: { header?: React.ReactNode }) {
     if (!form) return;
     const j = keAngka(form.jumlah);
     if (!form.tanggal || !j) { Alert.alert('Belum lengkap', 'Isi tanggal dan jumlah uang makan.'); return; }
+    if (form.tanggal > hariIni()) { Alert.alert('Tanggal masa depan', 'Tanggal pemberian tidak boleh sesudah hari ini.'); return; }
     if (form.mulai && form.mulai > form.tanggal) { Alert.alert('Tanggal terbalik', 'Periode mulai tidak boleh sesudah tanggal pemberian.'); return; }
     const f = form;
     jalankan(async () => {
@@ -240,11 +254,22 @@ export function UangMakanIsi({ header }: { header?: React.ReactNode }) {
       { text: 'Batal', style: 'cancel' },
       {
         text: 'Hapus', style: 'destructive', onPress: () => jalankan(async () => {
-          await lemparBilaGagal(supabase.from('uang_makan_anak').update({ dihapus: true }).eq('id', a.id));
           const bIds = bayar.filter((b) => b.anak_id === a.id).map((b) => b.id);
           const aIds = absen.filter((x) => x.anak_id === a.id).map((x) => x.id);
-          if (bIds.length) await lemparBilaGagal(supabase.from('uang_makan_bayar').update({ dihapus: true }).in('id', bIds));
-          if (aIds.length) await lemparBilaGagal(supabase.from('uang_makan_absen').update({ dihapus: true }).in('id', aIds));
+          try {
+            if (bIds.length) await lemparBilaGagal(supabase.from('uang_makan_bayar').update({ dihapus: true }).in('id', bIds));
+            if (aIds.length) await lemparBilaGagal(supabase.from('uang_makan_absen').update({ dihapus: true }).in('id', aIds));
+            await lemparBilaGagal(supabase.from('uang_makan_anak').update({ dihapus: true }).eq('id', a.id));
+          } catch (e) {
+            // Rollback lunak: kegagalan di tengah tidak meninggalkan
+            // anak hilang dengan riwayat yatim (atau sebaliknya).
+            try {
+              if (bIds.length) await supabase.from('uang_makan_bayar').update({ dihapus: false }).in('id', bIds);
+              if (aIds.length) await supabase.from('uang_makan_absen').update({ dihapus: false }).in('id', aIds);
+              await supabase.from('uang_makan_anak').update({ dihapus: false }).eq('id', a.id);
+            } catch { /* best effort */ }
+            throw e;
+          }
           invalidateCache(['uang_makan_anak', 'uang_makan_bayar', 'uang_makan_absen']);
           if (form?.anakId === a.id) setForm(null);
         }),
@@ -359,11 +384,16 @@ export function UangMakanIsi({ header }: { header?: React.ReactNode }) {
               <View style={s.chipGrid}>
                 {hariPeriode.map((d) => {
                   const tidak = absenHari(d, a.id);
-                  return (
+                  const isiChip = (<>
+                    <Text style={[s.chipTgl, { color: tidak ? '#9f1239' : '#065f46' }]}>{tglSingkat(d)}</Text>
+                    <Text style={[s.chipStatus, { color: tidak ? '#9f1239' : '#065f46' }]}>{tidak ? 'Tidak' : 'Hadir'}</Text>
+                  </>);
+                  return bacaSaja ? (
+                    <View key={d} style={[s.chip, tidak ? s.chipTidak : s.chipHadir]}>{isiChip}</View>
+                  ) : (
                     <TouchableOpacity key={d} activeOpacity={0.75} onPress={() => toggleAbsen(d, a)}
                       style={[s.chip, tidak ? s.chipTidak : s.chipHadir]}>
-                      <Text style={[s.chipTgl, { color: tidak ? '#9f1239' : '#065f46' }]}>{tglSingkat(d)}</Text>
-                      <Text style={[s.chipStatus, { color: tidak ? '#9f1239' : '#065f46' }]}>{tidak ? 'Tidak' : 'Hadir'}</Text>
+                      {isiChip}
                     </TouchableOpacity>
                   );
                 })}
@@ -406,10 +436,13 @@ export function UangMakanIsi({ header }: { header?: React.ReactNode }) {
                         <View style={s.chipGrid}>
                           {periodeHariBayar(b).map((d) => {
                             const tidak = absenHari(d, a.id);
-                            return (
+                            const isiChip = <Text style={[s.chipTgl, { color: tidak ? '#9f1239' : '#065f46' }]}>{tglSingkat(d)}</Text>;
+                            return bacaSaja ? (
+                              <View key={d} style={[s.chip, tidak ? s.chipTidak : s.chipHadir]}>{isiChip}</View>
+                            ) : (
                               <TouchableOpacity key={d} activeOpacity={0.75} onPress={() => toggleAbsen(d, a)}
                                 style={[s.chip, tidak ? s.chipTidak : s.chipHadir]}>
-                                <Text style={[s.chipTgl, { color: tidak ? '#9f1239' : '#065f46' }]}>{tglSingkat(d)}</Text>
+                                {isiChip}
                               </TouchableOpacity>
                             );
                           })}
@@ -470,8 +503,6 @@ const s = StyleSheet.create({
   kepalaBtn: { alignItems: 'flex-end', gap: 7 },
   btnNavy: { backgroundColor: theme.colors.navy, borderRadius: 12, paddingHorizontal: 13, paddingVertical: 9, alignItems: 'center' },
   btnNavyTxt: { color: '#fff', fontSize: 13, fontWeight: '700' },
-  hapusTxt: { color: '#e11d48', fontSize: 12, fontWeight: '600' },
-  editTxt: { color: '#4338ca', fontSize: 12, fontWeight: '600' },
   formBox: { backgroundColor: 'rgba(248,250,252,0.85)', borderRadius: 14, padding: 13, marginTop: 13, gap: 10 },
   formJudul: { fontSize: 12, fontWeight: '600', color: '#475569' },
   label: { fontSize: 12, fontWeight: '600', color: '#475569', marginBottom: 5 },

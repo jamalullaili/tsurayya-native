@@ -3,7 +3,7 @@ import { ActivityIndicator, Image, KeyboardAvoidingView, ScrollView, StyleSheet,
 import { BlurView } from 'expo-blur';
 import { useAuth } from '../context/AuthContext';
 import { PhIcon } from '../components/icons';
-import { ambilKredensial, hapusKredensial, mintaSidikJari, sidikJariSiap, simpanKredensial } from '../lib/biometrik';
+import { adaKredensial, ambilKredensial, emailKredensial, hapusKredensial, mintaSidikJari, sidikJariSiap, simpanKredensial } from '../lib/biometrik';
 import { theme } from '../theme';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -24,7 +24,7 @@ export default function LoginScreen() {
     (async () => {
       const siap = await sidikJariSiap();
       setBioSiap(siap);
-      if (siap) setAdaKred(!!(await ambilKredensial()));
+      if (siap) setAdaKred(await adaKredensial());
     })();
   }, []);
 
@@ -40,14 +40,22 @@ export default function LoginScreen() {
     setError(null); setBusy(true);
     try {
       await signIn(email, password);
-      // Login password berhasil: tawarkan kecepatan sidik jari untuk
-      // masuk berikutnya (kredensial hanya di keystore perangkat).
-      if (bioSiap && pakaiBio) { try { await simpanKredensial(email.trim(), password); } catch { /* abaikan */ } }
+      // Login password berhasil: kredensial sidik jari mengikuti akun
+      // yang baru masuk. Bila tersimpan akun LAIN, ganti dengan akun ini
+      // (bila opt-in) atau buang — jangan sampai sidik jari memasukkan
+      // akun lama. Kredensial hanya di keystore perangkat.
+      try {
+        const emailLama = await emailKredensial();
+        const bedaAkun = !!emailLama && emailLama.trim().toLowerCase() !== email.trim().toLowerCase();
+        if (bioSiap && pakaiBio) await simpanKredensial(email.trim(), password);
+        else if (bedaAkun) await hapusKredensial();
+      } catch { /* abaikan: loginnya sendiri sudah berhasil */ }
     }
     catch (e: any) { pesanSalah(e); }
     finally { setBusy(false); }
   };
   const masukSidikJari = async () => {
+    if (busy) return;
     setError(null);
     const ok = await mintaSidikJari('Masuk ke ATS-TSURAYYA');
     if (!ok) return;
@@ -56,12 +64,17 @@ export default function LoginScreen() {
     setBusy(true);
     try { await signIn(kred.email, kred.sandi); }
     catch (e: any) {
-      // Password sudah diganti di tempat lain: kredensial lama dibuang.
-      await hapusKredensial(); setAdaKred(false); pesanSalah(e);
+      // Hanya kredensial yang benar-benar ditolak server yang dibuang
+      // (password diganti di tempat lain). Gagal jaringan/server sesaat
+      // tidak boleh menghapus kredensial yang masih sah.
+      if (/invalid login credentials/i.test(String(e?.message ?? ''))) {
+        await hapusKredensial().catch(() => {}); setAdaKred(false);
+      }
+      pesanSalah(e);
     }
     finally { setBusy(false); }
   };
-  const lupakanSidikJari = async () => { await hapusKredensial(); setAdaKred(false); };
+  const lupakanSidikJari = async () => { try { await hapusKredensial(); } catch { /* tetap sembunyikan tombolnya */ } setAdaKred(false); };
 
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">

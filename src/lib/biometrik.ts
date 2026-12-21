@@ -8,6 +8,9 @@ import * as SecureStore from 'expo-secure-store';
 //   setelah keluar/latar belakang, sidik jari diminta dulu.
 const K_EMAIL = 'ats_bio_email';
 const K_SANDI = 'ats_bio_sandi';
+// Penanda keberadaan terpisah: layar login cukup membaca penanda ini
+// untuk menampilkan tombol sidik jari, tanpa membaca password tersimpan.
+const K_ADA = 'ats_bio_ada';
 
 /** True bila perangkat punya sensor sidik jari & sudah ada sidik jari terdaftar. */
 export async function sidikJariSiap(): Promise<boolean> {
@@ -34,6 +37,24 @@ export async function mintaSidikJari(pesan: string): Promise<boolean> {
 export async function simpanKredensial(email: string, sandi: string): Promise<void> {
   await SecureStore.setItemAsync(K_EMAIL, email);
   await SecureStore.setItemAsync(K_SANDI, sandi);
+  await SecureStore.setItemAsync(K_ADA, '1');
+}
+
+/** Ada kredensial sidik jari tersimpan? Hanya membaca penanda (dan, untuk
+ *  kredensial lama sebelum penanda ada, keberadaan emailnya saja). */
+export async function adaKredensial(): Promise<boolean> {
+  try {
+    if (await SecureStore.getItemAsync(K_ADA)) return true;
+    const email = await SecureStore.getItemAsync(K_EMAIL);
+    if (!email) return false;
+    await SecureStore.setItemAsync(K_ADA, '1').catch(() => {});
+    return true;
+  } catch { return false; }
+}
+
+/** Email kredensial tersimpan saja (tanpa membaca passwordnya). */
+export async function emailKredensial(): Promise<string | null> {
+  try { return await SecureStore.getItemAsync(K_EMAIL); } catch { return null; }
 }
 
 export async function ambilKredensial(): Promise<{ email: string; sandi: string } | null> {
@@ -45,6 +66,9 @@ export async function ambilKredensial(): Promise<{ email: string; sandi: string 
 }
 
 export async function hapusKredensial(): Promise<void> {
-  await SecureStore.deleteItemAsync(K_EMAIL);
+  // Penanda dibuang dulu: bila proses berhenti di tengah, tombol sidik
+  // jari tidak tampil untuk kredensial yang setengah terhapus.
+  await SecureStore.deleteItemAsync(K_ADA);
   await SecureStore.deleteItemAsync(K_SANDI);
+  await SecureStore.deleteItemAsync(K_EMAIL);
 }

@@ -51,11 +51,15 @@ export const TABEL_ATS = [
 //   benar menunggu data terbaru dari Supabase.
 const CACHE_TTL_MS = 90_000;
 const KUNCI_CACHE = 'ats_cache_tabel_v1_';
+const KUNCI_PEMILIK_CACHE = 'ats_cache_pemilik';
 
 interface EntriCache {
   at: number;
   data?: unknown[];
   janji?: Promise<unknown[]>;
+  // Janji yang sedang membaca cache lokal (bukan jaringan): permintaan
+  // { segar: true } tidak boleh ikut janji ini, harus ambil dari jaringan.
+  janjiDariLokal?: boolean;
   cobaLagiPada?: number;
 }
 const cacheTabel = new Map<string, EntriCache>();
@@ -87,7 +91,16 @@ export function pakaiVersiData(): number {
 }
 
 function simpanCacheLokal(tabel: string, at: number, data: unknown[]) {
-  AsyncStorage.setItem(KUNCI_CACHE + tabel, JSON.stringify({ at, data })).catch(() => {});
+  const generasi = generasiTabel.get(tabel) ?? 0;
+  AsyncStorage.setItem(KUNCI_CACHE + tabel, JSON.stringify({ at, data }))
+    .then(() => {
+      // Cache sempat dibuang selagi menulis: jangan sampai tulisan lama
+      // ini menghidupkan lagi cache yang sudah di-invalidate.
+      if ((generasiTabel.get(tabel) ?? 0) !== generasi) {
+        AsyncStorage.removeItem(KUNCI_CACHE + tabel).catch(() => {});
+      }
+    })
+    .catch(() => {});
 }
 
 async function bacaCacheLokal(tabel: string): Promise<{ at: number; data: unknown[] } | null> {
@@ -119,14 +132,34 @@ export function invalidateCache(tabel?: string | string[]) {
 export function gantiCacheTabel(tabel: string, data: unknown[]) {
   const lama = cacheTabel.get(tabel);
   const at = lama?.at ?? 0;
-  cacheTabel.set(tabel, { at, data, janji: lama?.janji });
+  // Naikkan generasi: pengambilan jaringan/baca lokal yang sedang berjalan
+  // dari keadaan sebelum perubahan ini tidak boleh menimpa nilai baru.
+  generasiTabel.set(tabel, (generasiTabel.get(tabel) ?? 0) + 1);
+  cacheTabel.set(tabel, { at, data });
   simpanCacheLokal(tabel, at, data);
+  kabariDataBerubah();
 }
 
 /** Buang seluruh cache data (keluar akun / ganti akun). */
 export function hapusSemuaCacheData() {
   invalidateCache();
   kabariDataBerubah();
+}
+
+// Pemilik cache lokal: cache data bisnis hanya boleh dipakai akun yang
+// sama. Bila sesi berganti akun (atau cache lama tidak diketahui
+// pemiliknya), seluruh cache dibuang sebelum layar mana pun membacanya.
+let pemilikCache: string | null | undefined;
+export async function tetapkanPemilikCache(userId: string | null): Promise<void> {
+  if (pemilikCache === userId) return;
+  let tersimpan: string | null = null;
+  try { tersimpan = await AsyncStorage.getItem(KUNCI_PEMILIK_CACHE); } catch { /* anggap tidak diketahui */ }
+  if (tersimpan !== userId) invalidateCache();
+  pemilikCache = userId;
+  try {
+    if (userId) await AsyncStorage.setItem(KUNCI_PEMILIK_CACHE, userId);
+    else await AsyncStorage.removeItem(KUNCI_PEMILIK_CACHE);
+  } catch { /* penanda gagal disimpan: cache tetap sudah dibuang di atas */ }
 }
 
 async function muatTabel<T>(tabel: string): Promise<T[]> {
@@ -187,7 +220,9 @@ async function muatDanSimpan(tabel: string): Promise<unknown[]> {
 
 function mulaiSegarkan(tabel: string): Promise<unknown[]> {
   const c = cacheTabel.get(tabel);
-  if (c?.janji) return c.janji;
+  // Hanya janji jaringan yang boleh dipakai bersama; janji baca cache
+  // lokal diganti pengambilan jaringan sungguhan.
+  if (c?.janji && !c.janjiDariLokal) return c.janji;
   const janji = muatDanSimpan(tabel);
   cacheTabel.set(tabel, { at: c?.at ?? 0, data: c?.data, janji });
   janji.catch(() => {
@@ -219,21 +254,28 @@ export async function ambilTabel<T>(
   if (c?.janji) return c.janji as Promise<T[]>;
   // Buka pertama sesudah aplikasi ditutup: pakai cache lokal dulu bila ada
   // agar layar langsung terisi, penyegaran berjalan di latar.
+  const generasi = generasiTabel.get(tabel) ?? 0;
   let janji!: Promise<unknown[]>;
   janji = (async (): Promise<unknown[]> => {
     const lokal = await bacaCacheLokal(tabel);
     if (lokal) {
-      // Tulisan yang terjadi selagi membaca cache lokal membatalkan
-      // pemakaian cache ini (generasi berubah / entri sudah diganti).
+      // Tulisan/invalidate yang terjadi selagi membaca cache lokal
+      // membatalkan pemakaian cache ini: hasil baca lama tidak dipasang
+      // lagi (termasuk bila entrinya sudah dibuang sama sekali).
       const kini = cacheTabel.get(tabel);
-      if (kini && kini.janji !== janji) return kini.data ?? mulaiSegarkan(tabel);
+      if ((generasiTabel.get(tabel) ?? 0) !== generasi || (kini && kini.janji !== janji)) {
+        return kini?.data ?? mulaiSegarkan(tabel);
+      }
       cacheTabel.set(tabel, { at: lokal.at, data: lokal.data });
       if (Date.now() - lokal.at >= CACHE_TTL_MS) mulaiSegarkan(tabel).catch(() => {});
       return lokal.data;
     }
+    // Cache lokal kosong: lanjut jaringan, tapi janji ini sejak awal
+    // ditandai dari lokal agar { segar: true } tidak ikut menunggunya.
+    if ((generasiTabel.get(tabel) ?? 0) !== generasi) return mulaiSegarkan(tabel);
     return muatDanSimpan(tabel);
   })();
-  cacheTabel.set(tabel, { at: 0, janji });
+  cacheTabel.set(tabel, { at: 0, janji, janjiDariLokal: true });
   janji.catch(() => {
     if (cacheTabel.get(tabel)?.janji === janji) cacheTabel.delete(tabel);
   });

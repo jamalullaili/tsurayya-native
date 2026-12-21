@@ -14,7 +14,6 @@ import DashboardScreen from './src/screens/DashboardScreen';
 import PenjualanScreen from './src/screens/PenjualanScreen';
 import NotaScreen from './src/screens/NotaScreen';
 import LabaScreen from './src/screens/LabaScreen';
-import UangMakanScreen from './src/screens/UangMakanScreen';
 import BonScreen from './src/screens/BonScreen';
 import { GradientBg } from './src/components/common';
 import { theme } from './src/theme';
@@ -32,9 +31,6 @@ const TAB_META: Record<string, { label: string; set: 'ri' | 'ph'; icon: RiName |
   Bon: { label: 'Bon', set: 'ph', icon: 'receipt' },
   CetakBon: { label: 'Cetak Bon', set: 'ri', icon: 'printer-fill' },
 };
-// Route yang ada di navigator tapi TIDAK tampil di tab bar.
-const HIDDEN_ROUTES = ['UangMakan'];
-
 /** Tab bar pill kaca melayang seperti screenshot: radius ~30, semi-transparan, shadow.
  *  BlurView di balik item meniru backdrop-blur web; backgroundColor semi-transparan
  *  pada BlurView = fallback bila blur native bermasalah. */
@@ -52,7 +48,6 @@ function GlassTabBar({ state, navigation }: any) {
         {/* Kilau liquid glass di tepi atas pill tab bar. */}
         <LinearGradient colors={['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']} style={bar.pillSheen} pointerEvents="none" />
         {state.routes
-          .filter((r: any) => !HIDDEN_ROUTES.includes(r.name))
           .map((route: any) => {
             const idx = state.routes.findIndex((x: any) => x.key === route.key);
             const focused = state.index === idx;
@@ -108,8 +103,8 @@ function MainTabs() {
       <Tab.Screen name="Bon" component={BonScreen} />
       {/* Cetak Bon = layar Bon yang sama dalam mode cetak (web: view 'cetak' memakai nota/bon yang sama). */}
       <Tab.Screen name="CetakBon" component={BonScreen} initialParams={{ mode: 'cetak' }} />
-      {/* Uang Makan tetap ada, dibuka dari kartu Menu di Dashboard. */}
-      <Tab.Screen name="UangMakan" component={UangMakanScreen} />
+      {/* Uang Makan adalah tab di dalam Laba (kartu Menu Dashboard
+          membuka Laba dengan tab 'um'), bukan route tersendiri. */}
     </Tab.Navigator>
   );
 }

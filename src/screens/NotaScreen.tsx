@@ -7,13 +7,11 @@ import { PopupBayarSetoran, type TargetBayarSetoran } from '../components/CrudNo
 import { pakaiTanggalBersama } from '../lib/tanggalBersama';
 import { formatKetikDesimal, idBaru } from '../components/CrudPenjualan';
 import type { BarangMasuk, Diluar, PecahanNota, Pembayaran, PembayaranRincian, Pengirim, SetoranPengirim, TransaksiPengecer } from '../lib/types';
-import { formatAngka, formatModalSingkat, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
-import { bayarTrx, buatAlokasi, buatLapakBayar, hitungUnitSetoran, isLapak, sisaTrx, warnaPengirim, type HasilAlokasi } from '../lib/hitung';
+import { formatAngka, formatModalSingkat, formatRupiah, formatTanggal } from '../lib/format';
+import { bayarTrx, buatAlokasi, buatLapakBayar, hitungUnitSetoran, kunciNama, sisaTrx, warnaPengirim, type HasilAlokasi } from '../lib/hitung';
 import { AppHeader, BannerTanggal, Card, GlassCard, StateView, TabKartuDua, screenStyles } from '../components/common';
 import { useAuth } from '../context/AuthContext';
 import { theme } from '../theme';
-
-const kunciNama = (n: string | null | undefined) => (n || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 
 // Ukuran pasti nilai strip dari panjang teks (aturan yang sama dengan
 // Dashboard & Penjualan — tanpa adjustsFontSizeToFit).
@@ -73,7 +71,8 @@ interface Data {
  *    chip nama, dan kartu unit per tanggal yang bisa dibuka (barang, setoran, sisa).
  * Tombol tulis web aktif sejak 9 Des 01:45 (perintah Jamalul: logika
  * samakan web, tampilan samakan menu lain): + Bayar setoran (popup
- * CrudNota), edit modal per kg inline, dan pisah nota. Kirim WA belum.
+ * CrudNota), edit modal per kg inline, pisah nota, dan kirim rekap
+ * belum lunas ke WhatsApp dari tab Rekap.
  */
 // Bangun unit setoran + kelompok nama dari data mentah. Dipakai load()
 // dan perubahan lokal optimistis (edit modal / pisah / gabung) agar angka
@@ -135,13 +134,14 @@ function bangunUnitNota(pengirim: Pengirim[], barang: BarangMasuk[], setoran: Se
   return { unitByNama, namaJenis };
 }
 
-export default function NotaScreen({ route }: any) {
+export default function NotaScreen({ route, navigation }: any) {
   // Parameter tanggal dari Dashboard (ketuk tanggal kalender / baris Setoran
   // Belum Lunas) — pola yang sama seperti PenjualanScreen.
   const tanggalParam: string | undefined = route?.params?.tanggal;
   const [tab, setTab] = useState('nota');
   const [tanggal, setTanggal] = pakaiTanggalBersama();
-  useEffect(() => { if (tanggalParam) setTanggal(tanggalParam); }, [tanggalParam]);
+  const nonceParam: number | undefined = route?.params?.nonce;
+  useEffect(() => { if (tanggalParam) { setTanggal(tanggalParam); navigation?.setParams?.({ tanggal: undefined, nonce: undefined }); } }, [tanggalParam, nonceParam]);
   const [data, setData] = useState<Data | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -220,7 +220,6 @@ export default function NotaScreen({ route }: any) {
     }
     const rekapB = (p: Pengirim) => dayBarang(p).flatMap((b) => {
       const trxs = dayTrxB(b);
-      const terjualTot = trxs.reduce((a, t) => a + (Number(t.qty) || 0), 0);
       const jualTot = trxs.reduce((a, t) => a + (Number(t.total) || 0), 0);
       const pcs = pecahByBarang.get(b.id);
       const split = !!(pcs && pcs.length);
@@ -233,7 +232,6 @@ export default function NotaScreen({ route }: any) {
       const bagian = daftar.map((pc, kk) => (sumMt > 0 ? (jualTot * mt[kk]) / sumMt : masukTot > 0 ? (jualTot * pc.qty) / masukTot : 0));
       const bulat = bagian.map((x) => Math.round(x));
       if (bulat.length) bulat[bulat.length - 1] += Math.round(jualTot) - bulat.reduce((a, x) => a + x, 0);
-      void terjualTot;
       return daftar.map((pc, kk) => ({
         id: b.id + '|' + kk, barangId: b.id, pcId: pc.pcId, split, primer: kk === 0,
         nama: b.nama || '-', masuk: pc.qty, modalKg: pc.modal, modalAwal: Number(b.modal_awal) || 0, modalTotal: mt[kk], jual: bulat[kk],
@@ -258,22 +256,24 @@ export default function NotaScreen({ route }: any) {
   const rekap = useMemo(() => {
     if (!data) return null;
     const dalamBulan = (u: UnitSetoran) => rekapBulan === '' || u.hari.startsWith(rekapBulan);
-    let total = 0; const orang = new Set<string>(); let tglCount = 0; const bulanSet = new Set<string>();
+    let total = 0; const orang = new Set<string>(); let tglCount = 0;
     for (const [k, perHari] of data.unitByNama) {
+      // Total mengikuti saringan jenis yang sedang dipilih, bukan
+      // gabungan Pengirim + Centengan.
+      if (data.namaJenis.get(k)?.jenis !== rekapJenis) continue;
       for (const u of perHari.values()) {
-        if (!dalamBulan(u)) continue;
-        const sisa = Math.max(0, u.total - u.alloc - u.potongan);
-        if (sisa > 0) { total += sisa; orang.add(k); tglCount++; bulanSet.add(u.hari.slice(0, 7)); }
+        if (!dalamBulan(u) || u.lunas) continue;
+        total += Math.max(0, u.total - u.alloc - u.potongan);
+        orang.add(k); tglCount++;
       }
     }
-    const bulanCount = bulanSet.size;
     const namaList = [...data.namaJenis.entries()]
       .filter(([, v]) => v.jenis === rekapJenis)
       .map(([, v]) => v.nama)
       .sort((a, b) => a.localeCompare(b));
     const unitsAktif = rekapAktif
       ? [...(data.unitByNama.get(kunciNama(rekapAktif))?.values() ?? [])]
-        .filter((u) => dalamBulan(u) && (rekapLunas || Math.max(0, u.total - u.alloc - u.potongan) > 0))
+        .filter((u) => dalamBulan(u) && (rekapLunas || !u.lunas))
         .sort((a, b) => (rekapUrut === 'lama' ? a.hari.localeCompare(b.hari) : b.hari.localeCompare(a.hari)))
       : [];
     // Mode Centengan: kelompokkan unit semua nama centengan per tanggal.
@@ -283,7 +283,7 @@ export default function NotaScreen({ route }: any) {
         if (v.jenis !== 'Centengan') continue;
         for (const u of data.unitByNama.get(k)?.values() ?? []) {
           if (!dalamBulan(u)) continue;
-          if (!rekapLunas && Math.max(0, u.total - u.alloc - u.potongan) <= 0) continue;
+          if (!rekapLunas && u.lunas) continue;
           if (!perTanggal.has(u.hari)) perTanggal.set(u.hari, []);
           perTanggal.get(u.hari)!.push({ nama: v.nama, u });
         }
@@ -311,7 +311,7 @@ export default function NotaScreen({ route }: any) {
     }
     const grupTanggalBulan = [...grupTanggalMap.entries()].sort((a, b) => urutBulan(a[0], b[0]))
       .map(([bulan, grup]) => ({ bulan, grup, sisa: grup.reduce((a, g) => a + g.entries.reduce((x, e) => x + Math.max(0, e.u.total - e.u.alloc - e.u.potongan), 0), 0) }));
-    return { total, orang: orang.size, tglCount, bulanCount, namaList, unitsAktif, grupTanggal, grupAktif, grupTanggalBulan };
+    return { total, orang: orang.size, tglCount, namaList, unitsAktif, grupTanggal, grupAktif, grupTanggalBulan };
   }, [data, rekapBulan, rekapJenis, rekapAktif, rekapUrut, rekapLunas]);
 
   // Terapkan perubahan barang/pecahan ke layar + cache seketika (pola web:
@@ -341,6 +341,8 @@ export default function NotaScreen({ route }: any) {
     const barangBaru = data.barang.map((b) => (b.id === r.barangId
       ? { ...b, modal: modalBarang } : b));
     terapkanLokal(barangBaru, pecahanBaru);
+    const modalLama = Number(data.barang.find((b) => b.id === r.barangId)?.modal) || 0;
+    const modalPcLama = r.pcId ? Number(data.pecahan.find((pc) => pc.id === r.pcId)?.modal) || 0 : 0;
     try {
       const tulisan: Array<PromiseLike<{ error: { message: string } | null }>> = [
         supabase.from('barang_masuk')
@@ -354,6 +356,12 @@ export default function NotaScreen({ route }: any) {
         if (hasil.error) throw new Error(hasil.error.message);
       }
     } catch (e: any) {
+      // Rollback lunak: satu tulisan bisa berhasil sementara yang
+      // lain gagal — kembalikan keduanya ke modal lama.
+      try {
+        await supabase.from('barang_masuk').update({ modal: modalLama }).eq('id', r.barangId);
+        if (r.split && r.pcId) await supabase.from('pecahan_nota').update({ modal: modalPcLama }).eq('id', r.pcId);
+      } catch { /* best effort */ }
       Alert.alert('Gagal menyimpan', e?.message ?? 'Terjadi kesalahan');
       load(true);
     }
@@ -372,11 +380,14 @@ export default function NotaScreen({ route }: any) {
   };
   const pecahValid = (barangQty: number) => {
     const tot = pecahRows.reduce((a, r) => a + (parseFloat(r.qty.replace(',', '.')) || 0), 0);
-    return pecahRows.length >= 2 && pecahRows.every((r) => (parseFloat(r.qty.replace(',', '.')) || 0) > 0)
+    // Modal pecahan kosong semua ditolak: tagihannya jadi Rp0 dan
+    // unitnya hilang dari Rekap/setoran.
+    const adaModal = pecahRows.some((r) => (Number(r.modal.replace(/[^\d]/g, '')) || 0) > 0);
+    return pecahRows.length >= 2 && adaModal && pecahRows.every((r) => (parseFloat(r.qty.replace(',', '.')) || 0) > 0)
       && Math.abs(tot - barangQty) < 0.001;
   };
   const simpanPecah = async (barangId: string) => {
-    if (!data) return;
+    if (bacaSaja || !data) return;
     const b = data.barang.find((x) => x.id === barangId);
     if (!b || !pecahValid(Number(b.qty) || 0)) return;
     const lama = data.pecahan.filter((pc) => pc.barang_masuk_id === barangId);
@@ -415,21 +426,47 @@ export default function NotaScreen({ route }: any) {
         if (upd.error) throw new Error(upd.error.message);
       }
     } catch (e: any) {
+      // Rollback lunak: bersihkan pecahan baru, hidupkan lagi yang
+      // lama, dan kembalikan modal barang — jangan tinggal separuh.
+      try {
+        await supabase.from('pecahan_nota').update({ dihapus: true }).in('id', baru.map((x) => x.id));
+        if (lama.length) await supabase.from('pecahan_nota').update({ dihapus: false }).in('id', lama.map((x) => x.id));
+        await supabase.from('barang_masuk').update({ modal: Number(b.modal) || 0 }).eq('id', barangId);
+      } catch { /* best effort */ }
       Alert.alert('Gagal menyimpan', e?.message ?? 'Terjadi kesalahan');
       load(true);
     }
   };
   const gabungPecah = async (barangId: string) => {
-    if (!data) return;
+    if (bacaSaja || !data) return;
+    const b = data.barang.find((x) => x.id === barangId);
     const lama = data.pecahan.filter((pc) => pc.barang_masuk_id === barangId);
-    terapkanLokal(data.barang, data.pecahan.filter((pc) => pc.barang_masuk_id !== barangId));
+    // Modal sesudah gabung: rata-rata tertimbang pecahannya, tetapi
+    // jangan tinggal desimal bila total modal pecahan habis dibagi
+    // qty barang (modal bulat, tagihan tetap persis). Desimal hanya
+    // bila memang tidak bisa bulat tanpa mengubah total tagihan.
+    const qtyB = Number(b?.qty) || 0;
+    const totalPc = lama.reduce((t, pc) => t + (Number(pc.qty) || 0) * (Number(pc.modal) || 0), 0);
+    const rata = qtyB > 0 && lama.length ? totalPc / qtyB : Number(b?.modal) || 0;
+    const modalGabung = Math.abs(rata - Math.round(rata)) < 1e-9 ? Math.round(rata) : rata;
+    const barangBaru = data.barang.map((x) => (x.id === barangId ? { ...x, modal: modalGabung } : x));
+    terapkanLokal(barangBaru, data.pecahan.filter((pc) => pc.barang_masuk_id !== barangId));
     setPecahUntuk(null);
     try {
       if (lama.length) {
         const del = await supabase.from('pecahan_nota').update({ dihapus: true }).in('id', lama.map((x) => x.id));
         if (del.error) throw new Error(del.error.message);
       }
+      if (b && modalGabung !== (Number(b.modal) || 0)) {
+        const upd = await supabase.from('barang_masuk').update({ modal: modalGabung }).eq('id', barangId);
+        if (upd.error) throw new Error(upd.error.message);
+      }
     } catch (e: any) {
+      // Rollback lunak: hidupkan lagi pecahannya, modal kembali lama.
+      try {
+        if (lama.length) await supabase.from('pecahan_nota').update({ dihapus: false }).in('id', lama.map((x) => x.id));
+        if (b) await supabase.from('barang_masuk').update({ modal: Number(b.modal) || 0 }).eq('id', barangId);
+      } catch { /* best effort */ }
       Alert.alert('Gagal menyimpan', e?.message ?? 'Terjadi kesalahan');
       load(true);
     }
@@ -444,7 +481,7 @@ export default function NotaScreen({ route }: any) {
   const bulanTunggakan = useMemo(() => {
     const s = new Set<string>();
     if (data) for (const perHari of data.unitByNama.values()) for (const u of perHari.values())
-      if (Math.max(0, u.total - u.alloc - u.potongan) > 0) s.add(u.hari.slice(0, 7));
+      if (!u.lunas) s.add(u.hari.slice(0, 7));
     return s;
   }, [data]);
   const bukaPilihBulan = () => {
@@ -490,7 +527,7 @@ export default function NotaScreen({ route }: any) {
       const perHari = data.unitByNama.get(kunciNama(nama));
       if (!perHari) continue;
       const belum = [...perHari.values()]
-        .filter((u) => dalam(u) && !u.lunas && Math.max(0, u.total - u.alloc - u.potongan) > 0)
+        .filter((u) => dalam(u) && !u.lunas)
         .sort((a, b) => a.hari.localeCompare(b.hari));
       if (!belum.length) continue;
       const baris = [`*${nama}*`, ''];
@@ -502,11 +539,14 @@ export default function NotaScreen({ route }: any) {
       const ku: string[] = [];
       for (const u of belum) for (const y of u.bayar) if (y.jenis === 'TU') ku.push(`${ddmmyy(y.tgl)}    KU.    ${formatAngka(y.jumlah)}`);
       if (ku.length) baris.push(...ku, '');
+      const sisaNama = belum.reduce((a, u) => a + Math.max(0, u.total - u.alloc - u.potongan), 0);
+      baris.push(`Sisa    ${formatAngka(sisaNama)}`);
       while (baris.length && baris[baris.length - 1] === '') baris.pop();
       blok.push(baris.join('\n'));
     }
     const teks = blok.length ? blok.join('\n-----\n') : 'Tidak ada tagihan yang belum lunas.';
-    Linking.openURL('https://wa.me/?text=' + encodeURIComponent(teks));
+    Linking.openURL('https://wa.me/?text=' + encodeURIComponent(teks))
+      .catch(() => Alert.alert('Gagal membuka WhatsApp', 'WhatsApp tidak bisa dibuka dari perangkat ini.'));
   };
   const idTerlihat = rekap
     ? (rekapJenis === 'Pengirim' ? rekap.unitsAktif.map((u) => 'u-' + u.hari) : rekap.grupTanggal.map((g) => 'ct-' + g.hari))
@@ -517,7 +557,7 @@ export default function NotaScreen({ route }: any) {
     idTerlihat.forEach((id) => { n[id] = !semuaTerbuka; });
     return n;
   });
-  const statusUnit = (u: UnitSetoran) => (u.lunas ? 'Lunas' : u.alloc > 0 ? 'Sebagian' : 'Belum dibayar');
+  const statusUnit = (u: UnitSetoran) => (u.lunas ? 'Lunas' : u.alloc > 0 ? (Math.max(0, u.total - u.alloc - u.potongan) <= 0 ? 'KU' : 'Sebagian') : 'Belum dibayar');
   const statusColor = (u: UnitSetoran) => (u.lunas ? '#047857' : u.alloc > 0 ? '#b45309' : '#be123c');
 
   const renderUnit = (u: UnitSetoran, keyPrefix: string) => {
@@ -589,10 +629,10 @@ export default function NotaScreen({ route }: any) {
           <GlassCard style={{ paddingTop: 12, paddingBottom: 14, paddingHorizontal: 4, marginBottom: 16 }}>
             <View style={s.labaRow}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                <PhIcon name="chart-line-up" size={19} color={vm.laba >= 0 ? '#047857' : '#be123c'} />
+                <PhIcon name="chart-line-up" size={19} color={vm.laba < 0 ? '#be123c' : vm.semuaLunas ? '#047857' : '#d97706'} />
                 <Text style={s.labaRowLabel}>{vm.semuaLunas ? 'Laba' : 'Omset'}</Text>
               </View>
-              <Text style={[s.labaRowVal, { color: vm.laba >= 0 ? '#047857' : '#be123c' }]} numberOfLines={1}>{formatRupiah(vm.laba)}</Text>
+              <Text style={[s.labaRowVal, { color: vm.laba < 0 ? '#be123c' : vm.semuaLunas ? '#047857' : '#d97706' }]} numberOfLines={1}>{formatRupiah(vm.laba)}</Text>
             </View>
             <View style={s.stripGarisH} />
             <View style={s.stripRow}>
@@ -636,6 +676,45 @@ export default function NotaScreen({ route }: any) {
                 const bayarP = trxP.reduce((a, t) => a + bayarTrx(t, data!.alok, data!.lapakBayar), 0);
                 const lunasP = trxP.length > 0 && trxP.every((t) => sisaTrx(t, data!.alok) <= 0);
                 const labaP = (lunasP ? bayarP : vm.jualP(p)) - vm.modalP(p) - (p.jenis === 'Centengan' ? 0 : (Number(p.ongkos) || 0));
+                // Laba per barang kecil di bawah Hasil (Jamalul 19 Des):
+                // tanpa teks label, warna saja — dan warna ikut basis
+                // kepala kartu (lunas semua hijau, masih omset amber,
+                // rugi merah), bukan lunas per barang itu sendiri.
+                // Ongkos pengirim dibagi per kg (centengan tanpa
+                // ongkos), basis hasil mengikuti kepala (lunas = uang
+                // bayar sebenarnya sesudah potongan, belum = Hasil).
+                // Baris tanpa penjualan/modal kosong disembunyikan
+                // agar tidak tampil Rugi/Laba palsu, tetapi labanya
+                // tetap diperhitungkan: selisihnya (dan pembulatan)
+                // ditampung baris tampil terakhir, jadi jumlah yang
+                // tampil pas Laba/Omset kepala kartu.
+                const labaRows = (() => {
+                  const totalQty = rows.reduce((a, x) => a + x.masuk, 0);
+                  const ongkosTot = p.jenis === 'Centengan' ? 0 : (Number(p.ongkos) || 0);
+                  const ongkosPer = rows.map((x) => totalQty > 0 ? Math.round(ongkosTot * x.masuk / totalQty) : 0);
+                  if (ongkosPer.length) ongkosPer[ongkosPer.length - 1] += ongkosTot - ongkosPer.reduce((a, x) => a + x, 0);
+                  const hasil = rows.map((r) => {
+                    if (!lunasP) return r.jual;
+                    const trxB = data!.trx.filter((t) => t.barang_masuk_id === r.barangId);
+                    const bayarB = trxB.reduce((a, t) => a + bayarTrx(t, data!.alok, data!.lapakBayar), 0);
+                    const saudara = rows.filter((x) => x.barangId === r.barangId);
+                    const jualB = saudara.reduce((a, x) => a + x.jual, 0);
+                    const per = saudara.map((x) => jualB > 0 ? Math.round(bayarB * x.jual / jualB) : 0);
+                    if (per.length) per[per.length - 1] += Math.round(bayarB) - per.reduce((a, x) => a + x, 0);
+                    return per[saudara.findIndex((x) => x.id === r.id)] || 0;
+                  });
+                  const out = rows.map((r, ri) => {
+                    const adaTrx = data!.trx.some((t) => t.barang_masuk_id === r.barangId);
+                    const sembunyi = !adaTrx || (r.masuk > 0 && (Number(r.modalKg) || 0) <= 0);
+                    return { nilai: Math.round(hasil[ri] - r.modalTotal - (ongkosPer[ri] || 0)), sembunyi };
+                  });
+                  const tampil = out.map((x, i) => (x.sembunyi ? -1 : i)).filter((i) => i >= 0);
+                  if (tampil.length) {
+                    const akhir = tampil[tampil.length - 1];
+                    out[akhir].nilai += Math.round(labaP) - tampil.reduce((a, i) => a + out[i].nilai, 0);
+                  }
+                  return out;
+                })();
                 const u = vm.unitHari(p);
                 const stTagihan = !u || u.total <= 0 ? '-' : u.lunas ? 'Lunas' : (u.aktif || u.alloc > 0) ? 'TU' : 'Belum';
                 const boxBg = stTagihan === 'Lunas' ? ['#ecfdf5', '#6ee7b7'] : stTagihan === 'TU' ? ['#fff7ed', '#fdba74'] : stTagihan === 'Belum' ? ['#fff1f2', '#fda4af'] : ['#fafaf9', '#e7e5e4'];
@@ -696,40 +775,9 @@ export default function NotaScreen({ route }: any) {
                             <Text style={[s.td, s.cModalTot]}>{formatRupiah(r.modalTotal)}</Text>
                             <View style={s.cJual}>
                               <Text style={[s.td, { fontWeight: '600' }]}>{formatRupiah(r.jual)}</Text>
-                              {(() => {
-                                // Laba per barang kecil di bawah Hasil (Jamalul
-                                // 19 Des): hijau lunas, kuning omset, merah rugi.
-                                // Ongkos pengirim dibagi per kg ke tiap barang
-                                // (Jamalul 19 Des), centengan tanpa ongkos.
-                                // Jumlah laba semua barang harus sama persis
-                                // Laba/Omset kepala kartu: basis mengikuti
-                                // kepala (lunas semua = uang bayar sebenarnya
-                                // sesudah potongan, belum = Hasil), ongkos
-                                // dibulatkan per barang, selisih pembulatan
-                                // di barang terakhir.
-                                const trxB = data!.trx.filter((t) => t.barang_masuk_id === r.barangId);
-                                // Belum ada penjualan / modal belum diisi:
-                                // jangan tampil Rugi/Laba palsu.
-                                if (trxB.length === 0 || (r.masuk > 0 && (Number(r.modalKg) || 0) <= 0)) return null;
-                                const totalQty = rows.reduce((a, x) => a + x.masuk, 0);
-                                const ongkosTot = p.jenis === 'Centengan' ? 0 : (Number(p.ongkos) || 0);
-                                const ongkosPer = rows.map((x) => totalQty > 0 ? Math.round(ongkosTot * x.masuk / totalQty) : 0);
-                                if (ongkosPer.length) ongkosPer[ongkosPer.length - 1] += ongkosTot - ongkosPer.reduce((a, x) => a + x, 0);
-                                const ongkosBarang = ongkosPer[ri] || 0;
-                                const bayarB = trxB.reduce((a, t) => a + bayarTrx(t, data!.alok, data!.lapakBayar), 0);
-                                const jualB = rows.filter((x) => x.barangId === r.barangId).reduce((a, x) => a + x.jual, 0);
-                                const saudara = rows.filter((x) => x.barangId === r.barangId);
-                                const hasilPer = saudara.map((x) => lunasP ? (jualB > 0 ? Math.round(bayarB * x.jual / jualB) : 0) : x.jual);
-                                if (lunasP && hasilPer.length) hasilPer[hasilPer.length - 1] += Math.round(bayarB) - hasilPer.reduce((a, x) => a + x, 0);
-                                const hasil = hasilPer[saudara.findIndex((x) => x.id === r.id)] || 0;
-                                const laba = Math.round(hasil - r.modalTotal - ongkosBarang);
-                                const lunas = trxB.every((t) => sisaTrx(t, data!.alok) <= 0);
-                                const warna = laba < 0 ? '#dc2626' : lunas ? '#047857' : '#b45309';
-                                // Tanpa teks label (Jamalul 19 Des): warna saja
-                                // yang membedakan, nominal rata kanan lurus
-                                // dengan header Hasil Penjualan.
-                                return <Text style={[s.labaBarang, { color: warna }]} numberOfLines={1}>{laba < 0 ? '-' : ''}{formatRupiah(Math.abs(laba))}</Text>;
-                              })()}
+                              {!labaRows[ri].sembunyi ? (
+                                <Text style={[s.labaBarang, { color: labaRows[ri].nilai < 0 ? '#dc2626' : lunasP ? '#047857' : '#b45309' }]} numberOfLines={1}>{labaRows[ri].nilai < 0 ? '-' : ''}{formatRupiah(Math.abs(labaRows[ri].nilai))}</Text>
+                              ) : null}
                             </View>
                           </View>
                         ); }); })()}
@@ -795,7 +843,7 @@ export default function NotaScreen({ route }: any) {
                               </TouchableOpacity>
                             ) : null}
                           </View>
-                          {!valid ? <Text style={s.pecahPeringatan}>Total kg harus sama dengan {formatAngka(Number(bPecah.qty) || 0)} kg, dan tiap nota minimal 1 kg.</Text> : null}
+                          {!valid ? <Text style={s.pecahPeringatan}>Total kg harus sama dengan {formatAngka(Number(bPecah.qty) || 0)} kg, tiap nota minimal 1 kg, dan modal tidak boleh kosong semua.</Text> : null}
                         </View>
                       );
                     })() : null}
@@ -821,10 +869,12 @@ export default function NotaScreen({ route }: any) {
                           {stTagihan === 'Lunas' && u?.lunasTgl ? <Text style={s.tagihanDetail}>Lunas · {formatTanggal(u.lunasTgl)}</Text> : null}
                           {stTagihan === 'TU' && u && u.bayar.length ? <Text style={s.tagihanDetail}>KU · sisa {formatRupiah(Math.max(0, u.total - u.alloc - u.potongan))} · {formatTanggal(u.bayar[u.bayar.length - 1].tgl)}</Text> : null}
                         </View>
-                        <TouchableOpacity style={s.btnBayarNota} activeOpacity={0.85}
-                          onPress={() => { if (!bacaSaja) setBayarTarget({ nama: p.nama || '', jenis: p.jenis === 'Centengan' ? 'Centengan' : 'Pengirim', pengirimId: p.id, hariFokus: tanggal }); }}>
-                          <Text style={s.btnBayarNotaTeks}>+ Bayar</Text>
-                        </TouchableOpacity>
+                        {!bacaSaja ? (
+                          <TouchableOpacity style={s.btnBayarNota} activeOpacity={0.85}
+                            onPress={() => setBayarTarget({ nama: p.nama || '', jenis: p.jenis === 'Centengan' ? 'Centengan' : 'Pengirim', pengirimId: p.id, hariFokus: tanggal })}>
+                            <Text style={s.btnBayarNotaTeks}>+ Bayar</Text>
+                          </TouchableOpacity>
+                        ) : null}
                       </View>
                     </View>
                   </View>
@@ -839,7 +889,7 @@ export default function NotaScreen({ route }: any) {
           {rekap ? (
             <>
               <GlassCard style={{ padding: 20, marginBottom: 16 }}>
-                <Text style={s.rekapLabel}>{rekapAktif ? `Belum dibayar · ${rekapAktif}` : 'Belum dibayar · Pengirim & Centengan'}</Text>
+                <Text style={s.rekapLabel}>{rekapAktif ? `Belum dibayar · ${rekapAktif}` : `Belum dibayar · ${rekapJenis}`}</Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                   <Text style={[s.rekapTotal, { flex: 1 }]}>{formatRupiah(rekapAktif ? (data!.unitByNama.get(kunciNama(rekapAktif)) ? [...data!.unitByNama.get(kunciNama(rekapAktif))!.values()].filter((u) => rekapBulan === '' || u.hari.startsWith(rekapBulan)).reduce((a, u) => a + Math.max(0, u.total - u.alloc - u.potongan), 0) : 0) : rekap.total)}</Text>
                   <TouchableOpacity style={s.waBtn} activeOpacity={0.8} onPress={kirimRekapWA} accessibilityLabel="Kirim WhatsApp">
@@ -848,8 +898,7 @@ export default function NotaScreen({ route }: any) {
                 </View>
                 {rekapAktif ? (() => {
                   const perHari = data!.unitByNama.get(kunciNama(rekapAktif));
-                  const belum = perHari ? [...perHari.values()].filter((u) => (rekapBulan === '' || u.hari.startsWith(rekapBulan)) && Math.max(0, u.total - u.alloc - u.potongan) > 0) : [];
-                  const bln = new Set(belum.map((u) => u.hari.slice(0, 7))).size;
+                  const belum = perHari ? [...perHari.values()].filter((u) => (rekapBulan === '' || u.hari.startsWith(rekapBulan)) && !u.lunas) : [];
                   return (
                     <Text style={s.rekapSub}>
                       <Text style={s.rekapSubB}>{belum.length}</Text> tanggal belum lunas
@@ -931,7 +980,8 @@ export default function NotaScreen({ route }: any) {
                   const id = 'ct-' + g.hari;
                   const open = !!buka[id];
                   const sisaG = g.entries.reduce((a, e) => a + Math.max(0, e.u.total - e.u.alloc - e.u.potongan), 0);
-                    const allocG = g.entries.reduce((a, e) => a + e.u.alloc, 0);
+                  const allocG = g.entries.reduce((a, e) => a + e.u.alloc, 0);
+                  const adaBelumLunas = g.entries.some((e) => !e.u.lunas);
                   return (
                     <View key={id} style={s.unitCard}>
                       <TouchableOpacity style={s.unitHead} activeOpacity={0.75} onPress={() => setBuka((b) => ({ ...b, [id]: !open }))}>
@@ -940,11 +990,11 @@ export default function NotaScreen({ route }: any) {
                           <Text style={s.unitTgl}>{formatTanggal(g.hari)}</Text>
                           <Text style={s.unitStatus2}>{g.entries.length} nama{allocG > 0 && sisaG > 0 ? ` · sisa ${formatRupiah(sisaG)}` : ''}</Text>
                         </View>
-                        <Text style={[s.unitTotal, { color: sisaG > 0 ? '#be123c' : '#047857' }]}>{formatRupiah(g.total)}</Text>
+                        <Text style={[s.unitTotal, { color: adaBelumLunas ? '#be123c' : '#047857' }]}>{formatRupiah(g.total)}</Text>
                       </TouchableOpacity>
                       {open ? (
                         <View style={s.unitBody}>
-                          {sisaG > 0 ? (
+                          {adaBelumLunas ? (
                             <TouchableOpacity style={s.lompatBtn} activeOpacity={0.75} onPress={() => lompatKeNota(g.hari, g.entries.map((e) => e.nama))}>
                               <Text style={s.lompatBtnT}>Buka di tab Nota untuk membayar →</Text>
                             </TouchableOpacity>
@@ -962,8 +1012,8 @@ export default function NotaScreen({ route }: any) {
                                 ))}
                                 {e.u.alloc > 0 ? (
                                   <View style={s.unitRow}>
-                                    <Text style={[s.unitItem, { fontWeight: '700', color: sisa > 0 ? '#be123c' : '#047857' }]}>{sisa > 0 ? 'Sisa' : 'Lunas'}</Text>
-                                    {sisa > 0 ? <Text style={[s.unitItemVal, { color: '#be123c', fontWeight: '700' }]}>{formatRupiah(sisa)}</Text> : null}
+                                    <Text style={[s.unitItem, { fontWeight: '700', color: sisa > 0 ? '#be123c' : e.u.lunas ? '#047857' : '#b45309' }]}>{sisa > 0 ? 'Sisa' : e.u.lunas ? 'Lunas' : 'KU'}</Text>
+                                    {sisa > 0 || !e.u.lunas ? <Text style={[s.unitItemVal, { color: sisa > 0 ? '#be123c' : '#b45309', fontWeight: '700' }]}>{formatRupiah(sisa)}</Text> : null}
                                   </View>
                                 ) : null}
                               </View>
@@ -1045,8 +1095,6 @@ const s = StyleSheet.create({
   labaRowVal: { fontSize: 19, fontWeight: '900' },
   warnStrip: { marginTop: 10, marginHorizontal: 10, backgroundColor: 'rgba(254,243,199,0.8)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7 },
   warnStripText: { fontSize: 12, fontWeight: '700', color: '#92400e', textAlign: 'center' },
-  avatar: { width: 46, height: 46, borderRadius: 13, backgroundColor: 'rgba(255,255,255,0.15)', alignItems: 'center', justifyContent: 'center' },
-  avatarText: { color: '#fff', fontWeight: '800', fontSize: 19 },
   ongkosLine: { color: '#bae6fd', fontSize: 14, marginTop: 2 },
   ongkosVal: { color: '#fff', fontWeight: '600' },
   kosongBesar: { textAlign: 'center', color: '#94a3b8', fontSize: 14.5, lineHeight: 21 },
@@ -1119,12 +1167,8 @@ const s = StyleSheet.create({
   bulanBtn: { width: 30, height: 34, alignItems: 'center', justifyContent: 'center' },
   bulanBtnT: { fontSize: 16, fontWeight: '700', color: '#334155' },
   bulanTeks: { fontSize: 13, fontWeight: '600', color: '#334155' },
-  bulanNama: { fontSize: 12, fontWeight: '600', color: '#64748b', textAlign: 'center', marginTop: 2, marginBottom: 12 },
   chipGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 7, marginBottom: 12 },
   namaChip: { width: '31.5%', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.6)', borderWidth: 1, borderColor: 'rgba(11,47,91,0.08)', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 9 },
-  chipAvatar: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
-  chipAvatarText: { color: '#fff', fontSize: 12.5, fontWeight: '800' },
-  namaChipOn: { backgroundColor: '#334155', borderColor: '#334155' },
   namaChipText: { fontSize: 13, fontWeight: '700', color: '#1e293b', textAlign: 'center' },
   petunjuk: { fontSize: 12.5, fontStyle: 'italic', color: '#64748b', textAlign: 'center', paddingVertical: 6 },
   unitCard: { backgroundColor: theme.colors.card, borderRadius: theme.radius.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', marginBottom: 10, overflow: 'hidden', ...theme.shadowCard },

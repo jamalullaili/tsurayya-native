@@ -36,6 +36,7 @@ export async function simpanKunciGemini(k: string): Promise<void> {
 export interface PembeliFoto {
   nama: string;          // '' bila Lapak
   lapak: boolean;
+  lapakJenis?: 'Lapak' | 'Lapak II';
   dus: number;           // angka kecil di depan qty (0 bila tidak ada)
   qty: number;
   harga: number;         // rupiah penuh per kg
@@ -70,7 +71,7 @@ const PROMPT = `Kamu membaca foto buku catatan penjualan harian tulisan tangan (
 2. Catatan terkelompok per PENGIRIM: nama pengirim digarisbawahi (contoh: "P. Imam Kbm", "P. Kayun Tmgg", "P. Karmidi Blt") dan di dekatnya ada "Oks: <angka>" = ongkos pengirim itu.
 3. Di bawah pengirim ada kelompok per BARANG (contoh: Ori, Tv, Rm, Asm, Spa, Sp, Chk, Cenk, Tijo). Ringkasan barang kadang ditulis di margin: nama barang + jumlah dus + total qty dalam kurung, mis. "Ori 8d (320)" = barang Ori, 8 dus, total 320 kg.
 4. Di bawah barang ada daftar PEMBELI, satu baris per pembeli: "Nama qty @harga", mis. "H. SK 80 °70" = pembeli H. SK membeli 80 kg @ Rp70.000/kg. Angka kecil terangkat SEBELUM qty (superscript, mis. ²80 atau ⁵150) = jumlah dus/coli pembeli itu → field "dus".
-5. Baris "Lp = ..." adalah penjualan LAPAK: "lapak": true, "nama": "". Di dekatnya "Du: <angka>" = total uang lapak (yang berlaku). Untuk Lapak, "totalTertulis" = nilai Du dalam rupiah penuh, dan "harga" = harga per kg yang tertulis bila ada. WAJIB: SETIAP baris Lp pada foto HARUS muncul sebagai pembeli lapak pada barangnya — jangan pernah melewatkan baris Lp, termasuk Lp yang qty-nya ditulis sebagai pecahan/pembagi di bawah nama barang.
+5. Baris "Lp = ..." adalah penjualan LAPAK: "lapak": true, "lapakJenis": "Lapak", "nama": "". Baris "Lp II" sama, tetapi "lapakJenis": "Lapak II". Di dekatnya "Du: <angka>" = total uang lapak (yang berlaku). Untuk Lapak, "totalTertulis" = nilai Du dalam rupiah penuh, dan "harga" = harga per kg yang tertulis bila ada. WAJIB: SETIAP baris Lp pada foto HARUS muncul sebagai pembeli lapak pada barangnya — jangan pernah melewatkan baris Lp, termasuk Lp yang qty-nya ditulis sebagai pecahan/pembagi di bawah nama barang.
 6. Baris bertanda "Ss" dengan tanggal lain (mis. "8/12 Ss: 87 °68") = sisa barang yang terjual pada tanggal lain itu → pembeli dengan "tanggalLain" format yyyy-mm-dd (tahun mengikuti tanggal halaman). WAJIB: bila baris Ss tidak ada nama pembelinya, isi "nama" dengan "Ss" — JANGAN dikosongkan.
 7. UANG: buku memakai singkatan ribuan. Harga seperti "68" berarti Rp68.000; total seperti "7.684" berarti Rp7.684.000; tetapi "66.250" sebagai harga berarti Rp66.250 (bukan ribuan). Gunakan cek silang qty x harga ≈ total untuk memutuskan skala. KELUARKAN SEMUA UANG DALAM RUPIAH PENUH (bilangan bulat, tanpa titik).
 8. Bila total tertulis pembeli berbeda dari qty x harga, isi "totalTertulis" dengan total tertulisnya (rupiah penuh); bila sama atau tidak tertulis, isi null.
@@ -81,15 +82,34 @@ const PROMPT = `Kamu membaca foto buku catatan penjualan harian tulisan tangan (
 13. SEBELUM menjawab, telusuri ulang foto dari atas ke bawah dan periksa: (a) setiap baris "Lp" sudah menjadi pembeli lapak; (b) setiap baris "Ss" sudah menjadi pembeli (nama "Ss" bila tanpa nama); (c) kelompok tanpa kepala pengirim sudah masuk "diluar"; (d) jumlah qty pembeli tiap barang sama dengan total qty barang di margin bila tertulis. Perbaiki dulu bila ada yang kurang, baru keluarkan JSON.
 
 Keluarkan HANYA JSON valid dengan bentuk persis:
-{"tanggal":"yyyy-mm-dd","pengirim":[{"nama":"...","ongkos":0,"barang":[{"nama":"...","dus":0,"qtyTotal":0,"pembeli":[{"nama":"...","lapak":false,"dus":0,"qty":0,"harga":0,"totalTertulis":null,"tanggalLain":null}]}]}],"diluar":[{"nama":"...","items":[{"nama":"...","qty":0,"harga":0}]}],"dilewati":["..."]}`;
+{"tanggal":"yyyy-mm-dd","pengirim":[{"nama":"...","ongkos":0,"barang":[{"nama":"...","dus":0,"qtyTotal":0,"pembeli":[{"nama":"...","lapak":false,"lapakJenis":"Lapak","dus":0,"qty":0,"harga":0,"totalTertulis":null,"tanggalLain":null}]}]}],"diluar":[{"nama":"...","items":[{"nama":"...","qty":0,"harga":0}]}],"dilewati":["..."]}`;
+
+export interface GambarFoto { uri?: string; base64: string; mimeType?: string }
+
+/** Mime gambar dari ekstensi uri foto (galeri bisa PNG/WEBP/HEIC,
+ *  bukan selalu JPEG kamera). Tanpa ekstensi dikenal -> JPEG. */
+export function mimeDariUri(uri: string | null | undefined): string {
+  const bersih = String(uri || '').split(/[?#]/)[0].toLowerCase();
+  if (bersih.endsWith('.png')) return 'image/png';
+  if (bersih.endsWith('.webp')) return 'image/webp';
+  if (bersih.endsWith('.heic')) return 'image/heic';
+  if (bersih.endsWith('.heif')) return 'image/heif';
+  if (bersih.endsWith('.gif')) return 'image/gif';
+  return 'image/jpeg';
+}
 
 export async function bacaFotoCatatan(
   kunci: string,
-  gambarBase64: string[],
+  gambar: Array<GambarFoto | string>,
   onStatus?: (teks: string) => void,
 ): Promise<HasilBacaFoto> {
   const parts: any[] = [{ text: PROMPT }];
-  for (const g of gambarBase64) parts.push({ inlineData: { mimeType: 'image/jpeg', data: g } });
+  for (const g of gambar) {
+    const uri = typeof g === 'string' ? '' : g.uri;
+    const data = typeof g === 'string' ? g : g.base64;
+    const mimePicker = typeof g === 'string' ? '' : String(g.mimeType || '');
+    parts.push({ inlineData: { mimeType: mimePicker.startsWith('image/') ? mimePicker : mimeDariUri(uri), data } });
+  }
   const tunggu = (ms: number) => new Promise((r) => setTimeout(r, ms));
   let json: any = null;
   let gagalModel = '';
@@ -109,6 +129,11 @@ export async function bacaFotoCatatan(
         onStatus?.('Model pembaca sedang sibuk, mencoba model lain…');
       }
       let res: Response;
+      // Batas waktu per percobaan: koneksi menggantung tidak boleh
+      // membuat layar "Membaca…" selamanya; lewat batas dianggap
+      // gagal koneksi dan model berikutnya/putaran berikutnya dicoba.
+      const pembatal = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timerBatas = pembatal ? setTimeout(() => pembatal.abort(), 90_000) : null;
       try {
         res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
           method: 'POST',
@@ -117,12 +142,15 @@ export async function bacaFotoCatatan(
             contents: [{ parts }],
             generationConfig: { temperature: 0.1, responseMimeType: 'application/json' },
           }),
+          signal: pembatal?.signal,
         });
-      } catch {
-        gagalTerakhir = 'koneksi';
+      } catch (e: any) {
+        if (timerBatas) clearTimeout(timerBatas);
+        gagalTerakhir = e?.name === 'AbortError' ? 'timeout' : 'koneksi';
         continue;
       }
       const isi = await res.json().catch(() => null);
+      if (timerBatas) clearTimeout(timerBatas);
       if (res.ok) {
         const teks = String(isi?.candidates?.[0]?.content?.parts?.map((x: any) => x?.text || '').join('') || '');
         if (teks.trim()) { json = isi; break; }
@@ -139,6 +167,7 @@ export async function bacaFotoCatatan(
     if (modelMati.size >= DAFTAR_MODEL.length) break;
   }
   if (!json) {
+    if (gagalTerakhir === 'timeout') throw new Error('Pembaca foto terlalu lama menjawab (lewat 90 detik). Periksa koneksi internet, lalu ketuk Baca Foto lagi — fotonya tetap terpilih.');
     if (gagalTerakhir === 'koneksi') throw new Error('Tidak bisa menghubungi layanan pembaca foto. Periksa koneksi internet, lalu ketuk Baca Foto lagi — fotonya tetap terpilih.');
     if (gagalTerakhir === '429') throw new Error('Kuota pembaca foto habis untuk saat ini. Coba lagi beberapa menit lagi — fotonya tetap terpilih.');
     if (gagalTerakhir) throw new Error('Semua model pembaca foto sedang penuh (permintaan sedang tinggi). Tunggu 1–2 menit lalu ketuk Baca Foto lagi — fotonya tetap terpilih, tidak perlu memilih ulang.');
@@ -148,23 +177,42 @@ export async function bacaFotoCatatan(
   const bersih = teks.replace(/```json|```/g, '').trim();
   let data: any;
   try { data = JSON.parse(bersih); } catch { throw new Error('Hasil bacaan foto tidak bisa dipahami. Coba foto yang lebih jelas dan tegak.'); }
-  const angka = (v: any) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? Math.round(n) : 0; };
+  // Qty boleh desimal (16,5 kg) dan TIDAK dibulatkan; uang selalu
+  // rupiah bulat. Angka string cara Indonesia ("16,5", "7.684.000")
+  // ikut dipahami: koma = desimal, titik = pemisah ribuan.
+  const angkaMentah = (v: any) => {
+    if (typeof v === 'string') {
+      let s = v.trim().replace(/[^0-9.,-]/g, '');
+      if (s.includes(',')) {
+        const a = s.split(',');
+        s = a.slice(0, -1).join('').replace(/[.,]/g, '') + '.' + a[a.length - 1].replace(/\./g, '');
+      } else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, '');
+      const n = Number(s);
+      return Number.isFinite(n) ? n : 0;
+    }
+    const n = Number(v);
+    return Number.isFinite(n) ? n : 0;
+  };
+  const uang = (v: any) => { const n = angkaMentah(v); return n > 0 ? Math.round(n) : 0; };
+  const qtyDesimal = (v: any) => { const n = angkaMentah(v); return n > 0 ? Math.round(n * 1000) / 1000 : 0; };
   const hasil: HasilBacaFoto = {
     tanggal: /^\d{4}-\d{2}-\d{2}$/.test(String(data?.tanggal || '')) ? String(data.tanggal) : '',
     pengirim: (Array.isArray(data?.pengirim) ? data.pengirim : []).map((p: any) => ({
       nama: String(p?.nama || '').trim(),
-      ongkos: angka(p?.ongkos),
+      ongkos: uang(p?.ongkos),
       barang: (Array.isArray(p?.barang) ? p.barang : []).map((b: any) => ({
         nama: String(b?.nama || '').trim(),
-        dus: angka(b?.dus),
-        qtyTotal: angka(b?.qtyTotal),
+        dus: uang(b?.dus),
+        qtyTotal: qtyDesimal(b?.qtyTotal),
         pembeli: (Array.isArray(b?.pembeli) ? b.pembeli : []).map((x: any) => ({
           nama: String(x?.nama || '').trim(),
-          lapak: !!x?.lapak,
-          dus: angka(x?.dus),
-          qty: angka(x?.qty),
-          harga: angka(x?.harga),
-          totalTertulis: x?.totalTertulis == null ? null : angka(x.totalTertulis) || null,
+          lapak: !!x?.lapak || /^lp(\s*ii)?$/i.test(String(x?.nama || '').trim()),
+          lapakJenis: (String(x?.lapakJenis || '').trim().toLowerCase() === 'lapak ii'
+            || /^lp\s*ii$/i.test(String(x?.nama || '').trim())) ? 'Lapak II' : 'Lapak',
+          dus: uang(x?.dus),
+          qty: qtyDesimal(x?.qty),
+          harga: uang(x?.harga),
+          totalTertulis: x?.totalTertulis == null ? null : uang(x.totalTertulis) || null,
           tanggalLain: /^\d{4}-\d{2}-\d{2}$/.test(String(x?.tanggalLain || '')) ? String(x.tanggalLain) : null,
         })),
       })),
@@ -173,8 +221,8 @@ export async function bacaFotoCatatan(
       nama: String(d?.nama || '').trim(),
       items: (Array.isArray(d?.items) ? d.items : []).map((it: any) => ({
         nama: String(it?.nama || '').trim(),
-        qty: angka(it?.qty),
-        harga: angka(it?.harga),
+        qty: qtyDesimal(it?.qty),
+        harga: uang(it?.harga),
       })),
     })),
     dilewati: (Array.isArray(data?.dilewati) ? data.dilewati : []).map((s: any) => String(s)).filter(Boolean),

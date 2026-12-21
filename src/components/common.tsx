@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { FaIcon, PhIcon } from './icons';
-import { ActivityIndicator, Image, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import { theme } from '../theme';
@@ -36,9 +36,8 @@ export function formatTanggalPill(d = new Date()): string {
 /**
  * Header bergaya screenshot HP web: logo kecil + ATS-TSURAYYA serif navy,
  * pill tanggal hari ini, dan pill pencarian di kanan.
- * onSearchPress opsional (di Dashboard -> membuka Penjualan).
  */
-export function AppHeader({ onSearchPress, sticky, tanggal }: { onSearchPress?: () => void; sticky?: boolean; tanggal?: string }) {
+export function AppHeader({ sticky, tanggal }: { sticky?: boolean; tanggal?: string }) {
   // Pill tanggal mengikuti tanggal terpilih layar (Penjualan/Nota) bila
   // diberikan — permintaan Jamalul 8 Des 00:49 agar tanggal header selalu
   // sama dengan tanggal penjualan/nota, bukan selalu hari ini.
@@ -47,22 +46,22 @@ export function AppHeader({ onSearchPress, sticky, tanggal }: { onSearchPress?: 
   const teksTanggal = formatTanggalPill(new Date(tanggalAktif + 'T12:00:00'));
   const [kalBuka, setKalBuka] = useState(false);
   // Pencarian global header berfungsi penuh seperti web (9 Des 20:53):
-  // pill pencarian membuka CariGlobal dari menu mana pun. onSearchPress
-  // lama (Dashboard -> lompat ke Penjualan) tidak dipakai lagi.
+  // pill pencarian membuka CariGlobal dari menu mana pun.
   const [cariBuka, setCariBuka] = useState(false);
-  void onSearchPress;
   const isi = (
     <>
       <Image source={LOGO} style={s.headerLogo} resizeMode="contain" />
       <Text style={s.headerBrand} numberOfLines={1}>ATS-TSURAYYA</Text>
       {/* Pill tanggal bisa diketuk: mengubah tanggal Penjualan & Nota
           dari header menu mana pun (Jamalul 12 Des 01:39). */}
-      <TouchableOpacity style={s.pill} onPress={() => setKalBuka(true)} activeOpacity={0.7}>
+      <TouchableOpacity style={s.pill} onPress={() => setKalBuka(true)} activeOpacity={0.7}
+        accessibilityRole="button" accessibilityLabel={`Pilih tanggal, sekarang ${teksTanggal}`}>
         <PhIcon name="calendar-blank" size={17} color="#0b2f5b" />
         <Text style={s.pillText}>{teksTanggal}</Text>
       </TouchableOpacity>
       {kalBuka ? <PopupKalender tanggal={tanggalAktif} onPilih={(iso) => { setTanggalBersama(iso); setKalBuka(false); }} onTutup={() => setKalBuka(false)} /> : null}
-      <TouchableOpacity style={[s.pill, s.searchPill]} onPress={() => setCariBuka(true)} activeOpacity={0.7}>
+      <TouchableOpacity style={[s.pill, s.searchPill]} onPress={() => setCariBuka(true)} activeOpacity={0.7}
+        accessibilityRole="button" accessibilityLabel="Cari nama pengecer atau pihak diluar">
         <FaIcon name="cari" size={17} color="#0b2f5b" />
       </TouchableOpacity>
       <CariGlobal buka={cariBuka} onTutup={() => setCariBuka(false)} />
@@ -86,20 +85,6 @@ export function AppHeader({ onSearchPress, sticky, tanggal }: { onSearchPress?: 
       />
       <LinearGradient colors={['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']} style={s.headerSheen} pointerEvents="none" />
       <View style={[s.header, { marginBottom: 0 }]}>{isi}</View>
-    </View>
-  );
-}
-
-/** Header ringkas untuk screen selain Dashboard, gaya konsisten dengan AppHeader. */
-export function ScreenHeader({ title }: { title: string }) {
-  return (
-    <View style={[s.header, { marginBottom: 12 }]}>
-      <Image source={LOGO} style={s.headerLogo} resizeMode="contain" />
-      <Text style={[s.headerBrand, { fontSize: 17 }]} numberOfLines={1}>{title}</Text>
-      <View style={s.pill}>
-        <PhIcon name="calendar-blank" size={17} color="#0b2f5b" />
-        <Text style={s.pillText}>{formatTanggalPill()}</Text>
-      </View>
     </View>
   );
 }
@@ -208,17 +193,27 @@ export function PopupKalender({ tanggal, onPilih, onTutup }: {
   const awal = (new Date(viewY, viewM, 1).getDay() + 6) % 7; // Senin kolom pertama
   const jmlHari = new Date(viewY, viewM + 1, 0).getDate();
   const sel: Array<number | null> = [...Array(awal).fill(null), ...Array.from({ length: jmlHari }, (_, i) => i + 1)];
-  const hariIniIso = new Date().toLocaleDateString('sv-SE');
+  // Penanda "hari ini" ikut berganti tepat tengah malam bila popup
+  // kebetulan terbuka melewatinya.
+  const [hariIniIso, setHariIniIso] = useState(() => new Date().toLocaleDateString('sv-SE'));
+  useEffect(() => {
+    const kini = new Date();
+    const tengahMalam = new Date(kini.getFullYear(), kini.getMonth(), kini.getDate() + 1, 0, 0, 1);
+    const timer = setTimeout(() => setHariIniIso(new Date().toLocaleDateString('sv-SE')), tengahMalam.getTime() - kini.getTime());
+    return () => clearTimeout(timer);
+  }, [hariIniIso]);
   const isoSel = (d: number) => `${viewY}-${String(viewM + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
   return (
     <Modal visible transparent animationType="fade" onRequestClose={onTutup}>
       <View style={s.kalLatar}>
-        <View style={s.kalKartu}>
+        {/* Ketuk di luar kartu kalender = tutup. */}
+        <Pressable style={StyleSheet.absoluteFill} onPress={onTutup} accessibilityLabel="Tutup kalender" />
+        <View style={s.kalKartu} onStartShouldSetResponder={() => true}>
           <View style={s.kalHead}>
             <Text style={s.kalJudul}>{NAMA_BULAN[viewM]} {viewY}</Text>
             <View style={s.kalNav}>
-              <TouchableOpacity style={s.bannerBtn} onPress={() => geserBulan(-1)} activeOpacity={0.7}><Text style={s.bannerBtnTeks}>‹</Text></TouchableOpacity>
-              <TouchableOpacity style={s.bannerBtn} onPress={() => geserBulan(1)} activeOpacity={0.7}><Text style={s.bannerBtnTeks}>›</Text></TouchableOpacity>
+              <TouchableOpacity style={s.bannerBtn} onPress={() => geserBulan(-1)} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Bulan sebelumnya"><Text style={s.bannerBtnTeks}>‹</Text></TouchableOpacity>
+              <TouchableOpacity style={s.bannerBtn} onPress={() => geserBulan(1)} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Bulan berikutnya"><Text style={s.bannerBtnTeks}>›</Text></TouchableOpacity>
             </View>
           </View>
           <View style={s.kalGrid}>
@@ -234,6 +229,9 @@ export function PopupKalender({ tanggal, onPilih, onTutup }: {
                     <TouchableOpacity
                       style={[s.kalUbin, terpilih ? s.kalUbinPilih : null, hariIni && !terpilih ? s.kalUbinHariIni : null]}
                       onPress={() => onPilih(isoSel(d))} activeOpacity={0.7}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Tanggal ${d} ${NAMA_BULAN[viewM]} ${viewY}${hariIni ? ', hari ini' : ''}${terpilih ? ', terpilih' : ''}`}
+                      accessibilityState={{ selected: terpilih }}
                     >
                       <Text style={[s.kalTgl, terpilih ? s.kalTglPilih : null]}>{d}</Text>
                     </TouchableOpacity>
@@ -243,8 +241,8 @@ export function PopupKalender({ tanggal, onPilih, onTutup }: {
             })}
           </View>
           <View style={s.kalKaki}>
-            <TouchableOpacity onPress={() => onPilih(hariIniIso)} activeOpacity={0.7}><Text style={s.kalKakiBtn}>Hari Ini</Text></TouchableOpacity>
-            <TouchableOpacity onPress={onTutup} activeOpacity={0.7}><Text style={s.kalKakiBtn}>Tutup</Text></TouchableOpacity>
+            <TouchableOpacity onPress={() => onPilih(hariIniIso)} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Pilih hari ini"><Text style={s.kalKakiBtn}>Hari Ini</Text></TouchableOpacity>
+            <TouchableOpacity onPress={onTutup} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Tutup kalender"><Text style={s.kalKakiBtn}>Tutup</Text></TouchableOpacity>
           </View>
         </View>
       </View>
@@ -272,9 +270,9 @@ export function BannerTanggal({ label, tanggal, onUbah }: {
       <View style={s.bannerBaris}>
         <Text style={s.bannerUbah}>Ubah Tanggal:</Text>
         <View style={s.bannerKontrol}>
-          <TouchableOpacity style={s.bannerBtn} onPress={() => geser(-1)} activeOpacity={0.7}><Text style={s.bannerBtnTeks}>‹</Text></TouchableOpacity>
-          <TouchableOpacity onPress={() => setBuka(true)} activeOpacity={0.7}><Text style={s.bannerPill}>{`${dd}/${m}/${y}`}</Text></TouchableOpacity>
-          <TouchableOpacity style={s.bannerBtn} onPress={() => geser(1)} activeOpacity={0.7}><Text style={s.bannerBtnTeks}>›</Text></TouchableOpacity>
+          <TouchableOpacity style={s.bannerBtn} onPress={() => geser(-1)} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Hari sebelumnya"><Text style={s.bannerBtnTeks}>‹</Text></TouchableOpacity>
+          <TouchableOpacity onPress={() => setBuka(true)} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel={`Pilih tanggal, sekarang ${dd}/${m}/${y}`}><Text style={s.bannerPill}>{`${dd}/${m}/${y}`}</Text></TouchableOpacity>
+          <TouchableOpacity style={s.bannerBtn} onPress={() => geser(1)} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="Hari berikutnya"><Text style={s.bannerBtnTeks}>›</Text></TouchableOpacity>
         </View>
       </View>
       {buka ? <PopupKalender tanggal={tanggal} onPilih={(iso) => { onUbah(iso); setBuka(false); }} onTutup={() => setBuka(false)} /> : null}
@@ -304,7 +302,6 @@ const s = StyleSheet.create({
   },
   bannerBaris: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' },
   bannerLabel: { fontSize: 14, fontWeight: '700', color: '#78350f', textTransform: 'uppercase', letterSpacing: 0.6, flexShrink: 1 },
-  bannerTgl: { fontSize: 16, fontWeight: '800', color: '#1c1917' },
   bannerUbah: { fontSize: 14.5, fontWeight: '600', color: '#44403c' },
   bannerKontrol: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   bannerBtn: { width: 38, height: 38, borderRadius: 999, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#e7e5e4' },
@@ -364,13 +361,8 @@ const s = StyleSheet.create({
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)',
     shadowColor: '#35507a', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.10, shadowRadius: 8, elevation: 2,
   },
-  pillIcon: { fontSize: 12, lineHeight: 15, includeFontPadding: false },
   pillText: { fontSize: 12, fontWeight: '700', color: theme.colors.ink, lineHeight: 15, includeFontPadding: false },
   searchPill: { width: 40, paddingHorizontal: 0 },
-  // Placeholder pencarian sedikit lebih kecil (11.5) + flexShrink agar tampil
-  // maksimal di ruang fleksibelnya dan terpotong rapi (ellipsis) bila sempit,
-  // segaris tengah dengan ikon 🔍.
-  searchText: { fontSize: 11.5, fontWeight: '500', color: theme.colors.muted, lineHeight: 15, includeFontPadding: false, flexShrink: 1 },
 });
 
 export const screenStyles = StyleSheet.create({
@@ -378,10 +370,4 @@ export const screenStyles = StyleSheet.create({
   root: { flex: 1, backgroundColor: 'transparent' },
   // Padding bawah besar agar konten tidak tertutup tab bar melayang.
   list: { padding: 16, paddingBottom: 118 },
-  title: { fontSize: 20, fontWeight: '800', color: theme.colors.text, marginBottom: 4 },
-  subtitle: { fontSize: 13, color: theme.colors.muted, marginBottom: 14 },
-  rowTitle: { fontSize: 15, fontWeight: '700', color: theme.colors.text },
-  rowSub: { fontSize: 12, color: theme.colors.muted, marginTop: 2, lineHeight: 16 },
-  rowAmount: { fontSize: 15, fontWeight: '800', color: theme.colors.text, fontVariant: ['tabular-nums'] },
-  row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
 });

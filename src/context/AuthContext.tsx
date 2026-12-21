@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { hapusSemuaCacheData, supabase } from '../lib/supabase';
+import { supabase, tetapkanPemilikCache } from '../lib/supabase';
 import { peranDariEmail, type Peran } from '../lib/peran';
 
 interface AuthCtx {
@@ -9,12 +9,11 @@ interface AuthCtx {
   email: string | null;
   peran: Peran;
   bacaSaja: boolean; // true bila peran 'lihat' — semua tulisan dikunci
-  sesiAwal: boolean; // true bila sesi dipulihkan saat aplikasi dibuka (bukan login segar)
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
 }
 const Ctx = createContext<AuthCtx>({
-  session: null, loading: true, email: null, peran: 'lihat', bacaSaja: true, sesiAwal: false,
+  session: null, loading: true, email: null, peran: 'lihat', bacaSaja: true,
   signIn: async () => {}, signOut: async () => {},
 });
 export const useAuth = () => useContext(Ctx);
@@ -22,25 +21,29 @@ export const useAuth = () => useContext(Ctx);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
-  const [sesiAwal, setSesiAwal] = useState(false);
-  const userIdRef = useRef<string | null>(null);
+  const userIdRef = useRef<string | null | undefined>(undefined);
+  const urutanSesiRef = useRef(0);
 
   useEffect(() => {
-    supabase.auth.getSession()
-      .then(({ data }) => {
-        userIdRef.current = data.session?.user?.id ?? null;
-        setSession(data.session); setSesiAwal(!!data.session);
-      })
-      .finally(() => setLoading(false));
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
+    let hidup = true;
+    // Cache lokal data bisnis hanya untuk akun yang sama: sebelum sesi
+    // baru dipasang (layar data tampil), cache akun lain dibuang dulu.
+    const terapkanSesi = async (s: Session | null) => {
+      const urutan = ++urutanSesiRef.current;
       const idBaru = s?.user?.id ?? null;
-      // Cache lokal data bisnis hanya untuk akun yang sama: keluar atau
-      // ganti akun membuangnya agar tidak tampil ke akun berikutnya.
-      if (userIdRef.current && idBaru !== userIdRef.current) hapusSemuaCacheData();
-      userIdRef.current = idBaru;
-      setSession(s);
-    });
-    return () => sub.subscription.unsubscribe();
+      if (userIdRef.current !== idBaru) {
+        await tetapkanPemilikCache(idBaru);
+        if (urutan !== urutanSesiRef.current) return;
+        userIdRef.current = idBaru;
+      }
+      if (hidup) { setSession(s); setLoading(false); }
+    };
+    supabase.auth.getSession()
+      .then(({ data }) => terapkanSesi(data.session))
+      .catch(() => terapkanSesi(null))
+      .finally(() => { if (hidup) setLoading(false); });
+    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => { void terapkanSesi(s); });
+    return () => { hidup = false; sub.subscription.unsubscribe(); };
   }, []);
 
   const signIn = async (email: string, password: string) => {
@@ -48,12 +51,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
     if (error) throw new Error(error.message);
   };
-  const signOut = async () => { hapusSemuaCacheData(); await supabase.auth.signOut(); };
+  const signOut = async () => {
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw new Error(error.message);
+    } finally {
+      // Apa pun hasil keluarnya, cache akun ini tidak boleh tampil ke
+      // akun berikutnya di perangkat yang sama.
+      userIdRef.current = null;
+      await tetapkanPemilikCache(null);
+    }
+  };
 
   const email = session?.user?.email ?? null;
   const peran = peranDariEmail(email);
   return (
-    <Ctx.Provider value={{ session, loading, email, peran, bacaSaja: peran !== 'admin', sesiAwal, signIn, signOut }}>
+    <Ctx.Provider value={{ session, loading, email, peran, bacaSaja: peran !== 'admin', signIn, signOut }}>
       {children}
     </Ctx.Provider>
   );

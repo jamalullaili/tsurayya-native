@@ -11,7 +11,8 @@ import type { BarangMasuk, Diluar, PecahanNota, Pengirim, TransaksiPengecer } fr
 //  2. Harga masih kosong/nol — pengecer, Lapak (termasuk total uang
 //     Lapak nol), dan Diluar.
 //  3. Modal barang masih kosong (barang terpecah nota: ada pecahan
-//     bermodal kosong).
+//     bermodal kosong, atau pecahan hanya menutup sebagian qty dan
+//     sisa qty-nya masih memakai modal barang yang kosong).
 // Tanda hilang sendiri begitu datanya dibetulkan.
 
 export function hitungBelumLengkap(
@@ -48,11 +49,14 @@ export function hitungBelumLengkap(
 
   for (const b of barang) {
     const qty = Number(b.qty) || 0;
-    if (!b.hari || qty <= 0) continue;
+    if (!b.hari) continue;
     const nama = (b.nama || 'Barang').trim();
     const namaPengirim = (pengirimById.get(b.pengirim_id ?? '')?.nama || '').trim();
     const label = namaPengirim ? `${nama} (${namaPengirim})` : nama;
     const terjual = terjualByBarang.get(b.id) ?? 0;
+    // Barang qty 0 yang ternyata ada penjualannya tetap ditandai;
+    // qty 0 tanpa penjualan tidak dibuatkan tanda modal/qty.
+    if (qty <= 0 && terjual <= 0.001) continue;
     const selisih = terjual - qty;
     if (selisih > 0.001) {
       tambah(b.hari, `${label} lebih ${formatAngka(Math.round(selisih * 100) / 100)} kg`);
@@ -60,8 +64,12 @@ export function hitungBelumLengkap(
       tambah(b.hari, `${label} kurang ${formatAngka(Math.round(-selisih * 100) / 100)} kg`);
     }
     const pcs = pecahanByBarang.get(b.id) ?? [];
+    const qtyPecahan = pcs.reduce((a, pc) => a + Math.max(0, Number(pc.qty) || 0), 0);
     const modalKosong = pcs.length
       ? pcs.some((pc) => (Number(pc.qty) || 0) > 0 && (Number(pc.modal) || 0) <= 0)
+        // Pecahan baru menutup sebagian qty: sisa qty di luar pecahan
+        // memakai modal barang, jadi modal barang kosong tetap kurang.
+        || (qtyPecahan < qty - 0.001 && (Number(b.modal) || 0) <= 0)
       : (Number(b.modal) || 0) <= 0;
     if (modalKosong && !abaikanModal) tambah(b.hari, `${label} modal kosong`);
   }
@@ -80,9 +88,14 @@ export function hitungBelumLengkap(
   }
 
   for (const x of diluar) {
+    const items = x.items ?? [];
     const nol = x.mode === 'nominal'
       ? (Number(x.nominal) || 0) <= 0
-      : (x.items ?? []).some((it) => (Number(it.berat ?? it.qty) || 0) > 0 && (Number(it.harga) || 0) <= 0);
+      // Rincian tanpa item dan tanpa nominal = total Rp0, sama belum
+      // lengkapnya dengan item berharga nol.
+      : (!items.length && (Number(x.nominal) || 0) <= 0)
+        || items.some((it) => (Number(it.berat ?? it.qty) || 0) > 0 && (Number(it.harga) || 0) <= 0)
+        || (items.length > 0 && items.reduce((a, it) => a + (Number(it.berat ?? it.qty) || 0) * (Number(it.harga) || 0), 0) <= 0);
     const nm = (x.nama || '').trim();
     if (nol && nm) tambah(x.hari, `harga nol: ${nm}`);
   }

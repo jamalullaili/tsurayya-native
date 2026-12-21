@@ -3,20 +3,23 @@ import { FaIcon, RiIcon } from './icons';
 import { Modal, Pressable, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { ambilTabel, pakaiVersiData } from '../lib/supabase';
-import { buatAlokasi, kunciNama, type HasilAlokasi } from '../lib/hitung';
+import { buatAlokasi, isLapak, kunciGrup, kunciNama, namaInduk, totalDiluar, type HasilAlokasi } from '../lib/hitung';
 import { formatRupiah, formatTanggal } from '../lib/format';
 import type { BarangMasuk, Diluar, Pembayaran, TransaksiPengecer } from '../lib/types';
 import { theme } from '../theme';
 
-interface Hasil { type: 'Pengecer' | 'Diluar'; nama: string; info: string; hari: string }
+interface Hasil {
+  type: 'Pengecer' | 'Diluar';
+  nama: string; // nama induk bon (bos) / Kontanan
+  info: string;
+  kunci: string; // kunciGrup nama induk
+  kunciCari: string[]; // semua ejaan yang boleh dicari (nama penuh + induk)
+  kontananId?: string; // Kontanan berdiri sendiri per transaksi
+}
 interface BarisPopup {
   tipe: 'Pengecer' | 'Diluar'; kat: 'Pengecer' | 'Diluar'; id: string;
   hari: string; barang: string; total: number; sisa: number;
 }
-
-const totalDiluar = (d: Diluar) => (d.items && d.items.length)
-  ? d.items.reduce((s, i) => s + (Number(i.berat ?? i.qty) || 0) * (Number(i.harga) || 0), 0)
-  : (Number(d.nominal) || 0);
 
 /**
  * Pencarian global header — port searchResults() + transaksiPopup() +
@@ -37,14 +40,20 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
   const [diluar, setDiluar] = useState<Diluar[]>([]);
   const [barang, setBarang] = useState<BarangMasuk[]>([]);
   const [alok, setAlok] = useState<HasilAlokasi | null>(null);
+  const [statusMuat, setStatusMuat] = useState<'memuat' | 'siap' | 'gagal'>('memuat');
+  const [galatMuat, setGalatMuat] = useState('');
+  const [muatNonce, setMuatNonce] = useState(0);
 
   const versiData = pakaiVersiData();
   const refsRef = useRef<unknown[] | null>(null);
+  const urutanMuatRef = useRef(0);
   useEffect(() => {
     if (buka) { setQuery(''); setPilih(null); setLunasBuka(false); }
   }, [buka]);
   useEffect(() => {
     if (!buka) return;
+    const urutan = ++urutanMuatRef.current;
+    if (!refsRef.current) setStatusMuat('memuat');
     (async () => {
       try {
         const [t, d, b, p] = await Promise.all([
@@ -53,6 +62,8 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
           ambilTabel<BarangMasuk>('barang_masuk', 1000),
           ambilTabel<Pembayaran>('pembayaran', 3000),
         ]);
+        if (urutan !== urutanMuatRef.current) return;
+        setStatusMuat('siap'); setGalatMuat('');
         // Tabel sama persis dengan bukaan sebelumnya: jangan hitung
         // alokasi + render ulang, tombol Cari langsung terasa ringan.
         const refs = [t, d, b, p];
@@ -60,44 +71,92 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
         refsRef.current = refs;
         setTrx(t); setDiluar(d); setBarang(b);
         setAlok(buatAlokasi(p, t, d));
-      } catch { /* pencarian tetap bisa ditutup; hasil kosong */ }
+      } catch (e: any) {
+        if (urutan !== urutanMuatRef.current) return;
+        // Gagal muat ditampilkan apa adanya, bukan hasil kosong palsu.
+        setStatusMuat('gagal');
+        setGalatMuat(e?.message ?? 'Gagal memuat data pencarian.');
+      }
     })();
-  }, [buka, versiData]);
+  }, [buka, versiData, muatNonce]);
 
   // Indeks nama unik dihitung sekali per data, bukan tiap ketikan:
   // dulu tiap huruf memindai seluruh transaksi sambil menormalkan
   // nama satu-satu, itu yang membuat ketik di pencarian berat.
   const daftarNama = useMemo(() => {
-    const map = new Map<string, Hasil & { kunci: string }>();
-    for (const t of trx) {
-      if (String(t.jenis || '').startsWith('Lapak')) continue;
-      const nama = (t.pengecer || '').trim();
-      const kunci = kunciNama(nama);
-      if (nama && !map.has(kunci)) {
-        map.set(kunci, { type: 'Pengecer', nama, info: 'Transaksi harian', hari: String(t.hari || ''), kunci });
+    // Satu entri per BON: "Klowor (Hj. Nani)" + "Tibi (Hj. Nani)" +
+    // "Hj. Nani" sendiri menyatu ke induknya, sama seperti Bon/Cetak
+    // Bon. Kontanan pengecualian: bukan satu orang, tiap transaksi
+    // entri sendiri-sendiri.
+    const map = new Map<string, Hasil & { namaPenuh: Set<string>; adaPengecer: boolean; adaDiluar: boolean }>();
+    const namaBarang = new Map(barang.map((b) => [b.id, b.nama || '-']));
+    const hariBarang = new Map(barang.map((b) => [b.id, b.hari]));
+    const tambah = (namaMentah: string, kat: 'Pengecer' | 'Diluar', id: string, ketKontanan: string) => {
+      const nama = (namaMentah || '').trim();
+      if (!nama) return;
+      if (kunciNama(nama) === 'kontanan') {
+        map.set(`kontanan:${kat}:${id}`, {
+          type: kat, nama, info: ketKontanan, kunci: 'kontanan',
+          kunciCari: ['kontanan'], kontananId: id,
+          namaPenuh: new Set([nama]), adaPengecer: kat === 'Pengecer', adaDiluar: kat === 'Diluar',
+        });
+        return;
       }
+      const kunci = kunciGrup(nama);
+      if (!kunci) return;
+      let e = map.get(kunci);
+      if (!e) {
+        e = {
+          type: kat, nama: namaInduk(nama), info: '', kunci, kunciCari: [],
+          namaPenuh: new Set(), adaPengecer: false, adaDiluar: false,
+        };
+        map.set(kunci, e);
+      }
+      e.namaPenuh.add(nama);
+      if (kat === 'Pengecer') e.adaPengecer = true; else e.adaDiluar = true;
+      e.type = e.adaPengecer ? 'Pengecer' : 'Diluar';
+      for (const k of [kunciNama(nama), kunci]) {
+        if (k && !e.kunciCari.includes(k)) e.kunciCari.push(k);
+      }
+    };
+    for (const t of trx) {
+      if (isLapak(t)) continue;
+      const hari = String(hariBarang.get(String(t.barang_masuk_id)) || t.hari || '');
+      tambah(t.pengecer || '', 'Pengecer', t.id,
+        `${formatTanggal(hari)} · ${namaBarang.get(String(t.barang_masuk_id)) || '-'} · total ${formatRupiah(Number(t.total) || 0)}`);
     }
     for (const d of diluar) {
-      const nama = (d.nama || '').trim();
-      const kunci = kunciNama(nama);
-      if (nama && !map.has(kunci)) {
-        map.set(kunci, { type: 'Diluar', nama, info: 'Catatan Diluar', hari: String(d.hari || ''), kunci });
-      }
+      const barangDiluar = (d.items || []).map((i) => i.nama).filter(Boolean).join(', ') || '-';
+      tambah(d.nama || '', 'Diluar', d.id,
+        `${formatTanggal(String(d.hari || ''))} · ${barangDiluar} · total ${formatRupiah(totalDiluar(d))}`);
     }
-    return [...map.values()];
-  }, [trx, diluar]);
+    return [...map.values()].map((e) => ({
+      ...e,
+      info: e.kontananId ? e.info
+        : [...e.namaPenuh].filter((n) => kunciNama(n) !== e.kunci).join(' · ')
+          || (e.adaPengecer && e.adaDiluar ? 'Transaksi harian · Catatan Diluar'
+            : e.adaPengecer ? 'Transaksi harian' : 'Catatan Diluar'),
+    }));
+  }, [trx, diluar, barang]);
 
   const hasil: Hasil[] = useMemo(() => {
     // Kunci nama sama seperti menu lain: beda titik/spasi/kapital
     // tidak memunculkan nama dobel dan tetap ketemu saat dicari.
     const q = kunciNama(query);
     if (!q) return [];
-    return daftarNama.filter((h) => h.kunci.includes(q)).slice(0, 8);
+    // Yang persis sama di atas, lalu yang diawali ketikan, baru yang
+    // sekadar mengandung — nama identik tidak tenggelam di bawah
+    // nama mirip lain.
+    const skor = (h: Hasil) => (h.kunciCari.some((k) => k === q) ? 0
+      : h.kunciCari.some((k) => k.startsWith(q)) ? 1 : 2);
+    return daftarNama
+      .filter((h) => h.kunciCari.some((k) => k.includes(q)))
+      .sort((a, b) => skor(a) - skor(b) || a.nama.localeCompare(b.nama, 'id'))
+      .slice(0, 8);
   }, [query, daftarNama]);
 
   const detail = useMemo(() => {
     if (!pilih || !alok) return null;
-    const k = kunciNama(pilih.nama);
     const namaBarang = new Map(barang.map((b) => [b.id, b.nama || '-']));
     const hariBarang = new Map(barang.map((b) => [b.id, b.hari]));
     const rows: BarisPopup[] = [];
@@ -106,23 +165,30 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
       return a ? Math.max(0, total - a.jumlah - a.potongan) : total;
     };
     for (const t of trx) {
-      if (String(t.jenis || '').startsWith('Lapak')) continue;
-      if (kunciNama(t.pengecer) !== k) continue;
+      if (isLapak(t)) continue;
+      // Kontanan hanya transaksi itu; selainnya seluruh bon induk
+      // (anak buah Nama (Bos) + bosnya sendiri).
+      if (pilih.kontananId ? t.id !== pilih.kontananId : kunciGrup(t.pengecer) !== pilih.kunci) continue;
       const total = Number(t.total) || 0;
       rows.push({
         // Tanggal barang, bukan tanggal ambil: tombol Buka lompat ke
         // Penjualan tempat transaksi itu tampil di bawah barangnya.
         tipe: 'Pengecer', kat: 'Pengecer', id: t.id,
         hari: String(hariBarang.get(String(t.barang_masuk_id)) || t.hari || ''),
-        barang: namaBarang.get(String(t.barang_masuk_id)) || '-', total, sisa: sisaDari('Pengecer', t.id, total),
+        barang: (kunciNama(t.pengecer) !== pilih.kunci && !pilih.kontananId
+          ? `${(t.pengecer || '').trim()} · ` : '') + (namaBarang.get(String(t.barang_masuk_id)) || '-'),
+        total, sisa: sisaDari('Pengecer', t.id, total),
       });
     }
     for (const d of diluar) {
-      if (kunciNama(d.nama) !== k) continue;
+      if (pilih.kontananId ? d.id !== pilih.kontananId : kunciGrup(d.nama) !== pilih.kunci) continue;
       const total = totalDiluar(d);
       rows.push({
         tipe: 'Diluar', kat: 'Diluar', id: d.id, hari: String(d.hari || ''),
-        barang: (d.items || []).map((i) => i.nama).filter(Boolean).join(', ') || '-', total, sisa: sisaDari('Diluar', d.id, total),
+        barang: (kunciNama(d.nama) !== pilih.kunci && !pilih.kontananId
+          ? `${(d.nama || '').trim()} · ` : '')
+          + ((d.items || []).map((i) => i.nama).filter(Boolean).join(', ') || '-'),
+        total, sisa: sisaDari('Diluar', d.id, total),
       });
     }
     const belum = rows.filter((r) => r.sisa > 0).sort((a, b) => a.hari.localeCompare(b.hari));
@@ -169,7 +235,7 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
               {query.trim() ? <Text style={s.hasilJudul}>Hasil Pencarian</Text> : null}
               <ScrollView keyboardShouldPersistTaps="handled" style={{ maxHeight: 380 }}>
                 {hasil.map((h) => (
-                  <TouchableOpacity key={h.type + h.nama} style={s.hasilRow} activeOpacity={0.7}
+                  <TouchableOpacity key={h.kontananId ?? h.kunci} style={s.hasilRow} activeOpacity={0.7}
                     onPress={() => { setPilih(h); setLunasBuka(false); }}>
                     <View style={{ flex: 1, minWidth: 0 }}>
                       <Text style={s.hasilNama} numberOfLines={1}>{h.nama}</Text>
@@ -180,7 +246,16 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
                     </View>
                   </TouchableOpacity>
                 ))}
-                {query.trim() && !hasil.length ? <Text style={s.kosong}>Tidak ada nama yang cocok.</Text> : null}
+                {statusMuat === 'memuat' ? <Text style={s.kosong}>Memuat data…</Text> : null}
+                {statusMuat === 'gagal' ? (
+                  <View>
+                    <Text style={[s.kosong, { color: '#be123c' }]}>Gagal memuat data pencarian. {galatMuat}</Text>
+                    <TouchableOpacity style={s.bukaBtn} activeOpacity={0.8} onPress={() => setMuatNonce((n) => n + 1)}>
+                      <Text style={s.bukaBtnT}>Coba lagi</Text>
+                    </TouchableOpacity>
+                  </View>
+                ) : null}
+                {statusMuat === 'siap' && query.trim() && !hasil.length ? <Text style={s.kosong}>Tidak ada nama yang cocok.</Text> : null}
                 {!query.trim() ? <Text style={s.kosong}>Ketik nama pengecer atau pihak diluar untuk mencari transaksinya.</Text> : null}
               </ScrollView>
             </>
@@ -199,6 +274,9 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
                 <TouchableOpacity onPress={onTutup} activeOpacity={0.7}><Text style={s.x}>✕</Text></TouchableOpacity>
               </View>
               <ScrollView style={{ maxHeight: 430 }} showsVerticalScrollIndicator={false}>
+                {!detail ? (
+                  <Text style={s.kosong}>{statusMuat === 'gagal' ? `Gagal memuat data. ${galatMuat}` : 'Memuat data…'}</Text>
+                ) : (<>
                 <View style={s.ringkasBar}>
                   <Text style={s.ringkasT}>Belum dibayar · {detail?.belum.length ?? 0} transaksi</Text>
                   <Text style={s.ringkasV}>{formatRupiah(detail?.totalSisa ?? 0)}</Text>
@@ -208,7 +286,7 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
                   {detail && detail.belum.length ? detail.belum.map((r) => barisView(r, false))
                     : <Text style={s.kosong}>Tidak ada yang belum dibayar.</Text>}
                 </View>
-                {detail && detail.lunas.length ? (
+                {detail.lunas.length ? (
                   <View style={s.lunasBox}>
                     <TouchableOpacity style={s.lunasHead} activeOpacity={0.7} onPress={() => setLunasBuka((v) => !v)}>
                       <Text style={s.lunasHeadT}>3 Lunas terbaru</Text>
@@ -217,10 +295,11 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
                     {lunasBuka ? detail.lunas.slice(0, 3).map((r) => barisView(r, true)) : null}
                   </View>
                 ) : null}
+                </>)}
               </ScrollView>
               <View style={s.kakiRow}>
                 <TouchableOpacity style={s.btnNavy} activeOpacity={0.85}
-                  onPress={() => { onTutup(); navigation.navigate('CetakBon', { kepada: pilih.nama }); }}>
+                  onPress={() => { onTutup(); navigation.navigate('CetakBon', { kepada: pilih.nama, entriId: pilih.kontananId, nonce: Date.now() }); }}>
                   <RiIcon name="printer-fill" size={15} color="#ffffff" /><Text style={s.btnNavyT}>Cetak Bon</Text>
                 </TouchableOpacity>
                 <View style={{ flex: 1 }} />

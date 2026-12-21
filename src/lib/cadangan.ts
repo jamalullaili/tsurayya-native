@@ -14,7 +14,8 @@ import type { BarangMasuk, Diluar, Pembayaran, Pengirim, TransaksiPengecer } fro
 //    pola tulis web (supabase-write.js), lalu baris aktif yang tidak ada di
 //    cadangan ditandai dihapus (soft-delete, tidak dihapus permanen).
 //  - Ekspor Excel (CSV): kolom & format persis exportCSV() web (';',
-//    BOM UTF-8, CRLF, nama file tsurayya-data-DDMMYYYY.csv).
+//    BOM UTF-8, CRLF); nama file memakai tanggal + jam agar cadangan
+//    beberapa kali sehari tidak saling menimpa/membingungkan.
 // ============================================================================
 
 export const FORMAT_CADANGAN = 'ats-tsurayya-backup';
@@ -30,22 +31,33 @@ export interface CadanganAts {
 }
 
 const p2 = (n: number) => String(n).padStart(2, '0');
-export const namaFileJson = (d = new Date()) => `tsurayya-${p2(d.getDate())}${p2(d.getMonth() + 1)}${d.getFullYear()}.json`;
-export const namaFileCsv = (d = new Date()) => `tsurayya-data-${p2(d.getDate())}${p2(d.getMonth() + 1)}${d.getFullYear()}.csv`;
+const capWaktu = (d: Date) => `${p2(d.getDate())}${p2(d.getMonth() + 1)}${d.getFullYear()}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
+export const namaFileJson = (d = new Date()) => `tsurayya-${capWaktu(d)}.json`;
+export const namaFileCsv = (d = new Date()) => `tsurayya-data-${capWaktu(d)}.csv`;
 
-/** Ambil SEMUA baris satu tabel (tanpa filter dihapus), per halaman 1000. */
+/** Ambil SEMUA baris satu tabel (tanpa filter dihapus), keyset per
+ *  halaman 1000 (id > id terakhir): baris yang masuk/keluar selagi
+ *  mengambil tidak menggeser halaman seperti offset, dan id yang
+ *  terulang antar halaman dibuang (dedupe). */
 async function ambilSemuaBaris(tabel: string, kolom = '*'): Promise<Array<Record<string, any>>> {
   const hasil: Array<Record<string, any>> = [];
+  const terlihat = new Set<string>();
   const per = 1000;
-  for (let dari = 0; ; dari += per) {
-    const { data, error } = await supabase
-      .from(tabel)
-      .select(kolom)
-      .order('id', { ascending: true })
-      .range(dari, dari + per - 1);
+  let terakhir: string | null = null;
+  for (;;) {
+    let q = supabase.from(tabel).select(kolom).order('id', { ascending: true }).limit(per);
+    if (terakhir !== null) q = q.gt('id', terakhir);
+    const { data, error } = await q;
     if (error) throw new Error(`${tabel}: ${error.message}`);
-    hasil.push(...((data ?? []) as Array<Record<string, any>>));
-    if (!data || data.length < per) break;
+    const rows = (data ?? []) as Array<Record<string, any>>;
+    if (!rows.length) break;
+    for (const r of rows) {
+      const id = String(r.id);
+      if (!terlihat.has(id)) { terlihat.add(id); hasil.push(r); }
+    }
+    const idAkhir = String(rows[rows.length - 1].id);
+    if (rows.length < per || idAkhir === terakhir) break;
+    terakhir = idAkhir;
   }
   return hasil;
 }
@@ -95,7 +107,15 @@ async function tulisKeFolderSendiri(nama: string, isi: string, mimeType: string)
   };
   if (folder) {
     try { await tulis(folder); return true; }
-    catch { folder = null; await AsyncStorage.removeItem(KUNCI_FOLDER_CADANGAN); }
+    catch (e: any) {
+      // Folder tersimpan hanya dibuang bila izinnya yang ditolak.
+      // Kegagalan lain (penyimpanan penuh, berkas terkunci, dsb.)
+      // dilempar agar pemanggil jatuh ke bagikan, dan folder pilihan
+      // pengguna tetap dipakai lagi pada percobaan berikutnya.
+      const pesan = String(e?.message ?? e ?? '');
+      if (!/permission|denied|not allowed|security|unauthorized|izin|akses ditolak/i.test(pesan)) throw e;
+      folder = null; await AsyncStorage.removeItem(KUNCI_FOLDER_CADANGAN);
+    }
   }
   const izin = await SAF.requestDirectoryPermissionsAsync();
   if (!izin.granted) return false;
@@ -104,15 +124,22 @@ async function tulisKeFolderSendiri(nama: string, isi: string, mimeType: string)
   return true;
 }
 
-/** Simpan JSON: ke folder sendiri di HP, jatuh ke bagikan bila ditolak. */
-export async function simpanJsonCadangan(): Promise<string> {
+/** Simpan JSON: ke folder sendiri di HP, jatuh ke bagikan bila ditolak.
+ *  `tersimpan` true hanya bila berkas benar-benar tertulis ke folder.
+ *  Jalur bagikan tidak bisa memastikan pengguna menyelesaikan atau
+ *  membatalkan lembar bagikan, jadi cadangan terakhir TIDAK dicatat
+ *  dari jalur itu. */
+export async function simpanJsonCadangan(): Promise<{ nama: string; tersimpan: boolean }> {
   const data = await kumpulkanCadangan();
   const nama = namaFileJson();
   const isi = JSON.stringify(data, null, 2);
   const keFolder = await tulisKeFolderSendiri(nama, isi, 'application/json').catch(() => false);
-  if (!keFolder) await bagikanFile(nama, isi, 'application/json', 'Simpan cadangan JSON');
+  if (!keFolder) {
+    await bagikanFile(nama, isi, 'application/json', 'Simpan cadangan JSON');
+    return { nama, tersimpan: false };
+  }
   await catatBackupTerakhir();
-  return nama;
+  return { nama, tersimpan: true };
 }
 
 /** Ekspor Excel (CSV): baris transaksi pengecer, kolom persis web. */
@@ -153,33 +180,42 @@ export async function bacaTeksFile(uri: string): Promise<string> {
   return FileSystem.readAsStringAsync(uri, { encoding: FileSystem.EncodingType.UTF8 });
 }
 
-export interface RingkasanCadangan { total: number; perTabel: Array<{ tabel: string; jumlah: number }>; }
+export interface RingkasanCadangan { total: number; perTabel: Array<{ tabel: string; jumlah: number }>; exportedAt: string | null; }
 
 /** Periksa ketat format file cadangan aplikasi ini (siapkanCadangan versi aplikasi). */
 export function validasiCadangan(teks: string): { data: CadanganAts; ringkasan: RingkasanCadangan } {
   let d: any;
   try { d = JSON.parse(teks); } catch { throw new Error('File bukan JSON yang valid.'); }
   if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('File bukan objek cadangan yang valid.');
-  if (d.format !== FORMAT_CADANGAN || d.versi !== 1 || !d.tabel || typeof d.tabel !== 'object') {
+  if (d.format !== FORMAT_CADANGAN || d.versi !== 1 || !d.tabel || typeof d.tabel !== 'object' || Array.isArray(d.tabel)) {
     throw new Error('Format cadangan tidak dikenali. Hanya file hasil "Simpan JSON" aplikasi ini yang bisa dipulihkan.');
   }
   const perTabel: RingkasanCadangan['perTabel'] = [];
   let total = 0;
   for (const t of TABEL_ATS) {
     const rows = d.tabel[t];
-    if (rows === undefined) continue;
+    // Tabel yang ABSEN ditolak: cadangan tidak utuh, memulihkannya
+    // diam-diam membiarkan tabel itu berisi data sekarang. Tabel yang
+    // hadir tapi kosong sah: pemulihan mengosongkan tabel itu, persis
+    // seperti yang dijanjikan dialog konfirmasi.
+    if (rows === undefined) throw new Error(`Cadangan tidak utuh: bagian "${t}" tidak ada. Pemulihan dibatalkan untuk melindungi data.`);
     if (!Array.isArray(rows)) throw new Error(`Bagian "${t}" pada cadangan tidak valid.`);
-    if (rows.length) perTabel.push({ tabel: t, jumlah: rows.length });
+    const idTerlihat = new Set<string>();
+    for (const r of rows) {
+      if (!r || typeof r !== 'object' || Array.isArray(r)
+        || typeof (r as any).id !== 'string' || !(r as any).id.trim()) {
+        throw new Error(`Ada baris "${t}" pada cadangan tanpa id yang valid.`);
+      }
+      if (idTerlihat.has((r as any).id)) throw new Error(`Ada id dobel "${(r as any).id}" pada bagian "${t}" cadangan.`);
+      idTerlihat.add((r as any).id);
+    }
+    perTabel.push({ tabel: t, jumlah: rows.length });
     total += rows.length;
   }
   // Sama seperti web: cadangan kosong ditolak untuk melindungi data.
   if (total === 0) throw new Error('Cadangan tampak kosong. Pemulihan dibatalkan untuk melindungi data.');
-  for (const rows of Object.values(d.tabel) as Array<Array<Record<string, unknown>>>) {
-    if (Array.isArray(rows)) for (const r of rows) {
-      if (!r || typeof r !== 'object' || typeof (r as any).id !== 'string') throw new Error('Ada baris cadangan tanpa id yang valid.');
-    }
-  }
-  return { data: d as CadanganAts, ringkasan: { total, perTabel } };
+  const exportedAt = typeof d.exportedAt === 'string' && d.exportedAt ? d.exportedAt : null;
+  return { data: d as CadanganAts, ringkasan: { total, perTabel, exportedAt } };
 }
 
 export function teksRingkasan(r: RingkasanCadangan): string {
@@ -199,27 +235,48 @@ const URUTAN_TULIS = [
  * Mengembalikan jumlah baris yang ditulis.
  */
 export async function pulihkanCadangan(data: CadanganAts): Promise<number> {
-  let ditulis = 0;
+  // Periksa kelengkapan SEBELUM menulis apa pun (validasiCadangan sudah
+  // melakukannya; penjaga ini untuk pemanggil langsung).
   for (const t of URUTAN_TULIS) {
-    const rows = data.tabel[t];
-    if (!rows || !rows.length) continue;
-    for (let i = 0; i < rows.length; i += 200) {
-      const potong = rows.slice(i, i + 200);
-      const { error } = await supabase.from(t).upsert(potong as any, { onConflict: 'id' });
-      if (error) throw new Error(`${t}: ${error.message}`);
-      ditulis += potong.length;
-    }
-    // Soft-delete baris yang tidak ada di cadangan agar hasil pulih sama
-    // dengan isi cadangan (mengikuti web yang mengganti seluruh data).
-    const idCadangan = new Set(rows.map((r) => String((r as any).id)));
-    const sekarang = await ambilSemuaBaris(t, 'id,dihapus');
-    const ekstra = sekarang.filter((r) => !idCadangan.has(String(r.id)) && r.dihapus !== true).map((r) => String(r.id));
-    for (let i = 0; i < ekstra.length; i += 200) {
-      const { error } = await supabase.from(t).update({ dihapus: true }).in('id', ekstra.slice(i, i + 200));
-      if (error) throw new Error(`${t}: ${error.message}`);
-    }
+    if (!Array.isArray(data.tabel[t])) throw new Error(`Cadangan tidak utuh: bagian "${t}" tidak ada. Pemulihan dibatalkan untuk melindungi data.`);
   }
-  // Seluruh data baru saja diganti: cache lama tidak boleh tampil lagi.
-  invalidateCache();
-  return ditulis;
+  let ditulis = 0;
+  let tahap = '';
+  try {
+    for (const t of URUTAN_TULIS) {
+      const rows = data.tabel[t];
+      tahap = `menulis tabel "${t}"`;
+      for (let i = 0; i < rows.length; i += 200) {
+        const potong = rows.slice(i, i + 200);
+        const { error } = await supabase.from(t).upsert(potong as any, { onConflict: 'id' });
+        if (error) throw new Error(`${t}: ${error.message}`);
+        ditulis += potong.length;
+      }
+      // Soft-delete baris yang tidak ada di cadangan agar hasil pulih sama
+      // dengan isi cadangan (mengikuti web yang mengganti seluruh data).
+      // Tabel cadangan yang kosong pun dikosongkan di sini, sesuai
+      // janji dialog konfirmasi.
+      tahap = `mengosongkan baris ekstra tabel "${t}"`;
+      const idCadangan = new Set(rows.map((r) => String((r as any).id)));
+      const sekarang = await ambilSemuaBaris(t, 'id,dihapus');
+      const ekstra = sekarang.filter((r) => !idCadangan.has(String(r.id)) && r.dihapus !== true).map((r) => String(r.id));
+      for (let i = 0; i < ekstra.length; i += 200) {
+        const { error } = await supabase.from(t).update({ dihapus: true }).in('id', ekstra.slice(i, i + 200));
+        if (error) throw new Error(`${t}: ${error.message}`);
+      }
+    }
+    return ditulis;
+  } catch (e: any) {
+    // Pemulihan tidak atomik: sebagian tabel mungkin sudah tertimpa.
+    // Katakan apa adanya agar tidak dikira data masih utuh seperti semula.
+    throw new Error(
+      `Pemulihan berhenti SEBAGIAN saat ${tahap}: ${e?.message ?? 'Terjadi kesalahan.'} `
+      + `${ditulis} baris sudah ditulis sebelum gagal, jadi data sekarang campuran lama dan cadangan. `
+      + 'Periksa koneksi lalu ulangi pemulihan dari cadangan yang sama sampai selesai.',
+    );
+  } finally {
+    // Berhasil maupun gagal sebagian, data sudah berubah: cache lama
+    // tidak boleh tampil lagi.
+    invalidateCache();
+  }
 }

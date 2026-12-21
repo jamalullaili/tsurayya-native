@@ -1,11 +1,11 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Image, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as DocumentPicker from 'expo-document-picker';
 import { ambilTabel, pakaiVersiData } from '../lib/supabase';
 import { hitungBelumLengkap } from '../lib/belumLengkap';
 import { formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
-import { buatAlokasi, buatLapakBayar, hitungLabaPerBulan, hitungSetoranBelum, sisaDiluar, sisaTrx, type HasilSetorBelum } from '../lib/hitung';
+import { buatAlokasi, buatLapakBayar, hitungLabaPerBulan, hitungSetoranBelum, kunciNama, sisaDiluar, sisaTrx, type HasilSetorBelum } from '../lib/hitung';
 import {
   bacaBackupTerakhir, bacaTeksFile, catatBackupTerakhir, eksporCsvCadangan, kumpulkanCadangan,
   pesanBackup, pulihkanCadangan, simpanJsonCadangan, teksRingkasan, validasiCadangan,
@@ -89,6 +89,14 @@ export default function DashboardScreen({ navigation }: any) {
   const [setorBelum, setSetorBelum] = useState<HasilSetorBelum | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  // Sudah pernah berhasil memuat? Strip angka hanya tampil sesudah itu:
+  // gagal muat pertama tidak boleh menampilkan strip Rp0 seolah data kosong.
+  const [pernahMuat, setPernahMuat] = useState(false);
+  const [keluarBusy, setKeluarBusy] = useState(false);
+  const [hubungBusy, setHubungBusy] = useState(false);
+  // Baris centengan modal-kosong-semua: kartu gabungan hitungSetoranBelum
+  // hanya lahir bila sisa > 0, jadi baris Rp0 ini ditampilkan sendiri.
+  const [centenganKosong, setCentenganKosong] = useState<Array<{ nama: string; hari: string; pId: string; ket: string }>>([]);
   const [storageOpen, setStorageOpen] = useState(false);
   // Keadaan akordeon Penyimpanan & Cadangan (tombol-tombol web yang berfungsi).
   const [backupTerakhir, setBackupTerakhir] = useState(0);
@@ -102,8 +110,9 @@ export default function DashboardScreen({ navigation }: any) {
   const [driveSemua, setDriveSemua] = useState(false);
   const driveSapaRef = useRef(false);
 
-  const today = useMemo(() => new Date(), []);
-  const [cal, setCal] = useState(() => ({ y: today.getFullYear(), m: today.getMonth() }));
+  const [hariIni, setHariIni] = useState(hariIniISO());
+  const hariIniRef = useRef(hariIni);
+  const [cal, setCal] = useState(() => { const d = new Date(); return { y: d.getFullYear(), m: d.getMonth() }; });
   const [selected, setSelected] = useState(hariIniISO());
   const [adaSet, setAdaSet] = useState<Set<string>>(new Set());
   const [modalKosongSet, setModalKosongSet] = useState<Set<string>>(new Set());
@@ -138,6 +147,7 @@ export default function DashboardScreen({ navigation }: any) {
       ]);
       if (urutan !== urutanLoadRef.current) return;
       adaDataRef.current = true;
+      setPernahMuat(true);
       const refs = [trx, barang, pengirim, diluar, pembayaran, makan, absen, setoran, pecahan, rincian];
       if (!paksa && refsRef.current && refs.every((r, i) => refsRef.current![i] === r)) return;
       refsRef.current = refs;
@@ -170,11 +180,46 @@ export default function DashboardScreen({ navigation }: any) {
       // (setorBelumGrouped): kartu per pengirim + kartu gabungan Centengan,
       // hanya tampil bila ada setoran yang belum lunas.
       setSetorBelum(hitungSetoranBelum(pengirim, barang, setoran, pecahan));
+      // Centengan yang barangnya modal kosong SEMUA pada hari itu
+      // (predikat sama dengan hitungSetoranBelum): tetap ditampilkan
+      // walau kartu gabungannya tidak lahir karena sisa Rp0.
+      const namaCentengan = new Set(pengirim.filter((pg) => pg.jenis === 'Centengan').map((pg) => kunciNama(pg.nama)));
+      setCentenganKosong(pengirim
+        .filter((pg) => namaCentengan.has(kunciNama(pg.nama)))
+        .flatMap((pg) => {
+          const bs = barang.filter((b) => b.pengirim_id === pg.id && (Number(b.qty) || 0) > 0);
+          const kosongSemua = bs.length > 0 && bs.every((b) => (Number(b.modal) || 0) <= 0
+            && !pecahan.some((pc) => pc.barang_masuk_id === b.id && (Number(pc.modal) || 0) > 0));
+          return kosongSemua && pg.hari
+            ? [{ nama: pg.nama || '-', hari: pg.hari, pId: pg.id, ket: bs.map((b) => b.nama || '-').join(', ') }]
+            : [];
+        }));
     } catch (e: any) { if (urutan === urutanLoadRef.current) setError(e?.message ?? 'Gagal memuat data'); }
     finally { if (urutan === urutanLoadRef.current) setLoading(false); }
   }, [versiData]);
 
-  useFocusEffect(useCallback(() => { load(); }, [load]));
+  // Hari ini/kalender sinkron saat fokus dan tepat tengah malam:
+  // pilihan & bulan yang sedang mengikuti hari lama ikut pindah,
+  // pilihan tanggal lain yang disengaja tidak diganggu.
+  const segarkanHariIni = useCallback(() => {
+    const kini = hariIniISO();
+    if (kini === hariIniRef.current) return;
+    const lama = hariIniRef.current;
+    hariIniRef.current = kini;
+    setHariIni(kini);
+    setSelected((sel) => (sel === lama ? kini : sel));
+    const [ly, lm] = lama.split('-').map(Number);
+    const [ky, km] = kini.split('-').map(Number);
+    setCal((c) => (c.y === ly && c.m === lm - 1 ? { y: ky, m: km - 1 } : c));
+    load();
+  }, [load]);
+  useEffect(() => {
+    const kini = new Date();
+    const tengahMalam = new Date(kini.getFullYear(), kini.getMonth(), kini.getDate() + 1, 0, 0, 1);
+    const timer = setTimeout(segarkanHariIni, tengahMalam.getTime() - kini.getTime());
+    return () => clearTimeout(timer);
+  }, [hariIni, segarkanHariIni]);
+  useFocusEffect(useCallback(() => { segarkanHariIni(); load(); }, [load, segarkanHariIni]));
   useFocusEffect(useCallback(() => { bacaBackupTerakhir().then(setBackupTerakhir).catch(() => {}); }, []));
 
   // ---- Penyimpanan & Cadangan: perangkat ----
@@ -184,9 +229,13 @@ export default function DashboardScreen({ navigation }: any) {
     let cek;
     try { cek = validasiCadangan(teks); }
     catch (e: any) { Alert.alert('Cadangan ditolak', `${e?.message ?? 'Format tidak valid'} Data aplikasi tidak diubah.`); return; }
+    const tglDibuat = cek.ringkasan.exportedAt ? new Date(cek.ringkasan.exportedAt) : null;
+    const dibuat = tglDibuat && !Number.isNaN(tglDibuat.getTime())
+      ? tglDibuat.toLocaleString('id-ID')
+      : (cek.ringkasan.exportedAt ?? 'tidak tercatat');
     Alert.alert(
       'Pulihkan cadangan?',
-      `${teksRingkasan(cek.ringkasan)}\n\nTotal ${cek.ringkasan.total} baris. Sumber: ${sumber}.\n\nPemulihan MENIMPA data aplikasi saat ini dengan isi cadangan (baris yang tidak ada di cadangan akan ditandai terhapus). Lanjutkan?`,
+      `${teksRingkasan(cek.ringkasan)}\n\nTotal ${cek.ringkasan.total} baris. Sumber: ${sumber}. Dibuat: ${dibuat}.\n\nPemulihan MENIMPA data aplikasi saat ini dengan isi cadangan (baris yang tidak ada di cadangan akan ditandai terhapus; tabel cadangan yang kosong dikosongkan). Lanjutkan?`,
       [
         { text: 'Batal', style: 'cancel' },
         {
@@ -196,7 +245,12 @@ export default function DashboardScreen({ navigation }: any) {
               const n = await pulihkanCadangan(cek.data);
               await load(true);
               Alert.alert('Pemulihan selesai', `${n} baris berhasil dipulihkan dari cadangan.`);
-            } catch (e: any) { Alert.alert('Pemulihan gagal', e?.message ?? 'Terjadi kesalahan.'); }
+            } catch (e: any) {
+              // Gagal sebagian: muat ulang agar yang tampil keadaan
+              // sebenarnya, bukan data sebelum pemulihan.
+              await load(true).catch(() => {});
+              Alert.alert('Pemulihan gagal', e?.message ?? 'Terjadi kesalahan.');
+            }
             finally { setCadBusy(null); setDriveBusy(false); }
           },
         },
@@ -207,9 +261,15 @@ export default function DashboardScreen({ navigation }: any) {
   const onSimpanJson = useCallback(async () => {
     setCadBusy('json'); setCadStatus('');
     try {
-      const nama = await simpanJsonCadangan();
-      setBackupTerakhir(Date.now());
-      setCadStatus(`✓ Cadangan ${nama} dibuat.`);
+      const { nama, tersimpan } = await simpanJsonCadangan();
+      if (tersimpan) {
+        setBackupTerakhir(Date.now());
+        setCadStatus(`✓ Cadangan ${nama} tersimpan di folder pilihan.`);
+      } else {
+        // Jalur bagikan: penyelesaian/batal tidak terdeteksi, jadi
+        // cadangan terakhir tidak dicatat.
+        setCadStatus(`Cadangan ${nama} disiapkan untuk dibagikan. Belum tercatat sebagai cadangan terakhir sampai benar-benar tersimpan.`);
+      }
     } catch (e: any) { Alert.alert('Simpan JSON gagal', e?.message ?? 'Terjadi kesalahan.'); }
     finally { setCadBusy(null); }
   }, []);
@@ -227,13 +287,27 @@ export default function DashboardScreen({ navigation }: any) {
     setCadBusy('csv'); setCadStatus('');
     try {
       const nama = await eksporCsvCadangan();
-      setCadStatus(`✓ Ekspor ${nama} dibuat.`);
+      setCadStatus(`Ekspor ${nama} disiapkan untuk dibagikan.`);
     } catch (e: any) { Alert.alert('Ekspor CSV gagal', e?.message ?? 'Terjadi kesalahan.'); }
     finally { setCadBusy(null); }
   }, []);
 
   // ---- Penyimpanan & Cadangan: Google Drive ----
   useEffect(() => { if (drive.galatAuth) setDriveStatus(`Gagal: ${drive.galatAuth}`); }, [drive.galatAuth]);
+  // Token berubah/mati: daftar & pilihan milik sesi/akun sebelumnya
+  // dibuang, sapaan daftar dijalankan lagi untuk token baru.
+  useEffect(() => {
+    setDriveFiles([]);
+    setDrivePilih('');
+    setDriveSemua(false);
+    driveSapaRef.current = false;
+  }, [drive.versiToken]);
+  // Pasang daftar baru sekaligus validasi pilihan: pilihan yang sudah
+  // tidak ada di daftar diganti cadangan terbaru (atau dikosongkan).
+  const terapkanDaftarDrive = useCallback((files: DriveFile[]) => {
+    setDriveFiles(files);
+    setDrivePilih((pilih) => (files.some((f) => f.id === pilih) ? pilih : (files[0]?.id ?? '')));
+  }, []);
   useEffect(() => {
     if (!drive.terhubung || driveSapaRef.current) return;
     driveSapaRef.current = true;
@@ -241,15 +315,13 @@ export default function DashboardScreen({ navigation }: any) {
       setDriveBusy(true);
       try {
         const files = await drive.listBackups();
-        setDriveFiles(files);
-        if (files.length && !drivePilih) setDrivePilih(files[0].id);
+        terapkanDaftarDrive(files);
         setDriveStatus('✓ Google Drive terhubung · folder ATS-TSURAYYA BACKUP siap.');
       } catch (e: any) { setDriveStatus(`Gagal: ${e?.message ?? e}`); }
       finally { setDriveBusy(false); }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drive.terhubung]);
-  useEffect(() => { if (!drive.terhubung) driveSapaRef.current = false; }, [drive.terhubung]);
+  }, [drive.terhubung, drive.versiToken]);
 
   const onDriveBackup = useCallback(async () => {
     if (!drive.terhubung) { setDriveStatus('Hubungkan Google Drive dulu.'); return; }
@@ -262,34 +334,54 @@ export default function DashboardScreen({ navigation }: any) {
       setBackupTerakhir(Date.now());
       await drive.pruneBackups().catch(() => {});
       const files = await drive.listBackups();
-      setDriveFiles(files);
-      if (files.length) setDrivePilih(files[0].id);
+      terapkanDaftarDrive(files);
       setDriveStatus(`✓ Backup Drive berhasil · ${new Date().toLocaleString('id-ID')}`);
     } catch (e: any) { setDriveStatus(`Backup gagal: ${e?.message ?? e}`); }
     finally { setDriveBusy(false); }
-  }, [drive]);
+  }, [drive, terapkanDaftarDrive]);
 
   const onDriveList = useCallback(async () => {
     if (!drive.terhubung) { setDriveStatus('Hubungkan Google Drive dulu.'); return; }
     setDriveBusy(true);
     try {
       const files = await drive.listBackups();
-      setDriveFiles(files);
-      if (files.length && !drivePilih) setDrivePilih(files[0].id);
+      terapkanDaftarDrive(files);
       setDriveStatus(`${files.length} cadangan ditemukan di Google Drive.`);
     } catch (e: any) { setDriveStatus(`Gagal membaca backup: ${e?.message ?? e}`); }
     finally { setDriveBusy(false); }
-  }, [drive, drivePilih]);
+  }, [drive, terapkanDaftarDrive]);
 
   const onDriveRestore = useCallback(async () => {
-    if (!drivePilih || !drive.terhubung) return;
+    if (!drive.terhubung) return;
+    // Pilihan harus benar-benar ada di daftar terakhir.
+    if (!drivePilih || !driveFiles.some((f) => f.id === drivePilih)) {
+      setDrivePilih('');
+      setDriveStatus('Pilihan cadangan sudah tidak ada di daftar. Tekan Lihat Backup lalu pilih lagi.');
+      return;
+    }
     setDriveBusy(true);
     try {
       const teks = await drive.downloadText(drivePilih);
       terapkanPemulihan(teks, 'Google Drive');
     } catch (e: any) { setDriveStatus(`Pemulihan gagal: ${e?.message ?? e}. Data aplikasi tidak diubah.`); }
     finally { setDriveBusy(false); }
-  }, [drive, drivePilih, terapkanPemulihan]);
+  }, [drive, drivePilih, driveFiles, terapkanPemulihan]);
+
+  const onKeluar = useCallback(async () => {
+    if (keluarBusy || driveBusy || cadBusy !== null) return;
+    setKeluarBusy(true);
+    try { await signOut(); }
+    catch (e: any) { Alert.alert('Keluar gagal', e?.message ?? 'Terjadi kesalahan saat keluar.'); }
+    finally { setKeluarBusy(false); }
+  }, [keluarBusy, driveBusy, cadBusy, signOut]);
+
+  const onHubungkanDrive = useCallback(async () => {
+    if (hubungBusy || driveBusy || cadBusy !== null) return;
+    setHubungBusy(true);
+    try { await drive.hubungkan(); }
+    catch (e: any) { setDriveStatus(`Gagal: ${e?.message ?? e}`); }
+    finally { setHubungBusy(false); }
+  }, [hubungBusy, driveBusy, cadBusy, drive]);
 
   const geser = (n: number) => setCal((c) => {
     const d = new Date(c.y, c.m + n, 1);
@@ -298,8 +390,8 @@ export default function DashboardScreen({ navigation }: any) {
 
   // Strip ringkasan 3 angka (saran yang disetujui Jamalul 8 Des 00:14):
   // Laba bulan berjalan, Belum Bayar, dan total sisa Setoran Belum Lunas.
-  const firstLoading = loading && bulanRows.length === 0 && !error;
-  const labaBulanIni = bulanRows.find((b) => b.key === hariIniISO().slice(0, 7))?.untung ?? 0;
+  const firstLoading = loading && !pernahMuat;
+  const labaBulanIni = bulanRows.find((b) => b.key === hariIni.slice(0, 7))?.untung ?? 0;
   const setoranBelumTotal = setorBelum
     ? setorBelum.pengirimCards.reduce((a, c) => a + c.sisa, 0) + (setorBelum.centenganCard?.sisa ?? 0)
     : 0;
@@ -339,7 +431,7 @@ export default function DashboardScreen({ navigation }: any) {
           adjustsFontSizeToFit yang menyusutkan teks secara berlebihan di
           Android. Kartu "Laba per bulan" dan "Belum bayar" di bawah DIHAPUS
           karena sudah terwakili strip ini. */}
-      {!firstLoading ? (
+      {pernahMuat ? (
         <GlassCard style={{ paddingVertical: 14, paddingHorizontal: 4 }}>
           <View style={s.stripRow}>
             <TouchableOpacity style={s.stripCell} activeOpacity={0.7} onPress={() => navigation.navigate('Laba')}>
@@ -363,6 +455,17 @@ export default function DashboardScreen({ navigation }: any) {
         </GlassCard>
       ) : null}
 
+      {pernahMuat && error ? (
+        <GlassCard style={{ paddingVertical: 12 }}>
+          <Text style={{ color: '#be123c', fontSize: 12.5, lineHeight: 18 }}>
+            ⚠ Data lama ditampilkan — penyegaran terakhir gagal: {error}
+          </Text>
+          <TouchableOpacity activeOpacity={0.8} onPress={() => load(true)} accessibilityRole="button" accessibilityLabel="Coba segarkan data lagi">
+            <Text style={{ color: theme.colors.navy, fontWeight: '700', fontSize: 12.5, marginTop: 6 }}>Coba lagi</Text>
+          </TouchableOpacity>
+        </GlassCard>
+      ) : null}
+
       {/* Buka catatan + kalender */}
       <GlassCard>
         {/* Lapisan putih tambahan: kartu kalender web bg-white padat, agar ubin
@@ -372,9 +475,9 @@ export default function DashboardScreen({ navigation }: any) {
         <Text style={s.calTitle}>Buka catatan</Text>
         <Text style={s.calSub}>Pilih tanggal untuk membuka catatan penjualan pada hari itu.</Text>
         <View style={s.calHead}>
-          <TouchableOpacity style={s.calBtn} activeOpacity={0.7} onPress={() => geser(-1)}><Text style={s.calBtnText}>‹</Text></TouchableOpacity>
+          <TouchableOpacity style={s.calBtn} activeOpacity={0.7} onPress={() => geser(-1)} accessibilityRole="button" accessibilityLabel="Bulan sebelumnya"><Text style={s.calBtnText}>‹</Text></TouchableOpacity>
           <Text style={s.calMonth}>{NAMA_BULAN[cal.m]} {cal.y}</Text>
-          <TouchableOpacity style={s.calBtn} activeOpacity={0.7} onPress={() => geser(1)}><Text style={s.calBtnText}>›</Text></TouchableOpacity>
+          <TouchableOpacity style={s.calBtn} activeOpacity={0.7} onPress={() => geser(1)} accessibilityRole="button" accessibilityLabel="Bulan berikutnya"><Text style={s.calBtnText}>›</Text></TouchableOpacity>
         </View>
         <View style={s.calGrid}>
           {HARI_ID.map((h) => <Text key={h} style={[s.calCell, s.calDow]}>{h}</Text>)}
@@ -383,11 +486,13 @@ export default function DashboardScreen({ navigation }: any) {
             const iso = isoOf(cal.y, cal.m, d);
             const aktif = iso === selected;
             const ada = adaSet.has(iso);
-            const hariIni = iso === hariIniISO();
+            const iniHariIni = iso === hariIni;
             return (
               <TouchableOpacity key={iso} style={s.calCellWrap} activeOpacity={0.7}
-                onPress={() => { setSelected(iso); navigation.navigate('Penjualan', { tanggal: iso }); }}>
-                <View style={[s.calDay, ada && !aktif && s.calDayAda, aktif && s.calDayActive, hariIni && !aktif && s.calDayToday]}>
+                accessibilityRole="button"
+                accessibilityLabel={`Buka catatan ${d} ${NAMA_BULAN[cal.m]} ${cal.y}${iniHariIni ? ', hari ini' : ''}${belumLengkapSet.has(iso) ? ', data belum lengkap' : ''}`}
+                onPress={() => { setSelected(iso); navigation.navigate('Penjualan', { tanggal: iso, nonce: Date.now() }); }}>
+                <View style={[s.calDay, ada && !aktif && s.calDayAda, aktif && s.calDayActive, iniHariIni && !aktif && s.calDayToday]}>
                   {belumLengkapSet.has(iso) ? <Text style={s.calDayWarn}>⚠</Text> : null}
                   <Text style={[s.calDayText, ada && !aktif && s.calDayTextAda, aktif && s.calDayTextActive]}>{d}</Text>
                   {ada && !aktif ? <View style={s.dot} /> : <View style={s.dotPlaceholder} />}
@@ -426,7 +531,11 @@ export default function DashboardScreen({ navigation }: any) {
                 ) : null}
                 <Text style={[s.storeBoxText, { marginTop: 4 }]}>Cadangan cloud aplikasi tersimpan sebagai berkas JSON di Google Drive — gunakan bagian Google Drive di bawah, terhubung ke akun Google yang sama.</Text>
                 {session?.user.email ? (
-                  <TouchableOpacity style={s.storeBtn} activeOpacity={0.8} onPress={signOut}><Text style={s.storeBtnText}>Keluar</Text></TouchableOpacity>
+                  <TouchableOpacity style={[s.storeBtn, (keluarBusy || driveBusy || cadBusy !== null) && s.actBtnMati]} activeOpacity={0.8}
+                    disabled={keluarBusy || driveBusy || cadBusy !== null} onPress={onKeluar}
+                    accessibilityRole="button" accessibilityLabel="Keluar dari akun">
+                    <Text style={s.storeBtnText}>{keluarBusy ? 'Keluar…' : 'Keluar'}</Text>
+                  </TouchableOpacity>
                 ) : null}
               </View>
             </View>
@@ -436,8 +545,9 @@ export default function DashboardScreen({ navigation }: any) {
                 <Text style={s.storeBadge}>JSON</Text>
               </View>
               <Text style={s.storeBoxText}>{driveStatus || 'Belum terhubung. Hubungkan akun Google untuk mengaktifkan backup Drive.'}</Text>
-              <TouchableOpacity style={[s.actBtn, s.actBtnLight, { marginTop: 8 }]} activeOpacity={0.8} onPress={drive.hubungkan}>
-                <Text style={s.actBtnTextDark}>{drive.terhubung ? 'Perbarui izin Google Drive' : 'Hubungkan Google Drive'}</Text>
+              <TouchableOpacity style={[s.actBtn, s.actBtnLight, { marginTop: 8 }, (hubungBusy || driveBusy || cadBusy !== null) && s.actBtnMati]} activeOpacity={0.8}
+                disabled={hubungBusy || driveBusy || cadBusy !== null} onPress={onHubungkanDrive}>
+                <Text style={s.actBtnTextDark}>{hubungBusy ? 'Menghubungkan…' : drive.terhubung ? 'Perbarui izin Google Drive' : 'Hubungkan Google Drive'}</Text>
               </TouchableOpacity>
               <View style={s.actRow}>
                 <TouchableOpacity style={[s.actBtn, s.actBtnNavy, (!drive.terhubung || driveBusy) && s.actBtnMati]} activeOpacity={0.8} disabled={!drive.terhubung || driveBusy} onPress={onDriveBackup}>
@@ -487,7 +597,7 @@ export default function DashboardScreen({ navigation }: any) {
         ) : null}
       </GlassCard>
 
-      {firstLoading ? <SkeletonDashboard /> : <StateView error={error} onRetry={() => load(true)} />}
+      {firstLoading ? <SkeletonDashboard /> : !pernahMuat ? <StateView error={error} onRetry={() => load(true)} /> : null}
 
       {/* Menu — persis kartu menu web */}
       <GlassCard>
@@ -495,7 +605,7 @@ export default function DashboardScreen({ navigation }: any) {
         <View style={s.menuGrid}>
           {MENU.map((m) => (
             <TouchableOpacity key={m.label} style={s.menuItem} activeOpacity={0.75}
-              onPress={() => navigation.navigate(m.target, m.params)}>
+              onPress={() => navigation.navigate(m.target, { ...m.params, nonce: Date.now() })}>
               {m.set === 'ri'
                 ? <RiIcon name={m.icon as RiName} size={24} color={theme.colors.navy} />
                 : <PhIcon name={m.icon as PhName} size={24} color={theme.colors.navy} />}
@@ -515,9 +625,10 @@ export default function DashboardScreen({ navigation }: any) {
           Centengan. Hanya tampil bila ada setoran yang belum lunas.
           Ketuk baris tanggal membuka Nota pada tanggal itu (di web:
           bukaAndScroll ke kartu setoran tanggal tsb). */}
-      {setorBelum && (setorBelum.pengirimCards.length > 0 || setorBelum.centenganCard) ? (
+      {(setorBelum && (setorBelum.pengirimCards.length > 0 || setorBelum.centenganCard))
+        || centenganKosong.length > 0 ? (
         <View>
-          {setorBelum.pengirimCards.map((card) => (
+          {(setorBelum?.pengirimCards ?? []).map((card) => (
             <View key={card.nama} style={s.setorCard}>
               <View style={[s.setorHead, { backgroundColor: card.warna }]}>
                 <Text style={s.setorHeadLabel}>Setoran Pengirim</Text>
@@ -528,12 +639,12 @@ export default function DashboardScreen({ navigation }: any) {
                 <Text style={[s.th, { flex: 1, textAlign: 'right' }]}>Tagihan</Text>
               </View>
               {card.rows.map((r) => {
-                // Teks "Sisa" hanya tampil bila baris ini punya pembayaran TU;
-                // tanpa TU tampilkan jumlah tagihannya saja.
-                const adaTU = r.tu.some((t) => t.jenis === 'TU');
+                // Teks "Sisa" tampil bila baris ini sudah punya alokasi
+                // pembayaran apa pun (TU/Cash/TF/potongan), bukan hanya TU.
+                const adaAlokasi = r.alloc > 0 || r.tu.length > 0;
                 return (
                   <TouchableOpacity key={r.hari + '-' + r.pId} style={s.setorRow} activeOpacity={0.7}
-                    onPress={() => navigation.navigate('Nota', { tanggal: r.hari })}>
+                    onPress={() => navigation.navigate('Nota', { tanggal: r.hari, nonce: Date.now() })}>
                     <View style={{ width: 86, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                       <Text style={s.setorTgl}>{formatTanggal(r.hari)}</Text>
                       {modalKosongSet.has(r.pId) ? <Text style={s.calWarn}>⚠</Text> : null}
@@ -542,7 +653,7 @@ export default function DashboardScreen({ navigation }: any) {
                       {r.modalKosong
                         ? <Text style={s.setorModalKosong}>⚠ Modal kosong</Text>
                         : <Text style={s.setorNominal}>{formatRupiah(r.tagihan)}</Text>}
-                      {adaTU ? <Text style={s.setorSisaTxt}>Sisa {formatRupiah(r.sisa)}</Text> : null}
+                      {adaAlokasi ? <Text style={s.setorSisaTxt}>Sisa {formatRupiah(r.sisa)}</Text> : null}
                     </View>
                   </TouchableOpacity>
                 );
@@ -557,7 +668,7 @@ export default function DashboardScreen({ navigation }: any) {
                   <Text style={s.setorFootTuVal}>{formatRupiah(p.jumlah)}</Text>
                 </View>
               ))}
-              {card.rows.some((r) => r.tu.some((t) => t.jenis === 'TU')) ? (
+              {card.rows.some((r) => r.alloc > 0 || r.tu.length > 0) ? (
                 <View style={s.setorFootSisa}>
                   <Text style={s.setorFootLabelRose}>Sisa Tagihan</Text>
                   <Text style={s.setorFootValRose}>{formatRupiah(card.sisa)}</Text>
@@ -566,7 +677,7 @@ export default function DashboardScreen({ navigation }: any) {
             </View>
           ))}
 
-          {setorBelum.centenganCard ? (
+          {setorBelum?.centenganCard ? (
             <View style={[s.setorCard, { borderColor: '#fcd34d' }]}>
               <View style={[s.setorHead, { backgroundColor: '#b45309' }]}>
                 <Text style={[s.setorHeadLabel, { color: '#fde68a' }]}>Setoran Gabungan</Text>
@@ -579,7 +690,7 @@ export default function DashboardScreen({ navigation }: any) {
               </View>
               {setorBelum.centenganCard.rows.map((r) => (
                 <TouchableOpacity key={r.nama + '-' + r.hari + '-' + r.pId} style={s.setorRow} activeOpacity={0.7}
-                  onPress={() => navigation.navigate('Nota', { tanggal: r.hari })}>
+                  onPress={() => navigation.navigate('Nota', { tanggal: r.hari, nonce: Date.now() })}>
                   <View style={{ width: 78 }}>
                     <Text style={s.setorTgl}>{formatTanggal(r.hari)}</Text>
                   </View>
@@ -591,10 +702,10 @@ export default function DashboardScreen({ navigation }: any) {
                     {r.modalKosong
                       ? <Text style={s.setorModalKosong}>⚠ Modal kosong</Text>
                       : <Text style={s.setorNominal}>{formatRupiah(r.tagihan)}</Text>}
-                    {r.tu.filter((t) => t.jenis === 'TU').map((t, i) => (
-                      <Text key={t.tgl + '-' + i} style={s.setorTuTxt}>KU - {formatTanggal(t.tgl)} · {formatRupiah(t.jumlah)}</Text>
+                    {r.tu.map((t, i) => (
+                      <Text key={t.tgl + '-' + i} style={s.setorTuTxt}>{t.jenis === 'TU' ? 'KU' : t.jenis} - {formatTanggal(t.tgl)} · {formatRupiah(t.jumlah)}</Text>
                     ))}
-                    {r.tu.some((t) => t.jenis === 'TU') ? <Text style={s.setorSisaAbu}>sisa {formatRupiah(r.sisa)}</Text> : null}
+                    {(r.alloc > 0 || r.tu.length > 0) ? <Text style={s.setorSisaAbu}>sisa {formatRupiah(r.sisa)}</Text> : null}
                   </View>
                 </TouchableOpacity>
               ))}
@@ -602,12 +713,34 @@ export default function DashboardScreen({ navigation }: any) {
                 <Text style={s.setorFootLabel}>Jumlah Tagihan</Text>
                 <Text style={s.setorFootVal}>{formatRupiah(setorBelum.centenganCard.totalTagihan)}</Text>
               </View>
-              {setorBelum.centenganCard.rows.some((r) => r.tu.some((t) => t.jenis === 'TU')) ? (
+              {setorBelum.centenganCard.rows.some((r) => r.alloc > 0 || r.tu.length > 0) ? (
                 <View style={s.setorFootSisa}>
                   <Text style={s.setorFootLabelRose}>Sisa Tagihan</Text>
                   <Text style={s.setorFootValRose}>{formatRupiah(setorBelum.centenganCard.sisa)}</Text>
                 </View>
               ) : null}
+            </View>
+          ) : centenganKosong.length > 0 ? (
+            // Kartu gabungan tidak lahir (sisa Rp0 karena modal kosong
+            // semua), tetapi centengannya tetap harus kelihatan.
+            <View style={[s.setorCard, { borderColor: '#fcd34d' }]}>
+              <View style={[s.setorHead, { backgroundColor: '#b45309' }]}>
+                <Text style={[s.setorHeadLabel, { color: '#fde68a' }]}>Setoran Gabungan</Text>
+                <Text style={s.setorHeadNama}>Centengan Belum Lunas</Text>
+              </View>
+              {centenganKosong.map((r) => (
+                <TouchableOpacity key={r.nama + '-' + r.hari + '-' + r.pId} style={s.setorRow} activeOpacity={0.7}
+                  onPress={() => navigation.navigate('Nota', { tanggal: r.hari, nonce: Date.now() })}>
+                  <View style={{ width: 78 }}>
+                    <Text style={s.setorTgl}>{formatTanggal(r.hari)}</Text>
+                  </View>
+                  <View style={{ flex: 1, minWidth: 0 }}>
+                    <Text style={s.setorNama}>{r.nama}</Text>
+                    {r.ket ? <Text style={s.setorKet}>{r.ket}</Text> : null}
+                  </View>
+                  <Text style={s.setorModalKosong}>⚠ Modal kosong</Text>
+                </TouchableOpacity>
+              ))}
             </View>
           ) : null}
         </View>
@@ -705,21 +838,7 @@ const s = StyleSheet.create({
   menuItem: { flexBasis: '30%', flexGrow: 1, backgroundColor: 'rgba(255,255,255,0.62)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 18, paddingVertical: 12, paddingHorizontal: 6, alignItems: 'center', ...theme.shadowSoft, elevation: 0 },
   menuLabel: { fontSize: 13, fontWeight: '800', color: theme.colors.ink, marginTop: 7, textAlign: 'center' },
   menuDesc: { fontSize: 10.5, color: theme.colors.muted, marginTop: 2, lineHeight: 14, textAlign: 'center' },
-  labaHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10, borderBottomWidth: 1, borderBottomColor: 'rgba(11,47,91,0.06)' },
-  labaTitle: { fontSize: 15, fontWeight: '700', color: '#0f172a' },
-  labaLink: { fontSize: 13, fontWeight: '600', color: theme.colors.navy },
-  thRow: { flexDirection: 'row', paddingHorizontal: 20, paddingVertical: 8, backgroundColor: 'rgba(255,255,255,0.42)' },
   th: { fontSize: 11, fontWeight: '700', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 },
-  tdRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 10, borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.05)' },
-  tdBulan: { fontSize: 13.5, fontWeight: '600', color: theme.colors.ink },
-  tdHari: { fontSize: 13, color: '#475569', fontVariant: ['tabular-nums'] },
-  tdLaba: { fontSize: 18, fontWeight: '900', fontVariant: ['tabular-nums'] },
-  emptyData: { textAlign: 'center', fontStyle: 'italic', color: '#94a3b8', fontSize: 13, paddingVertical: 14 },
-  belumRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' },
-  belumLabel: { fontSize: 12, fontWeight: '600', color: '#64748b', textTransform: 'uppercase', letterSpacing: 1 },
-  belumValue: { fontSize: 30, fontWeight: '900', color: '#be123c', marginTop: 4, fontVariant: ['tabular-nums'] },
-  belumBtn: { backgroundColor: 'rgba(255,255,255,0.7)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 12, paddingHorizontal: 14, paddingVertical: 9 },
-  belumBtnText: { fontSize: 13, fontWeight: '600', color: theme.colors.navy },
   // --- Setoran Belum Lunas (kartu per pengirim & gabungan Centengan, web) ---
   // Permukaan mengikuti kartu "Laba per bulan": card kaca, radius card,
   // overflow hidden agar header berwarna rata mengikuti sudut kartu.
