@@ -21,6 +21,20 @@ export interface EntriKaki { l: string; v: string; red?: boolean; kecil?: boolea
 
 export const totalBarisNota = (r: BarisNota) => (r.nominal !== undefined ? r.nominal : (r.qty ?? 0) * (r.harga ?? 0));
 
+/** Nilai tampil satu baris Belum Bayar (per tanggal, per orang,
+ *  pemilih Kontanan): angka utama SELALU total transaksi, sama pola
+ *  daftar centang Bayar. Transaksi tertutup TU penuh sisanya Rp0 —
+ *  menampilkan sisa membuatnya terbaca nol (Jamalul 22 Des), jadi
+ *  totalnya yang tampil dengan keterangan "tertutup TU"; tertutup
+ *  sebagian keterangannya sisa sebenarnya. Total grup/kepala tetap
+ *  jumlah sisa, bukan jumlah angka utama ini. */
+export function nilaiTampilBelumBayar(total: number, sisa: number, tu: boolean): { utama: number; tertutupTu: boolean; sisaTampil: number | null } {
+  const utama = total > 0 ? total : sisa;
+  if (tu && sisa <= 0 && total > 0) return { utama, tertutupTu: true, sisaTampil: null };
+  if (sisa < utama) return { utama, tertutupTu: false, sisaTampil: sisa };
+  return { utama, tertutupTu: false, sisaTampil: null };
+}
+
 /** Baris bon untuk satu Diluar. Diluar banyak item: SEMUA sub-baris
  *  membawa kunciItem yang sama dan potongan dibagi sebanding total
  *  tiap sub-baris — dulu hanya item pertama yang berkunci, jadi

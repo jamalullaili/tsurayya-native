@@ -11,7 +11,7 @@ import { ambilTabel, pakaiVersiData } from '../lib/supabase';
 import type { BarangMasuk, Diluar, Pembayaran, Pengirim, TransaksiPengecer } from '../lib/types';
 import { escapeHtml, formatAngka, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
 import { buatAlokasi, isLapak, kunciGrup, kunciNama, namaInduk, sisaDiluar, sisaTrx, totalDiluar, type HasilAlokasi } from '../lib/hitung';
-import { buatBarisDiluar, cicilanDariBarisTampil, hargaBayarPangkat, kakiBon, totalBarisNota, type BarisBonPdf, type BarisNota, type BarisTukar, type Cicilan, type EntriKaki } from '../lib/bonKaki';
+import { buatBarisDiluar, cicilanDariBarisTampil, hargaBayarPangkat, kakiBon, nilaiTampilBelumBayar, totalBarisNota, type BarisBonPdf, type BarisNota, type BarisTukar, type Cicilan, type EntriKaki } from '../lib/bonKaki';
 import { AppHeader, Card, StateView, TabKartuDua, screenStyles } from '../components/common';
 import { theme } from '../theme';
 import { setTanggalBersama } from '../lib/tanggalBersama';
@@ -48,6 +48,19 @@ const tandaPengambil = (nama: string | null | undefined, desk: string) => {
   return pengambil ? (desk ? `${pengambil} · ${desk}` : pengambil) : desk;
 };
 const awalanPengambil = (nama: string | null | undefined) => tandaPengambil(nama, '');
+// Angka baris Belum Bayar: total transaksi + keterangan tertutup TU /
+// sisa di bawahnya (pola daftar centang Bayar) — dipakai per tanggal,
+// per orang, dan pemilih Kontanan agar tidak beda-beda.
+function NilaiBelumBayar({ total, sisa, tu }: { total: number; sisa: number; tu: boolean }) {
+  const v = nilaiTampilBelumBayar(total, sisa, tu);
+  return (
+    <View style={{ alignItems: 'flex-end' }}>
+      <Text style={s.itemValRose}>{formatRupiah(v.utama)}</Text>
+      {v.tertutupTu ? <Text style={s.tertutupTuTeks}>tertutup TU</Text>
+        : v.sisaTampil !== null ? <Text style={s.tertutupTuTeks}>sisa {formatRupiah(v.sisaTampil)}</Text> : null}
+    </View>
+  );
+}
 // Metode di data warisan bisa 'Tf'/'TF'/'tf' (dan spasi liar): satu
 // bentuk kanonis untuk kunci grup, saringan, label, dan cicilan bon.
 const normMetode = (m: string | null | undefined) => {
@@ -157,7 +170,7 @@ function muatGambarBon(): Promise<{ logo?: string; coretan?: string }> {
 // ============================================================================
 interface EntriTagihan {
   id: string; // id transaksi/diluar — untuk memisahkan Kontanan per transaksi
-  nama: string; kat: 'Pengecer' | 'Diluar'; hari: string; sisa: number; tu: boolean;
+  nama: string; kat: 'Pengecer' | 'Diluar'; hari: string; sisa: number; total: number; tu: boolean;
   // Tanggal barang masuk: tujuan lompat ke Penjualan (tampilan Penjualan
   // mengikuti tanggal barang; hari di atas = tanggal ambil untuk Bon).
   hariBarang?: string;
@@ -209,7 +222,8 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
   };
   const entri: EntriTagihan[] = [];
   // Tertutup TU penuh: sisa 0, belum lunas, ada uang TU teralokasi.
-  // Tetap ditampilkan sebagai belum lunas (sisa Rp0 + badge TU).
+  // Tetap ditampilkan sebagai belum lunas; angka utamanya total
+  // transaksi + keterangan tertutup TU, bukan Rp0 (Jamalul 22 Des).
   const tertutupTuPenuh = (sisa: number, total: number, a: { lunas: boolean; status: string; jumlah: number } | undefined) =>
     sisa === 0 && total > 0 && !!a && !a.lunas && a.status === 'TU' && a.jumlah > 0;
   for (const t of trx) {
@@ -218,7 +232,7 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
     const a = alok.trx.get(t.id);
     if (sisa > 0 || tertutupTuPenuh(sisa, Number(t.total) || 0, a)) entri.push({
       id: t.id,
-      nama: t.pengecer.trim(), kat: 'Pengecer', hari: t.hari || '', sisa, tu: a?.status === 'TU',
+      nama: t.pengecer.trim(), kat: 'Pengecer', hari: t.hari || '', sisa, total: Number(t.total) || 0, tu: a?.status === 'TU',
       hariBarang: barangById.get(t.barang_masuk_id ?? '')?.hari || t.hari || '',
       rinci: [tandaPengambil(t.pengecer, rinciTrxWeb(t))],
     });
@@ -229,7 +243,7 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
     const a = alok.diluar.get(x.id);
     if (sisa > 0 || tertutupTuPenuh(sisa, totalDiluar(x), a)) entri.push({
       id: x.id,
-      nama: x.nama.trim(), kat: 'Diluar', hari: x.hari || '', sisa, tu: a?.status === 'TU',
+      nama: x.nama.trim(), kat: 'Diluar', hari: x.hari || '', sisa, total: totalDiluar(x), tu: a?.status === 'TU',
       rinci: [tandaPengambil(x.nama, detailDiluarWeb(x).join(', '))],
     });
   }
@@ -451,37 +465,37 @@ function BonTagihan({ navigation }: any) {
     // PER NAMA (Pengecer & Diluar nama sama jadi satu baris, kat digabung
     // " & "), rincian dideduplikasi, baris diurutkan sisa terbesar dulu.
     // Kontanan tetap per transaksi (keputusan Jamalul 8 Des 16:19).
-    interface ItemTgl { k: string; nama: string; kat: string; sisa: number; tu: boolean; rinci: string[]; entriId?: string }
+    interface ItemTgl { k: string; nama: string; kat: string; sisa: number; total: number; tu: boolean; rinci: string[]; entriId?: string }
     const perTglMap = new Map<string, Map<string, ItemTgl & { kats: Set<string>; namaSet: Set<string> }>>();
     for (const e of entri) {
       if (!perTglMap.has(e.hari)) perTglMap.set(e.hari, new Map());
       const m = perTglMap.get(e.hari)!;
       const k = kunciPihak(e);
-      const g = m.get(k) ?? { k, nama: e.nama, namaSet: new Set<string>(), kat: '', kats: new Set<string>(), sisa: 0, tu: false, rinci: [], entriId: kunciNama(e.nama) === 'kontanan' ? e.id : undefined };
+      const g = m.get(k) ?? { k, nama: e.nama, namaSet: new Set<string>(), kat: '', kats: new Set<string>(), sisa: 0, total: 0, tu: false, rinci: [], entriId: kunciNama(e.nama) === 'kontanan' ? e.id : undefined };
       g.namaSet.add(e.nama); g.nama = gabungNama(g.namaSet);
-      g.sisa += e.sisa; g.tu = g.tu || e.tu; g.kats.add(e.kat);
+      g.sisa += e.sisa; g.total += e.total; g.tu = g.tu || e.tu; g.kats.add(e.kat);
       for (const r of e.rinci) if (!g.rinci.includes(r)) g.rinci.push(r);
       m.set(k, g);
     }
     const perTanggal = [...perTglMap.entries()]
       .map(([hari, m]) => {
         const items: ItemTgl[] = [...m.values()].map(({ kats, namaSet, ...g }) => ({ ...g, kat: [...kats].join(' & ') }))
-          .sort((a, b) => b.sisa - a.sisa);
+          .sort((a, b) => b.sisa - a.sisa || b.total - a.total);
         return { hari, items, total: items.reduce((a, x) => a + x.sisa, 0) };
       })
       .sort((a, b) => arah * a.hari.localeCompare(b.hari));
     // Per orang — _tagihanPerOrangRaw web dibangun DARI daftar per tanggal;
     // urutan orang mengikuti tanggal tagihan pertamanya (lama) / terakhirnya
     // (baru), seri diurutkan nama.
-    const perOrangMap = new Map<string, { nama: string; namaSet: Set<string>; perHari: Map<string, { sisa: number; rinci: string[]; entriId?: string }> }>();
+    const perOrangMap = new Map<string, { nama: string; namaSet: Set<string>; perHari: Map<string, { sisa: number; total: number; tu: boolean; rinci: string[]; entriId?: string }> }>();
     for (const g of perTanggal) {
       for (const it of g.items) {
         if (!perOrangMap.has(it.k)) perOrangMap.set(it.k, { nama: it.nama, namaSet: new Set(), perHari: new Map() });
         for (const n of it.nama.split(' · ')) perOrangMap.get(it.k)!.namaSet.add(n);
         perOrangMap.get(it.k)!.nama = gabungNama(perOrangMap.get(it.k)!.namaSet);
         const o = perOrangMap.get(it.k)!;
-        const h = o.perHari.get(g.hari) ?? { sisa: 0, rinci: [], entriId: it.entriId };
-        h.sisa += it.sisa;
+        const h = o.perHari.get(g.hari) ?? { sisa: 0, total: 0, tu: false, rinci: [], entriId: it.entriId };
+        h.sisa += it.sisa; h.total += it.total; h.tu = h.tu || it.tu;
         for (const r of it.rinci) if (!h.rinci.includes(r)) h.rinci.push(r);
         o.perHari.set(g.hari, h);
       }
@@ -712,7 +726,7 @@ function BonTagihan({ navigation }: any) {
                       {it.rinci.map((r, j) => <Text key={j} style={s.rinciText}>{r}</Text>)}
                     </View>
                     <View style={{ alignItems: 'flex-end' }}>
-                      <Text style={s.itemValRose}>{formatRupiah(it.sisa)}</Text>
+                      <NilaiBelumBayar total={it.total} sisa={it.sisa} tu={it.tu} />
                       <View style={s.btnBaris}>
                         <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => bayarDariBon(namaBonDariTampil(it.nama), it.entriId)}>
                             <Text style={s.cetakBtnText}>Bayar</Text>
@@ -738,11 +752,12 @@ function BonTagihan({ navigation }: any) {
                       <View style={{ flex: 1, minWidth: 0 }}>
                         <View style={s.itemNamaRow}>
                           <Text style={s.itemTgl}>{formatTanggal(it.hari)}</Text>
+                          {it.tu ? <Text style={s.tuBadge}>TU</Text> : null}
                         </View>
                         {it.rinci.map((r, j) => <Text key={j} style={s.rinciText}>{r}</Text>)}
                       </View>
                       <View style={{ alignItems: 'flex-end' }}>
-                        <Text style={s.itemValRose}>{formatRupiah(it.sisa)}</Text>
+                        <NilaiBelumBayar total={it.total} sisa={it.sisa} tu={it.tu} />
                         <View style={s.btnBaris}>
                           <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => bayarDariBon(namaBonDariTampil(o.nama), it.entriId)}>
                             <Text style={s.cetakBtnText}>Bayar</Text>
@@ -1510,7 +1525,7 @@ function CetakBon({ route, navigation }: any) {
                         <Text style={s.itemTgl}>{formatTanggal(e.hari)} · {e.kat}</Text>
                         {e.rinci.map((r, j) => <Text key={j} style={s.rinciText}>{r}</Text>)}
                       </View>
-                      <Text style={s.itemValRose}>{formatRupiah(e.sisa)}</Text>
+                      <NilaiBelumBayar total={e.total} sisa={e.sisa} tu={e.tu} />
                     </TouchableOpacity>
                   ))}
               </View>
@@ -1831,6 +1846,7 @@ const s = StyleSheet.create({
   itemValRose: { fontFamily: theme.font.sansBlack, fontSize: 16.5, color: '#be123c', fontVariant: ['tabular-nums'] },
   itemValEmerald: { fontFamily: theme.font.sansBlack, fontSize: 16.5, color: '#047857', fontVariant: ['tabular-nums'] },
   itemMeta: { fontSize: 12.5, color: '#64748b', marginTop: 2 },
+  tertutupTuTeks: { fontSize: 12, fontWeight: '700', color: '#9a3412', marginTop: 1 },
   cetakBtn: { backgroundColor: theme.colors.navy, borderRadius: 8, paddingHorizontal: 11, paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 6 },
   cetakBtnText: { color: '#fff', fontSize: 13, fontWeight: '700' },
   bulanBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 7, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 12, height: 40, paddingHorizontal: 11, ...theme.shadowCard },

@@ -8,7 +8,7 @@
 //     --outDir /tmp/ujibayar --module commonjs --target es2020 --skipLibCheck
 //   cp uji/uji-bayar.js /tmp/ujibayar/uji.js && node /tmp/ujibayar/uji.js
 const { buatAlokasi, sisaTrx, sisaDiluar, totalDiluar, kunciNama, namaInduk, kunciGrup, kunciItemGrup, discGrup, pembayaranTanpaGrupEdit, riwayatGrupIds, kunciTerbuka, batasTanggalBayar, idSaldoTuGrup, warnaPengirim, PALET_PENGIRIM } = require('./hitung.js');
-const { buatBarisDiluar, cicilanDariBarisTampil, kakiBon, hargaBayarPangkat } = require('./bonKaki.js');
+const { buatBarisDiluar, cicilanDariBarisTampil, kakiBon, hargaBayarPangkat, nilaiTampilBelumBayar } = require('./bonKaki.js');
 
 let gagal = 0;
 const cek = (label, aktual, harap) => {
@@ -891,6 +891,27 @@ console.log('=== Skenario AE: warna pengirim hash kunci nama, tetap persis kunci
   cek('AE warna hash Salaman', warnaPengirim(salaman, []), PALET_PENGIRIM[7]);
   cek('AE kunci nama sama ejaan beda warna sama', warnaPengirim(pg('H. Rudi'), []), warnaPengirim(pg('h rudi'), []));
   cek('AE Centengan tetap cokelat', warnaPengirim(pg('P. Imam Kbm', 'Centengan'), []), '#b45309');
+}
+
+console.log('=== Skenario AF: Belum Bayar tertutup TU tampil total, bukan nol (Jamalul 22 Des) ===');
+{
+  // Tertutup TU penuh: sisa 0, angka utama total + keterangan tertutup TU.
+  const penuh = nilaiTampilBelumBayar(5520000, 0, true);
+  cek('AF tertutup TU penuh angka utama total', penuh.utama, 5520000);
+  cek('AF tertutup TU penuh keterangan', penuh.tertutupTu, true);
+  cek('AF tertutup TU penuh tanpa sisa tampil', penuh.sisaTampil, null);
+  // Tertutup sebagian (gabungan per tanggal/per orang nama bos sama):
+  // total 8jt, sisa 3jt -> utama 8jt, keterangan sisa 3jt.
+  const sebagian = nilaiTampilBelumBayar(8000000, 3000000, true);
+  cek('AF tertutup sebagian angka utama total', sebagian.utama, 8000000);
+  cek('AF tertutup sebagian sisa tampil', sebagian.sisaTampil, 3000000);
+  cek('AF tertutup sebagian bukan tertutup penuh', sebagian.tertutupTu, false);
+  // Belum bayar biasa: total = sisa, tanpa keterangan.
+  const biasa = nilaiTampilBelumBayar(3000000, 3000000, false);
+  cek('AF belum bayar biasa angka utama', biasa.utama, 3000000);
+  cek('AF belum bayar biasa tanpa keterangan', biasa.sisaTampil, null);
+  // Kontanan tertutup TU per transaksi: sama, tidak nol.
+  cek('AF Kontanan tertutup TU tidak nol', nilaiTampilBelumBayar(1000000, 0, true).utama, 1000000);
 }
 
 console.log(gagal ? `\nHASIL: ${gagal} GAGAL` : '\nHASIL: SEMUA LULUS');
