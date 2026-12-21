@@ -11,7 +11,7 @@ import { ambilTabel, pakaiVersiData } from '../lib/supabase';
 import type { BarangMasuk, Diluar, Pembayaran, Pengirim, TransaksiPengecer } from '../lib/types';
 import { escapeHtml, formatAngka, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
 import { buatAlokasi, isLapak, kunciGrup, kunciNama, namaInduk, sisaDiluar, sisaTrx, totalDiluar, type HasilAlokasi } from '../lib/hitung';
-import { buatBarisDiluar, cicilanBonDariPembayaran, cicilanDariBarisTampil, hargaBayarPangkat, kakiBon, nilaiTampilBelumBayar, totalBarisNota, type BarisBonPdf, type BarisNota, type BarisTukar, type Cicilan, type EntriKaki } from '../lib/bonKaki';
+import { buatBarisDiluar, cicilanBonDariPembayaran, cicilanDariBarisTampil, hargaBayarPangkat, potonganGrupPembayaran, kakiBon, nilaiTampilBelumBayar, totalBarisNota, type BarisBonPdf, type BarisNota, type BarisTukar, type Cicilan, type EntriKaki } from '../lib/bonKaki';
 import { AppHeader, Card, StateView, TabKartuDua, screenStyles } from '../components/common';
 import { theme } from '../theme';
 import { setTanggalBersama } from '../lib/tanggalBersama';
@@ -182,7 +182,7 @@ interface DataBon {
   // pelunasan): yang terakhir tetap belum lunas, bukan hilang dari
   // Belum Bayar/saran Yth/pemilih Kontanan.
   entri: EntriTagihan[];
-  pembayaranGrup: Array<{ key: string; kunciOrang: string; entriId?: string; nama: string; tgl: string; jumlah: number; metode: string; jenis: string; payIds: string[]; rinci: Array<{ tanggal: string; kat: string; detail: string[] }> }>;
+  pembayaranGrup: Array<{ key: string; kunciOrang: string; entriId?: string; nama: string; tgl: string; jumlah: number; potongan: number; metode: string; jenis: string; payIds: string[]; rinci: Array<{ tanggal: string; kat: string; detail: string[] }> }>;
   // Bahan mentah untuk logika Cetak Bon (notaAktifData web):
   trx: TransaksiPengecer[];
   diluar: Diluar[];
@@ -376,7 +376,7 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
     // buahnya. Tanpa target/rincian alokasi, pakai nama pembayaran.
     key: g.key, kunciOrang: g.kunciOrang, entriId: g.entriId,
     nama: gabungNama(g.namaTarget.size ? g.namaTarget : ([...g.namaLengkap].filter((n) => n !== g.nama).length ? [...g.namaLengkap].filter((n) => n !== g.nama) : [g.nama])),
-    tgl: g.tgl, jumlah: g.jumlah, payIds: g.payIds,
+    tgl: g.tgl, jumlah: g.jumlah, potongan: potonganGrupPembayaran(g.payIds, alok, g.entriId), payIds: g.payIds,
     metode: [...g.metodeSet].join(' & '), jenis: [...g.jenisSet].join(' & '),
     rinci: [...g.rinciMap.values()].sort((a, b) => a.hari.localeCompare(b.hari) || a.kat.localeCompare(b.kat))
       .map((r) => ({ tanggal: formatTanggal(r.hari), kat: r.kat, detail: r.detail })),
@@ -832,6 +832,7 @@ function BonTagihan({ navigation }: any) {
                       <Text style={s.itemValEmerald}>{formatRupiah(g.jumlah)}</Text>
                       <Text style={s.itemMeta}>{formatTanggal(g.tgl)}</Text>
                       <Text style={s.itemMeta}>{g.metode} · {g.jenis}</Text>
+                      {g.potongan > 0 ? <Text style={s.itemPotongan}>potongan {formatRupiah(g.potongan)}</Text> : null}
                       <View style={s.btnBaris}>
                         <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: namaBonDariTampil(g.nama), siklusPayIds: g.payIds, entriId: g.entriId })}>
                           <RiIcon name="printer-fill" size={14} color="#ffffff" /><Text style={s.cetakBtnText}>Cetak Bon</Text>
@@ -863,6 +864,7 @@ function BonTagihan({ navigation }: any) {
                       <View style={{ alignItems: 'flex-end' }}>
                         <Text style={s.itemValEmerald}>{formatRupiah(it.jumlah)}</Text>
                         <Text style={s.itemMeta}>{it.metode} · {it.jenis}</Text>
+                        {it.potongan > 0 ? <Text style={s.itemPotongan}>potongan {formatRupiah(it.potongan)}</Text> : null}
                         <View style={s.btnBaris}>
                           <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: namaBonDariTampil(it.nama), siklusPayIds: it.payIds, entriId: it.entriId })}>
                             <RiIcon name="printer-fill" size={14} color="#ffffff" /><Text style={s.cetakBtnText}>Cetak Bon</Text>
@@ -1771,6 +1773,7 @@ const s = StyleSheet.create({
   itemValRose: { fontFamily: theme.font.sansBlack, fontSize: 16.5, color: '#be123c', fontVariant: ['tabular-nums'] },
   itemValEmerald: { fontFamily: theme.font.sansBlack, fontSize: 16.5, color: '#047857', fontVariant: ['tabular-nums'] },
   itemMeta: { fontSize: 12.5, color: '#64748b', marginTop: 2 },
+  itemPotongan: { fontSize: 12.5, color: '#be123c', marginTop: 2, fontFamily: 'OpenSans_600SemiBold' },
   tertutupTuTeks: { fontSize: 12, fontWeight: '700', color: '#9a3412', marginTop: 1 },
   cetakBtn: { backgroundColor: theme.colors.navy, borderRadius: 8, paddingHorizontal: 11, paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 6 },
   cetakBtnText: { color: '#fff', fontSize: 13, fontWeight: '700' },

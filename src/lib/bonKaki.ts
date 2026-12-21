@@ -295,6 +295,29 @@ export function cicilanBonDariPembayaran(
   return hasil;
 }
 
+/** Potongan milik satu grup pembayaran di tab Pembayaran menu Bon:
+ *  jumlah potongan item yang ditutup pelunasan grup itu
+ *  (lunasPayId-nya salah satu baris grup). Nominal grup tetap uang
+ *  tunai asli; potongan tampil sebagai keterangan di bawahnya agar
+ *  ketemu dengan total transaksi — sebelumnya grup hanya membawa
+ *  nominal, jadi pelunasan berpotongan (termasuk data lama yang
+ *  potongannya belum diperbaiki) terbaca kurang bayar tanpa
+ *  penjelasan (Jamalul 22 Des). Kontanan yang dipecah per transaksi
+ *  dibatasi itemnya sendiri (entriId) agar potongan orang lain
+ *  tidak ikut; grup TU murni potongannya 0 karena potongan hanya
+ *  lahir di pelunasan. */
+export function potonganGrupPembayaran(payIds: string[], alok: HasilAlokasi, entriId?: string): number {
+  const ids = new Set(payIds);
+  let total = 0;
+  for (const peta of [alok.trx, alok.diluar]) {
+    for (const [id, a] of peta) {
+      if (entriId && id !== entriId) continue;
+      if (a.potongan > 0 && a.lunasPayId && ids.has(a.lunasPayId)) total += a.potongan;
+    }
+  }
+  return Math.round(total);
+}
+
 /** Cicilan untuk baris yang TAMPIL sesudah editor Transaksi
  *  mengeluarkan sebagian baris: uang asli grup pembayaran,
  *  diskalakan sebanding bagian item yang masih tampil (Diluar

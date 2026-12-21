@@ -8,7 +8,7 @@
 //     --outDir /tmp/ujibayar --module commonjs --target es2020 --skipLibCheck
 //   cp uji/uji-bayar.js /tmp/ujibayar/uji.js && node /tmp/ujibayar/uji.js
 const { buatAlokasi, sisaTrx, sisaDiluar, totalDiluar, kunciNama, namaInduk, kunciGrup, kunciItemGrup, discGrup, pembayaranTanpaGrupEdit, riwayatGrupIds, kunciTerbuka, batasTanggalBayar, idSaldoTuGrup, warnaPengirim, PALET_PENGIRIM } = require('./hitung.js');
-const { buatBarisDiluar, cicilanBonDariPembayaran, cicilanDariBarisTampil, kakiBon, hargaBayarPangkat, nilaiTampilBelumBayar } = require('./bonKaki.js');
+const { buatBarisDiluar, cicilanBonDariPembayaran, cicilanDariBarisTampil, kakiBon, hargaBayarPangkat, nilaiTampilBelumBayar, potonganGrupPembayaran } = require('./bonKaki.js');
 
 let gagal = 0;
 const cek = (label, aktual, harap) => {
@@ -1040,6 +1040,43 @@ console.log('=== Skenario AG: kaki bon Bandi, TU/CASH uang asli (Jamalul 22 Des)
   ], [{ tgl: '2026-12-16', metode: 'Cash', jumlah: 19980000, jenis: 'Lunas' }]);
   cek('AG lunas normal: POTONGAN sebelum LUNAS',
     normal.filter((f) => f.l).map((f) => f.l).join('|'), 'JUMLAH|POTONGAN|LUNAS');
+}
+
+console.log('=== Skenario AH: potongan grup tab Pembayaran Bon (Jamalul 22 Des) ===');
+{
+  // Pelunasan berpotongan: nominal grup uang tunai asli, potongan
+  // keterangan di bawahnya. Dulu grup hanya membawa nominal, jadi
+  // potongan tidak muncul sama sekali di Bon pelunasan.
+  const item = [trx('ah1', 'Budi', '2026-12-08', 10000000, 3301), trx('ah2', 'Budi', '2026-12-09', 5636000, 3302)];
+  const tu = pay('tuAh', 'Budi', '2026-12-11', 10000000, 'TU', 3311);
+  const grup = [
+    pay('gAh-a', 'Budi', '2026-12-13', 9964000, 'Lunas', 3321, { potongan: true, target_ids: ['ah1'], grup_id: 'gAh' }),
+    pay('gAh-b', 'Budi', '2026-12-13', 5600000, 'Lunas', 3322, { potongan: true, target_ids: ['ah2'], grup_id: 'gAh' }),
+  ];
+  const alok = buatAlokasi([tu, ...grup], item.slice(), []);
+  cek('AH potongan grup pelunasan tampil 72rb', potonganGrupPembayaran(grup.map((x) => x.id), alok), 72000);
+  cek('AH grup TU potongan nol', potonganGrupPembayaran([tu.id], alok), 0);
+  // Data lama Bandi (potongan dobel belum diperbaiki): potongan
+  // tersimpan tetap terbaca di grup pelunasannya, nominal grup
+  // tetap uang asli 5.920.000 (kaki bon tetap tanpa POTONGAN dobel).
+  const itemB = [trx('ahb1', 'Bandi', '2026-12-08', 2720000, 3331), trx('ahb2', 'Bandi', '2026-12-09', 3120000, 3332), trx('ahb3', 'Bandi', '2026-12-10', 10080000, 3333)];
+  const tuB = pay('tuAhB', 'Bandi', '2026-12-11', 10000000, 'TU', 3341);
+  const grupB = [
+    pay('gAhB-a', 'Bandi', '2026-12-13', 2710000, 'Lunas', 3351, { potongan: true, target_ids: ['ahb1'], grup_id: 'gAhB' }),
+    pay('gAhB-b', 'Bandi', '2026-12-13', 3110000, 'Lunas', 3352, { potongan: true, target_ids: ['ahb2'], grup_id: 'gAhB' }),
+    pay('gAhB-c', 'Bandi', '2026-12-13', 10080000, 'Lunas', 3353, { target_ids: ['ahb3'], grup_id: 'gAhB' }),
+  ];
+  const alokB = buatAlokasi([tuB, ...grupB], itemB.slice(), []);
+  cek('AH Bandi potongan lama terbaca 20rb', potonganGrupPembayaran(grupB.map((x) => x.id), alokB), 20000);
+  // Kontanan dipecah per transaksi: potongan hanya milik itemnya.
+  const itemK = [trx('ahk1', 'Kontanan', '2026-12-08', 1000000, 3361), trx('ahk2', 'Kontanan', '2026-12-08', 2000000, 3362)];
+  const grupK = [
+    pay('gAhK-a', 'Kontanan', '2026-12-13', 990000, 'Lunas', 3371, { potongan: true, target_ids: ['ahk1'], grup_id: 'gAhK' }),
+    pay('gAhK-b', 'Kontanan', '2026-12-13', 1970000, 'Lunas', 3372, { potongan: true, target_ids: ['ahk2'], grup_id: 'gAhK' }),
+  ];
+  const alokK = buatAlokasi(grupK.slice(), itemK.slice(), []);
+  cek('AH Kontanan potongan item pertama saja', potonganGrupPembayaran(grupK.map((x) => x.id), alokK, 'ahk1'), 10000);
+  cek('AH Kontanan potongan item kedua saja', potonganGrupPembayaran(grupK.map((x) => x.id), alokK, 'ahk2'), 30000);
 }
 
 console.log(gagal ? `\nHASIL: ${gagal} GAGAL` : '\nHASIL: SEMUA LULUS');
