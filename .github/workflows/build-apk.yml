@@ -1,0 +1,93 @@
+name: Build Android APK
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - "**.md"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    name: Build Release APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: TypeScript check
+        run: npm run typecheck
+
+      - name: Generate Android native project
+        env:
+          CI: "1"
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build release APK
+        working-directory: android
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a --no-daemon
+
+      - name: Prepare APK file
+        run: |
+          mkdir -p out
+          VERSION=$(node -p "require('./app.json').expo.version")
+          cp android/app/build/outputs/apk/release/app-release.apk out/ATS-TSURAYYA.apk
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "SHORT_SHA=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          ls -lh out/ATS-TSURAYYA.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ATS-TSURAYYA-apk
+          path: out/ATS-TSURAYYA.apk
+          retention-days: 30
+
+      - name: Publish APK to GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          NOTES="APK Android native (release) dibangun otomatis dari commit \`${SHORT_SHA}\`.
+
+          - **Versi:** \`${VERSION}\`
+          - **Package:** \`com.jamalullaili.atstsurayya\`
+          - **Arsitektur:** \`arm64-v8a\`, \`armeabi-v7a\`
+          - **Min Android:** Android 7.0 (API 24)
+          - **Signing:** Debug keystore (siap di-install langsung / sideload)"
+
+          if gh release view latest >/dev/null 2>&1; then
+            gh release upload latest out/ATS-TSURAYYA.apk --clobber
+            gh release edit latest \
+              --title "ATS-TSURAYYA v${VERSION} (${SHORT_SHA})" \
+              --notes "$NOTES" \
+              --latest
+          else
+            gh release create latest out/ATS-TSURAYYA.apk \
+              --title "ATS-TSURAYYA v${VERSION} (${SHORT_SHA})" \
+              --notes "$NOTES" \
+              --latest
+          fi
