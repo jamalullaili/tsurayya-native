@@ -10,7 +10,7 @@ import * as Sharing from 'expo-sharing';
 import { ambilTabel, pakaiVersiData } from '../lib/supabase';
 import type { BarangMasuk, Diluar, Pembayaran, Pengirim, TransaksiPengecer } from '../lib/types';
 import { escapeHtml, formatAngka, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
-import { buatAlokasi, isLapak, kunciGrup, kunciNama, namaInduk, sisaDiluar, sisaTrx, totalDiluar, type HasilAlokasi } from '../lib/hitung';
+import { barisHidup, buatAlokasi, isLapak, kunciGrup, kunciNama, namaInduk, sisaDiluar, sisaTrx, totalDiluar, type HasilAlokasi } from '../lib/hitung';
 import { buatBarisDiluar, cicilanBonDariPembayaran, cicilanDariBarisTampil, hargaBayarPangkat, idBarisUangPembayaran, jumlahBayarBaris, potonganGrupPembayaran, potonganTampilKaki, uangTunaiBarisLunas, kakiBon, nilaiTampilBelumBayar, totalBarisNota, type BarisBonPdf, type BarisNota, type BarisTukar, type Cicilan, type EntriKaki } from '../lib/bonKaki';
 import { AppHeader, Card, StateView, TabKartuDua, screenStyles } from '../components/common';
 import { theme } from '../theme';
@@ -199,13 +199,20 @@ interface DataBon {
 let bonCache: { refs: unknown[]; hasil: DataBon } | null = null;
 
 async function muatDataBon(paksa = false): Promise<DataBon> {
-  const [trx, diluar, pembayaran, barang, pengirim] = await Promise.all([
+  const [trxMentah, diluarMentah, pembayaranMentah, barangMentah, pengirimMentah] = await Promise.all([
     ambilTabel<TransaksiPengecer>('transaksi_pengecer', 1500, { segar: paksa }),
     ambilTabel<Diluar>('diluar', 500, { segar: paksa }),
     ambilTabel<Pembayaran>('pembayaran', 1500, { segar: paksa }),
     ambilTabel<BarangMasuk>('barang_masuk', 800, { segar: paksa }),
     ambilTabel<Pengirim>('pengirim', 400, { segar: paksa }),
   ]);
+  // Baris terhapus lunak tidak masuk bon/cicilan/grup walau datang
+  // dari cache lama (Sugianto/Bg 22 Des: TF aktif satu, bon dobel).
+  const trx = barisHidup(trxMentah);
+  const diluar = barisHidup(diluarMentah);
+  const pembayaran = barisHidup(pembayaranMentah);
+  const barang = barisHidup(barangMentah);
+  const pengirim = barisHidup(pengirimMentah);
   // Tabel yang sama persis (dari cache) = hasil turunan yang sama.
   // Tanpa ini, tiap pindah menu Bon menghitung ulang alokasi +
   // pengelompokan seluruh riwayat dan terasa berat (17 Des 02:52).

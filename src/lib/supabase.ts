@@ -50,7 +50,11 @@ export const TABEL_ATS = [
 // - Tarik-untuk-menyegarkan dan ekspor memakai { segar: true } agar benar-
 //   benar menunggu data terbaru dari Supabase.
 const CACHE_TTL_MS = 90_000;
-const KUNCI_CACHE = 'ats_cache_tabel_v1_';
+// v2 (22 Des): cache lokal v1 bisa berisi baris yang sesudahnya
+// dihapus lunak (pembayaran Sugianto/Bg tampil dobel di bon dari
+// cache lama); versi baru membuang cache persisten lama sekali,
+// lalu data segar diambil dari Supabase.
+const KUNCI_CACHE = 'ats_cache_tabel_v2_';
 const KUNCI_PEMILIK_CACHE = 'ats_cache_pemilik';
 
 interface EntriCache {
@@ -109,7 +113,9 @@ async function bacaCacheLokal(tabel: string): Promise<{ at: number; data: unknow
     if (!teks) return null;
     const isi = JSON.parse(teks);
     if (!isi || !Array.isArray(isi.data)) return null;
-    return { at: Number(isi.at) || 0, data: isi.data };
+    // Cache lama tidak boleh menghidupkan baris terhapus lunak.
+    const data = isi.data.filter((r: any) => !r || r.dihapus !== true);
+    return { at: Number(isi.at) || 0, data };
   } catch { return null; }
 }
 
@@ -129,7 +135,8 @@ export function invalidateCache(tabel?: string | string[]) {
  *  Supabase (mis. edit modal Nota): layar lain langsung membaca nilai baru
  *  tanpa mengambil ulang tabelnya. Umur cache tidak diperbarui, jadi
  *  penyegaran latar berikutnya tetap berjalan seperti biasa. */
-export function gantiCacheTabel(tabel: string, data: unknown[]) {
+export function gantiCacheTabel(tabel: string, dataMentah: unknown[]) {
+  const data = dataMentah.filter((r: any) => !r || r.dihapus !== true);
   const lama = cacheTabel.get(tabel);
   const at = lama?.at ?? 0;
   // Naikkan generasi: pengambilan jaringan/baca lokal yang sedang berjalan
@@ -184,10 +191,11 @@ async function muatTabel<T>(tabel: string): Promise<T[]> {
       hasil.push(...(r.data ?? []));
     }
   }
-  if (hasil.length && hasil.every((r) => r.id_lama !== undefined && r.id_lama !== null && /^\d+$/.test(String(r.id_lama)))) {
-    hasil.sort((a, b) => Number(a.id_lama) - Number(b.id_lama));
+  const hidup = hasil.filter((r) => r.dihapus !== true);
+  if (hidup.length && hidup.every((r) => r.id_lama !== undefined && r.id_lama !== null && /^\d+$/.test(String(r.id_lama)))) {
+    hidup.sort((a, b) => Number(a.id_lama) - Number(b.id_lama));
   }
-  return hasil as T[];
+  return hidup as T[];
 }
 
 /** Ambil tabel dari jaringan dan simpan ke cache. Bila cache sempat

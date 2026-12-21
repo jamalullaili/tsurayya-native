@@ -7,7 +7,7 @@
 //   npx tsc src/lib/hitung.ts src/lib/format.ts src/lib/bonKaki.ts \
 //     --outDir /tmp/ujibayar --module commonjs --target es2020 --skipLibCheck
 //   cp uji/uji-bayar.js /tmp/ujibayar/uji.js && node /tmp/ujibayar/uji.js
-const { buatAlokasi, sisaTrx, sisaDiluar, totalDiluar, kunciNama, namaInduk, kunciGrup, kunciItemGrup, discGrup, pembayaranTanpaGrupEdit, riwayatGrupIds, kunciTerbuka, batasTanggalBayar, idSaldoTuGrup, warnaPengirim, PALET_PENGIRIM } = require('./hitung.js');
+const { barisHidup, buatAlokasi, sisaTrx, sisaDiluar, totalDiluar, kunciNama, namaInduk, kunciGrup, kunciItemGrup, discGrup, pembayaranTanpaGrupEdit, riwayatGrupIds, kunciTerbuka, batasTanggalBayar, idSaldoTuGrup, warnaPengirim, PALET_PENGIRIM } = require('./hitung.js');
 const { buatBarisDiluar, cicilanBonDariPembayaran, cicilanDariBarisTampil, idBarisUangPembayaran, kakiBon, hargaBayarPangkat, jumlahBayarBaris, nilaiTampilBelumBayar, potonganGrupPembayaran, potonganTampilKaki, uangTunaiBarisLunas } = require('./bonKaki.js');
 
 let gagal = 0;
@@ -1340,6 +1340,39 @@ console.log('=== Skenario AM: baris se-grup target item luar bon (Sugianto/Bg 22
   cek('AM TU item luar se-grup: TU sekali',
     cicilanBonDariPembayaran(barisTu, paysTu, alokTu, ['amtu1']).map((c) => c.jumlah).join(','), '8280000');
 }
+
+console.log('=== Skenario AN: pembayaran terhapus tidak dihitung (Sugianto/Bg 22 Des) ===');
+{
+  // Data mentah: TF Lunas 17/12 8.280.000 hanya SATU aktif, dua
+  // lain dihapus=true (se-grup dan beda grup, target sama). Bon di
+  // HP tampil TF -16.560.000: baris terhapus dari cache lama ikut
+  // terhitung. Semua derivasi harus menyaringnya sendiri.
+  const itemAn = [trx('an1', 'Sugianto/Bg', '2026-12-09', 8280000, 3701)];
+  const barisAn = [{ tgl: '2026-12-09', desk: 'Ori', qty: 120, harga: 69000, potongan: 0, kunciItem: 'P:an1', potonganPerBaris: true, lunas: true }];
+  const paysAn = [
+    pay('anp1', 'Sugianto/Bg', '2026-12-17', 8280000, 'Lunas', 3711, { metode: 'TF', target_ids: ['an1'], grup_id: 'gAn' }),
+    pay('anp2', 'Sugianto/Bg', '2026-12-17', 8280000, 'Lunas', 3712, { metode: 'TF', target_ids: ['an1'], grup_id: 'gAn', dihapus: true }),
+    pay('anp3', 'Sugianto/Bg', '2026-12-17', 8280000, 'Lunas', 3713, { metode: 'TF', target_ids: ['an1'], grup_id: 'gAnLain', dihapus: true }),
+  ];
+  const alokAn = buatAlokasi(paysAn.slice(), itemAn.slice(), []);
+  cek('AN alokasi: item lunas oleh pembayaran aktif saja', alokAn.trx.get('an1')?.lunasPayId, 'anp1');
+  cek('AN uang sah: hanya pembayaran aktif', [...idBarisUangPembayaran(paysAn, alokAn)].join(','), 'anp1');
+  const cicAn = cicilanBonDariPembayaran(barisAn, paysAn, alokAn, ['anp1', 'anp2', 'anp3']);
+  cek('AN cicilan TF sekali, bukan dobel terhapus', cicAn.map((c) => c.jumlah).join(','), '8280000');
+  cek('AN kaki LUNAS tanggal di bawahnya, tanpa TF/SISA dobel',
+    kakiBon(barisAn, cicAn).filter((f) => f.l)
+      .map((f) => f.l + '=' + f.v + (f.tglDiBawahLabel ? '/' + f.tglDiBawahLabel : '')).join('|'),
+    'LUNAS=8.280.000/17/12/26');
+  cek('AN uang tunai baris terhapus nol', uangTunaiBarisLunas(paysAn[1], alokAn), 0);
+  // TU terhapus tidak menutup tagihan; transaksi terhapus tidak
+  // ikut alokasi; barisHidup mempertahankan referensi array bersih.
+  const paysTuHapus = [pay('antu', 'Budi', '2026-12-10', 5000000, 'TU', 3721, { dihapus: true })];
+  const alokTuHapus = buatAlokasi(paysTuHapus.slice(), [trx('an2', 'Budi', '2026-12-09', 5000000, 3702)], []);
+  cek('AN TU terhapus: tagihan tetap terbuka', sisaTrx(trx('an2', 'Budi', '2026-12-09', 5000000, 3702), alokTuHapus), 5000000);
+  const bersih = [paysAn[0]];
+  cek('AN barisHidup array bersih referensi sama', barisHidup(bersih) === bersih, true);
+}
+
 
 console.log(gagal ? `\nHASIL: ${gagal} GAGAL` : '\nHASIL: SEMUA LULUS');
 process.exit(gagal ? 1 : 0);

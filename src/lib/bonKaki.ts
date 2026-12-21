@@ -1,5 +1,5 @@
 import { formatAngka, formatModalSingkat, formatTanggal } from './format';
-import type { HasilAlokasi } from './hitung';
+import { barisHidup, type HasilAlokasi } from './hitung';
 import type { Diluar, Pembayaran } from './types';
 
 // Logika kertas bon yang murni hitungan (tanpa React Native), dipisah
@@ -110,6 +110,9 @@ export function buatBarisDiluar(x: Diluar, potongan: number, awalanDesk: string,
  *  - penyeimbang TU negatif se-grup pelunasan: satu saja (sisi P
  *    didahulukan), salinan sisi D/metode lain bukan pengurang kedua. */
 export function idBarisUangPembayaran(pembayaranMentah: Pembayaran[], alok: HasilAlokasi): Set<string> {
+  // Pembayaran terhapus (dihapus=true, mis. dari cache lama) bukan
+  // uang sah — Sugianto/Bg 22 Des TF aktif satu, bon tampil dobel.
+  pembayaranMentah = barisHidup(pembayaranMentah);
   const pembayaran: Pembayaran[] = [];
   const idTerlihat = new Set<string>();
   for (const pp of pembayaranMentah) {
@@ -188,6 +191,7 @@ export function idBarisUangPembayaran(pembayaranMentah: Pembayaran[], alok: Hasi
  *  multi-target warisan berflag potongan dengan jumlah ≈ Σ alokasi
  *  targetnya juga konversi. */
 export function uangTunaiBarisLunas(pp: Pembayaran, alok: HasilAlokasi): number {
+  if (pp.dihapus === true) return 0;
   const jml = Number(pp.jumlah) || 0;
   const target = pp.target_ids ?? [];
   if (pp.niat !== 'Lunas' || !target.length || jml <= 0) return jml;
@@ -239,6 +243,7 @@ export function cicilanBonDariPembayaran(
   // Baris pembayaran yang sama tidak boleh terhitung dua kali hanya
   // karena id-nya muncul dobel di array (screenshot Sugianto/Bg
   // 22 Des: TF 8.280.000 tampil -16.560.000, SISA -8.280.000).
+  pembayaranMentah = barisHidup(pembayaranMentah);
   const pembayaran: Pembayaran[] = [];
   const idSudah = new Set<string>();
   for (const pp of pembayaranMentah) {

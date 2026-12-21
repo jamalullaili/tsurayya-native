@@ -55,6 +55,17 @@ export interface HasilAlokasi {
   siklusBayar: Map<string, number[]>;
 }
 
+// Baris soft-delete (dihapus=true) TIDAK PERNAH ikut hitungan,
+// walau array mentahnya datang dari cache lama yang tersimpan
+// sebelum baris itu dihapus (Sugianto/Bg 22 Des: pembayaran TF
+// aktif hanya satu 8.280.000, dua lain dihapus=true, tetapi bon
+// di HP tampil TF -16.560.000). Sumber data memang menyaring
+// dihapus=false, derivasi menyaring lagi sebagai penjaga kedua.
+// Referensi array dipertahankan bila tidak ada yang terhapus agar
+// cache alokasi/kecepatan tidak berubah.
+export const barisHidup = <T extends { dihapus?: boolean | null }>(rows: T[]): T[] =>
+  rows.some((r) => r.dihapus === true) ? rows.filter((r) => r.dihapus !== true) : rows;
+
 export const kunciNama = (n: string | null | undefined) => (n || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 
 /** Nama induk bon: "Klowor (Hj. NN)" dan "Tibi (Hj. NN)" satu bon
@@ -450,6 +461,7 @@ export function buatAlokasi(
   trx: TransaksiPengecer[],
   diluar: Diluar[],
 ): HasilAlokasi {
+  pembayaran = barisHidup(pembayaran); trx = barisHidup(trx); diluar = barisHidup(diluar);
   const kena = cacheAlokasiList.find((c) => c.p === pembayaran && c.t === trx && c.d === diluar);
   if (kena) return kena.hasil;
   const hasil = buatAlokasiInti(pembayaran, trx, diluar);
@@ -469,7 +481,7 @@ export function buatAlokasi(
  */
 export function buatLapakBayar(rincian: PembayaranRincian[]): Map<string, number> {
   const map = new Map<string, number>();
-  for (const r of rincian) {
+  for (const r of barisHidup(rincian)) {
     // Satu transaksi Lapak bisa punya beberapa baris rincian 'L'
     // (pembayaran pecah): bayarnya jumlah SEMUA baris itu, bukan
     // baris terakhir yang menimpa baris sebelumnya.
@@ -513,7 +525,8 @@ export function statusDiluar(x: Diluar, alok: HasilAlokasi): StatusBayar {
 
 /** Baris TU saldo positif se-grup pelunasan: bukan uang tunai grup itu
  *  dan alirannya ke transaksi berikutnya bukan subjek grup ini. */
-export function idSaldoTuGrup(rows: Pembayaran[]): Set<string> {
+export function idSaldoTuGrup(rowsMentah: Pembayaran[]): Set<string> {
+  const rows = barisHidup(rowsMentah);
   return new Set(rows.some((r) => r.niat === 'Lunas')
     ? rows.filter((r) => r.niat === 'TU' && (Number(r.jumlah) || 0) > 0).map((r) => r.id)
     : []);
@@ -527,7 +540,8 @@ export function idSaldoTuGrup(rows: Pembayaran[]): Set<string> {
  *  rincian item, dan pembayaran penutup item (lunasPayId, untuk baris
  *  konversi TU yang rinciannya hanya TU). Baris TU saldo se-grup
  *  pelunasan dikecualikan: alirannya milik transaksi berikutnya. */
-export function kunciItemGrup(rows: Pembayaran[], alokPenuh: HasilAlokasi): Set<string> {
+export function kunciItemGrup(rowsMentah: Pembayaran[], alokPenuh: HasilAlokasi): Set<string> {
+  const rows = barisHidup(rowsMentah);
   const ids = new Set(rows.map((r) => r.id));
   const saldo = idSaldoTuGrup(rows);
   const kunci = new Set<string>();
@@ -551,7 +565,8 @@ export function kunciItemGrup(rows: Pembayaran[], alokPenuh: HasilAlokasi): Set<
  *  edit (audit 21 Des temuan 2). Atribusi: pembayaran penutup item
  *  grup ini, rincian grup ini di item itu, atau item lunas yang
  *  ditarget grup ini. */
-export function discGrup(rows: Pembayaran[], alokPenuh: HasilAlokasi, tercentang: Set<string>): Map<string, number> {
+export function discGrup(rowsMentah: Pembayaran[], alokPenuh: HasilAlokasi, tercentang: Set<string>): Map<string, number> {
+  const rows = barisHidup(rowsMentah);
   const ids = new Set(rows.map((r) => r.id));
   const saldo = idSaldoTuGrup(rows);
   const ditarget = new Set(rows.flatMap((r) => (r.target_ids ?? []).map((id) => (r.kind === 'D' ? 'D' : 'P') + id)));
@@ -576,8 +591,10 @@ export function discGrup(rows: Pembayaran[], alokPenuh: HasilAlokasi, tercentang
  *  (kasus P. Eman). Pembayaran yang memang menyentuh transaksi grup
  *  ini di data penuh tetap dihitung. */
 export function pembayaranTanpaGrupEdit(
-  pembayaran: Pembayaran[], rows: Pembayaran[], alokPenuh: HasilAlokasi, kunci: string,
+  pembayaranMentah: Pembayaran[], rowsMentah: Pembayaran[], alokPenuh: HasilAlokasi, kunci: string,
 ): Pembayaran[] {
+  const pembayaran = barisHidup(pembayaranMentah);
+  const rows = barisHidup(rowsMentah);
   const idSet = new Set(rows.map((r) => r.id));
   const tglEdit = rows.reduce((a, p) => ((p.tgl ?? '') > a ? (p.tgl ?? '') : a), '');
   const itemGrup = new Set<string>();
@@ -603,10 +620,13 @@ export function pembayaranTanpaGrupEdit(
  *  tanggal pembayaran inti awal, supaya pembayaran siklus berikutnya
  *  yang menyentuh item sama tidak ikut masuk. */
 export function riwayatGrupIds(
-  pembayaran: Pembayaran[], trx: TransaksiPengecer[], diluar: Diluar[],
+  pembayaranMentah: Pembayaran[], trxMentah: TransaksiPengecer[], diluarMentah: Diluar[],
   alokPenuh: HasilAlokasi, kunci: string,
   fokus?: { side: 'P' | 'D'; id: string } | null,
 ): Set<string> {
+  const pembayaran = barisHidup(pembayaranMentah);
+  const trx = barisHidup(trxMentah);
+  const diluar = barisHidup(diluarMentah);
   const inti = new Set<string>();
   const milikNama = (p: Pembayaran) => kunciGrup(p.nama) === kunci && (p.kind === 'P' || p.kind === 'D');
   if (kunci === 'kontanan') {
@@ -698,9 +718,11 @@ export function riwayatGrupIds(
  *  centangan awal form Bayar baru (termasuk sesudah Batal edit/Hapus
  *  grup, audit 21 Des temuan 5). Kontanan hanya transaksi fokusnya. */
 export function kunciTerbuka(
-  trx: TransaksiPengecer[], diluar: Diluar[], alok: HasilAlokasi, kunci: string,
+  trxMentah: TransaksiPengecer[], diluarMentah: Diluar[], alok: HasilAlokasi, kunci: string,
   fokusKontanan?: { side: 'P' | 'D'; id: string } | null,
 ): Set<string> {
+  const trx = barisHidup(trxMentah);
+  const diluar = barisHidup(diluarMentah);
   const out = new Set<string>();
   for (const t of trx) {
     if (kunciGrup(t.pengecer) !== kunci || isLapak(t)) continue;
@@ -964,11 +986,15 @@ interface UnitInti {
 }
 
 export function hitungUnitSetoran(
-  pengirim: Pengirim[],
-  barang: BarangMasuk[],
-  setoran: SetoranPengirim[],
-  pecahan: PecahanNota[] = [],
+  pengirimMentah: Pengirim[],
+  barangMentah: BarangMasuk[],
+  setoranMentah: SetoranPengirim[],
+  pecahanMentah: PecahanNota[] = [],
 ): HasilUnitSetoran {
+  const pengirim = barisHidup(pengirimMentah);
+  const barang = barisHidup(barangMentah);
+  const setoran = barisHidup(setoranMentah);
+  const pecahan = barisHidup(pecahanMentah);
   const namaDariId = (id?: string | null) => {
     const p = pengirim.find((x) => x.id === id);
     return p ? kunciNama(p.nama) : '';
@@ -1243,11 +1269,15 @@ export interface HasilSetorBelum {
 }
 
 export function hitungSetoranBelum(
-  pengirim: Pengirim[],
-  barang: BarangMasuk[],
-  setoran: SetoranPengirim[],
-  pecahan: PecahanNota[] = [],
+  pengirimMentah: Pengirim[],
+  barangMentah: BarangMasuk[],
+  setoranMentah: SetoranPengirim[],
+  pecahanMentah: PecahanNota[] = [],
 ): HasilSetorBelum {
+  const pengirim = barisHidup(pengirimMentah);
+  const barang = barisHidup(barangMentah);
+  const setoran = barisHidup(setoranMentah);
+  const pecahan = barisHidup(pecahanMentah);
   // supplierMap web: satu entri per nama (huruf kecil), jenis naik ke
   // 'Centengan' bila ada satu baris pun berjenis Centengan.
   const infoByKey = new Map<string, { nama: string; jenis: string }>();
