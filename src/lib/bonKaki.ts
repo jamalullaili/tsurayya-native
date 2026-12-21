@@ -24,10 +24,14 @@ export const totalBarisNota = (r: BarisNota) => (r.nominal !== undefined ? r.nom
 /** Jumlah bayar satu baris bon bila beda dari total harga aslinya
  *  karena potongan (Jamalul 22 Des: tampilkan juga jumlah bayarnya,
  *  bukan hanya total asli berubah merah). Harga asli tetap tampil,
- *  jumlah bayar di bawahnya. Tanpa potongan tidak ada baris kedua.
- *  Pangkat harga bayar di kolom HARGA tetap harga per kilo, jumlah
- *  bayar ini total barisnya — dua keterangan berbeda, tidak dobel. */
-export function jumlahBayarBaris(r: BarisNota): number | undefined {
+ *  jumlah bayar di bawahnya tanpa teks label, font standar, beda
+ *  warna saja. Bon satu baris/transaksi tidak menampilkannya karena
+ *  jumlah bayar yang sama sudah ada di kaki bon. Tanpa potongan
+ *  tidak ada baris kedua. Pangkat harga bayar di kolom HARGA tetap
+ *  harga per kilo, jumlah bayar ini total barisnya — dua keterangan
+ *  berbeda, tidak dobel. */
+export function jumlahBayarBaris(r: BarisNota, jumlahBarisBon: number): number | undefined {
+  if (jumlahBarisBon <= 1) return undefined;
   const total = Math.round(totalBarisNota(r));
   const pot = Math.round(r.potongan || 0);
   if (pot <= 0 || total <= 0) return undefined;

@@ -87,7 +87,7 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
   // berlogo, Yth di kolom TOTAL, tukar berlatar hijau lembut,
   // lingkaran LUNAS gambar coretan asli, stempel LUNAS miring samar,
   // dan tinggi mengalir antar halaman (siklus panjang tidak terpotong).
-  const body = rows.map((r) => `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri">${escapeHtml(r.desk)}</td><td>${escapeHtml(r.qty)}</td><td>${escapeHtml(r.harga)}${r.bayar ? `<sup style="font-size:7pt;color:#047857;font-weight:800"> ${escapeHtml(r.bayar)}</sup>` : ''}</td><td class="kanan"${r.pot ? ' style="color:#be123c;font-weight:800"' : ''}>${escapeHtml(r.total)}${r.totalBayar !== undefined ? `<br><span style="color:#047857;font-size:8pt;font-weight:800">bayar ${escapeHtml(r.totalBayar)}</span>` : ''}</td></tr>`).join('');
+  const body = rows.map((r) => `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri">${escapeHtml(r.desk)}</td><td>${escapeHtml(r.qty)}</td><td>${escapeHtml(r.harga)}${r.bayar ? `<sup style="font-size:7pt;color:#047857;font-weight:800"> ${escapeHtml(r.bayar)}</sup>` : ''}</td><td class="kanan"${r.pot ? ' style="color:#be123c;font-weight:800"' : ''}>${escapeHtml(r.total)}${r.totalBayar !== undefined ? `<br><span style="color:#047857;font-weight:400">${escapeHtml(r.totalBayar)}</span>` : ''}</td></tr>`).join('');
   const foot = footer.map((f) => {
     if (f.baris) return `<tr style="color:${f.warna || '#047857'};background:#ecfdf5"><td>${escapeHtml(f.baris.tgl)}</td><td class="kiri">${escapeHtml(f.baris.desk)}</td><td>${escapeHtml(f.baris.qty)}</td><td>${escapeHtml(f.baris.harga)}</td><td class="kanan">${escapeHtml(f.baris.total)}</td></tr>`;
     const warnaKaki = f.warna || (f.red ? '#be123c' : '');
@@ -1288,7 +1288,7 @@ function CetakBon({ route, navigation }: any) {
     qty: r.qty ? formatAngka(r.qty) : '',
     harga: r.harga ? formatAngka(r.harga) : '',
     total: totalBarisNota(r) ? formatAngka(totalBarisNota(r)) : '', pot: r.potongan || 0, bayar: hargaBayarPangkat(r),
-    totalBayar: jumlahBayarBaris(r) !== undefined ? formatAngka(jumlahBayarBaris(r)!) : undefined,
+    totalBayar: jumlahBayarBaris(r, rowsTampil.length) !== undefined ? formatAngka(jumlahBayarBaris(r, rowsTampil.length)!) : undefined,
   }));
   const barisKertas = barisKertasTagihan;
 
@@ -1633,7 +1633,7 @@ function CetakBon({ route, navigation }: any) {
                   <View style={[s.tdCell, { flex: 19.5, flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start' }]}><Text style={{ fontSize: 13, color: '#0b2f5b' }}>{r.harga}</Text>{r.bayar ? <Text style={{ fontSize: 10, color: '#047857', fontFamily: theme.font.sansBlack, lineHeight: 12, marginLeft: 2, marginTop: 1 }}>{r.bayar}</Text> : null}</View>
                   <View style={[s.tdCell, i === barisKertas.length - 1 && footer[0]?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { flex: 31.7, alignItems: 'flex-end', paddingRight: 10 }]}>
                     <Text style={[{ fontSize: 13.5, color: '#1e293b', fontFamily: theme.font.sansSemi, fontVariant: ['tabular-nums'] }, r.pot > 0 ? { color: '#be123c', fontFamily: theme.font.sansBlack } : null]} numberOfLines={1}>{r.total}</Text>
-                    {r.totalBayar !== undefined ? <Text style={{ fontSize: 11.5, color: '#047857', fontFamily: theme.font.sansBlack, fontVariant: ['tabular-nums'] }} numberOfLines={1}>{`bayar ${r.totalBayar}`}</Text> : null}
+                    {r.totalBayar !== undefined ? <Text style={{ fontSize: 13.5, color: '#047857', fontFamily: theme.font.sansSemi, fontVariant: ['tabular-nums'] }} numberOfLines={1}>{r.totalBayar}</Text> : null}
                   </View>
                 </View>
               ))}
