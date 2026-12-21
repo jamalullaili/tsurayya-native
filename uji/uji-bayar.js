@@ -8,7 +8,7 @@
 //     --outDir /tmp/ujibayar --module commonjs --target es2020 --skipLibCheck
 //   cp uji/uji-bayar.js /tmp/ujibayar/uji.js && node /tmp/ujibayar/uji.js
 const { buatAlokasi, sisaTrx, sisaDiluar, totalDiluar, kunciNama, namaInduk, kunciGrup, kunciItemGrup, discGrup, pembayaranTanpaGrupEdit, riwayatGrupIds, kunciTerbuka, batasTanggalBayar, idSaldoTuGrup, warnaPengirim, PALET_PENGIRIM } = require('./hitung.js');
-const { buatBarisDiluar, cicilanBonDariPembayaran, cicilanDariBarisTampil, kakiBon, hargaBayarPangkat, jumlahBayarBaris, nilaiTampilBelumBayar, potonganGrupPembayaran } = require('./bonKaki.js');
+const { buatBarisDiluar, cicilanBonDariPembayaran, cicilanDariBarisTampil, idBarisUangPembayaran, kakiBon, hargaBayarPangkat, jumlahBayarBaris, nilaiTampilBelumBayar, potonganGrupPembayaran, potonganTampilKaki, uangTunaiBarisLunas } = require('./bonKaki.js');
 
 let gagal = 0;
 const cek = (label, aktual, harap) => {
@@ -1189,6 +1189,113 @@ console.log('=== Skenario AK: TF dobel grup P+D yatim, nama slash (Sugianto/Bg 2
   cek('AK kelebihan bayar sungguhan: SISA minus tetap',
     lebih.kaki.map((f) => f.l + '=' + f.v).join('|'), 'TF-17/12/26=- 10.000.000|SISA=-1.720.000');
 }
+
+console.log('=== Skenario AL: audit ulang dobel/yatim/tukar (22 Des) ===');
+{
+  const barisAl = (id, total, pot = 0, lunas = true) => ({ tgl: '2026-12-16', desk: 'Ori', qty: 100, harga: total / 100, potongan: pot, kunciItem: 'P:' + id, potonganPerBaris: true, lunas });
+  const kakiAl = (items, diluar, pays, rows, payIds) => {
+    const alok = buatAlokasi(pays.slice(), items.slice(), diluar.slice());
+    const cic = cicilanBonDariPembayaran(rows, pays, alok, payIds ?? pays.map((x) => x.id));
+    return { alok, cic, kaki: kakiBon(rows, cic).filter((f) => f.l) };
+  };
+  // Yatim D target Diluar orang lain yang ADA: bukan uang bon ini.
+  const yatimOrang = kakiAl([trx('al1', 'Sugianto/Bg', '2026-12-16', 8280000, 3501)],
+    [{ id: 'ald1', nama: 'OrangLain', hari: '2026-12-16', mode: 'nominal', nominal: 8280000, items: [], id_lama: '3502' }],
+    [pay('alp1', 'Sugianto/Bg', '2026-12-17', 8280000, 'Lunas', 3511, { metode: 'TF', target_ids: ['al1'], grup_id: 'gAl' }),
+     pay('alp2', 'Sugianto/Bg', '2026-12-17', 8280000, 'Lunas', 3512, { metode: 'TF', kind: 'D', target_ids: ['ald1'], grup_id: 'gAl' })],
+    [barisAl('al1', 8280000)]);
+  cek('AL yatim target orang lain: LUNAS sekali', yatimOrang.kaki.map((f) => f.l + '=' + f.v).join('|'), 'LUNAS=8.280.000');
+  cek('AL penjaga sah: yatim tidak sah, baris asli sah',
+    [...idBarisUangPembayaran([pay('alp1', 'Sugianto/Bg', '2026-12-17', 8280000, 'Lunas', 3511, { metode: 'TF', target_ids: ['al1'], grup_id: 'gAl' }),
+      pay('alp2', 'Sugianto/Bg', '2026-12-17', 8280000, 'Lunas', 3512, { metode: 'TF', kind: 'D', target_ids: ['ald1'], grup_id: 'gAl' })], yatimOrang.alok)].join(','), 'alp1');
+  // Representasi dobel beda metode/tanggal satu grup.
+  for (const [label, ekstra] of [['beda metode', { metode: 'TF' }], ['beda tanggal', { tgl: '2026-12-18' }]]) {
+    const dob = kakiAl([trx('al2', 'Budi', '2026-12-16', 5000000, 3521)], [],
+      [pay('aldob1', 'Budi', '2026-12-17', 5000000, 'Lunas', 3522, { target_ids: ['al2'], grup_id: 'gAlDob' }),
+       pay('aldob2', 'Budi', ekstra.tgl || '2026-12-17', 5000000, 'Lunas', 3523, { metode: ekstra.metode || 'Cash', target_ids: ['al2'], grup_id: 'gAlDob' })],
+      [barisAl('al2', 5000000)]);
+    cek('AL dobel ' + label + ': cicilan sekali', dob.cic.map((c) => c.jumlah).join(','), '5000000');
+  }
+  // Dua baris sah beda metode menutup item 10jt: keduanya uang asli.
+  const duaMetode = kakiAl([trx('al3', 'Budi', '2026-12-16', 10000000, 3531)], [],
+    [pay('al3a', 'Budi', '2026-12-17', 5000000, 'Lunas', 3532, { metode: 'TF', target_ids: ['al3'], grup_id: 'gAl3' }),
+     pay('al3b', 'Budi', '2026-12-17', 5000000, 'Lunas', 3533, { metode: 'Cash', target_ids: ['al3'], grup_id: 'gAl3' })],
+    [barisAl('al3', 10000000)]);
+  cek('AL TF+Cash sah: LUNAS 10jt', duaMetode.kaki.map((f) => f.l + '=' + f.v).join('|'), 'TF-17/12/26=- 5.000.000|CASH-17/12/26=- 5.000.000|LUNAS=10.000.000');
+  // P+D tanpa target masing-masing penuh: sekali.
+  const pdKosong = kakiAl([trx('al4', 'Budi', '2026-12-16', 5000000, 3541)], [],
+    [pay('al4a', 'Budi', '2026-12-17', 5000000, 'TU', 3542, { grup_id: 'gAl4' }),
+     pay('al4b', 'Budi', '2026-12-17', 5000000, 'TU', 3543, { kind: 'D', grup_id: 'gAl4' })],
+    [barisAl('al4', 5000000, 0, false)]);
+  cek('AL TU P+D tanpa target: TU sekali SISA 0', pdKosong.kaki.map((f) => f.l + '=' + f.v).join('|'), 'TU-17/12/26=- 5.000.000|SISA=0');
+  // Penyeimbang salinan sisi D tidak mengurangi dua kali.
+  const penyeimbang = kakiAl(
+    [trx('al5a', 'Budi', '2026-12-16', 10000000, 3551), trx('al5b', 'Budi', '2026-12-16', 5636000, 3552)], [],
+    [pay('altu5', 'Budi', '2026-12-13', 10000000, 'TU', 3553),
+     pay('al5p1', 'Budi', '2026-12-16', 9964000, 'Lunas', 3554, { potongan: true, target_ids: ['al5a'], grup_id: 'gAl5' }),
+     pay('al5p2', 'Budi', '2026-12-16', 5636000, 'Lunas', 3555, { target_ids: ['al5b'], grup_id: 'gAl5' }),
+     pay('al5n1', 'Budi', '2026-12-16', -36000, 'TU', 3556, { grup_id: 'gAl5' }),
+     pay('al5n2', 'Budi', '2026-12-16', -36000, 'TU', 3557, { kind: 'D', metode: 'TF', tgl: '2026-12-17', grup_id: 'gAl5' })],
+    [barisAl('al5a', 10000000, 36000), barisAl('al5b', 5636000)]);
+  cek('AL penyeimbang salinan: CASH asli 5,6jt LUNAS pas',
+    penyeimbang.kaki.map((f) => f.l + '=' + f.v).join('|'),
+    'JUMLAH=15.636.000|TU-13/12/26=- 10.000.000|CASH-16/12/26=- 5.600.000|POTONGAN=- 36.000|LUNAS=15.600.000');
+  // Kelebihan grup tidak bocor ke editor subset.
+  const itemLebih = [trx('al6a', 'Budi', '2026-12-16', 6000000, 3561), trx('al6b', 'Budi', '2026-12-16', 4000000, 3562)];
+  const payLebih = [pay('al6p', 'Budi', '2026-12-17', 12000000, 'Lunas', 3563, { target_ids: ['al6a', 'al6b'], grup_id: 'gAl6' })];
+  const alokLebih = buatAlokasi(payLebih.slice(), itemLebih.slice(), []);
+  const rowsLebih = [barisAl('al6a', 6000000), barisAl('al6b', 4000000)];
+  cek('AL kelebihan editor keluar B: cicilan A rincian saja',
+    cicilanDariBarisTampil(rowsLebih, [rowsLebih[0]], alokLebih, payLebih).map((c) => c.jumlah).join(','), '6000000');
+  // Baris orang lain menyentuh target tidak melahirkan LUNAS palsu.
+  const orangLain = kakiAl([trx('al7', 'Budi', '2026-12-16', 5000000, 3571)], [],
+    [pay('al7p', 'Citra', '2026-12-17', 5000000, 'Lunas', 3572, { target_ids: ['al7'], grup_id: 'gAl7' })],
+    [barisAl('al7', 5000000, 0, false)]);
+  cek('AL baris orang lain: tanpa cicilan/LUNAS palsu', orangLain.cic.length + '/' + orangLain.kaki.length, '0/0');
+  // TU sebagian + cash kelebihan: kelebihan tidak ditelan deteksi konversi.
+  const tuCashLebih = kakiAl([trx('al8', 'Budi', '2026-12-16', 10000000, 3581)], [],
+    [pay('altu8', 'Budi', '2026-12-13', 6000000, 'TU', 3582),
+     pay('al8p', 'Budi', '2026-12-16', 5000000, 'Lunas', 3583, { target_ids: ['al8'], grup_id: 'gAl8' })],
+    [barisAl('al8', 10000000)]);
+  cek('AL TU+cash lebih: SISA minus kelebihan tampil',
+    tuCashLebih.kaki.map((f) => f.l + '=' + f.v).join('|'),
+    'TU-13/12/26=- 6.000.000|CASH-16/12/26=- 5.000.000|SISA=-1.000.000');
+  cek('AL uang tunai baris cash biasa utuh', uangTunaiBarisLunas(pay('al8p', 'Budi', '2026-12-16', 5000000, 'Lunas', 3583, { target_ids: ['al8'] }), tuCashLebih.alok), 5000000);
+  // Saldo TU warisan menutup transaksi berikut: TU tampil di bonnya.
+  const itemSaldo = [trx('al9a', 'Budi', '2026-12-10', 8000000, 3591), trx('al9b', 'Budi', '2026-12-20', 2000000, 3592)];
+  const paySaldo = [
+    pay('al9p', 'Budi', '2026-12-17', 10000000, 'Lunas', 3593, { target_ids: ['al9a'], grup_id: 'gAl9' }),
+    pay('al9s', 'Budi', '2026-12-17', 2000000, 'TU', 3594, { grup_id: 'gAl9' }),
+  ];
+  const bonSaldo = kakiAl(itemSaldo, [], paySaldo, [barisAl('al9b', 2000000, 0, false)], paySaldo.map((x) => x.id));
+  cek('AL saldo TU bon berikut: TU tampil SISA 0',
+    bonSaldo.kaki.map((f) => f.l + '=' + f.v).join('|'), 'TU-17/12/26=- 2.000.000|SISA=0');
+  // Tukar sesudah lunas berpotongan tidak menyerap POTONGAN.
+  const tukarSesudah = kakiBon([barisAl('al10', 10000000, 1000000)],
+    [{ tgl: '2026-12-17', metode: 'Cash', jumlah: 9000000, jenis: 'Lunas' }],
+    [{ desk: 'Spa', qty: 10, harga: 50000 }]).filter((f) => f.l);
+  cek('AL tukar sesudah lunas potongan: SISA minus, bukan LUNAS naik',
+    tukarSesudah.map((f) => f.l + '=' + f.v).join('|'),
+    'CASH-17/12/26=- 9.000.000|JUMLAH=500.000|POTONGAN=- 1.000.000|SISA=-500.000');
+  // POTONGAN kaki data dobel Bandi = 0 untuk skala jumlah bayar baris.
+  cek('AL potongan kaki dobel Bandi nol',
+    potonganTampilKaki([barisAl('al11a', 10000000, 10000), barisAl('al11b', 5920000, 10000)],
+      [{ tgl: '2026-12-11', metode: 'Cash', jumlah: 10000000, jenis: 'TU' },
+       { tgl: '2026-12-13', metode: 'Cash', jumlah: 5920000, jenis: 'Lunas' }]), 0);
+  // Diluar banyak item: jumlah bayar sub-baris hasil bagi tidak tampil.
+  const diluarMulti = buatBarisDiluar(
+    { id: 'aldm', nama: 'Budi', hari: '2026-12-16', mode: 'item', nominal: 0,
+      items: [{ nama: 'Spa', berat: 10, harga: 100000 }, { nama: 'Ori', berat: 10, harga: 100000 }] },
+    100000, '', true);
+  cek('AL Diluar multi jumlah bayar sub-baris sembunyi',
+    diluarMulti.map((r) => String(jumlahBayarBaris(r, diluarMulti.length))).join(','), 'undefined,undefined');
+  // Tanggal penanda Rp0 beda tanggal cash tetap tampil di bawah LUNAS.
+  const tglPenanda = kakiBon([barisAl('al12', 10000000)],
+    [{ tgl: '2026-12-12', metode: 'Cash', jumlah: 10000000, jenis: 'Lunas' },
+     { tgl: '2026-12-15', metode: 'Cash', jumlah: 0, jenis: 'Lunas' }]).find((f) => f.l === 'LUNAS');
+  cek('AL tanggal cash+penanda di bawah LUNAS', tglPenanda?.tglDiBawahLabel, '12/12/26 · 15/12/26');
+}
+
 
 console.log(gagal ? `\nHASIL: ${gagal} GAGAL` : '\nHASIL: SEMUA LULUS');
 process.exit(gagal ? 1 : 0);
