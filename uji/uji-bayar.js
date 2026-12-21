@@ -1297,6 +1297,50 @@ console.log('=== Skenario AL: audit ulang dobel/yatim/tukar (22 Des) ===');
 }
 
 
+console.log('=== Skenario AM: baris se-grup target item luar bon (Sugianto/Bg 22 Des 06:21) ===');
+{
+  // Sesudah Reload masih TF -16.560.000/SISA -8.280.000 padahal
+  // grup Pembayaran per orang benar 8.280.000: baris kedua se-grup
+  // nama lain, target Diluar total 0 yang ditutupnya (penutup sah,
+  // tanpa rincian Lunas). Perluasan grup bonSiklus menyeretnya,
+  // penyebut rincian hanya item tampil, kelebihannya terbaca milik
+  // bon ini. Seed payIds hanya baris grup yang diketuk (p1).
+  const itemAm = [trx('am1', 'Sugianto/Bg', '2026-12-09', 8280000, 3601)];
+  const barisAm = [{ tgl: '2026-12-09', desk: 'Ori', qty: 120, harga: 69000, potongan: 0, kunciItem: 'P:am1', potonganPerBaris: true, lunas: true }];
+  const diluarAm = [{ id: 'amd1', nama: 'Lain', hari: '2026-12-09', mode: 'nominal', nominal: 0, items: [], id_lama: '3602' }];
+  const paysAm = [
+    pay('amp1', 'Sugianto/Bg', '2026-12-17', 8280000, 'Lunas', 3611, { metode: 'TF', target_ids: ['am1'], grup_id: 'gAm' }),
+    pay('amp2', 'Lain', '2026-12-17', 8280000, 'Lunas', 3612, { metode: 'TF', kind: 'D', target_ids: ['amd1'], grup_id: 'gAm' }),
+  ];
+  const alokAm = buatAlokasi(paysAm.slice(), itemAm.slice(), diluarAm.slice());
+  const cicAm = cicilanBonDariPembayaran(barisAm, paysAm, alokAm, ['amp1']);
+  cek('AM baris luar bon se-grup: cicilan TF sekali', cicAm.map((c) => c.jumlah).join(','), '8280000');
+  cek('AM baris luar bon se-grup: LUNAS tanggal di bawahnya, tanpa TF/SISA dobel',
+    kakiBon(barisAm, cicAm).filter((f) => f.l)
+      .map((f) => f.l + '=' + f.v + (f.tglDiBawahLabel ? '/' + f.tglDiBawahLabel : '')).join('|'),
+    'LUNAS=8.280.000/17/12/26');
+  // Varian konversi: item luar tertutup TU, baris Lunas se-grup
+  // sebesar totalnya tanpa rincian Lunas — uangnya bukan bon ini.
+  const diluarKonv = [{ id: 'amd2', nama: 'Lain', hari: '2026-12-09', mode: 'nominal', nominal: 8280000, items: [], id_lama: '3603' }];
+  const paysKonv = [
+    pay('amtu', 'Lain', '2026-12-10', 8280000, 'TU', 3613, { kind: 'D' }),
+    ...paysAm.slice(0, 1),
+    pay('amp3', 'Lain', '2026-12-17', 8280000, 'Lunas', 3614, { metode: 'TF', kind: 'D', target_ids: ['amd2'], grup_id: 'gAm' }),
+  ];
+  const alokKonv = buatAlokasi(paysKonv.slice(), itemAm.slice(), diluarKonv.slice());
+  cek('AM konversi item luar se-grup: cicilan TF sekali',
+    cicilanBonDariPembayaran(barisAm, paysKonv, alokKonv, ['amp1']).map((c) => c.jumlah).join(','), '8280000');
+  // Varian TU: TU se-grup target item luar total 0 tidak menggandakan TU bon ini.
+  const paysTu = [
+    pay('amtu1', 'Sugianto/Bg', '2026-12-17', 8280000, 'TU', 3615, { metode: 'TF', target_ids: ['am1'], grup_id: 'gAmTu' }),
+    pay('amtu2', 'Lain', '2026-12-17', 8280000, 'TU', 3616, { metode: 'TF', kind: 'D', target_ids: ['amd1'], grup_id: 'gAmTu' }),
+  ];
+  const alokTu = buatAlokasi(paysTu.slice(), itemAm.slice(), diluarAm.slice());
+  const barisTu = [{ ...barisAm[0], lunas: false }];
+  cek('AM TU item luar se-grup: TU sekali',
+    cicilanBonDariPembayaran(barisTu, paysTu, alokTu, ['amtu1']).map((c) => c.jumlah).join(','), '8280000');
+}
+
 console.log(gagal ? `\nHASIL: ${gagal} GAGAL` : '\nHASIL: SEMUA LULUS');
 process.exit(gagal ? 1 : 0);
 

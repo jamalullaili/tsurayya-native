@@ -362,8 +362,29 @@ export function cicilanBonDariPembayaran(
 
   // Baris uang asli satu sub-grup: hanya baris sah penjaga bersama
   // idBarisUangPembayaran (yatim/representasi dobel/penyeimbang
-  // salinan sudah dibuang di sana, lintas metode/tanggal/sisi).
-  const barisUangAsli = (sub: Sub): Pembayaran[] => sub.rows.filter((pp) => sahUang.has(pp.id));
+  // salinan sudah dibuang di sana, lintas metode/tanggal/sisi) DAN
+  // uangnya milik baris tampil ini. Baris se-grup yang targetnya
+  // item di luar bon (nama lain, item total 0 / tertutup TU tanpa
+  // rincian Lunas) sah sebagai uang grupnya sendiri, tetapi bukan
+  // uang bon ini: penyebut rincian hanya item tampil, jadi tanpa
+  // saringan ini kelebihannya terbaca milik bon tampil dan TF
+  // dobel (Sugianto/Bg 22 Des 06:21, sesudah Reload: grup
+  // Pembayaran benar 8.280.000, Cetak Bon TF -16.560.000).
+  // Baris tanpa target (warisan/penyeimbang) dan baris yang
+  // rinciannya/penutupnya menyentuh baris tampil tetap milik bon.
+  const tampilSet = new Set(kunciTampil);
+  const milikBarisTampil = (pp: Pembayaran): boolean => {
+    for (const kunci of kunciTampil) {
+      const a = alokItem(kunci);
+      if (a?.lunasPayId === pp.id || a?.rincian.some((x) => x.payId === pp.id)) return true;
+    }
+    const target = pp.target_ids ?? [];
+    if (!target.length) return true;
+    const sisi = (pp.kind || 'P') === 'D' ? 'D:' : 'P:';
+    return target.some((id) => tampilSet.has(sisi + id));
+  };
+  const barisUangAsli = (sub: Sub): Pembayaran[] =>
+    sub.rows.filter((pp) => sahUang.has(pp.id) && milikBarisTampil(pp));
 
   interface Calon { sub: Sub; eksak: number; jumlah: number; sisa: number }
   const calon: Calon[] = [];
