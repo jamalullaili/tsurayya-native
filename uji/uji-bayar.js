@@ -1130,6 +1130,66 @@ console.log('=== Skenario AJ: lunas langsung tanpa TU ada tanggalnya (Jamalul 22
   cek('AJ TU+CASH: CASH bertanggal tampil', tuCash.some((f) => f.l === 'CASH-22/12/26'), true);
 }
 
+console.log('=== Skenario AK: TF dobel grup P+D yatim, nama slash (Sugianto/Bg 22 Des) ===');
+{
+  // Screenshot Jamalul: 1 transaksi Ori 8.280.000, TF-17/12 tampil
+  // -16.560.000, SISA -8.280.000, tanpa LUNAS. Grupnya 2 baris
+  // P+D masing-masing 8.280.000, baris D target Diluar-nya sudah
+  // tidak ada. Nama slash nama asli satu orang, tidak dipecah.
+  cek('AK Sugianto/Bg nama sendiri', namaInduk('Sugianto/Bg'), 'Sugianto/Bg');
+  const item = [trx('ak1', 'Sugianto/Bg', '2026-12-16', 8280000, 3401)];
+  const barisAk = [{ tgl: '2026-12-16', desk: 'Ori', qty: 100, harga: 82800, potongan: 0, kunciItem: 'P:ak1', potonganPerBaris: true, lunas: true }];
+  const kakiAk = (pays, diluar = []) => {
+    const alok = buatAlokasi(pays, item.slice(), diluar);
+    const cic = cicilanBonDariPembayaran(barisAk, pays, alok, pays.map((p) => p.id));
+    return { cic, kaki: kakiBon(barisAk, cic).filter((f) => f.l) };
+  };
+  const grupPd = [
+    pay('akP', 'Sugianto/Bg', '2026-12-17', 8280000, 'Lunas', 3411, { metode: 'TF', target_ids: ['ak1'], grup_id: 'gAk' }),
+    pay('akD', 'Sugianto/Bg', '2026-12-17', 8280000, 'Lunas', 3412, { metode: 'TF', kind: 'D', target_ids: ['diluar-hilang'], grup_id: 'gAk' }),
+  ];
+  const pd = kakiAk(grupPd);
+  cek('AK grup P+D yatim: cicilan TF asli sekali', pd.cic.map((c) => c.jumlah).join(','), '8280000');
+  cek('AK grup P+D yatim: LUNAS tanggal di bawahnya, tanpa TF/SISA dobel',
+    pd.kaki.map((f) => f.l + '=' + f.v + (f.tglDiBawahLabel ? '/' + f.tglDiBawahLabel : '')).join('|'),
+    'LUNAS=8.280.000/17/12/26');
+  // Varian baris D targetnya id transaksi Pengecer (sisi salah).
+  const grupPdSalahSisi = [grupPd[0],
+    pay('akD2', 'Sugianto/Bg', '2026-12-17', 8280000, 'Lunas', 3413, { metode: 'TF', kind: 'D', target_ids: ['ak1'], grup_id: 'gAk' })];
+  cek('AK baris D target sisi salah: cicilan sekali',
+    kakiAk(grupPdSalahSisi).cic.map((c) => c.jumlah).join(','), '8280000');
+  // Representasi dobel dua baris P target sama satu grup.
+  const grupDob = [grupPd[0],
+    pay('akP2', 'Sugianto/Bg', '2026-12-17', 8280000, 'Lunas', 3414, { metode: 'TF', target_ids: ['ak1'], grup_id: 'gAk' })];
+  cek('AK dua baris P target sama: cicilan sekali',
+    kakiAk(grupDob).cic.map((c) => c.jumlah).join(','), '8280000');
+  // Id pembayaran yang sama muncul dua kali di array.
+  cek('AK id pembayaran dobel di array: cicilan sekali',
+    kakiAk([grupPd[0], grupPd[0]]).cic.map((c) => c.jumlah).join(','), '8280000');
+  // Grup P+D sah, Diluar cermin masih ada, editor mengeluarkan
+  // baris Diluar: cicilan porsi tampil saja, LUNAS benar.
+  const diluarAk = [{ id: 'akd1', nama: 'Sugianto/Bg', hari: '2026-12-16', mode: 'nominal', nominal: 8280000, items: [], id_lama: '3402' }];
+  const grupSah = [grupPd[0],
+    pay('akD3', 'Sugianto/Bg', '2026-12-17', 8280000, 'Lunas', 3415, { metode: 'TF', kind: 'D', target_ids: ['akd1'], grup_id: 'gAk' })];
+  const alokSah = buatAlokasi(grupSah, item.slice(), diluarAk.slice());
+  const rowsMentahAk = [...barisAk,
+    { tgl: '2026-12-16', desk: 'Ori', qty: null, harga: null, nominal: 8280000, potongan: 0, kunciItem: 'D:akd1', lunas: true }];
+  const cicEditor = cicilanDariBarisTampil(rowsMentahAk, barisAk, alokSah, grupSah);
+  cek('AK editor 1 dari 2 baris P+D sah: cicilan porsi tampil',
+    cicEditor.map((c) => c.jumlah).join(','), '8280000');
+  cek('AK editor: LUNAS tanggal di bawahnya',
+    kakiBon(barisAk, cicEditor).filter((f) => f.l).map((f) => f.l + '=' + f.v + (f.tglDiBawahLabel ? '/' + f.tglDiBawahLabel : '')).join('|'),
+    'LUNAS=8.280.000/17/12/26');
+  // Penjaga: kelebihan bayar sungguhan satu baris tetap tampil
+  // penuh sebagai SISA minus, tidak dipangkas penjaga dobel.
+  const lebih = kakiAk([
+    pay('akLebih', 'Sugianto/Bg', '2026-12-17', 10000000, 'Lunas', 3416, { metode: 'TF', target_ids: ['ak1'], grup_id: 'gAkLebih' }),
+  ]);
+  cek('AK kelebihan bayar sungguhan: cicilan penuh', lebih.cic.map((c) => c.jumlah).join(','), '10000000');
+  cek('AK kelebihan bayar sungguhan: SISA minus tetap',
+    lebih.kaki.map((f) => f.l + '=' + f.v).join('|'), 'TF-17/12/26=- 10.000.000|SISA=-1.720.000');
+}
+
 console.log(gagal ? `\nHASIL: ${gagal} GAGAL` : '\nHASIL: SEMUA LULUS');
 process.exit(gagal ? 1 : 0);
 

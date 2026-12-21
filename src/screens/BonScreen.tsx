@@ -289,9 +289,20 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
     if (!targetGrupKontanan.has(p.grup_id)) targetGrupKontanan.set(p.grup_id, new Set());
     targetGrupKontanan.get(p.grup_id)!.add(tp);
   }
+  // Representasi dobel satu grup (sisi/niat/jumlah/target sama
+  // persis, atau id yang sama muncul dua kali) adalah uang yang
+  // sama, bukan uang kedua — sama penjaganya dengan cicilan kaki
+  // bon di bonKaki.ts (Sugianto/Bg 22 Des: TF 8.280.000 tampil
+  // dobel 16.560.000).
+  const barisGrupTerlihat = new Set<string>();
   for (const p of pembayaran) {
     if (!p.tgl) continue; // baris Rp0 penanda konversi TU tetap masuk payIds siklus
     if (!((p.kind || 'P') === 'P' || p.kind === 'D')) continue;
+    const kunciBarisGrup = [p.grup_id || p.id, p.kind || 'P', p.niat || '', Number(p.jumlah) || 0,
+      [...(p.target_ids ?? [])].sort().join(',')].join('|');
+    if (barisGrupTerlihat.has(p.id) || barisGrupTerlihat.has(kunciBarisGrup)) continue;
+    barisGrupTerlihat.add(p.id);
+    barisGrupTerlihat.add(kunciBarisGrup);
     const nama = (p.nama || '-').trim();
     const metode = normMetode(p.metode);
     const kontanan = adalahKontanan(p);
@@ -337,7 +348,13 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
       // potongan (pembukuan konversi TU), bukan uang tunai hari itu;
       // yang terhitung hanya porsi yang benar-benar teralokasi.
       const saldoTu = tuSeGrupLunas && (Number(p.jumlah) || 0) > 0;
-      let jumlahTampil = saldoTu ? 0 : Number(p.jumlah) || 0;
+      // Baris bertarget yang semua targetnya sudah tidak ada di
+      // sisi itu (sisi D grup P+D yang item Diluar-nya terhapus)
+      // bukan uang grup ini; menghitungnya menggandakan nominal
+      // grup dan cicilan kaki bon (Sugianto/Bg 22 Des).
+      const targetYatim = (p.target_ids ?? []).length > 0
+        && !(p.target_ids ?? []).some((id) => ((p.kind || 'P') === 'D' ? diluarById : trxById).has(id));
+      let jumlahTampil = saldoTu || targetYatim ? 0 : Number(p.jumlah) || 0;
       if (sub) {
         const a = ((p.kind || 'P') === 'D' ? alok.diluar : alok.trx).get(sub);
         jumlahTampil = (a?.rincian ?? [])

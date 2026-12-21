@@ -108,11 +108,15 @@ export function buatBarisDiluar(x: Diluar, potongan: number, awalanDesk: string,
  *  tampil uang penuhnya dan kakiBon tidak menampilkan POTONGAN
  *  dobelnya. */
 export function cicilanBonDariPembayaran(
-  rows: BarisNota[], pembayaran: Pembayaran[], alok: HasilAlokasi,
+  rows: BarisNota[], pembayaranMentah: Pembayaran[], alok: HasilAlokasi,
   payIds?: string[], bobotItem?: Map<string, number>,
 ): Cicilan[] {
   const kunciTampil = [...new Set(rows.map((r) => r.kunciItem).filter((k): k is string => !!k))];
   if (!kunciTampil.length) return [];
+  // Baris pembayaran yang sama tidak boleh terhitung dua kali hanya
+  // karena id-nya muncul dobel di array (screenshot Sugianto/Bg
+  // 22 Des: TF 8.280.000 tampil -16.560.000, SISA -8.280.000).
+  const pembayaran = [...new Map(pembayaranMentah.map((pp) => [pp.id, pp])).values()];
   const bobot = (kunci: string) => bobotItem?.get(kunci) ?? 1;
   const alokItem = (kunci: string) => (kunci.startsWith('D:') ? alok.diluar : alok.trx).get(kunci.slice(2));
   const payById = new Map(pembayaran.map((pp) => [pp.id, pp]));
@@ -206,13 +210,40 @@ export function cicilanBonDariPembayaran(
       .reduce((s, x) => s + x.jumlah, 0);
   };
 
+  // Baris uang asli satu sub-grup tanpa representasi dobel:
+  // simpan grup menulis paling banyak satu baris per sisi (P/D)
+  // atau per transaksi (split), jadi baris kedua dengan sisi,
+  // niat, jumlah, dan target yang sama persis adalah representasi
+  // uang yang sama, bukan uang kedua. Baris bertarget yang semua
+  // targetnya sudah tidak ada di alokasi (mis. sisi D grup P+D
+  // yang item Diluar-nya terhapus) juga bukan uang bon ini —
+  // menghitungnya menggandakan cicilan persis sebesar transaksi
+  // tampil (Sugianto/Bg 22 Des: TF 8.280.000 tampil 16.560.000).
+  // Kelebihan bayar sungguhan tetap utuh: barisnya bertarget item
+  // yang ada dan tidak dobel representasi.
+  const semuaSet = new Set(semuaKunci);
+  const barisUangAsli = (sub: Sub): Pembayaran[] => {
+    const terlihat = new Set<string>();
+    return sub.rows.filter((pp) => {
+      const target = [...(pp.target_ids ?? [])].sort();
+      if (target.length) {
+        const sisi = (pp.kind || 'P') === 'D' ? 'D:' : 'P:';
+        if (!target.some((id) => semuaSet.has(sisi + id))) return false;
+      }
+      const kunci = [(pp.kind || 'P'), pp.niat || '', Number(pp.jumlah) || 0, target.join(',')].join('|');
+      if (terlihat.has(kunci)) return false;
+      terlihat.add(kunci);
+      return true;
+    });
+  };
+
   interface Calon { sub: Sub; eksak: number; jumlah: number; sisa: number }
   const calon: Calon[] = [];
   for (const sub of subs) {
     const ids = new Set(sub.rows.map((pp) => pp.id));
     let eksak = 0;
     if (sub.jenis === 'TU') {
-      const asli = sub.rows.reduce((s, pp) => s + (Number(pp.jumlah) || 0), 0);
+      const asli = barisUangAsli(sub).reduce((s, pp) => s + (Number(pp.jumlah) || 0), 0);
       let pembilang = 0; // bagian baris tampil (berbobot editor)
       let pembilangUtuh = 0;
       let penyebut = 0; // seluruh bagian TU ini di semua item
@@ -238,7 +269,7 @@ export function cicilanBonDariPembayaran(
     } else {
       // Uang tunai asli grup pelunasan.
       let asli = 0;
-      for (const pp of sub.rows) {
+      for (const pp of barisUangAsli(sub)) {
         const jml = Number(pp.jumlah) || 0;
         if (pp.niat === 'TU') { asli += jml; continue; } // penyeimbang negatif
         if (pp.niat === 'Lunas' && (pp.target_ids ?? []).length === 1) {
