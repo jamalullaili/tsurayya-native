@@ -147,6 +147,7 @@ export function idBarisUangPembayaran(pembayaranMentah: Pembayaran[], alok: Hasi
   }
   const sah = new Set<string>();
   const representasi = new Set<string>();
+  const representasiLintasGrup = new Set<string>();
   const penyeimbangGrup = new Set<string>();
   // Baris teralokasi dan penyeimbang sisi P diproses dulu agar yang
   // dipertahankan adalah baris yang benar-benar menutup item.
@@ -168,6 +169,31 @@ export function idBarisUangPembayaran(pembayaranMentah: Pembayaran[], alok: Hasi
       const kunciRep = [grup, jumlah, target.join(',')].join('|');
       if (representasi.has(kunciRep)) continue;
       representasi.add(kunciRep);
+      // Representasi persis BEDA grup (hapus pembayaran lalu bayar
+      // lagi, salinan lama masih hidup di cache HP sebagai aktif —
+      // Sugianto/Bg 22 Des 06:44 TF dobel sesudah Reload): baris
+      // yang tidak teralokasi dan persis sama kind/niat/jumlah/
+      // target dengan baris yang sudah teralokasi bukan uang kedua.
+      // Bayar dua kali sungguhan bentuknya sama persis dan tidak
+      // terbedakan; kelebihan bayar SATU baris tetap tampil penuh.
+      const kunciLintas = [kind, pp.niat || '', jumlah, target.join(',')].join('|');
+      if (!teralokasi(pp) && representasiLintasGrup.has(kunciLintas)) continue;
+      if (teralokasi(pp)) representasiLintasGrup.add(kunciLintas);
+      // Pelunasan tidak teralokasi yang semua targetnya sudah lunas
+      // oleh pembayaran LAIN sebesar alokasi targetnya: salinan
+      // pelunasan yang sama (bentuk konversi/cash beda jumlah dari
+      // penutupnya), bukan uang kedua.
+      if (pp.niat === 'Lunas' && jumlah > 0 && !teralokasi(pp)) {
+        const peta = kind === 'D' ? alok.diluar : alok.trx;
+        let allocTarget = 0;
+        let semuaLunasLain = true;
+        for (const id of target) {
+          const a = peta.get(id);
+          if (!a || !a.lunas || !a.lunasPayId || a.lunasPayId === pp.id) { semuaLunasLain = false; break; }
+          allocTarget += a.jumlah;
+        }
+        if (semuaLunasLain && Math.abs(jumlah - allocTarget) <= 1) continue;
+      }
     }
     if (pp.niat === 'TU' && jumlah < 0 && pp.grup_id && grupAdaLunas.has(pp.grup_id)) {
       if (penyeimbangGrup.has(grup)) continue;
@@ -388,8 +414,27 @@ export function cicilanBonDariPembayaran(
     const sisi = (pp.kind || 'P') === 'D' ? 'D:' : 'P:';
     return target.some((id) => tampilSet.has(sisi + id));
   };
+  // Regresi ae41f8e (22 Des, "kemarin tidak ada masalah"): sebelum
+  // uang-asli-per-grup, cicilan murni rincian alokasi per item,
+  // jadi baris pembayaran ekstra apa pun (yatim, salinan terhapus
+  // di cache, nama lain se-grup, representasi dobel) menyumbang
+  // Rp0. Sesudahnya uang asli dijumlah dari SEMUA baris grup dan
+  // baris ekstra itu menggandakan TF. Batasnya dikembalikan:
+  // uang asli hanya dari baris yang benar-benar teralokasi ke
+  // item mana pun atau penutup item (kelebihan bayar satu baris
+  // teralokasi sebagian, uang penuhnya tetap tampil), ditambah
+  // penyeimbang negatif dan penanda Rp0. Potongan tetap tidak
+  // memotong TU/CASH tampil (alasan ae41f8e, kasus Bandi).
+  const teralokasiBon = new Set<string>();
+  for (const peta of [alok.trx, alok.diluar]) {
+    for (const a of peta.values()) {
+      if (a.lunasPayId) teralokasiBon.add(a.lunasPayId);
+      for (const x of a.rincian) if (x.jumlah !== 0) teralokasiBon.add(x.payId);
+    }
+  }
   const barisUangAsli = (sub: Sub): Pembayaran[] =>
-    sub.rows.filter((pp) => sahUang.has(pp.id) && milikBarisTampil(pp));
+    sub.rows.filter((pp) => sahUang.has(pp.id) && milikBarisTampil(pp)
+      && (teralokasiBon.has(pp.id) || (Number(pp.jumlah) || 0) <= 0));
 
   interface Calon { sub: Sub; eksak: number; jumlah: number; sisa: number }
   const calon: Calon[] = [];

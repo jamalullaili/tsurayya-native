@@ -1374,6 +1374,47 @@ console.log('=== Skenario AN: pembayaran terhapus tidak dihitung (Sugianto/Bg 22
 }
 
 
+console.log('=== Skenario AO: hapus pembayaran lalu bayar lagi tidak dobel (Sugianto/Bg 22 Des) ===');
+{
+  // Jamalul hapus pembayaran di Penjualan, di menu Pembayaran masih
+  // muncul tanpa kata lunas, lalu bayar lagi: TF jadi dobel
+  // 16.560.000. Salinan lama (sudah dihapus di server) masih hidup
+  // di cache HP sebagai aktif berdampingan bayar ulangnya, beda
+  // grup, persis sama jumlah/target. Uang sah hanya satu.
+  const itemAo = [trx('ao1', 'Sugianto/Bg', '2026-12-09', 8280000, 3801)];
+  const barisAo = [{ tgl: '2026-12-09', desk: 'Ori', qty: 120, harga: 69000, potongan: 0, kunciItem: 'P:ao1', potonganPerBaris: true, lunas: true }];
+  const paysAo = [
+    pay('aop1', 'Sugianto/Bg', '2026-12-17', 8280000, 'Lunas', 3811, { metode: 'TF', target_ids: ['ao1'], grup_id: 'gAoLama' }),
+    pay('aop2', 'Sugianto/Bg', '2026-12-17', 8280000, 'Lunas', 3812, { metode: 'TF', target_ids: ['ao1'], grup_id: 'gAoBaru' }),
+  ];
+  const alokAo = buatAlokasi(paysAo.slice(), itemAo.slice(), []);
+  cek('AO uang sah: salinan persis beda grup hanya satu', [...idBarisUangPembayaran(paysAo, alokAo)].length, 1);
+  const cicAo = cicilanBonDariPembayaran(barisAo, paysAo, alokAo, ['aop1', 'aop2']);
+  cek('AO cicilan TF sekali sesudah hapus+balayar lagi', cicAo.map((c) => c.jumlah).join(','), '8280000');
+  cek('AO kaki LUNAS tanggal di bawahnya, tanpa TF/SISA dobel',
+    kakiBon(barisAo, cicAo).filter((f) => f.l)
+      .map((f) => f.l + '=' + f.v + (f.tglDiBawahLabel ? '/' + f.tglDiBawahLabel : '')).join('|'),
+    'LUNAS=8.280.000/17/12/26');
+  // Varian TU+cash: salinan cash pelunasan beda grup persis sama
+  // tidak menggandakan cash (TU 5jt + cash 3.280.000 menutup 8.280.000).
+  const paysAoTu = [
+    pay('aotu', 'Sugianto/Bg', '2026-12-10', 5000000, 'TU', 3821, { metode: 'TF' }),
+    pay('aoc1', 'Sugianto/Bg', '2026-12-17', 3280000, 'Lunas', 3822, { metode: 'TF', target_ids: ['ao1'], grup_id: 'gAoTuLama' }),
+    pay('aoc2', 'Sugianto/Bg', '2026-12-17', 3280000, 'Lunas', 3823, { metode: 'TF', target_ids: ['ao1'], grup_id: 'gAoTuBaru' }),
+  ];
+  const alokAoTu = buatAlokasi(paysAoTu.slice(), itemAo.slice(), []);
+  const cicAoTu = cicilanBonDariPembayaran(barisAo, paysAoTu, alokAoTu, ['aotu', 'aoc1', 'aoc2']);
+  cek('AO TU+cash salinan cash beda grup: TU + cash sekali',
+    cicAoTu.map((c) => c.jumlah).sort((a, b) => a - b).join(','), '3280000,5000000');
+  // Kelebihan bayar SATU baris tetap tampil penuh SISA minus.
+  const paysAoLebih = [
+    pay('aol1', 'Sugianto/Bg', '2026-12-17', 9000000, 'Lunas', 3831, { metode: 'TF', target_ids: ['ao1'], grup_id: 'gAoLebih' }),
+  ];
+  const alokAoLebih = buatAlokasi(paysAoLebih.slice(), itemAo.slice(), []);
+  const cicAoLebih = cicilanBonDariPembayaran(barisAo, paysAoLebih, alokAoLebih, ['aol1']);
+  cek('AO kelebihan satu baris tetap penuh', cicAoLebih.map((c) => c.jumlah).join(','), '9000000');
+}
+
 console.log(gagal ? `\nHASIL: ${gagal} GAGAL` : '\nHASIL: SEMUA LULUS');
 process.exit(gagal ? 1 : 0);
 

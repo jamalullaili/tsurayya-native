@@ -68,6 +68,13 @@ interface EntriCache {
 }
 const cacheTabel = new Map<string, EntriCache>();
 const generasiTabel = new Map<string, number>();
+// Tabel yang cache lokalnya sedang dibuang (removeItem belum
+// selesai): baca cache lokal tidak boleh menghidupkan isinya lagi.
+// Tanpa ini, hapus pembayaran di Penjualan lalu pindah ke menu
+// Pembayaran bisa membaca salinan lama yang baris terhapusnya
+// masih aktif, dan bayar ulang menumpuk jadi dobel (Sugianto/Bg
+// 22 Des: hapus, masih muncul tanpa lunas, bayar lagi TF dobel).
+const cacheLokalDibuang = new Set<string>();
 
 // Kabar "data segar masuk" untuk layar yang sedang tampil. Digabung
 // (debounce) agar 10 tabel Dashboard yang selesai berurutan hanya memicu
@@ -101,13 +108,17 @@ function simpanCacheLokal(tabel: string, at: number, data: unknown[]) {
       // Cache sempat dibuang selagi menulis: jangan sampai tulisan lama
       // ini menghidupkan lagi cache yang sudah di-invalidate.
       if ((generasiTabel.get(tabel) ?? 0) !== generasi) {
-        AsyncStorage.removeItem(KUNCI_CACHE + tabel).catch(() => {});
+        cacheLokalDibuang.add(tabel);
+        AsyncStorage.removeItem(KUNCI_CACHE + tabel)
+          .catch(() => {})
+          .finally(() => { cacheLokalDibuang.delete(tabel); });
       }
     })
     .catch(() => {});
 }
 
 async function bacaCacheLokal(tabel: string): Promise<{ at: number; data: unknown[] } | null> {
+  if (cacheLokalDibuang.has(tabel)) return null;
   try {
     const teks = await AsyncStorage.getItem(KUNCI_CACHE + tabel);
     if (!teks) return null;
@@ -127,7 +138,10 @@ export function invalidateCache(tabel?: string | string[]) {
   for (const t of daftar) {
     generasiTabel.set(t, (generasiTabel.get(t) ?? 0) + 1);
     cacheTabel.delete(t);
-    AsyncStorage.removeItem(KUNCI_CACHE + t).catch(() => {});
+    cacheLokalDibuang.add(t);
+    AsyncStorage.removeItem(KUNCI_CACHE + t)
+      .catch(() => {})
+      .finally(() => { cacheLokalDibuang.delete(t); });
   }
 }
 
