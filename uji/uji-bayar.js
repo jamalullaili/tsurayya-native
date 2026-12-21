@@ -8,7 +8,7 @@
 //     --outDir /tmp/ujibayar --module commonjs --target es2020 --skipLibCheck
 //   cp uji/uji-bayar.js /tmp/ujibayar/uji.js && node /tmp/ujibayar/uji.js
 const { buatAlokasi, sisaTrx, sisaDiluar, totalDiluar, kunciNama, namaInduk, kunciGrup, kunciItemGrup, discGrup, pembayaranTanpaGrupEdit, riwayatGrupIds, kunciTerbuka, batasTanggalBayar, idSaldoTuGrup, warnaPengirim, PALET_PENGIRIM } = require('./hitung.js');
-const { buatBarisDiluar, cicilanBonDariPembayaran, cicilanDariBarisTampil, kakiBon, hargaBayarPangkat, nilaiTampilBelumBayar, potonganGrupPembayaran } = require('./bonKaki.js');
+const { buatBarisDiluar, cicilanBonDariPembayaran, cicilanDariBarisTampil, kakiBon, hargaBayarPangkat, jumlahBayarBaris, nilaiTampilBelumBayar, potonganGrupPembayaran } = require('./bonKaki.js');
 
 let gagal = 0;
 const cek = (label, aktual, harap) => {
@@ -1077,6 +1077,21 @@ console.log('=== Skenario AH: potongan grup tab Pembayaran Bon (Jamalul 22 Des) 
   const alokK = buatAlokasi(grupK.slice(), itemK.slice(), []);
   cek('AH Kontanan potongan item pertama saja', potonganGrupPembayaran(grupK.map((x) => x.id), alokK, 'ahk1'), 10000);
   cek('AH Kontanan potongan item kedua saja', potonganGrupPembayaran(grupK.map((x) => x.id), alokK, 'ahk2'), 30000);
+}
+
+console.log('=== Skenario AI: jumlah bayar baris bon tampil (Jamalul 22 Des) ===');
+{
+  // Total asli beda dari jumlah bayar karena potongan: keduanya
+  // tampil di baris itu, bukan hanya total asli berubah merah.
+  cek('AI baris berpotongan jumlah bayarnya', jumlahBayarBaris({ tgl: '', desk: 'Tv', qty: 40, harga: 68000, potongan: 10000 }), 2710000);
+  cek('AI baris tanpa potongan tanpa baris kedua', jumlahBayarBaris({ tgl: '', desk: 'Spa', qty: 60, harga: 50000, potongan: 0 }), undefined);
+  cek('AI Diluar nominal berpotongan', jumlahBayarBaris({ tgl: '', desk: '', qty: null, harga: null, nominal: 1000000, potongan: 25000 }), 975000);
+  cek('AI potongan penuh bayar nol tetap tampil', jumlahBayarBaris({ tgl: '', desk: 'Tv', qty: 10, harga: 50000, potongan: 500000 }), 0);
+  // Nasikin: pangkat harga per kilo dan jumlah bayar total baris
+  // dua keterangan berbeda, keduanya tampil tidak dobel.
+  const nasikin = { tgl: '', desk: 'Ori', qty: 80, harga: 69000, potongan: 90000, potonganPerBaris: true };
+  cek('AI Nasikin pangkat tetap 68', hargaBayarPangkat(nasikin), '68');
+  cek('AI Nasikin jumlah bayar total baris', jumlahBayarBaris(nasikin), 5430000);
 }
 
 console.log(gagal ? `\nHASIL: ${gagal} GAGAL` : '\nHASIL: SEMUA LULUS');
