@@ -122,7 +122,7 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
     .c { margin:0; font-size:9pt; font-weight:700; } .c2 { margin:0; font-size:8pt; font-weight:700; }
     .garis { height:1.1mm; background:#0b2f5b; margin:2mm 0; }
     .yth { display:flex; align-items:flex-end; margin-bottom:1.5mm; font-weight:800; }
-    .ythL { width:${100 - ythFlex}%; text-align:right; padding-right:1mm; box-sizing:border-box; font-size:10.5pt; }
+    .ythL { width:${100 - ythFlex}%; text-align:right; padding-right:1mm; box-sizing:border-box; font-size:10.5pt; white-space:nowrap; overflow:hidden; }
     .ythN { width:${ythFlex}%; border-bottom:0.35mm dotted #0b2f5b; padding:0 0.7mm 0.6mm 1mm; box-sizing:border-box; font-size:${ythUkuran}pt; white-space:nowrap; overflow:hidden; }
     table { width:100%; border-collapse:collapse; font-size:9px; }
     thead { display:table-header-group; }
@@ -1141,14 +1141,23 @@ function tataYth(nama: string, lebarIsi = 304, ukuranFont = 15.5, bantalan = 8):
   if (!bersih) return { flex: 31.7, ukuran: ukuranFont };
   let em = 0;
   for (const c of bersih) {
-    em += LEBAR_HURUF_YTH[c] ?? (c >= '0' && c <= '9' ? 0.586 : 0.65);
+    em += LEBAR_HURUF_YTH[c] ?? (c >= '0' && c <= '9' ? 0.586 : 0.72);
   }
-  const perlu = ((em * ukuranFont + bantalan) / lebarIsi) * 100;
-  if (perlu <= 64) return { flex: Math.max(31.7, perlu), ukuran: ukuranFont };
-  // Kecilkan pas secukupnya untuk kolom maksimum flex 64,
-  // dibulatkan ke bawah 0,1 agar tidak patah/melewati titik.
-  const ukuran = Math.floor(((lebarIsi * 0.64 - bantalan) / em) * 0.98 * 10) / 10;
-  return { flex: 64, ukuran };
+  // Pengaman 6%: lebar nyata di HP bisa sedikit lebih besar dari
+  // metrik font (pembulatan Android, huruf di luar tabel), dan
+  // hitungan yang pas-pasan terbukti masih patah/terpotong di HP
+  // Jamalul 22 Des. Kolom maksimum juga dibatasi agar label
+  // "Kepada Yth :" (±6,44em + bantalan) selalu muat satu baris,
+  // termasuk di HP sempit — sebelumnya flex 64 tetap membuat
+  // labelnya patah di lebar kecil.
+  const aman = 1.06;
+  const flexMaks = Math.min(64, Math.max(31.7, 100 - ((6.44 * ukuranFont + 8) / lebarIsi) * 100));
+  const perlu = ((em * aman * ukuranFont + bantalan) / lebarIsi) * 100;
+  if (perlu <= flexMaks) return { flex: Math.max(31.7, perlu), ukuran: ukuranFont };
+  // Kecilkan pas secukupnya untuk kolom maksimum, dibulatkan ke
+  // bawah 0,1 agar tetap satu baris di dalam garis titik.
+  const ukuran = Math.max(6, Math.floor(((lebarIsi * flexMaks) / 100 - bantalan) / (em * aman) * 10) / 10);
+  return { flex: flexMaks, ukuran };
 }
 
 // Bon per siklus dari tab Pembayaran (Jamalul 17 Des 05:48): hanya
@@ -1725,7 +1734,7 @@ function CetakBon({ route, navigation }: any) {
             </View>
             <View style={s.kopRule} />
             <View style={s.ythRow}>
-              <Text style={[s.ythLabel, { flex: 100 - ythFlex, textAlign: 'right', paddingRight: 4 }]}>Kepada Yth :</Text>
+              <Text style={[s.ythLabel, { flex: 100 - ythFlex, textAlign: 'right', paddingRight: 4 }]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>Kepada Yth :</Text>
               <View style={{ flex: ythFlex, borderBottomWidth: 1, borderBottomColor: theme.colors.navy, borderStyle: 'dotted', paddingBottom: 2, overflow: 'hidden' }}>
                 {/* Ukuran nama dasar 15,5 (s.ythNama) dan garis
                     titiknya tetap sampai ujung kanan seperti
@@ -1737,7 +1746,7 @@ function CetakBon({ route, navigation }: any) {
                     baris, tidak patah. adjustsFontSizeToFit tidak
                     dipakai karena di Android bisa menyusut
                     berlebihan/hilang. */}
-                <Text style={[s.ythNama, { fontSize: ythUkuran, paddingLeft: 3, paddingRight: 2 }]} numberOfLines={1}>{kepadaLabel || ''}</Text>
+                <Text style={[s.ythNama, { fontSize: ythUkuran, paddingLeft: 3, paddingRight: 2 }]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{kepadaLabel || ''}</Text>
               </View>
             </View>
             <View style={s.tabel}>
