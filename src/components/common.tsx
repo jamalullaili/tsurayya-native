@@ -27,7 +27,7 @@ export function GradientBg() {
 }
 
 /**
- * Lapisan kaca navigasi SATU-SATUNYA untuk menu floating dan sticky
+ * Lapisan kaca biru navy untuk menu floating saja
  * header (Jamalul 23 Des 01:58: harus sama persis). Urutan lapisan
  * identik di kedua permukaan: blur, kompensasi latar (menelan beda
  * latar belakang kartu putih vs gradien), tint, kilau atas, pantulan
@@ -40,7 +40,7 @@ export function KacaNavLatar({ radius = 0 }: { radius?: number }) {
     <View style={[...penuh, { overflow: 'hidden' }]} pointerEvents="none">
       <BlurView
         intensity={kacaNav.blurIntensity}
-        tint="light"
+        tint="dark"
         experimentalBlurMethod="dimezisBlurView"
         style={[...penuh, { backgroundColor: kacaNav.blurLatar, overflow: 'hidden' }]}
       />
@@ -102,7 +102,6 @@ export function AppHeader({ sticky, tanggal }: { sticky?: boolean; tanggal?: str
   // ter-blur. Padding horizontal 16 konsisten dengan isi screen.
   return (
     <View style={s.headerSticky}>
-      <KacaNavLatar />
       <View style={[s.header, { marginBottom: 0 }]}>{isi}</View>
     </View>
   );
@@ -381,11 +380,14 @@ const s = StyleSheet.create({
   glassIsi: { padding: 20 },
   glassBlur: { backgroundColor: 'rgba(255,255,255,0.4)' },
   glassSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 88 },
+  // Sticky putih seperti awal, full (Jamalul 23 Des 2026); yang biru
+  // navy glass hanya menu floating.
   headerSticky: {
-    paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, overflow: 'hidden',
-    backgroundColor: kacaNav.latar,
-    borderBottomWidth: 1, borderBottomColor: kacaNav.tepi, zIndex: 10,
-    ...kacaNav.bayangan,
+    paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10,
+    backgroundColor: 'rgba(255,255,255,0.96)',
+    borderBottomWidth: 1, borderBottomColor: 'rgba(11,47,91,0.08)', zIndex: 10,
+    shadowColor: '#35507a', shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.08, shadowRadius: 12, elevation: 4,
   },
   kacaNavKilau: { position: 'absolute', top: 0, left: 0, right: 0, height: 34 },
   kacaNavPantulan: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 22 },

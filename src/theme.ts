@@ -99,35 +99,28 @@ export const theme = {
   },
 } as const;
 
-// Satu patokan glassmorphism menu floating + sticky header (Jamalul
-// 23 Des 2026: warnanya harus sama persis). Tint biru-lavender inilah
-// yang membuat kaca terbaca di atas kartu putih; kedua permukaan
-// memakai nilai yang sama dari sini, tidak ditulis ulang sendiri.
+// Floating biru navy GLASS (Jamalul 23 Des 2026: bukan navy padat):
+// tembus pandang + blur gelap + kilau, isi di belakangnya tetap
+// samar terlihat. Sticky header TIDAK memakai ini — putih seperti
+// awal (lihat headerSticky di common.tsx).
 export const kacaNav = {
-  blurIntensity: 100,
-  latar: 'rgba(219,234,254,0.34)',
-  blurLatar: 'rgba(226,232,255,0.28)',
-  // Kompensasi latar (Jamalul 23 Des 01:58: sticky harus sama persis
-  // dengan floating): lapisan biru-lavender cukup pekat DI ATAS blur
-  // menelan perbedaan latar belakangnya — floating melayang di atas
-  // kartu putih, sticky di atas gradien biru, tanpa lapisan ini hasil
-  // visualnya tetap beda walau tint/blur-nya sama. Dengan kompensasi
-  // ini pengaruh latar belakang tinggal sisa kecil, dua-duanya tampil
-  // warna yang sama, tetap tembus pandang sedikit.
-  kompensasi: 'rgba(219,234,254,0.52)',
+  blurIntensity: 90,
+  latar: 'rgba(11,47,91,0.42)',
+  blurLatar: 'rgba(11,47,91,0.30)',
+  kompensasi: 'rgba(18,63,116,0.34)',
   bayangan: {
-    shadowColor: '#35507a',
+    shadowColor: '#0b2f5b',
     shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.18,
+    shadowOpacity: 0.28,
     shadowRadius: 30,
     elevation: 10,
   },
-  tint: ['rgba(191,219,254,0.44)', 'rgba(221,214,254,0.33)', 'rgba(219,234,254,0.26)'] as const,
+  tint: ['rgba(37,99,235,0.34)', 'rgba(18,63,116,0.30)', 'rgba(11,47,91,0.38)'] as const,
   tintLocations: [0, 0.55, 1] as const,
-  kilau: ['rgba(255,255,255,0.65)', 'rgba(255,255,255,0.18)', 'rgba(255,255,255,0)'] as const,
+  kilau: ['rgba(255,255,255,0.38)', 'rgba(255,255,255,0.10)', 'rgba(255,255,255,0)'] as const,
   kilauLocations: [0, 0.4, 1] as const,
-  pantulan: ['rgba(255,255,255,0)', 'rgba(255,255,255,0.30)'] as const,
-  tepi: 'rgba(255,255,255,0.85)',
-  cahayaAtas: 'rgba(255,255,255,0.75)',
-  cahayaBawah: 'rgba(255,255,255,0.65)',
+  pantulan: ['rgba(255,255,255,0)', 'rgba(147,197,253,0.20)'] as const,
+  tepi: 'rgba(255,255,255,0.45)',
+  cahayaAtas: 'rgba(255,255,255,0.55)',
+  cahayaBawah: 'rgba(147,197,253,0.35)',
 } as const;
