@@ -87,16 +87,15 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
   // berlogo, Yth di kolom TOTAL, tukar berlatar hijau lembut,
   // lingkaran LUNAS gambar coretan asli, stempel LUNAS miring samar,
   // dan tinggi mengalir antar halaman (siklus panjang tidak terpotong).
-  // Kolom DESKRIPSI PDF dilebarkan jadi 20,5% (dari QTY)
-  // agar kepala dan isinya tidak mengecil jauh dari kolom lain;
-  // lebar isi ±263pt, kolomnya ±71,9px, bantalan padding 1mm
-  // kiri-kanan ±7,6px, huruf dasar tabel 9px. Yang masih
-  // kepanjangan dikecilkan sedikit saja agar satu baris, dan
-  // tinggi barisnya sama (line-height + vertical-align tengah)
-  // supaya sejajar rapi dengan kolom lain (Jamalul 22 Des:
-  // jangan cuma satu baris, harus rapih).
-  const lebarKolomDeskPdf = 263 * 0.205 / 0.75;
-  const ukuranKepalaDeskPdf = ukuranDeskripsi('DESKRIPSI', lebarKolomDeskPdf, 9, 7.6);
+  // Kepala kolom DESK (singkatan DESKRIPSI, Jamalul 22 Des)
+  // supaya kolomnya tidak lebar: kembali 16,5% seperti semula,
+  // QTY 15,8%. Lebar isi ±263pt, kolomnya ±57,9px, bantalan
+  // padding 1mm kiri-kanan ±7,6px, huruf dasar tabel 9px. Isi
+  // yang kepanjangan dikecilkan sedikit saja agar satu baris,
+  // dan tinggi barisnya sama (line-height + vertical-align
+  // tengah) supaya sejajar rapi dengan kolom lain.
+  const lebarKolomDeskPdf = 263 * 0.165 / 0.75;
+  const ukuranKepalaDeskPdf = ukuranDeskripsi('DESK', lebarKolomDeskPdf, 9, 7.6);
   const body = rows.map((r) => `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri deskripsi" style="font-size:${ukuranDeskripsi(r.desk, lebarKolomDeskPdf, 9, 7.6)}px">${escapeHtml(r.desk)}</td><td>${escapeHtml(r.qty)}</td><td>${escapeHtml(r.harga)}${r.bayar ? `<sup style="font-size:7pt;color:#047857;font-weight:800"> ${escapeHtml(r.bayar)}</sup>` : ''}</td><td class="kanan"${r.pot ? ' style="color:#be123c;font-weight:800"' : ''}>${escapeHtml(r.total)}${r.totalBayar !== undefined ? `<br><span style="color:#047857;font-weight:400">${escapeHtml(r.totalBayar)}</span>` : ''}</td></tr>`).join('');
   const foot = footer.map((f) => {
     if (f.baris) return `<tr style="color:${f.warna || '#047857'};background:#ecfdf5"><td>${escapeHtml(f.baris.tgl)}</td><td class="kiri deskripsi" style="font-size:${ukuranDeskripsi(f.baris.desk, lebarKolomDeskPdf, 9, 7.6)}px">${escapeHtml(f.baris.desk)}</td><td>${escapeHtml(f.baris.qty)}</td><td>${escapeHtml(f.baris.harga)}</td><td class="kanan">${escapeHtml(f.baris.total)}</td></tr>`;
@@ -154,8 +153,8 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
     </div></div>
     <div class="garis"></div>
     <div class="yth"><div class="ythL">Kepada Yth :</div><div class="ythN">${escapeHtml(kepada || '-')}</div></div>
-    <table><colgroup><col style="width:16.5%"><col style="width:20.5%"><col style="width:11.8%"><col style="width:19.5%"><col style="width:31.7%"></colgroup>
-    <thead><tr><th>TGL</th><th class="deskripsi" style="font-size:${ukuranKepalaDeskPdf}px">DESKRIPSI</th><th>QTY</th><th>HARGA</th><th>TOTAL HARGA</th></tr></thead>
+    <table><colgroup><col style="width:16.5%"><col style="width:16.5%"><col style="width:15.8%"><col style="width:19.5%"><col style="width:31.7%"></colgroup>
+    <thead><tr><th>TGL</th><th class="deskripsi" style="font-size:${ukuranKepalaDeskPdf}px">DESK</th><th>QTY</th><th>HARGA</th><th>TOTAL HARGA</th></tr></thead>
     <tbody>${body}</tbody>
     <tfoot>${foot}</tfoot></table>
     ${adaLunas ? '<div class="stempel"><span>LUNAS</span></div>' : ''}
@@ -1389,16 +1388,16 @@ function CetakBon({ route, navigation }: any) {
   // melewati garis titik di lebar HP apa pun.
   const lebarJendela = useWindowDimensions().width;
   const { flex: ythFlex, ukuran: ythUkuran } = tataYth(kepadaLabel, Math.max(240, lebarJendela - 56));
-  // Kolom DESKRIPSI layar dilebarkan flex 20,5 (dari QTY,
-  // TOTAL dan Yth tidak digeser) agar kepala dan isinya tidak
-  // mengecil jauh dari kolom lain; kepala (dasar 12, bantalan
-  // 1+1) dan isi (dasar 13,5, bantalan kiri 5 + kanan 3) yang
-  // masih kepanjangan dikecilkan sedikit saja agar satu baris.
-  // Tinggi baris semua sel sama (lineHeight di thCell/tdCell)
-  // supaya teks DESKRIPSI sejajar rapi dengan kolom lain,
-  // bukan cuma satu baris (Jamalul 22 Des).
-  const lebarKolomDesk = Math.max(240, lebarJendela - 56) * 0.205;
-  const ukuranKepalaDesk = ukuranDeskripsi('DESKRIPSI', lebarKolomDesk, 12, 2);
+  // Kepala kolom DESK (singkatan DESKRIPSI, Jamalul 22 Des)
+  // supaya kolomnya tidak lebar: kembali flex 16,5 seperti
+  // semula, QTY 15,8, TOTAL dan Yth tidak digeser. Kepala
+  // (dasar 12, bantalan 1+1) dan isi (dasar 13,5, bantalan
+  // kiri 5 + kanan 3) yang kepanjangan dikecilkan sedikit
+  // saja agar satu baris. Tinggi baris semua sel sama
+  // (lineHeight di thCell/tdCell) supaya teksnya sejajar rapi
+  // dengan kolom lain, bukan cuma satu baris.
+  const lebarKolomDesk = Math.max(240, lebarJendela - 56) * 0.165;
+  const ukuranKepalaDesk = ukuranDeskripsi('DESK', lebarKolomDesk, 12, 2);
   const rowsMentah: BarisNota[] = manual ?? siklus?.rows ?? (auto && !auto.allLunas ? auto.rows : []);
   const kunciBarisDari = (r: BarisNota, i: number) => r.kunciBaris ?? `manual:${i}:${r.tgl}:${r.desk}`;
   const rowsTampil = rowsMentah.filter((r, i) => !keluar.includes(kunciBarisDari(r, i)));
@@ -1796,11 +1795,11 @@ function CetakBon({ route, navigation }: any) {
             <View style={s.tabel}>
               <View style={[s.tr, s.trHead]}>
                 <Text style={[s.thCell, { flex: 16.5 }]}>TGL</Text>
-                <Text style={[s.thCell, { flex: 20.5, fontSize: ukuranKepalaDesk, paddingHorizontal: 1 }]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>DESKRIPSI</Text>
-                <Text style={[s.thCell, { flex: 11.8 }]}>QTY</Text>
+                <Text style={[s.thCell, { flex: 16.5, fontSize: ukuranKepalaDesk, paddingHorizontal: 1 }]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>DESK</Text>
+                <Text style={[s.thCell, { flex: 15.8 }]}>QTY</Text>
                 <Text style={[s.thCell, { flex: 19.5 }]}>HARGA</Text>
                 <Text style={[s.thCell, { flex: 31.7 }]}>TOTAL HARGA</Text>
-                {[16.5, 37, 48.8, 68.3].map((p) => (
+                {[16.5, 33, 48.8, 68.3].map((p) => (
                   <View key={'gh' + p} pointerEvents="none" style={[s.garisVHead, { left: `${p}%` as any }]} />
                 ))}
                 <View pointerEvents="none" style={[s.garisVHead, { right: 0 }]} />
@@ -1808,8 +1807,8 @@ function CetakBon({ route, navigation }: any) {
               {barisKertas.map((r, i) => (
                 <View key={i} style={s.tr}>
                   <Text style={[s.tdCell, { flex: 16.5, textAlign: 'center', fontSize: 11.5 }]} numberOfLines={1}>{r.tgl}</Text>
-                  <Text style={[s.tdCell, { flex: 20.5, paddingLeft: 5, paddingRight: 3, fontSize: ukuranDeskripsi(r.desk, lebarKolomDesk, 13.5, 8) }]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{r.desk}</Text>
-                  <Text style={[s.tdCell, { flex: 11.8, textAlign: 'center', fontSize: 12.5 }]} numberOfLines={1}>{r.qty}</Text>
+                  <Text style={[s.tdCell, { flex: 16.5, paddingLeft: 5, paddingRight: 3, fontSize: ukuranDeskripsi(r.desk, lebarKolomDesk, 13.5, 8) }]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{r.desk}</Text>
+                  <Text style={[s.tdCell, { flex: 15.8, textAlign: 'center' }]} numberOfLines={1}>{r.qty}</Text>
                   <View style={[s.tdCell, { flex: 19.5, flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start' }]}><Text style={{ fontSize: 13, lineHeight: 16, color: '#0b2f5b' }}>{r.harga}</Text>{r.bayar ? <Text style={{ fontSize: 10, color: '#047857', fontFamily: theme.font.sansBlack, lineHeight: 12, marginLeft: 2, marginTop: 1 }}>{r.bayar}</Text> : null}</View>
                   <View style={[s.tdCell, i === barisKertas.length - 1 && footer[0]?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { flex: 31.7, alignItems: 'flex-end', paddingRight: 10 }]}>
                     <Text style={[{ fontSize: 13.5, lineHeight: 16, color: '#1e293b', fontFamily: theme.font.sansSemi, fontVariant: ['tabular-nums'] }, r.pot > 0 ? { color: '#be123c', fontFamily: theme.font.sansBlack } : null]} numberOfLines={1}>{r.total}</Text>
@@ -1841,8 +1840,8 @@ function CetakBon({ route, navigation }: any) {
                 if (f.baris) return (
                 <View key={'f' + i} style={[s.tr, { backgroundColor: '#ecfdf5' }]}>
                   <Text style={[s.tdCell, { flex: 16.5, textAlign: 'center', fontSize: 11.5, color: f.warna }]} numberOfLines={1}>{f.baris.tgl}</Text>
-                  <Text style={[s.tdCell, { flex: 20.5, paddingLeft: 5, paddingRight: 3, color: f.warna, fontSize: ukuranDeskripsi(f.baris.desk, lebarKolomDesk, 13.5, 8) }]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{f.baris.desk}</Text>
-                  <Text style={[s.tdCell, { flex: 11.8, textAlign: 'center', fontSize: 12.5, color: f.warna }]} numberOfLines={1}>{f.baris.qty}</Text>
+                  <Text style={[s.tdCell, { flex: 16.5, paddingLeft: 5, paddingRight: 3, color: f.warna, fontSize: ukuranDeskripsi(f.baris.desk, lebarKolomDesk, 13.5, 8) }]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{f.baris.desk}</Text>
+                  <Text style={[s.tdCell, { flex: 15.8, textAlign: 'center', color: f.warna }]} numberOfLines={1}>{f.baris.qty}</Text>
                   <Text style={[s.tdCell, { flex: 19.5, textAlign: 'center', color: f.warna }]} numberOfLines={1}>{f.baris.harga}</Text>
                   <Text style={[s.tdCell, { flex: 31.7, textAlign: 'right', paddingRight: 10, color: f.warna }]} numberOfLines={1}>{f.baris.total}</Text>
                 </View>
@@ -1851,8 +1850,8 @@ function CetakBon({ route, navigation }: any) {
                 <React.Fragment key={'f' + i}>
                 <View style={s.tr}>
                   <Text style={[s.tdCell, { flex: 16.5 }]}>{''}</Text>
-                  <Text style={[s.tdCell, { flex: 20.5 }]}>{''}</Text>
-                  <Text style={[s.tdCell, { flex: 11.8 }]}>{''}</Text>
+                  <Text style={[s.tdCell, { flex: 16.5 }]}>{''}</Text>
+                  <Text style={[s.tdCell, { flex: 15.8 }]}>{''}</Text>
                   {f.tglDiBawahLabel ? (
                   <View style={[s.tdCell, { flex: 19.5, alignItems: 'flex-end' }]}>
                     <Text style={[s.footLabel, { color: f.warna, fontSize: fsL }]} numberOfLines={1}>{f.l}</Text>
@@ -1877,7 +1876,7 @@ function CetakBon({ route, navigation }: any) {
                 </React.Fragment>
                 );
               })}
-              {[16.5, 37, 48.8, 68.3].map((p) => (
+              {[16.5, 33, 48.8, 68.3].map((p) => (
                 <View key={'gv' + p} pointerEvents="none" style={[s.garisV, { left: `${p}%` as any }]} />
               ))}
               <View pointerEvents="none" style={[s.garisV, { right: 0 }]} />
