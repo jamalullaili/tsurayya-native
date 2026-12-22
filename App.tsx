@@ -65,7 +65,7 @@ function GlassTabBar({ state, navigation }: any) {
   return (
     <View style={[bar.wrap, { paddingBottom: Math.max(12, insets.bottom) }]} pointerEvents="box-none">
       <View style={bar.pill} onLayout={(e) => setLebarPill(e.nativeEvent.layout.width)}>
-        <KacaNavLatar radius={28} />
+        <KacaNavLatar radius={999} />
         {/* Sliding pill: kapsul aktif bergeser halus mengikuti menu dipilih. */}
         {lebarItem > 0 && (
           <Animated.View pointerEvents="none" style={[bar.kapsulAktif, { width: lebarItem, transform: [{ translateX: geser }] }]}>
@@ -114,11 +114,11 @@ const bar = StyleSheet.create({
   // aktif lembut bergeser halus. Bentuk kapsul penuh, sempit dari tepi.
   pill: {
     flexDirection: 'row', backgroundColor: kacaNav.latar,
-    borderRadius: 28, borderWidth: 1, borderColor: kacaNav.tepi,
+    borderRadius: 999, borderWidth: 1, borderColor: kacaNav.tepi,
     paddingHorizontal: 6, paddingVertical: 6,
     ...kacaNav.bayangan,
   },
-  kapsulAktif: { position: 'absolute', top: 6, bottom: 6, left: 6, borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.90)', shadowColor: '#35507a', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.20, shadowRadius: 10, elevation: 3 },
+  kapsulAktif: { position: 'absolute', top: 6, bottom: 6, left: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.90)', shadowColor: '#35507a', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.20, shadowRadius: 10, elevation: 3 },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 7, borderRadius: 999 },
   label: { fontSize: 10, fontWeight: '500', color: 'rgba(11,47,91,0.55)', letterSpacing: 0.2 },
   labelActive: { color: '#ffffff', fontWeight: '700' },

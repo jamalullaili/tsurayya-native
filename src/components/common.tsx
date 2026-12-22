@@ -28,10 +28,11 @@ export function GradientBg() {
 
 /**
  * Lapisan kaca navigasi SATU-SATUNYA untuk menu floating dan sticky
- * header, nilai persis web #tema-liquid-glass-iphone (lihat kacaNav
- * di theme.ts): blur + background rgba(255,255,255,.42) + garis
- * cahaya inset atas rgba(255,255,255,.82). Tanpa lapisan tambahan;
- * di web pun hanya itu, kilau/tint ekstra justru membuatnya beda.
+ * header (Jamalul 23 Des 01:58: harus sama persis). Urutan lapisan
+ * identik di kedua permukaan: blur, kompensasi latar (menelan beda
+ * latar belakang kartu putih vs gradien), tint, kilau atas, pantulan
+ * bawah, garis cahaya. Jangan menulis ulang lapisan ini di tempat
+ * lain; beda satu nilai saja hasilnya terlihat beda di HP.
  */
 export function KacaNavLatar({ radius = 0 }: { radius?: number }) {
   const penuh = [StyleSheet.absoluteFill, { borderRadius: radius }] as const;
@@ -41,9 +42,14 @@ export function KacaNavLatar({ radius = 0 }: { radius?: number }) {
         intensity={kacaNav.blurIntensity}
         tint="light"
         experimentalBlurMethod="dimezisBlurView"
-        style={[...penuh, { backgroundColor: kacaNav.latar, overflow: 'hidden' }]}
+        style={[...penuh, { backgroundColor: kacaNav.blurLatar, overflow: 'hidden' }]}
       />
+      <View style={[...penuh, { backgroundColor: kacaNav.kompensasi }]} pointerEvents="none" />
+      <LinearGradient colors={[...kacaNav.tint]} locations={[...kacaNav.tintLocations]} style={penuh} pointerEvents="none" />
+      <LinearGradient colors={[...kacaNav.kilau]} locations={[...kacaNav.kilauLocations]} style={s.kacaNavKilau} pointerEvents="none" />
+      <LinearGradient colors={[...kacaNav.pantulan]} style={s.kacaNavPantulan} pointerEvents="none" />
       <View style={s.kacaNavCahayaAtas} pointerEvents="none" />
+      <View style={s.kacaNavCahayaBawah} pointerEvents="none" />
     </View>
   );
 }
@@ -381,7 +387,10 @@ const s = StyleSheet.create({
     borderBottomWidth: 1, borderBottomColor: kacaNav.tepi, zIndex: 10,
     ...kacaNav.bayangan,
   },
-  kacaNavCahayaAtas: { position: 'absolute', top: 0, left: 0, right: 0, height: 1, backgroundColor: kacaNav.cahayaAtas },
+  kacaNavKilau: { position: 'absolute', top: 0, left: 0, right: 0, height: 34 },
+  kacaNavPantulan: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 22 },
+  kacaNavCahayaAtas: { position: 'absolute', top: 1, left: 14, right: 14, height: 1, borderRadius: 999, backgroundColor: kacaNav.cahayaAtas },
+  kacaNavCahayaBawah: { position: 'absolute', bottom: 1, left: 18, right: 18, height: 1, borderRadius: 999, backgroundColor: kacaNav.cahayaBawah },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
   headerLogo: { width: 44, height: 44 },
   // Judul header memakai Playfair Display Black tertanam (pendekatan Georgia webfont);
