@@ -96,8 +96,9 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
   // tengah) supaya sejajar rapi dengan kolom lain.
   const lebarKolomDeskPdf = 263 * 0.165 / 0.75;
   const ukuranKepalaDeskPdf = ukuranDeskripsi('DESK', lebarKolomDeskPdf, 9, 7.6);
-  // Isi selain tanggal dan JUMLAH/TU/SISA sama persis isi DESK
-  // PDF: satu ukuran per baris mengikuti isi DESK (DESK panjang
+  // Isi selain tanggal sama persis isi DESK PDF (JUMLAH/TU/SISA
+  // ukurannya saja yang disamakan, ketebalannya tetap): satu
+  // ukuran per baris mengikuti isi DESK (DESK panjang
   // mengecil, sebaris ikut mengecil), berat normal, angka
   // tabular; pangkat harga bayar tetap kecil.
   const gayaIsiPdf = (desk: string) => `font-size:${ukuranDeskripsi(desk, lebarKolomDeskPdf, 9, 7.6)}px;font-weight:400;font-variant-numeric:tabular-nums`;
@@ -107,14 +108,23 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
     // tabel, beda dari isi DESK; samakan persis (tanggal tetap).
     if (f.baris) { const g = gayaIsiPdf(f.baris.desk); return `<tr style="color:${f.warna || '#047857'};background:#ecfdf5"><td>${escapeHtml(f.baris.tgl)}</td><td class="kiri deskripsi" style="${g}">${escapeHtml(f.baris.desk)}</td><td style="${g}">${escapeHtml(f.baris.qty)}</td><td style="${g}">${escapeHtml(f.baris.harga)}</td><td class="kanan" style="${g}">${escapeHtml(f.baris.total)}</td></tr>`; }
     const warnaKaki = f.warna || (f.red ? '#be123c' : '');
-    // JUMLAH, cicilan TU, dan SISA tetap seperti semula;
-    // POTONGAN/LUNAS sama isi DESK PDF (9px, berat normal).
-    const tetapKakiPdf = f.l === 'JUMLAH' || f.l === 'SISA' || (f.kecil && f.l !== 'POTONGAN');
-    const gayaFontKakiPdf = tetapKakiPdf
-      ? (f.kecil ? ';font-size:7.5pt;font-weight:400' : '')
+    // Ukuran JUMLAH, cicilan TU, dan SISA disamakan sekalian
+    // dengan isi DESK PDF (9px), hanya ukurannya: ketebalannya
+    // tetap seperti semula (JUMLAH/SISA ikut tebal 700 kaki
+    // tabel, cicilan tetap berat normal), dan label tanggal
+    // cicilan tetap kecil seperti semula.
+    const cicilanKakiPdf = f.kecil && f.l !== 'POTONGAN';
+    const tetapKakiPdf = f.l === 'JUMLAH' || f.l === 'SISA' || cicilanKakiPdf;
+    const gayaFontLabelPdf = cicilanKakiPdf
+      ? ';font-size:7.5pt;font-weight:400'
+      : tetapKakiPdf
+        ? ';font-size:9px'
+        : ';font-size:9px;font-weight:400;font-variant-numeric:tabular-nums';
+    const gayaFontNilaiPdf = tetapKakiPdf && !cicilanKakiPdf
+      ? ';font-size:9px;font-variant-numeric:tabular-nums'
       : ';font-size:9px;font-weight:400;font-variant-numeric:tabular-nums';
-    const gayaL = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}${gayaFontKakiPdf}`;
-    const gayaV = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}${gayaFontKakiPdf}`;
+    const gayaL = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}${gayaFontLabelPdf}`;
+    const gayaV = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}${gayaFontNilaiPdf}`;
     const nilai = f.lingkaran
       ? (gambar?.coretan
         ? `<span style="position:relative;display:inline-block;padding:1pt 8pt"><img src="${gambar.coretan}" style="position:absolute;left:-14pt;right:-14pt;top:-9pt;bottom:-9pt;width:calc(100% + 28pt);height:calc(100% + 18pt)">${escapeHtml(f.v)}</span>`
@@ -1857,15 +1867,18 @@ function CetakBon({ route, navigation }: any) {
                 // Kalibrasi lebar Open Sans ExtraBold (lebih lebar dari
                 // Roboto): ambang lama membuat "Rp 29.625.0…" terpotong
                 // (screenshot Jamalul 9 Des 18:55).
-                // Tanpa "Rp" nilai kaki pendek (9–12 huruf) — satu
-                // ukuran wajar 15 untuk semua, pengaman 13 bila belasan.
-                // JUMLAH, cicilan TU, dan SISA tetap seperti
-                // semula; POTONGAN/LUNAS sama isi DESK layar
-                // (SemiBold 13,5). Tanggal di bawah LUNAS tetap.
-                const tetapKaki = f.l === 'JUMLAH' || f.l === 'SISA' || (f.kecil && f.l !== 'POTONGAN');
-                const fsV = tetapKaki ? (f.v.length <= 14 ? 15 : 13) : 13.5;
-                const fsL = tetapKaki
-                  ? (f.kecil ? (f.l.length <= 9 ? 11.5 : f.l.length <= 11 ? 10 : 9.5) : (f.l.length <= 7 ? 14 : 12.5))
+                // Ukuran JUMLAH, cicilan TU, dan SISA disamakan
+                // sekalian dengan isi DESK layar (13,5), hanya
+                // ukurannya: ketebalannya tetap seperti semula
+                // (JUMLAH/SISA dan nominal cicilan tetap
+                // sansBlack, label cicilan tetap SemiBold), dan
+                // label tanggal cicilan tetap kecil seperti
+                // semula. Tanggal di bawah LUNAS tetap.
+                const cicilanKaki = f.kecil && f.l !== 'POTONGAN';
+                const tetapKaki = f.l === 'JUMLAH' || f.l === 'SISA' || cicilanKaki;
+                const fsV = 13.5;
+                const fsL = cicilanKaki
+                  ? (f.l.length <= 9 ? 11.5 : f.l.length <= 11 ? 10 : 9.5)
                   : 13.5;
                 if (f.baris) {
                 const fsIsiTukar = ukuranDeskripsi(f.baris.desk, lebarKolomDesk, 13.5, 8);
@@ -1893,7 +1906,7 @@ function CetakBon({ route, navigation }: any) {
                     <Text style={{ fontFamily: theme.font.sansSemi, fontSize: 11, color: '#000000', fontVariant: ['tabular-nums'] }} numberOfLines={1}>{f.tglDiBawahLabel}</Text>
                   </View>
                   ) : (
-                  <Text style={[s.tdCell, s.footLabel, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, !tetapKaki || f.kecil ? { fontFamily: theme.font.sansSemi } : null, { fontSize: fsL, flex: 19.5 }]} numberOfLines={1} allowFontScaling={tetapKaki ? undefined : false}>{f.l}</Text>
+                  <Text style={[s.tdCell, s.footLabel, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, !tetapKaki || f.kecil ? { fontFamily: theme.font.sansSemi } : null, { fontSize: fsL, flex: 19.5 }]} numberOfLines={1} allowFontScaling={cicilanKaki ? undefined : false}>{f.l}</Text>
                   )}
                   {f.lingkaran ? (
                   <View style={[s.tdCell, { flex: 31.7, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 4 }]}>
@@ -1903,7 +1916,7 @@ function CetakBon({ route, navigation }: any) {
                     </View>
                   </View>
                   ) : (
-                  <Text style={[s.tdCell, s.footVal, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, tetapKaki ? null : { fontFamily: theme.font.sansSemi }, next?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { fontSize: fsV, flex: 31.7, textAlign: 'right', paddingRight: 10 }]} numberOfLines={1} allowFontScaling={tetapKaki ? undefined : false}>{f.v}</Text>
+                  <Text style={[s.tdCell, s.footVal, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, tetapKaki ? null : { fontFamily: theme.font.sansSemi }, next?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { fontSize: fsV, flex: 31.7, textAlign: 'right', paddingRight: 10 }]} numberOfLines={1} allowFontScaling={false}>{f.v}</Text>
                   )}
                 </View>
                 </React.Fragment>
