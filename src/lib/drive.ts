@@ -4,19 +4,31 @@ import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
 import * as SecureStore from 'expo-secure-store';
 import * as Crypto from 'expo-crypto';
+import {
+  CLIENT_ID_ANDROID, CLIENT_ID_WEB, ENDPOINT_TOKEN, REDIRECT_WEB, SCOPE_DRIVE,
+  UMUR_PENDING_MS, badanRefresh, badanTukarKode, bangunUrlOtorisasiPkce,
+  base64KeBase64Url, base64UrlDariBytes, clientIdSah, keteranganJalurDrive,
+  pendingSah, pilihJalurDrive, redirectBalikAndroid, refreshBolehDipakai,
+  uraiResponsToken, uraiUrlBalikPkce,
+  type PendingLogin, type TokenDrive,
+} from './driveOAuth';
 
 WebBrowser.maybeCompleteAuthSession();
 
 // ============================================================================
-// Google Drive — mengikuti implementasi web (index.html):
-// OAuth implicit (response_type=token) dengan client ID & scope yang sama,
-// folder "ATS-TSURAYYA BACKUP", file cadangan JSON, maksimal 30 cadangan.
-// Token disimpan di SecureStore (bukan AsyncStorage) dan dibuang saat 401,
-// persis perilaku web yang mengosongkan token saat Drive menjawab 401.
+// Google Drive — folder "ATS-TSURAYYA BACKUP", file cadangan JSON,
+// maksimal 30 cadangan. Token disimpan di SecureStore (bukan AsyncStorage).
+//
+// Login dua jalur (konfigurasi + cara mengaktifkan: driveOAuth.ts):
+// - PKCE native (authorization code + PKCE, client Android, tanpa
+//   client_secret, refresh token bila Google memberi) untuk APK
+//   terpasang begitu CLIENT_ID_ANDROID terkonfigurasi. Jalur ini tidak
+//   bergantung halaman web, jadi web boleh mati untuk APK sesudahnya.
+// - Fallback implicit lama lewat oauth.html di web, hanya untuk Expo Go
+//   dan selama client Android belum terkonfigurasi. Selama fallback yang
+//   dipakai, web TIDAK boleh dimatikan untuk login Drive.
 // ============================================================================
 
-const CLIENT_ID = '747476887362-4mpjr3jdfi81e4lldspn5murtdnoj1st.apps.googleusercontent.com';
-const SCOPE = 'https://www.googleapis.com/auth/drive.file';
 const NAMA_FOLDER = 'ATS-TSURAYYA BACKUP';
 // Cadangan dari aplikasi diberi penanda nama sendiri agar pemangkasan 30
 // berkas tidak menghapus cadangan milik web di folder yang sama.
@@ -44,11 +56,10 @@ export function uraiUrlOAuth(url: string): { token: string; detik: number; state
 
 export interface DriveFile { id: string; name: string; createdTime?: string; }
 
-interface TokenTersimpan { token: string; kedaluwarsa: number; }
-
-/** Buang token Drive + state login yang menggantung. Dipanggil saat
- *  keluar, ganti akun, dan akun hanya-lihat masuk: token milik admin
- *  tidak boleh diwarisi akun berikutnya di HP yang sama. */
+/** Buang token Drive (termasuk refresh token di catatan yang sama) +
+ *  penanda login yang menggantung (state + verifier PKCE). Dipanggil
+ *  saat keluar, ganti akun, dan akun hanya-lihat masuk: token milik
+ *  admin tidak boleh diwarisi akun berikutnya di HP yang sama. */
 export async function hapusTokenDrive(): Promise<void> {
   await Promise.all([
     SecureStore.deleteItemAsync(KUNCI_TOKEN).catch(() => {}),
@@ -71,14 +82,120 @@ export function useGoogleDrive(aktif: boolean) {
   const [versiToken, setVersiToken] = useState(0);
   const folderRef = useRef<string | null>(null);
   const tokenSebelumnyaRef = useRef<string | null>(null);
+  const tokenRef = useRef<string | null>(null);
+  useEffect(() => { tokenRef.current = token; }, [token]);
+  // Petunjuk ada refresh token tersimpan (jalur PKCE); kebenaran akhirnya
+  // tetap catatan SecureStore yang diperiksa segarkanToken().
+  const punyaRefreshRef = useRef(false);
+  // Naik tiap sesi diputus: hasil tukar code/refresh yang tiba sesudah
+  // keluar/ganti akun tidak boleh memasang token lagi.
+  const generasiRef = useRef(0);
+  const segarkanBerjalanRef = useRef<Promise<string | null> | null>(null);
+  // State PKCE yang sudah dikonsumsi: balikan yang sama bisa tiba dua
+  // kali (hasil sesi browser + tautan dalam), code hanya boleh ditukar
+  // sekali.
+  const stateTerpakaiRef = useRef<Set<string>>(new Set());
 
-  const putuskan = useCallback(async (pesan?: string) => {
+  // makeRedirectUri() MELEMPAR error di aplikasi terpasang (standalone)
+  // bila skema tautan dalam belum terbaca — di Expo Go aman karena memakai
+  // proksi Expo. Kegagalan di sini TIDAK boleh menjatuhkan Dashboard yang
+  // memasang hook ini (kejadian 10 Des 2026: APK e1a4697 mati setiap
+  // habis login karena lemparan ini saat Dashboard pertama kali tampil).
+  const [diExpoGo] = useState(() => {
+    try { return AuthSession.makeRedirectUri().startsWith('exp://'); } catch { return false; }
+  });
+  const jalur = pilihJalurDrive(diExpoGo, CLIENT_ID_ANDROID);
+  const redirectPkce = jalur === 'pkce-native' ? redirectBalikAndroid(CLIENT_ID_ANDROID) : null;
+  const keteranganJalur = keteranganJalurDrive(jalur, diExpoGo);
+
+  /** Putuskan sesi Drive di layar. `hapusTersimpan` false hanya untuk
+   *  kegagalan refresh sementara (jaringan): refresh token tetap
+   *  disimpan agar percobaan berikutnya/aplikasi dibuka lagi bisa
+   *  memperpanjang sesi tanpa login ulang. */
+  const putuskan = useCallback(async (pesan?: string, hapusTersimpan = true) => {
+    generasiRef.current += 1;
     if (pesan) setGalatAuth(pesan);
     setToken(null);
     setKedaluwarsa(0);
     folderRef.current = null;
-    await hapusTokenDrive();
+    if (hapusTersimpan) {
+      punyaRefreshRef.current = false;
+      await hapusTokenDrive();
+    }
   }, []);
+
+  const simpanToken = useCallback(async (t: TokenDrive) => {
+    punyaRefreshRef.current = refreshBolehDipakai(t, CLIENT_ID_ANDROID);
+    await SecureStore.setItemAsync(KUNCI_TOKEN, JSON.stringify(t), {
+      keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+    }).catch(() => {});
+    setGalatAuth(null);
+    setKedaluwarsa(t.kedaluwarsa);
+    setToken(t.token);
+  }, []);
+
+  const bacaTokenTersimpan = useCallback(async (): Promise<TokenDrive | null> => {
+    try {
+      const mentah = await SecureStore.getItemAsync(KUNCI_TOKEN);
+      if (!mentah) return null;
+      const t = JSON.parse(mentah) as TokenDrive;
+      return t && typeof t.token === 'string' ? t : null;
+    } catch { return null; }
+  }, []);
+
+  /** Perpanjang sesi memakai refresh token (jalur PKCE saja, tanpa
+   *  client_secret). Satu penerbangan untuk semua pemanggil. Mengembalikan
+   *  token akses baru, atau null: refresh ditolak Google (invalid_grant)
+   *  berarti sesi benar-benar berakhir dan catatan dibuang; kegagalan
+   *  jaringan mempertahankan refresh token untuk dicoba lagi. */
+  const segarkanToken = useCallback((): Promise<string | null> => {
+    if (segarkanBerjalanRef.current) return segarkanBerjalanRef.current;
+    const jalan = (async (): Promise<string | null> => {
+      if (!aktifRef.current) return null;
+      const generasi = generasiRef.current;
+      const tersimpan = await bacaTokenTersimpan();
+      if (!refreshBolehDipakai(tersimpan, CLIENT_ID_ANDROID) || !tersimpan?.refreshToken) return null;
+      const clientId = clientIdSah(CLIENT_ID_ANDROID)!;
+      let data: any = null;
+      try {
+        const pembatal = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        const timer = pembatal ? setTimeout(() => pembatal.abort(), 30_000) : null;
+        try {
+          const res = await fetch(ENDPOINT_TOKEN, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: badanRefresh({ refreshToken: tersimpan.refreshToken, clientId }),
+            signal: pembatal?.signal,
+          });
+          data = await res.json().catch(() => null);
+        } finally { if (timer) clearTimeout(timer); }
+      } catch {
+        if (generasiRef.current === generasi && aktifRef.current) {
+          await putuskan('Sesi Google Drive gagal diperpanjang. Periksa koneksi, lalu hubungkan lagi.', false);
+        }
+        return null;
+      }
+      // Keluar/ganti akun selagi menunggu Google, atau catatan token
+      // sudah dibuang/diganti: hasil ini tidak boleh dipasang lagi.
+      if (generasiRef.current !== generasi || !aktifRef.current) return null;
+      const kini = await bacaTokenTersimpan();
+      if (!kini || kini.refreshToken !== tersimpan.refreshToken) return null;
+      const hasil = uraiResponsToken(data, Date.now(), clientId, tersimpan.refreshToken);
+      if (!hasil.ok) {
+        if (hasil.invalidGrant) {
+          await putuskan('Sesi Google Drive berakhir. Hubungkan lagi.');
+        } else {
+          await putuskan(`Sesi Google Drive gagal diperpanjang: ${hasil.error}`, false);
+        }
+        return null;
+      }
+      await simpanToken(hasil.token);
+      return hasil.token.token;
+    })();
+    segarkanBerjalanRef.current = jalan;
+    void jalan.finally(() => { if (segarkanBerjalanRef.current === jalan) segarkanBerjalanRef.current = null; });
+    return jalan;
+  }, [bacaTokenTersimpan, putuskan, simpanToken]);
 
   // Bukan admin (atau baru berganti jadi hanya-lihat selagi layar
   // terbuka): token yang sedang terpasang dibuang seketika.
@@ -95,94 +212,153 @@ export function useGoogleDrive(aktif: boolean) {
     setVersiToken((v) => v + 1);
   }, [token]);
 
-  // Token kedaluwarsa selagi aplikasi terbuka: putuskan tepat waktu,
-  // jangan menunggu 401 pada operasi berikutnya.
+  // Token kedaluwarsa selagi aplikasi terbuka: perpanjang lewat refresh
+  // token bila ada, selain itu putuskan tepat waktu — jangan menunggu
+  // 401 pada operasi berikutnya.
   useEffect(() => {
     if (!token || !kedaluwarsa) return;
     const sisa = kedaluwarsa - Date.now();
-    if (sisa <= 0) { void putuskan('Sesi Google Drive kedaluwarsa. Hubungkan lagi.'); return; }
-    const timer = setTimeout(() => { void putuskan('Sesi Google Drive kedaluwarsa. Hubungkan lagi.'); }, Math.min(sisa, 2_147_000_000));
+    const tangani = () => {
+      if (punyaRefreshRef.current) { void segarkanToken(); }
+      else void putuskan('Sesi Google Drive kedaluwarsa. Hubungkan lagi.');
+    };
+    if (sisa <= 0) { tangani(); return; }
+    const timer = setTimeout(tangani, Math.min(sisa, 2_147_000_000));
     return () => clearTimeout(timer);
-  }, [token, kedaluwarsa, putuskan]);
+  }, [token, kedaluwarsa, putuskan, segarkanToken]);
 
-  // makeRedirectUri() MELEMPAR error di aplikasi terpasang (standalone)
-  // bila skema tautan dalam belum terbaca — di Expo Go aman karena memakai
-  // proksi Expo. Kegagalan di sini TIDAK boleh menjatuhkan Dashboard yang
-  // memasang hook ini: tangkap dan pakai URI cadangan; login Drive akan
-  // gagal dengan pesan, bukan aplikasi mati (kejadian 10 Des 2026: APK
-  // e1a4697 mati setiap habis login karena lemparan ini saat Dashboard
-  // pertama kali tampil).
+  // --- Jalur fallback lama (implicit lewat oauth.html) ---
   // Google menolak alamat balik skema aplikasi (exp:// / ats-tsurayya://)
   // untuk Client ID web — Error 400 di HP Jamalul 12 Des 01:48. Alamat
   // baliknya halaman perantara https di web ATS-TSURAYYA yang meneruskan
   // token masuk ke aplikasi; alamat ini harus didaftarkan di Google
   // Cloud Console pada Authorized redirect URIs Client ID web.
-  const redirectUri = 'https://jamalullaili.github.io/ATS-TSURAYYA/oauth.html';
   // State OAuth kriptografis (bukan Math.random). State yang sama
   // dipakai request AuthSession dan penanda pending di SecureStore;
   // penanda pending dibuang begitu token diterima, jadi token balik
   // yang sama tidak bisa diputar ulang.
-  const [stateLogin] = useState(() => {
-    let diExpoGo = false;
-    try { diExpoGo = AuthSession.makeRedirectUri().startsWith('exp://'); } catch { /* aplikasi terpasang */ }
-    return `ats-${diExpoGo ? 'expo' : 'app'}-${Crypto.randomUUID()}`;
-  });
-  const tokenRef = useRef<string | null>(null);
-  useEffect(() => { tokenRef.current = token; }, [token]);
+  const [stateLogin] = useState(() => `ats-${diExpoGo ? 'expo' : 'app'}-${Crypto.randomUUID()}`);
 
   const [request, response, promptAsync] = AuthSession.useAuthRequest(
     {
-      clientId: CLIENT_ID,
-      scopes: [SCOPE],
+      clientId: CLIENT_ID_WEB,
+      scopes: [SCOPE_DRIVE],
       responseType: AuthSession.ResponseType.Token,
       // PKCE hanya untuk alur code; Google menolak code_challenge_method
       // pada alur token (error 400 di HP Jamalul 12 Des 01:41).
       usePKCE: false,
       state: stateLogin,
-      redirectUri,
+      redirectUri: REDIRECT_WEB,
       extraParams: { include_granted_scopes: 'true', prompt: 'select_account consent' },
     },
     { authorizationEndpoint: 'https://accounts.google.com/o/oauth2/v2/auth' },
   );
 
-  // Pulihkan token tersimpan yang belum kedaluwarsa (admin saja).
+  // Pulihkan token tersimpan (admin saja): yang belum kedaluwarsa
+  // langsung dipakai; yang kedaluwarsa tapi punya refresh token sah
+  // diperpanjang diam-diam; sisanya dibuang.
   useEffect(() => {
     if (!aktif) return;
     (async () => {
-      try {
-        const mentah = await SecureStore.getItemAsync(KUNCI_TOKEN);
-        if (!mentah) return;
-        const t = JSON.parse(mentah) as TokenTersimpan;
-        if (t.token && t.kedaluwarsa > Date.now() + 30_000) { setKedaluwarsa(t.kedaluwarsa); setToken(t.token); }
-        else await SecureStore.deleteItemAsync(KUNCI_TOKEN);
-      } catch { /* token tidak bisa dibaca: anggap belum terhubung */ }
+      const t = await bacaTokenTersimpan();
+      if (!t || !aktifRef.current) return;
+      punyaRefreshRef.current = refreshBolehDipakai(t, CLIENT_ID_ANDROID);
+      if (t.token && t.kedaluwarsa > Date.now() + 30_000) {
+        setKedaluwarsa(t.kedaluwarsa);
+        setToken(t.token);
+      } else if (punyaRefreshRef.current) {
+        await segarkanToken();
+      } else {
+        punyaRefreshRef.current = false;
+        await SecureStore.deleteItemAsync(KUNCI_TOKEN).catch(() => {});
+      }
     })();
-  }, [aktif]);
+  }, [aktif, bacaTokenTersimpan, segarkanToken]);
 
-  // Token balik dari oauth.html tiba sebagai tautan dalam, BUKAN lewat
-  // sesi browser AuthSession (alamat baliknya https, jadi browser tidak
-  // mengenalinya sebagai akhir sesi). Tangkap di sini; state dicocokkan
-  // dengan login yang dimulai dari aplikasi/Expo Go ini agar token yang
-  // nyasar ke aplikasi sebelah tidak diterima di sini.
+  const bacaPending = useCallback(async (): Promise<PendingLogin | null> => {
+    try {
+      const mentah = await SecureStore.getItemAsync(KUNCI_STATE);
+      return mentah ? (JSON.parse(mentah) as PendingLogin) : null;
+    } catch { return null; }
+  }, []);
+
+  /** Balikan jalur PKCE: cocokkan state+verifier pending yang belum
+   *  kedaluwarsa, konsumsi pending SEBELUM menukar code (code sekali
+   *  pakai; balikan dobel dari sesi browser + tautan dalam tidak boleh
+   *  menukar dua kali), lalu tukar code tanpa client_secret. */
+  const tanganiBalikPkce = useCallback(async (url: string) => {
+    if (!redirectPkce) return;
+    const hasil = uraiUrlBalikPkce(url, redirectPkce);
+    if (!hasil) return;
+    if (!aktifRef.current) { await hapusTokenDrive(); return; }
+    if (stateTerpakaiRef.current.has(hasil.state)) return;
+    stateTerpakaiRef.current.add(hasil.state);
+    const generasi = generasiRef.current;
+    const pending = await bacaPending();
+    if (!pendingSah(pending, hasil.state, 'pkce-native', Date.now()) || !pending?.verifier) {
+      // Balikan milik percobaan ini tapi sudah lewat 10 menit: beri
+      // tahu, jangan diam. State yang tidak dikenal tetap diabaikan.
+      if (pending?.state === hasil.state) {
+        await SecureStore.deleteItemAsync(KUNCI_STATE).catch(() => {});
+        setGalatAuth('Login Google kedaluwarsa sebelum selesai. Hubungkan lagi.');
+      }
+      return;
+    }
+    await SecureStore.deleteItemAsync(KUNCI_STATE).catch(() => {});
+    if (hasil.error) { setGalatAuth(hasil.error); return; }
+    const clientId = clientIdSah(CLIENT_ID_ANDROID)!;
+    let data: any = null;
+    try {
+      const pembatal = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = pembatal ? setTimeout(() => pembatal.abort(), 30_000) : null;
+      try {
+        const res = await fetch(ENDPOINT_TOKEN, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: badanTukarKode({
+            code: hasil.code, clientId, redirectUri: redirectPkce, codeVerifier: pending.verifier,
+          }),
+          signal: pembatal?.signal,
+        });
+        data = await res.json().catch(() => null);
+      } finally { if (timer) clearTimeout(timer); }
+    } catch {
+      setGalatAuth('Login Google gagal: penukaran kode tidak sampai ke Google. Periksa koneksi, lalu hubungkan lagi.');
+      return;
+    }
+    if (generasiRef.current !== generasi || !aktifRef.current) return;
+    // Refresh token lama client yang sama dipertahankan bila Google
+    // tidak memberi yang baru pada login ulang ini.
+    const lama = await bacaTokenTersimpan();
+    const refreshLama = lama && lama.clientId === clientId ? lama.refreshToken : undefined;
+    const tokenHasil = uraiResponsToken(data, Date.now(), clientId, refreshLama);
+    if (!tokenHasil.ok) {
+      setGalatAuth(`Login Google gagal: ${tokenHasil.error} Hubungkan lagi.`);
+      return;
+    }
+    await simpanToken(tokenHasil.token);
+  }, [redirectPkce, bacaPending, bacaTokenTersimpan, simpanToken]);
+
+  // Balikan login tiba sebagai tautan dalam: jalur PKCE lewat skema
+  // reversed-client-id, fallback lewat oauth.html yang meneruskan ke
+  // ats-tsurayya://oauth (atau exp://.../--/oauth di Expo Go). State
+  // dicocokkan dengan login yang dimulai dari aplikasi ini agar
+  // balikan yang nyasar ke aplikasi sebelah tidak diterima di sini.
+  // Jalur PKCE juga menangkap di sini selain hasil sesi browser, untuk
+  // keadaan aplikasi dimulai ulang oleh tautan baliknya.
   useEffect(() => {
     const tangani = async (url: string | null | undefined) => {
       if (!url) return;
+      if (redirectPkce && url.startsWith(redirectPkce)) { await tanganiBalikPkce(url); return; }
       const hasil = uraiUrlOAuth(url);
       if (!hasil) return;
       // Token balik yang tiba saat bukan admin dibuang, tidak disimpan.
       if (!aktifRef.current) { await hapusTokenDrive(); return; }
-      const pendingMentah = await SecureStore.getItemAsync(KUNCI_STATE).catch(() => null);
-      let pending: { state?: string; kedaluwarsa?: number } | null = null;
-      try { pending = pendingMentah ? JSON.parse(pendingMentah) : null; } catch { pending = null; }
-      if (!pending?.state || hasil.state !== pending.state || (pending.kedaluwarsa ?? 0) < Date.now()) return;
+      const pending = await bacaPending();
+      if (!pendingSah(pending, hasil.state, 'implicit-web', Date.now())) return;
       await SecureStore.deleteItemAsync(KUNCI_STATE).catch(() => {});
       if (hasil.token) {
-        await SecureStore.setItemAsync(KUNCI_TOKEN, JSON.stringify({
-          token: hasil.token, kedaluwarsa: Date.now() + hasil.detik * 1000,
-        }), { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY }).catch(() => {});
-        setGalatAuth(null);
-        setKedaluwarsa(Date.now() + hasil.detik * 1000);
-        setToken(hasil.token);
+        await simpanToken({ token: hasil.token, kedaluwarsa: Date.now() + hasil.detik * 1000 });
       } else if (hasil.error) {
         setGalatAuth(hasil.error);
       }
@@ -190,7 +366,7 @@ export function useGoogleDrive(aktif: boolean) {
     Linking.getInitialURL().then(tangani).catch(() => {});
     const sub = Linking.addEventListener('url', (e) => { tangani(e.url); });
     return () => sub.remove();
-  }, []);
+  }, [redirectPkce, tanganiBalikPkce, bacaPending, simpanToken]);
 
   useEffect(() => {
     if (!response || !aktifRef.current) return;
@@ -203,11 +379,8 @@ export function useGoogleDrive(aktif: boolean) {
       }
       const t = response.params.access_token;
       const detik = Math.min(7200, Math.max(60, Number(response.params.expires_in) || 3600));
-      SecureStore.setItemAsync(KUNCI_TOKEN, JSON.stringify({ token: t, kedaluwarsa: Date.now() + detik * 1000 }), { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY }).catch(() => {});
       SecureStore.deleteItemAsync(KUNCI_STATE).catch(() => {});
-      setGalatAuth(null);
-      setKedaluwarsa(Date.now() + detik * 1000);
-      setToken(t);
+      void simpanToken({ token: t, kedaluwarsa: Date.now() + detik * 1000 });
     } else if (response.type === 'error') {
       setGalatAuth(response.error?.description || response.params?.error_description || response.params?.error || 'Login Google gagal.');
     } else if (response.type === 'dismiss' || response.type === 'cancel') {
@@ -224,39 +397,97 @@ export function useGoogleDrive(aktif: boolean) {
       }, 2500);
       return () => clearTimeout(timer);
     }
-  }, [response, stateLogin]);
+  }, [response, stateLogin, simpanToken]);
+
+  const simpanPending = useCallback(async (pending: PendingLogin): Promise<boolean> => {
+    try {
+      await SecureStore.setItemAsync(KUNCI_STATE, JSON.stringify(pending), {
+        keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+      });
+      return true;
+    } catch {
+      setGalatAuth('Login Google dibatalkan: penanda keamanan gagal disimpan.');
+      return false;
+    }
+  }, []);
 
   const hubungkan = useCallback(async () => {
     if (!aktifRef.current) { setGalatAuth('Hanya admin yang bisa menghubungkan Google Drive.'); return; }
     setGalatAuth(null);
-    if (!request) { setGalatAuth('Permintaan login belum siap, coba lagi sebentar.'); return; }
-    try {
-      await SecureStore.setItemAsync(
-        KUNCI_STATE,
-        JSON.stringify({ state: stateLogin, kedaluwarsa: Date.now() + 10 * 60 * 1000 }),
-        { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY },
-      );
-    } catch {
-      setGalatAuth('Login Google dibatalkan: penanda keamanan gagal disimpan.');
+    if (jalur === 'pkce-native' && redirectPkce) {
+      // State + verifier BARU tiap percobaan; keduanya disimpan di
+      // SecureStore dengan kedaluwarsa 10 menit sebelum browser dibuka,
+      // agar balikan sesudah aplikasi dimulai ulang tetap bisa dicocokkan.
+      const state = `ats-pkce-${Crypto.randomUUID()}`;
+      const verifier = base64UrlDariBytes(Crypto.getRandomBytes(32));
+      const challenge = base64KeBase64Url(await Crypto.digestStringAsync(
+        Crypto.CryptoDigestAlgorithm.SHA256, verifier, { encoding: Crypto.CryptoEncoding.BASE64 },
+      ));
+      const tersimpan = await simpanPending({
+        state, verifier, jalur: 'pkce-native', kedaluwarsa: Date.now() + UMUR_PENDING_MS,
+      });
+      if (!tersimpan) return;
+      const url = bangunUrlOtorisasiPkce({
+        clientId: clientIdSah(CLIENT_ID_ANDROID)!, redirectUri: redirectPkce, state, codeChallenge: challenge,
+      });
+      let hasil: WebBrowser.WebBrowserAuthSessionResult;
+      try {
+        hasil = await WebBrowser.openAuthSessionAsync(url, redirectPkce);
+      } catch {
+        await SecureStore.deleteItemAsync(KUNCI_STATE).catch(() => {});
+        setGalatAuth('Login Google gagal: browser tidak bisa dibuka. Coba lagi.');
+        return;
+      }
+      if (hasil.type === 'success' && hasil.url) {
+        await tanganiBalikPkce(hasil.url);
+        return;
+      }
+      // Sesi browser tertutup bisa berarti balikan sedang dalam
+      // perjalanan lewat tautan dalam — beri waktu sebentar sebelum
+      // menyatakan dibatalkan, dan hanya buang pending percobaan ini.
+      setTimeout(async () => {
+        if (tokenRef.current) return;
+        const pending = await bacaPending();
+        if (!pending || pending.state !== state) return;
+        await SecureStore.deleteItemAsync(KUNCI_STATE).catch(() => {});
+        setGalatAuth('Login Google dibatalkan.');
+      }, 2500);
       return;
     }
+    // Fallback lama: Expo Go / client Android belum terkonfigurasi.
+    if (!request) { setGalatAuth('Permintaan login belum siap, coba lagi sebentar.'); return; }
+    const tersimpan = await simpanPending({
+      state: stateLogin, jalur: 'implicit-web', kedaluwarsa: Date.now() + UMUR_PENDING_MS,
+    });
+    if (!tersimpan) return;
     await promptAsync();
-  }, [request, promptAsync, stateLogin]);
+  }, [jalur, redirectPkce, request, promptAsync, stateLogin, simpanPending, tanganiBalikPkce, bacaPending]);
 
   const driveRequest = useCallback(async (url: string, options: RequestInit = {}): Promise<Response> => {
     if (!aktifRef.current) throw new Error('Hanya admin yang bisa memakai backup Google Drive.');
     if (!token) throw new Error('Belum terhubung ke Google Drive.');
-    const tokenDipakai = token;
-    const pembatal = typeof AbortController !== 'undefined' ? new AbortController() : null;
-    const timer = pembatal ? setTimeout(() => pembatal.abort(), 120_000) : null;
-    let res: Response;
-    try {
-      res = await fetch(url, { ...options, signal: pembatal?.signal, headers: { ...(options.headers || {}), Authorization: `Bearer ${tokenDipakai}` } });
-    } catch (e: any) {
-      if (e?.name === 'AbortError') throw new Error('Google Drive terlalu lama menjawab. Periksa koneksi lalu coba lagi.');
-      throw e;
-    } finally {
-      if (timer) clearTimeout(timer);
+    const kirim = async (tokenDipakai: string): Promise<Response> => {
+      const pembatal = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = pembatal ? setTimeout(() => pembatal.abort(), 120_000) : null;
+      try {
+        return await fetch(url, { ...options, signal: pembatal?.signal, headers: { ...(options.headers || {}), Authorization: `Bearer ${tokenDipakai}` } });
+      } catch (e: any) {
+        if (e?.name === 'AbortError') throw new Error('Google Drive terlalu lama menjawab. Periksa koneksi lalu coba lagi.');
+        throw e;
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    };
+    let tokenDipakai = token;
+    let res = await kirim(tokenDipakai);
+    // 401 sekali dengan refresh token yang sah: perpanjang sesi lalu
+    // ulangi request yang sama sekali, bukan langsung memutus.
+    if (res.status === 401 && punyaRefreshRef.current && tokenRef.current === tokenDipakai) {
+      const baru = await segarkanToken();
+      if (baru && baru !== tokenDipakai) {
+        tokenDipakai = baru;
+        res = await kirim(tokenDipakai);
+      }
     }
     if (!res.ok) {
       let detail = '';
@@ -266,7 +497,7 @@ export function useGoogleDrive(aktif: boolean) {
       throw new Error(`Drive ${res.status}${detail ? ': ' + detail : '. Tekan Hubungkan Google Drive lagi.'}`);
     }
     return res;
-  }, [token, putuskan]);
+  }, [token, putuskan, segarkanToken]);
 
   const ensureFolder = useCallback(async (): Promise<string> => {
     if (folderRef.current) return folderRef.current;
@@ -338,6 +569,10 @@ export function useGoogleDrive(aktif: boolean) {
     terhubung: aktif && !!token,
     versiToken,
     galatAuth,
+    // Jalur login yang sedang dipakai + penjelasan jujurnya untuk
+    // ditampilkan di kartu Drive (fallback = masih bergantung web).
+    jalur,
+    keteranganJalur,
     hubungkan,
     listBackups,
     uploadJson,

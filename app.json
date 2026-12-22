@@ -13,7 +13,9 @@
       "supportsTablet": true
     },
     "name": "ATS-TSURAYYA",
-    "scheme": "ats-tsurayya",
+    "scheme": [
+      "ats-tsurayya"
+    ],
     "orientation": "portrait",
     "plugins": [
       "expo-secure-store",

@@ -583,6 +583,7 @@ export default function DashboardScreen({ navigation }: any) {
                 disabled={hubungBusy || driveBusy || cadBusy !== null} onPress={onHubungkanDrive}>
                 <Text style={s.actBtnTextDark}>{hubungBusy ? 'Menghubungkan…' : drive.terhubung ? 'Perbarui izin Google Drive' : 'Hubungkan Google Drive'}</Text>
               </TouchableOpacity>
+              <Text style={s.storeNote}>{drive.keteranganJalur}</Text>
               <View style={s.actRow}>
                 <TouchableOpacity style={[s.actBtn, s.actBtnNavy, (!drive.terhubung || driveBusy) && s.actBtnMati]} activeOpacity={0.8} disabled={!drive.terhubung || driveBusy} onPress={onDriveBackup}>
                   <Text style={s.actBtnText}>Backup Sekarang</Text>
