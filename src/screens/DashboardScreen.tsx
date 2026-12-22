@@ -33,10 +33,10 @@ const HARI_ID = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 // (Jamalul 22 Des 2026: yang diubah teks deskripsinya, tetap ditampilkan).
 // Ikon sama web (remixicon penjualan/nota, phosphor fill laba/bon).
 const MENU: Array<{ target: string; label: string; desc: string; set: 'ri' | 'ph'; icon: RiName | PhName }> = [
-  { target: 'Penjualan', label: 'Penjualan', desc: 'Penjualan & Lapak', set: 'ri', icon: 'shopping-cart-2-fill' },
-  { target: 'Nota', label: 'Nota', desc: 'Nota & Rekap', set: 'ri', icon: 'file-edit-fill' },
-  { target: 'Laba', label: 'Laba', desc: 'Laba & Uang Makan', set: 'ph', icon: 'chart-line-up' },
-  { target: 'Bon', label: 'Bon', desc: 'Belum Bayar & Pembayaran', set: 'ph', icon: 'receipt' },
+  { target: 'Penjualan', label: 'Penjualan', desc: 'Penjualan Lapak/Pengecer', set: 'ri', icon: 'shopping-cart-2-fill' },
+  { target: 'Nota', label: 'Nota', desc: 'Nota/Centengan/Rekap', set: 'ri', icon: 'file-edit-fill' },
+  { target: 'Laba', label: 'Laba', desc: 'Omset/Laba/UM', set: 'ph', icon: 'chart-line-up' },
+  { target: 'Bon', label: 'Bon', desc: 'Belum Bayar/Pembayaran', set: 'ph', icon: 'receipt' },
 ];
 
 interface BulanRow { key: string; label: string; hari: number; untung: number; }
