@@ -417,7 +417,7 @@ const s = StyleSheet.create({
   kartuSel: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
   kartuLabelRow: { flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 5 },
   kartuLabel: { flexShrink: 1, fontSize: 11.5, fontWeight: '600', color: '#64748b', lineHeight: 14 },
-  kartuVal: { flexShrink: 0, textAlign: 'right', fontSize: 14.5, fontWeight: '400', color: '#1e293b', fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
+  kartuVal: { flexShrink: 0, textAlign: 'right', fontSize: 14.5, fontFamily: theme.font.sansBlack, color: '#1e293b', fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
   emptyData: { textAlign: 'center', fontStyle: 'italic', color: '#94a3b8', fontSize: 13, paddingVertical: 14 },
   // Popup pemilih bulan-tahun — sama dengan popup Rekap Nota.
   popupLatar: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', alignItems: 'center', justifyContent: 'center', padding: 22 },
