@@ -443,12 +443,12 @@ export default function DashboardScreen({ navigation }: any) {
       <GlassCard style={s.kop}>
         <View style={s.kopRow}>
           <Image source={LOGO} style={s.kopLogo} resizeMode="contain" />
-          <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={{ flex: 1, minWidth: 0, paddingRight: 16 }}>
             <BarisRataKiriKanan teks="ATS-TSURAYYA" style={s.kopNama} perHuruf />
             <BarisRataKiriKanan teks="Supplier dan Distributor Hasil Bumi" style={s.kopTagline} wadahStyle={{ marginTop: 4 }} />
-            <BarisRataKiriKanan teks="BLOK H NO. 54" style={s.kopBlok} wadahStyle={{ marginTop: 6 }} />
+            <Text style={s.kopBlok}>BLOK H NO. 54</Text>
             <BarisRataKiriKanan teks="Pasar Induk Sayur Mayur Kramat Jati -" style={s.kopAlamat} wadahStyle={{ marginTop: 2 }} />
-            <BarisRataKiriKanan teks="Jakarta Timur - DKI Jakarta" style={s.kopAlamat} />
+            <Text style={s.kopAlamatBawah}>Jakarta Timur - DKI Jakarta</Text>
           </View>
         </View>
       </GlassCard>
@@ -791,16 +791,19 @@ const s = StyleSheet.create({
   // Tanpa garis atas biru/navy (dihilangkan atas permintaan Jamalul
   // 22 Des 2026); tepi kartu kop sama kartu kaca lain.
   kop: { paddingVertical: 22 },
-  kopRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  kopRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   kopLogo: { width: 106, height: 106 },
   // Judul kop: Playfair Display Black tertanam (serif bold tegas, pendekatan
   // Georgia webfont di screenshot). fontWeight normal: bobot dari file font.
   kopNama: { fontFamily: theme.font.displayBlack, fontSize: 30, color: '#101623' },
-  // Semua baris kop rata kiri-kanan lewat BarisRataKiriKanan (justify
-  // sungguhan): tepi kiri dan kanan tiap baris sejajar.
+  // Judul, tagline, dan baris Pasar rata kiri-kanan lewat
+  // BarisRataKiriKanan; BLOK H dan baris paling bawah kembali asal
+  // (permintaan Jamalul 22 Des 2026). Kolom teks mepet kiri di samping
+  // logo (gap kecil) dan diberi ruang di kanan agar tidak mepet tepi.
   kopTagline: { fontSize: 11.5, fontWeight: '600', color: '#101623' },
-  kopBlok: { fontSize: 23, fontWeight: '900', color: '#101623' },
+  kopBlok: { fontSize: 23, fontWeight: '900', color: '#101623', marginTop: 6, letterSpacing: 0.4 },
   kopAlamat: { fontSize: 11.5, color: '#4b4237', lineHeight: 16 },
+  kopAlamatBawah: { fontSize: 11.5, color: '#4b4237', lineHeight: 16, textAlign: 'justify' },
   calTitle: { fontSize: 19, fontWeight: '800', color: theme.colors.navy },
   calSub: { fontSize: 13, color: theme.colors.muted, marginTop: 5, lineHeight: 19 },
   calHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16, marginBottom: 10 },
