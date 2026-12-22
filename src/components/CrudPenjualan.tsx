@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { FaIcon } from './icons';
-import { Alert, KeyboardAvoidingView, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, KeyboardAvoidingView, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, type TextInputInstance } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { ambilTabel, invalidateCache, supabase } from '../lib/supabase';
 import { rpcHapusGrupPembayaran, rpcSimpanGrupPembayaran } from '../lib/rpcPembayaran';
@@ -112,7 +112,7 @@ export function Label({ teks }: { teks: string }) {
 // tidak menutup-buka keyboard (keluhan Jamalul 11 Des 09:06).
 type IsiProps = {
   value: string; onChangeText: (v: string) => void; placeholder?: string;
-  refInput?: React.Ref<TextInput>;
+  refInput?: React.Ref<TextInputInstance>;
   onEnter?: () => void; enterTerakhir?: boolean;
 };
 
@@ -427,8 +427,8 @@ function FormPengirim({ target, tanggal, onClose, onSaved, onBerubah }: {
   const [nama, setNama] = useState(d?.nama ?? '');
   const [jenis, setJenis] = useState(d?.jenis === 'Centengan' ? 'Centengan' : 'Pengirim');
   const [ongkos, setOngkos] = useState(d ? formatAngka(Number(d.ongkos) || 0) : '');
-  const namaRef = useRef<TextInput>(null);
-  const ongkosRef = useRef<TextInput>(null);
+  const namaRef = useRef<TextInputInstance>(null);
+  const ongkosRef = useRef<TextInputInstance>(null);
   const [centenganLama, setCentenganLama] = useState<string[]>([]);
   const [pengirimLama, setPengirimLama] = useState<string[]>([]);
   useEffect(() => {
@@ -519,10 +519,10 @@ function FormBarang({ target, onClose, onSaved, onBerubah }: {
   const [dus, setDus] = useState(d ? String(Number(d.dus) || 0) : '');
   const [qty, setQty] = useState(d ? formatAngka(Number(d.qty) || 0) : '');
   const [modal, setModal] = useState(d ? formatAngka(Number(d.modal) || 0) : '');
-  const namaRef = useRef<TextInput>(null);
-  const dusRef = useRef<TextInput>(null);
-  const qtyRef = useRef<TextInput>(null);
-  const modalRef = useRef<TextInput>(null);
+  const namaRef = useRef<TextInputInstance>(null);
+  const dusRef = useRef<TextInputInstance>(null);
+  const qtyRef = useRef<TextInputInstance>(null);
+  const modalRef = useRef<TextInputInstance>(null);
   const { sibuk, jalankan, lanjut, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah, ['barang_masuk', 'transaksi_pengecer']);
 
   const simpanInti = async () => {
@@ -601,10 +601,10 @@ function FormPengecer({ target, semua, onClose, onSaved, onBerubah }: {
   // dengan tanggal barang, hanya diubah bila ambilnya beda hari.
   const [tanggalAmbil, setTanggalAmbil] = useState(d?.hari || b.hari || '');
   const [ambilBuka, setAmbilBuka] = useState(false);
-  const namaRef = useRef<TextInput>(null);
-  const qtyRef = useRef<TextInput>(null);
-  const hargaRef = useRef<TextInput>(null);
-  const totalRef = useRef<TextInput>(null);
+  const namaRef = useRef<TextInputInstance>(null);
+  const qtyRef = useRef<TextInputInstance>(null);
+  const hargaRef = useRef<TextInputInstance>(null);
+  const totalRef = useRef<TextInputInstance>(null);
   const { sibuk, jalankan, lanjut, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah, 'transaksi_pengecer');
   const lapak = jenisTrx.startsWith('Lapak');
 
@@ -763,9 +763,9 @@ function FormDiluar({ target, tanggal, semua, onClose, onSaved, onBerubah }: {
       : [{ nama: '', berat: '', harga: '' }, { nama: '', berat: '', harga: '' }],
   );
   const { sibuk, jalankan, lanjut, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah, 'diluar');
-  const namaRef = useRef<TextInput>(null);
-  const nominalRef = useRef<TextInput>(null);
-  const itemRef = useRef<Record<string, TextInput | null>>({});
+  const namaRef = useRef<TextInputInstance>(null);
+  const nominalRef = useRef<TextInputInstance>(null);
+  const itemRef = useRef<Record<string, TextInputInstance | null>>({});
   const fokusItem = (i: number, k: 'nama' | 'berat' | 'harga') => itemRef.current[`${k}${i}`]?.focus();
 
   const saranNama = useMemo(() => {

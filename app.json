@@ -13,7 +13,6 @@
     },
     "name": "ATS-TSURAYYA",
     "scheme": "ats-tsurayya",
-    "newArchEnabled": true,
     "orientation": "portrait",
     "plugins": [
       "expo-secure-store",
@@ -30,12 +29,17 @@
         }
       ],
       "expo-asset",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-sharing",
+      "expo-status-bar",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#0b2f5b"
+        }
+      ]
     ],
     "slug": "ats-tsurayya",
-    "splash": {
-      "backgroundColor": "#0b2f5b"
-    },
     "userInterfaceStyle": "light",
     "version": "1.0.0",
     "web": {

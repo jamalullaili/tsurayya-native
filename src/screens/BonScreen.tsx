@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Image, Modal, NativeModules, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Image, Modal, NativeModules, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, type TextInputInstance, type ViewInstance } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import { useFocusEffect } from '@react-navigation/native';
 import { FaIcon, PhIcon, RiIcon } from '../components/icons';
@@ -1379,8 +1379,8 @@ function CetakBon({ route, navigation }: any) {
   // (Nama Pembeli → Nama Barang → Qty → Harga → baris berikutnya),
   // Enter di kolom terakhir langsung membuat bon (validasi di
   // buatBonLangsung).
-  const inputRefs = useRef(new Map<string, TextInput>());
-  const daftarRef = (kunci: string) => (el: TextInput | null) => {
+  const inputRefs = useRef(new Map<string, TextInputInstance>());
+  const daftarRef = (kunci: string) => (el: TextInputInstance | null) => {
     if (el) inputRefs.current.set(kunci, el); else inputRefs.current.delete(kunci);
   };
   const urutanKolom = ['nama', ...items.flatMap((_, i) => [`desk-${i}`, `qty-${i}`, `harga-${i}`])];
@@ -1423,7 +1423,7 @@ function CetakBon({ route, navigation }: any) {
   // berupa gambar, bukan PDF). Modul view-shot dideteksi dulu; bila
   // tidak tersedia di perangkat, jatuh ke berbagi PDF agar tombolnya
   // tetap berfungsi.
-  const kertasRef = useRef<View>(null);
+  const kertasRef = useRef<ViewInstance>(null);
   const kirimWA = async () => {
     const batal = (e: unknown) => /abort|cancel|dismiss/i.test(e instanceof Error ? e.message : String(e ?? ''));
     const gagal = () => Alert.alert('Kirim Bon', 'Gagal membagikan bon. Coba lagi.');

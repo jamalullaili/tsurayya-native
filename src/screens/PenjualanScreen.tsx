@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View, type ScrollViewInstance, type ViewInstance } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { FaIcon, PhIcon, RiIcon } from '../components/icons';
 import { ambilTabel, pakaiVersiData } from '../lib/supabase';
@@ -136,7 +136,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
   const [belumOpen, setBelumOpen] = useState(false);
   const [navAktif, setNavAktif] = useState<string>('');
 
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const posisi = useRef<Record<string, number>>({});
   const catatPosisi = (id: string) => (e: any) => { posisi.current[id] = e.nativeEvent.layout.y; };
   // Navigasi cepat diperhalus (keluhan Jamalul 8 Des 00:55: klik chip
@@ -144,8 +144,8 @@ export default function PenjualanScreen({ route, navigation }: any) {
   // (measureLayout terhadap wadah isi), bukan mengandalkan catatan onLayout
   // lama yang bisa bergeser setelah strip/panel berubah. Panel Belum Bayar
   // ditutup dulu agar layout final sebelum mengukur.
-  const cardRefs = useRef<Record<string, View | null>>({});
-  const isiRef = useRef<View>(null);
+  const cardRefs = useRef<Record<string, ViewInstance | null>>({});
+  const isiRef = useRef<ViewInstance>(null);
   const isiY = useRef(0);
   const pilihNavigasi = (id: string) => {
     setNavAktif(id);

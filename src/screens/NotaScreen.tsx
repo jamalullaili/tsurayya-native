@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Linking, Modal, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { Alert, Linking, Modal, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, type ScrollViewInstance, type TextInputInstance, type ViewInstance } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import { FaIcon, PhIcon, RiIcon } from '../components/icons';
 import { ambilTabel, gantiCacheTabel, pakaiVersiData, supabase } from '../lib/supabase';
@@ -25,7 +25,7 @@ const ukuranNilaiStrip = (v: number) => {
  *  (permintaan Jamalul 11 Des 09:06); baris terakhir Enter = selesai. */
 function InputModal({ nilai, onSimpan, kunci, refInput, onEnter, terakhir }: {
   nilai: number; onSimpan: (v: number) => void; kunci?: boolean;
-  refInput?: React.Ref<TextInput>; onEnter?: () => void; terakhir?: boolean;
+  refInput?: React.Ref<TextInputInstance>; onEnter?: () => void; terakhir?: boolean;
 }) {
   const [teks, setTeks] = useState(formatAngka(nilai));
   useEffect(() => { setTeks(formatAngka(nilai)); }, [nilai]);
@@ -157,13 +157,13 @@ export default function NotaScreen({ route, navigation }: any) {
   const [rekapLunas, setRekapLunas] = useState(false);
   const [bulanPopup, setBulanPopup] = useState(false);
   const [tahunPopup, setTahunPopup] = useState(() => new Date().getFullYear());
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const scrollYRef = useRef(0);
-  const cardRefs = useRef(new Map<string, View>());
+  const cardRefs = useRef(new Map<string, ViewInstance>());
   // Rantai Enter: kolom modal tabel Nota (per baris) & panel Pisah Nota
   // (qty/modal per nota) — fokus pindah tanpa keyboard tertutup.
-  const modalRefs = useRef(new Map<string, TextInput | null>());
-  const pecahRefs = useRef(new Map<string, TextInput | null>());
+  const modalRefs = useRef(new Map<string, TextInputInstance | null>());
+  const pecahRefs = useRef(new Map<string, TextInputInstance | null>());
   const [sorot, setSorot] = useState<{ kuncis: string[]; id: number } | null>(null);
   const [sorotNyala, setSorotNyala] = useState<string[]>([]);
   const [buka, setBuka] = useState<Record<string, boolean>>({});

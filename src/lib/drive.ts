@@ -157,7 +157,7 @@ export function useGoogleDrive(aktif: boolean) {
   // dengan login yang dimulai dari aplikasi/Expo Go ini agar token yang
   // nyasar ke aplikasi sebelah tidak diterima di sini.
   useEffect(() => {
-    const tangani = async (url: string | null) => {
+    const tangani = async (url: string | null | undefined) => {
       if (!url) return;
       const hasil = uraiUrlOAuth(url);
       if (!hasil) return;
@@ -193,7 +193,7 @@ export function useGoogleDrive(aktif: boolean) {
       setKedaluwarsa(Date.now() + detik * 1000);
       setToken(t);
     } else if (response.type === 'error') {
-      setGalatAuth(response.error?.message || response.params?.error_description || response.params?.error || 'Login Google gagal.');
+      setGalatAuth(response.error?.description || response.params?.error_description || response.params?.error || 'Login Google gagal.');
     } else if (response.type === 'dismiss' || response.type === 'cancel') {
       // Sesi browser tertutup bisa berarti token sedang dalam perjalanan
       // lewat tautan dalam dari oauth.html — beri waktu sebentar sebelum

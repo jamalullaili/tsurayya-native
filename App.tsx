@@ -1,4 +1,3 @@
-import React from 'react';
 import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
@@ -174,7 +173,7 @@ export default function App() {
             <ActivityIndicator color={theme.colors.navy} size="large" />
             <Text style={{ color: theme.colors.navy, fontWeight: '700' }}>ATS-TSURAYYA</Text>
           </View>
-          <StatusBar style="dark" translucent backgroundColor="transparent" />
+          <StatusBar style="dark" />
         </View>
       </SafeAreaProvider>
     );
@@ -182,7 +181,7 @@ export default function App() {
   return (
     <SafeAreaProvider>
       <AuthProvider>
-        <StatusBar style="dark" translucent backgroundColor="transparent" />
+        <StatusBar style="dark" />
         <Root />
       </AuthProvider>
     </SafeAreaProvider>
