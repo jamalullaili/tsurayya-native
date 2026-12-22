@@ -34,22 +34,24 @@ const TAB_META: Record<string, { label: string; set: 'ri' | 'ph'; icon: RiName |
   // baris dan Cari Global tetap membuka bon yang sama (ubin Cetak Bon
   // Dashboard dihapus 22 Des 2026).
 };
-/** Tab bar pill kaca melayang seperti screenshot: radius 21 proporsional, semi-transparan, shadow.
- *  BlurView di balik item meniru backdrop-blur web; backgroundColor semi-transparan
- *  pada BlurView = fallback bila blur native bermasalah. */
+/** Menu floating seperti Instagram Android (perintah Jamalul 23 Des 2026):
+ *  kapsul melayang lepas dari tepi layar, kaca navy gelap tembus pandang
+ *  supaya tidak campur kartu putih di belakangnya, ikon saja besar jelas,
+ *  menu aktif kapsul putih ikon navy. Ikon/urutan/logika tidak berubah.
+ *  Titik kembali bentuk lama: tag titik-kembali-floating-sebelum-ig. */
 function GlassTabBar({ state, navigation }: any) {
   const insets = useSafeAreaInsets();
   return (
-    <View style={[bar.wrap, { paddingBottom: Math.max(12, insets.bottom) }]} pointerEvents="box-none">
+    <View style={[bar.wrap, { paddingBottom: Math.max(14, insets.bottom + 6) }]} pointerEvents="box-none">
       <View style={bar.pill}>
         <BlurView
-          intensity={92}
-          tint="light"
+          intensity={80}
+          tint="dark"
           experimentalBlurMethod="dimezisBlurView"
           style={[StyleSheet.absoluteFill, bar.pillBlur]}
         />
-        {/* Kilau liquid glass di tepi atas pill tab bar. */}
-        <LinearGradient colors={['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']} style={bar.pillSheen} pointerEvents="none" />
+        {/* Kilau kaca di tepi atas kapsul. */}
+        <LinearGradient colors={['rgba(255,255,255,0.28)', 'rgba(255,255,255,0)']} style={bar.pillSheen} pointerEvents="none" />
         {state.routes
           // Cetak Bon tersembunyi dari pill floating; saat layarnya aktif,
           // item Bon yang menyala dan ketukannya kembali ke daftar Bon.
@@ -69,11 +71,11 @@ function GlassTabBar({ state, navigation }: any) {
             };
             return (
               <TouchableOpacity key={route.key} onPress={onPress} activeOpacity={0.75}
+                accessibilityLabel={meta.label} accessibilityState={{ selected: focused }}
                 style={[bar.item, focused && bar.itemActive]}>
                 {meta.set === 'ri'
-                  ? <RiIcon name={meta.icon as RiName} size={20} color={focused ? '#ffffff' : 'rgba(11,47,91,0.62)'} />
-                  : <PhIcon name={meta.icon as PhName} size={20} color={focused ? '#ffffff' : 'rgba(11,47,91,0.62)'} />}
-                <Text style={[bar.label, focused && bar.labelActive]} numberOfLines={1}>{meta.label}</Text>
+                  ? <RiIcon name={meta.icon as RiName} size={23} color={focused ? theme.colors.navy : 'rgba(255,255,255,0.78)'} />
+                  : <PhIcon name={meta.icon as PhName} size={23} color={focused ? theme.colors.navy : 'rgba(255,255,255,0.78)'} />}
               </TouchableOpacity>
             );
           })}
@@ -83,25 +85,20 @@ function GlassTabBar({ state, navigation }: any) {
 }
 
 const bar = StyleSheet.create({
-  wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 10, paddingBottom: 12 },
-  // .navkaca web: radius 32px, bg rgba(255,255,255,.52), border rgba(255,255,255,.62),
-  // padding 6px; item nonaktif warna #0b2f5b opacity .6, label 10px;
-  // aktif opacity 1 font-weight 600 dengan pill geser terang di belakangnya.
+  // Kapsul melayang lepas tepi kiri-kanan-bawah seperti Instagram Android.
+  wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 18, paddingBottom: 14 },
   pill: {
-    flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.55)',
-    borderRadius: 21, borderWidth: 1, borderColor: 'rgba(255,255,255,0.85)',
-    paddingHorizontal: 6, paddingVertical: 6,
-    shadowColor: '#35507a', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.16, shadowRadius: 28, elevation: 10,
+    flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(11,47,91,0.88)',
+    borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)',
+    paddingHorizontal: 8, paddingVertical: 8,
+    shadowColor: '#0b2f5b', shadowOffset: { width: 0, height: 14 }, shadowOpacity: 0.35, shadowRadius: 24, elevation: 14,
   },
-  pillBlur: { borderRadius: 21, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.42)' },
-  pillSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 30, borderTopLeftRadius: 21, borderTopRightRadius: 21 },
-  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 6, borderRadius: theme.radius.md },
-  // Tab aktif kini pill NAVY PENUH dengan ikon/teks putih: bedanya tegas
-  // dari jauh. Cara lama (pill putih 92% di atas kaca 55%) terlalu samar —
-  // menu yang sedang tampil tidak kelihatan (keluhan Jamalul 10 Des 10:53).
-  itemActive: { backgroundColor: theme.colors.navy, shadowColor: '#35507a', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.22, shadowRadius: 10, elevation: 3 },
-  label: { fontSize: 10, fontWeight: '500', color: 'rgba(11,47,91,0.62)', letterSpacing: 0.2 },
-  labelActive: { color: '#ffffff', fontWeight: '700' },
+  pillBlur: { borderRadius: 999, overflow: 'hidden', backgroundColor: 'rgba(11,47,91,0.72)' },
+  pillSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 26, borderTopLeftRadius: 999, borderTopRightRadius: 999 },
+  item: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingVertical: 10, borderRadius: 999 },
+  // Menu aktif kapsul putih penuh, ikon navy: tegas dari jauh di atas
+  // kapsul gelap, tidak samar seperti pill putih di atas kaca putih lama.
+  itemActive: { backgroundColor: '#ffffff', shadowColor: '#000000', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.18, shadowRadius: 8, elevation: 3 },
 });
 
 function MainTabs() {
