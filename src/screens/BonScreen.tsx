@@ -143,7 +143,7 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
     <div class="garis"></div>
     <div class="yth"><div class="ythL">Kepada Yth :</div><div class="ythN">${escapeHtml(kepada || '-')}</div></div>
     <table><colgroup><col style="width:16.5%"><col style="width:16.5%"><col style="width:15.8%"><col style="width:19.5%"><col style="width:31.7%"></colgroup>
-    <thead><tr><th>TGL</th><th>Barang</th><th>QTY</th><th>HARGA</th><th>TOTAL HARGA</th></tr></thead>
+    <thead><tr><th>TGL</th><th>DESKRIPSI</th><th>QTY</th><th>HARGA</th><th>TOTAL HARGA</th></tr></thead>
     <tbody>${body}</tbody>
     <tfoot>${foot}</tfoot></table>
     ${adaLunas ? '<div class="stempel"><span>LUNAS</span></div>' : ''}
@@ -1735,7 +1735,7 @@ function CetakBon({ route, navigation }: any) {
             <View style={s.tabel}>
               <View style={[s.tr, s.trHead]}>
                 <Text style={[s.thCell, { flex: 16.5 }]}>TGL</Text>
-                <Text style={[s.thCell, { flex: 16.5 }]}>Barang</Text>
+                <Text style={[s.thCell, { flex: 16.5 }]}>DESKRIPSI</Text>
                 <Text style={[s.thCell, { flex: 15.8 }]}>QTY</Text>
                 <Text style={[s.thCell, { flex: 19.5 }]}>HARGA</Text>
                 <Text style={[s.thCell, { flex: 31.7 }]}>TOTAL HARGA</Text>
