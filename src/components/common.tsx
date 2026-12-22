@@ -363,13 +363,13 @@ const s = StyleSheet.create({
   glassBlur: { backgroundColor: 'rgba(255,255,255,0.4)' },
   glassSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 88 },
   // Sticky header varian 2 konsep liquid glass (pilihan Jamalul 23 Des
-  // 2026): kapsul kaca terang melayang lepas tepi, tepi navy tegas,
-  // bayangan kuat, senada menu floating varian 2.
+  // 2026): kapsul kaca terang melayang lepas tepi, tanpa tepian navy
+  // (“Ga usah kasi tepian navy”), bayangan kuat, senada floating.
   headerSticky: {
     marginHorizontal: 12, marginTop: 8, marginBottom: 6,
     paddingHorizontal: 14, paddingTop: 9, paddingBottom: 9,
     backgroundColor: 'rgba(255,255,255,0.55)',
-    borderRadius: 24, borderWidth: 1.5, borderColor: 'rgba(11,47,91,0.85)',
+    borderRadius: 24, borderWidth: 1, borderColor: 'rgba(255,255,255,0.85)',
     shadowColor: '#0b2f5b', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.32, shadowRadius: 20, elevation: 14,
     zIndex: 10,
   },
@@ -388,7 +388,7 @@ const s = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, height: 36,
     backgroundColor: 'rgba(255,255,255,0.92)',
     borderRadius: theme.radius.pill, paddingHorizontal: 11,
-    borderWidth: 1, borderColor: 'rgba(11,47,91,0.35)',
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)',
     shadowColor: '#35507a', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.16, shadowRadius: 8, elevation: 2,
   },
   pillText: { fontSize: 12, fontWeight: '700', color: theme.colors.ink, lineHeight: 15, includeFontPadding: false },

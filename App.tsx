@@ -35,8 +35,8 @@ const TAB_META: Record<string, { label: string; set: 'ri' | 'ph'; icon: RiName |
   // Dashboard dihapus 22 Des 2026).
 };
 /** Menu floating varian 2 konsep liquid glass (pilihan Jamalul 23 Des 2026,
- *  ingin lihat langsung di Expo): kaca terang tembus pandang, tepi navy
- *  tegas + bayangan kuat supaya tidak campur kartu putih, ikon+label navy,
+ *  ingin lihat langsung di Expo): kaca terang tembus pandang tanpa tepian
+ *  navy (“Ga usah kasi tepian navy”), bayangan kuat, ikon+label navy,
  *  menu aktif kapsul navy ikon/label putih. Bukan gaya Instagram.
  *  Ikon/urutan/logika tidak berubah. Titik kembali: tag
  *  titik-kembali-floating-sebelum-ig. */
@@ -88,11 +88,11 @@ function GlassTabBar({ state, navigation }: any) {
 
 const bar = StyleSheet.create({
   wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 12, paddingBottom: 12 },
-  // Varian 2: kaca terang tembus pandang, tepi navy tegas, bayangan kuat —
-  // batas kapsul tetap kelihatan di atas kartu putih.
+  // Varian 2: kaca terang tembus pandang, tepi putih halus (bukan navy),
+  // bayangan kuat yang memisahkan kapsul dari kartu putih.
   pill: {
     flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.55)',
-    borderRadius: 28, borderWidth: 1.5, borderColor: 'rgba(11,47,91,0.85)',
+    borderRadius: 28, borderWidth: 1, borderColor: 'rgba(255,255,255,0.85)',
     paddingHorizontal: 6, paddingVertical: 6,
     shadowColor: '#0b2f5b', shadowOffset: { width: 0, height: 14 }, shadowOpacity: 0.38, shadowRadius: 24, elevation: 16,
   },
