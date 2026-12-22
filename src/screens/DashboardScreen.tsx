@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, Animated, Image, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Alert, Animated, Image, RefreshControl, ScrollView, StyleSheet, Text, TouchableOpacity, Vibration, View, type TextStyle, type ViewStyle } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import * as DocumentPicker from 'expo-document-picker';
 import { ambilTabel, pakaiVersiData } from '../lib/supabase';
@@ -79,6 +79,24 @@ function SkeletonDashboard() {
       {bar('84%', 14)}
       {bar('63%', 14)}
     </GlassCard>
+  );
+}
+
+// Baris kop rata kiri-kanan (justify sungguhan, permintaan Jamalul
+// 22 Des 2026): kata — atau huruf untuk judul satu kata — disebar
+// space-between sampai tepi kiri dan kanan kolom sama persis.
+// textAlign:'justify' saja tidak meregangkan baris tunggal/terakhir di RN.
+function BarisRataKiriKanan({ teks, style, wadahStyle, perHuruf }: {
+  teks: string; style: TextStyle; wadahStyle?: ViewStyle; perHuruf?: boolean;
+}) {
+  const token = perHuruf ? teks.split('') : teks.split(' ');
+  return (
+    <View style={[{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }, wadahStyle]}
+      accessible accessibilityLabel={teks}>
+      {token.map((t, i) => (
+        <Text key={i} style={[style, { flexShrink: 1 }]} numberOfLines={1} adjustsFontSizeToFit>{t}</Text>
+      ))}
+    </View>
   );
 }
 
@@ -426,10 +444,11 @@ export default function DashboardScreen({ navigation }: any) {
         <View style={s.kopRow}>
           <Image source={LOGO} style={s.kopLogo} resizeMode="contain" />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={s.kopNama} numberOfLines={1} adjustsFontSizeToFit>ATS-TSURAYYA</Text>
-            <Text style={s.kopTagline} numberOfLines={1} adjustsFontSizeToFit>Supplier  dan  Distributor  Hasil  Bumi</Text>
-            <Text style={s.kopBlok}>BLOK H NO. 54</Text>
-            <Text style={s.kopAlamat}>Pasar Induk Sayur Mayur Kramat Jati -{'\n'}Jakarta Timur - DKI Jakarta</Text>
+            <BarisRataKiriKanan teks="ATS-TSURAYYA" style={s.kopNama} perHuruf />
+            <BarisRataKiriKanan teks="Supplier dan Distributor Hasil Bumi" style={s.kopTagline} wadahStyle={{ marginTop: 4 }} />
+            <BarisRataKiriKanan teks="BLOK H NO. 54" style={s.kopBlok} wadahStyle={{ marginTop: 6 }} />
+            <BarisRataKiriKanan teks="Pasar Induk Sayur Mayur Kramat Jati -" style={s.kopAlamat} wadahStyle={{ marginTop: 2 }} />
+            <BarisRataKiriKanan teks="Jakarta Timur - DKI Jakarta" style={s.kopAlamat} />
           </View>
         </View>
       </GlassCard>
@@ -499,7 +518,7 @@ export default function DashboardScreen({ navigation }: any) {
               <TouchableOpacity key={iso} style={s.calCellWrap} activeOpacity={0.7}
                 accessibilityRole="button"
                 accessibilityLabel={`Buka catatan ${d} ${NAMA_BULAN[cal.m]} ${cal.y}${iniHariIni ? ', hari ini' : ''}${belumLengkapSet.has(iso) ? ', data belum lengkap' : ''}`}
-                onPress={() => { setSelected(iso); navigation.navigate('Penjualan', { tanggal: iso, nonce: Date.now() }); }}>
+                onPress={() => { Vibration.vibrate(8); setSelected(iso); navigation.navigate('Penjualan', { tanggal: iso, nonce: Date.now() }); }}>
                 <View style={[s.calDay, ada && !aktif && s.calDayAda, aktif && s.calDayActive, iniHariIni && !aktif && s.calDayToday]}>
                   {belumLengkapSet.has(iso) ? <Text style={s.calDayWarn}>⚠</Text> : null}
                   <Text style={[s.calDayText, ada && !aktif && s.calDayTextAda, aktif && s.calDayTextActive]}>{d}</Text>
@@ -776,12 +795,12 @@ const s = StyleSheet.create({
   kopLogo: { width: 106, height: 106 },
   // Judul kop: Playfair Display Black tertanam (serif bold tegas, pendekatan
   // Georgia webfont di screenshot). fontWeight normal: bobot dari file font.
-  kopNama: { fontFamily: theme.font.displayBlack, fontSize: 30, color: '#101623', letterSpacing: 0.3 },
-  // Tagline di screenshot tersebar memenuhi lebar kolom (justify antar-kata di web);
-  // di RN didekati dengan spasi ganda antar-kata + letterSpacing.
-  kopTagline: { fontSize: 11.5, fontWeight: '600', color: '#101623', marginTop: 4, letterSpacing: 0.8, textAlign: 'justify' },
-  kopBlok: { fontSize: 23, fontWeight: '900', color: '#101623', marginTop: 6, letterSpacing: 0.4 },
-  kopAlamat: { fontSize: 11.5, color: '#4b4237', marginTop: 2, lineHeight: 16, textAlign: 'justify' },
+  kopNama: { fontFamily: theme.font.displayBlack, fontSize: 30, color: '#101623' },
+  // Semua baris kop rata kiri-kanan lewat BarisRataKiriKanan (justify
+  // sungguhan): tepi kiri dan kanan tiap baris sejajar.
+  kopTagline: { fontSize: 11.5, fontWeight: '600', color: '#101623' },
+  kopBlok: { fontSize: 23, fontWeight: '900', color: '#101623' },
+  kopAlamat: { fontSize: 11.5, color: '#4b4237', lineHeight: 16 },
   calTitle: { fontSize: 19, fontWeight: '800', color: theme.colors.navy },
   calSub: { fontSize: 13, color: theme.colors.muted, marginTop: 5, lineHeight: 19 },
   calHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 16, marginBottom: 10 },
