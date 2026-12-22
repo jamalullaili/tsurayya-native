@@ -273,24 +273,26 @@ export default function LabaScreen() {
         const buka = kartuBuka.has(h.key);
         return (
           <GlassCard key={h.key} style={{ paddingVertical: 14, paddingHorizontal: 18, marginBottom: 10 }}>
-            <TouchableOpacity activeOpacity={0.7} style={s.kartuHead}
+            <TouchableOpacity activeOpacity={0.7}
               accessibilityRole="button" accessibilityState={{ expanded: buka }}
               accessibilityLabel={`${formatTanggal(h.key)}, laba ${formatAngka(h.untung)}`}
               onPress={() => setKartuBuka((prev) => { const n = new Set(prev); if (n.has(h.key)) n.delete(h.key); else n.add(h.key); return n; })}>
-              <Text style={s.kartuTgl}>{formatTanggal(h.key)}</Text>
-              <Text numberOfLines={1} style={[s.kartuLaba, { color: warnaLaba(h.untung, h.semuaLunas), fontSize: ukuranAngka(h.untung, 17) }]}>{formatAngka(h.untung)}</Text>
-              <FaIcon name="chevron-down" size={13} color="#64748b" style={{ transform: [{ rotate: buka ? '180deg' : '0deg' }] }} />
-            </TouchableOpacity>
-            {buka ? (
-              <View style={s.kartuRinci}>
-                {([['Jual', h.jual], ['Modal', h.modal], ['Ongkos', h.ongkos], ['UM', h.makan]] as const).map(([lb, v]) => (
-                  <View key={lb} style={s.kartuRow}>
-                    <Text style={s.kartuLabel}>{lb}</Text>
-                    <Text numberOfLines={1} style={[s.kartuVal, { fontSize: ukuranAngka(v, 14.5) }]}>{formatAngka(v)}</Text>
-                  </View>
-                ))}
+              <View style={s.kartuHead}>
+                <Text style={s.kartuTgl}>{formatTanggal(h.key)}</Text>
+                <FaIcon name="chevron-down" size={13} color="#64748b" style={{ transform: [{ rotate: buka ? '180deg' : '0deg' }] }} />
+                <Text numberOfLines={1} style={[s.kartuLaba, { color: warnaLaba(h.untung, h.semuaLunas) }]}>{formatAngka(h.untung)}</Text>
               </View>
-            ) : null}
+              {buka ? (
+                <View style={s.kartuRinci}>
+                  {([['Jual', h.jual], ['Modal', h.modal], ['Ongkos', h.ongkos], ['UM', h.makan]] as const).map(([lb, v]) => (
+                    <View key={lb} style={s.kartuRow}>
+                      <Text style={s.kartuLabel}>{lb}</Text>
+                      <Text numberOfLines={1} style={[s.kartuVal, { fontSize: ukuranAngka(v, 14.5) }]}>{formatAngka(v)}</Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+            </TouchableOpacity>
           </GlassCard>
         );
       })}
@@ -361,9 +363,9 @@ const s = StyleSheet.create({
   bulanBox: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 12, height: 38, paddingHorizontal: 12, ...theme.shadowCard },
   bulanTeks: { fontSize: 13, fontWeight: '700', color: '#1e293b' },
   bulanCaret: { fontSize: 12, fontWeight: '700', color: '#64748b' },
-  kartuHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  kartuTgl: { flex: 1, fontSize: 15.5, fontWeight: '800', color: theme.colors.navy, fontVariant: ['tabular-nums'] },
-  kartuLaba: { fontFamily: theme.font.sansBlack, fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
+  kartuHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  kartuTgl: { fontSize: 15.5, fontWeight: '800', color: theme.colors.navy, fontVariant: ['tabular-nums'] },
+  kartuLaba: { flex: 1, textAlign: 'right', fontSize: 17, fontFamily: theme.font.sansBlack, fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
   kartuRinci: { borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.08)', marginTop: 10, paddingTop: 8, gap: 5 },
   kartuRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   kartuLabel: { fontSize: 13.5, fontWeight: '600', color: '#64748b' },
