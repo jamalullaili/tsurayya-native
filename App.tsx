@@ -43,7 +43,7 @@ function GlassTabBar({ state, navigation }: any) {
     <View style={[bar.wrap, { paddingBottom: Math.max(12, insets.bottom) }]} pointerEvents="box-none">
       <View style={bar.pill}>
         <BlurView
-          intensity={92}
+          intensity={70}
           tint="light"
           experimentalBlurMethod="dimezisBlurView"
           style={[StyleSheet.absoluteFill, bar.pillBlur]}
@@ -71,8 +71,8 @@ function GlassTabBar({ state, navigation }: any) {
               <TouchableOpacity key={route.key} onPress={onPress} activeOpacity={0.75}
                 style={[bar.item, focused && bar.itemActive]}>
                 {meta.set === 'ri'
-                  ? <RiIcon name={meta.icon as RiName} size={20} color={focused ? '#ffffff' : 'rgba(11,47,91,0.62)'} />
-                  : <PhIcon name={meta.icon as PhName} size={20} color={focused ? '#ffffff' : 'rgba(11,47,91,0.62)'} />}
+                  ? <RiIcon name={meta.icon as RiName} size={20} color={focused ? '#0b2f5b' : 'rgba(11,47,91,0.72)'} />
+                  : <PhIcon name={meta.icon as PhName} size={20} color={focused ? '#0b2f5b' : 'rgba(11,47,91,0.72)'} />}
                 <Text style={[bar.label, focused && bar.labelActive]} numberOfLines={1}>{meta.label}</Text>
               </TouchableOpacity>
             );
@@ -87,21 +87,21 @@ const bar = StyleSheet.create({
   // .navkaca web: radius 32px, bg rgba(255,255,255,.52), border rgba(255,255,255,.62),
   // padding 6px; item nonaktif warna #0b2f5b opacity .6, label 10px;
   // aktif opacity 1 font-weight 600 dengan pill geser terang di belakangnya.
+  // Liquid glass varian 3 pilihan Jamalul 23 Des 2026: kaca bening nyaris
+  // transparan, hanya blur + bayangan, tanpa tepi tegas.
   pill: {
-    flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.55)',
-    borderRadius: 21, borderWidth: 1, borderColor: 'rgba(255,255,255,0.85)',
+    flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.16)',
+    borderRadius: 21,
     paddingHorizontal: 6, paddingVertical: 6,
-    shadowColor: '#35507a', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.16, shadowRadius: 28, elevation: 10,
+    shadowColor: '#35507a', shadowOffset: { width: 0, height: 14 }, shadowOpacity: 0.24, shadowRadius: 30, elevation: 12,
   },
-  pillBlur: { borderRadius: 21, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.42)' },
+  pillBlur: { borderRadius: 21, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.10)' },
   pillSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 30, borderTopLeftRadius: 21, borderTopRightRadius: 21 },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 6, borderRadius: theme.radius.md },
-  // Tab aktif kini pill NAVY PENUH dengan ikon/teks putih: bedanya tegas
-  // dari jauh. Cara lama (pill putih 92% di atas kaca 55%) terlalu samar —
-  // menu yang sedang tampil tidak kelihatan (keluhan Jamalul 10 Des 10:53).
-  itemActive: { backgroundColor: theme.colors.navy, shadowColor: '#35507a', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.22, shadowRadius: 10, elevation: 3 },
-  label: { fontSize: 10, fontWeight: '500', color: 'rgba(11,47,91,0.62)', letterSpacing: 0.2 },
-  labelActive: { color: '#ffffff', fontWeight: '700' },
+  // Menu aktif kapsul putih lembut, ikon/label navy (varian 3).
+  itemActive: { backgroundColor: 'rgba(255,255,255,0.88)', shadowColor: '#35507a', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.18, shadowRadius: 10, elevation: 3 },
+  label: { fontSize: 10, fontWeight: '500', color: 'rgba(11,47,91,0.72)', letterSpacing: 0.2 },
+  labelActive: { color: '#0b2f5b', fontWeight: '700' },
 });
 
 function MainTabs() {

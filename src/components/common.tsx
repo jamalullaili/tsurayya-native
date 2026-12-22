@@ -78,7 +78,7 @@ export function AppHeader({ sticky, tanggal }: { sticky?: boolean; tanggal?: str
           permintaan Jamalul ("balikin lagi effect kacanya") — efek kaca
           lebih penting baginya daripada penghematan performa 04:19. */}
       <BlurView
-        intensity={95}
+        intensity={75}
         tint="light"
         experimentalBlurMethod="dimezisBlurView"
         style={[StyleSheet.absoluteFill, s.headerStickyBlur]}
@@ -364,10 +364,10 @@ const s = StyleSheet.create({
   glassSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 88 },
   headerSticky: {
     paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, overflow: 'hidden',
-    backgroundColor: 'rgba(255,255,255,0.38)',
-    borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.75)', zIndex: 10,
+    backgroundColor: 'rgba(255,255,255,0.18)',
+    borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.45)', zIndex: 10,
   },
-  headerStickyBlur: { backgroundColor: 'rgba(255,255,255,0.32)' },
+  headerStickyBlur: { backgroundColor: 'rgba(255,255,255,0.14)' },
   headerSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 30 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
   headerLogo: { width: 44, height: 44 },
