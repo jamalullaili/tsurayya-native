@@ -96,12 +96,12 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
   // tengah) supaya sejajar rapi dengan kolom lain.
   const lebarKolomDeskPdf = 263 * 0.165 / 0.75;
   const ukuranKepalaDeskPdf = ukuranDeskripsi('DESK', lebarKolomDeskPdf, 9, 7.6);
-  const body = rows.map((r) => `<tr><td class="tanggal">${escapeHtml(r.tgl)}</td><td class="kiri deskripsi" style="font-size:${ukuranDeskripsi(r.desk, lebarKolomDeskPdf, 9, 7.6)}px">${escapeHtml(r.desk)}</td><td>${escapeHtml(r.qty)}</td><td>${escapeHtml(r.harga)}${r.bayar ? `<sup style="font-size:7pt;color:#047857;font-weight:700"> ${escapeHtml(r.bayar)}</sup>` : ''}</td><td class="kanan"${r.pot ? ' style="color:#be123c;font-weight:700"' : ''}>${escapeHtml(r.total)}${r.totalBayar !== undefined ? `<br><span style="color:#047857;font-weight:700">${escapeHtml(r.totalBayar)}</span>` : ''}</td></tr>`).join('');
+  const body = rows.map((r) => `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri deskripsi" style="font-size:${ukuranDeskripsi(r.desk, lebarKolomDeskPdf, 9, 7.6)}px">${escapeHtml(r.desk)}</td><td>${escapeHtml(r.qty)}</td><td>${escapeHtml(r.harga)}${r.bayar ? `<sup style="font-size:7pt;color:#047857;font-weight:800"> ${escapeHtml(r.bayar)}</sup>` : ''}</td><td class="kanan"${r.pot ? ' style="color:#be123c;font-weight:800"' : ''}>${escapeHtml(r.total)}${r.totalBayar !== undefined ? `<br><span style="color:#047857;font-weight:400">${escapeHtml(r.totalBayar)}</span>` : ''}</td></tr>`).join('');
   const foot = footer.map((f) => {
-    if (f.baris) return `<tr style="color:${f.warna || '#047857'};background:#ecfdf5"><td class="tanggal">${escapeHtml(f.baris.tgl)}</td><td class="kiri deskripsi" style="font-size:${ukuranDeskripsi(f.baris.desk, lebarKolomDeskPdf, 9, 7.6)}px">${escapeHtml(f.baris.desk)}</td><td>${escapeHtml(f.baris.qty)}</td><td>${escapeHtml(f.baris.harga)}</td><td class="kanan">${escapeHtml(f.baris.total)}</td></tr>`;
+    if (f.baris) return `<tr style="color:${f.warna || '#047857'};background:#ecfdf5"><td>${escapeHtml(f.baris.tgl)}</td><td class="kiri deskripsi" style="font-size:${ukuranDeskripsi(f.baris.desk, lebarKolomDeskPdf, 9, 7.6)}px">${escapeHtml(f.baris.desk)}</td><td>${escapeHtml(f.baris.qty)}</td><td>${escapeHtml(f.baris.harga)}</td><td class="kanan">${escapeHtml(f.baris.total)}</td></tr>`;
     const warnaKaki = f.warna || (f.red ? '#be123c' : '');
-    const gayaL = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}${f.kecil && f.l !== 'POTONGAN' ? ';font-size:7.5pt;font-weight:400' : ''}`;
-    const gayaV = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}`;
+    const gayaL = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}${f.kecil ? ';font-size:7.5pt;font-weight:400' : ''}`;
+    const gayaV = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}${f.kecil ? ';font-size:7.5pt;font-weight:400' : ''}`;
     const nilai = f.lingkaran
       ? (gambar?.coretan
         ? `<span style="position:relative;display:inline-block;padding:1pt 8pt"><img src="${gambar.coretan}" style="position:absolute;left:-14pt;right:-14pt;top:-9pt;bottom:-9pt;width:calc(100% + 28pt);height:calc(100% + 18pt)">${escapeHtml(f.v)}</span>`
@@ -137,7 +137,7 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
     thead { display:table-header-group; }
     tfoot { display:table-row-group; }
     tr { page-break-inside:avoid; }
-    th,td { border:0.25mm solid #555; padding:1mm; text-align:center; vertical-align:middle; line-height:1.35; font-weight:700; } th { background:#4a6a92; color:#fff; } td.tanggal { font-weight:400; }
+    th,td { border:0.25mm solid #555; padding:1mm; text-align:center; vertical-align:middle; line-height:1.35; } th { background:#4a6a92; color:#fff; }
     td.kiri{text-align:left} td.kanan{text-align:right} tfoot td{font-weight:700}
     th.deskripsi, td.deskripsi { white-space:nowrap; overflow:hidden; }
     .stempel { position:absolute; top:46%; left:0; right:0; text-align:center; transform:rotate(-14deg); z-index:5; pointer-events:none; }
@@ -1391,7 +1391,7 @@ function CetakBon({ route, navigation }: any) {
   // Kepala kolom DESK (singkatan DESKRIPSI, Jamalul 22 Des)
   // supaya kolomnya tidak lebar: kembali flex 16,5 seperti
   // semula, QTY 15,8, TOTAL dan Yth tidak digeser. Kepala
-  // (dasar 12, bantalan 1+1) dan isi (dasar 12 sama DESK, bantalan
+  // (dasar 12, bantalan 1+1) dan isi (dasar 13,5, bantalan
   // kiri 5 + kanan 3) yang kepanjangan dikecilkan sedikit
   // saja agar satu baris. Tinggi baris semua sel sama
   // (lineHeight di thCell/tdCell) supaya teksnya sejajar rapi
@@ -1806,13 +1806,13 @@ function CetakBon({ route, navigation }: any) {
               </View>
               {barisKertas.map((r, i) => (
                 <View key={i} style={s.tr}>
-                  <Text style={[s.tdCell, { flex: 16.5, textAlign: 'center', fontFamily: theme.font.sansSemi, fontSize: 11.5, lineHeight: 16 }]} numberOfLines={1}>{r.tgl}</Text>
-                  <Text style={[s.tdCell, { flex: 16.5, paddingLeft: 5, paddingRight: 3, fontSize: ukuranDeskripsi(r.desk, lebarKolomDesk, 12, 8) }]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{r.desk}</Text>
+                  <Text style={[s.tdCell, { flex: 16.5, textAlign: 'center', fontSize: 11.5 }]} numberOfLines={1}>{r.tgl}</Text>
+                  <Text style={[s.tdCell, { flex: 16.5, paddingLeft: 5, paddingRight: 3, fontSize: ukuranDeskripsi(r.desk, lebarKolomDesk, 13.5, 8) }]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{r.desk}</Text>
                   <Text style={[s.tdCell, { flex: 15.8, textAlign: 'center' }]} numberOfLines={1}>{r.qty}</Text>
-                  <View style={[s.tdCell, { flex: 19.5, flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start' }]}><Text style={{ fontSize: 12, lineHeight: 15, color: '#0b2f5b', fontFamily: theme.font.sansBold }}>{r.harga}</Text>{r.bayar ? <Text style={{ fontSize: 10, color: '#047857', fontFamily: theme.font.sansBold, lineHeight: 12, marginLeft: 2, marginTop: 1 }}>{r.bayar}</Text> : null}</View>
+                  <View style={[s.tdCell, { flex: 19.5, flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start' }]}><Text style={{ fontSize: 13, lineHeight: 16, color: '#0b2f5b' }}>{r.harga}</Text>{r.bayar ? <Text style={{ fontSize: 10, color: '#047857', fontFamily: theme.font.sansBlack, lineHeight: 12, marginLeft: 2, marginTop: 1 }}>{r.bayar}</Text> : null}</View>
                   <View style={[s.tdCell, i === barisKertas.length - 1 && footer[0]?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { flex: 31.7, alignItems: 'flex-end', paddingRight: 10 }]}>
-                    <Text style={[{ fontSize: 12, lineHeight: 15, color: '#1e293b', fontFamily: theme.font.sansBold, fontVariant: ['tabular-nums'] }, r.pot > 0 ? { color: '#be123c' } : null]} numberOfLines={1}>{r.total}</Text>
-                    {r.totalBayar !== undefined ? <Text style={{ fontSize: 12, lineHeight: 15, color: '#047857', fontFamily: theme.font.sansBold, fontVariant: ['tabular-nums'] }} numberOfLines={1}>{r.totalBayar}</Text> : null}
+                    <Text style={[{ fontSize: 13.5, lineHeight: 16, color: '#1e293b', fontFamily: theme.font.sansSemi, fontVariant: ['tabular-nums'] }, r.pot > 0 ? { color: '#be123c', fontFamily: theme.font.sansBlack } : null]} numberOfLines={1}>{r.total}</Text>
+                    {r.totalBayar !== undefined ? <Text style={{ fontSize: 13.5, lineHeight: 16, color: '#047857', fontFamily: theme.font.sansSemi, fontVariant: ['tabular-nums'] }} numberOfLines={1}>{r.totalBayar}</Text> : null}
                   </View>
                 </View>
               ))}
@@ -1835,15 +1835,12 @@ function CetakBon({ route, navigation }: any) {
                 // (screenshot Jamalul 9 Des 18:55).
                 // Tanpa "Rp" nilai kaki pendek (9–12 huruf) — satu
                 // ukuran wajar 15 untuk semua, pengaman 13 bila belasan.
-                // Isi kaki sama DESK (Bold 12), kecuali ukuran JUMLAH
-                // dibiarkan semula dan label tanggal cicilan tetap
-                // kecil seperti semula (Jamalul 22 Des).
-                const fsV = f.l === 'JUMLAH' ? (f.v.length <= 14 ? 15 : 13) : 12;
-                const fsL = f.l === 'JUMLAH' ? 14 : f.kecil && f.l !== 'POTONGAN' ? (f.l.length <= 9 ? 11.5 : f.l.length <= 11 ? 10 : 9.5) : 12;
+                const fsV = f.v.length <= 14 ? 15 : 13;
+                const fsL = f.kecil ? (f.l.length <= 9 ? 11.5 : f.l.length <= 11 ? 10 : 9.5) : (f.l.length <= 7 ? 14 : 12.5);
                 if (f.baris) return (
                 <View key={'f' + i} style={[s.tr, { backgroundColor: '#ecfdf5' }]}>
-                  <Text style={[s.tdCell, { flex: 16.5, textAlign: 'center', fontFamily: theme.font.sansSemi, fontSize: 11.5, lineHeight: 16, color: f.warna }]} numberOfLines={1}>{f.baris.tgl}</Text>
-                  <Text style={[s.tdCell, { flex: 16.5, paddingLeft: 5, paddingRight: 3, color: f.warna, fontSize: ukuranDeskripsi(f.baris.desk, lebarKolomDesk, 12, 8) }]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{f.baris.desk}</Text>
+                  <Text style={[s.tdCell, { flex: 16.5, textAlign: 'center', fontSize: 11.5, color: f.warna }]} numberOfLines={1}>{f.baris.tgl}</Text>
+                  <Text style={[s.tdCell, { flex: 16.5, paddingLeft: 5, paddingRight: 3, color: f.warna, fontSize: ukuranDeskripsi(f.baris.desk, lebarKolomDesk, 13.5, 8) }]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{f.baris.desk}</Text>
                   <Text style={[s.tdCell, { flex: 15.8, textAlign: 'center', color: f.warna }]} numberOfLines={1}>{f.baris.qty}</Text>
                   <Text style={[s.tdCell, { flex: 19.5, textAlign: 'center', color: f.warna }]} numberOfLines={1}>{f.baris.harga}</Text>
                   <Text style={[s.tdCell, { flex: 31.7, textAlign: 'right', paddingRight: 10, color: f.warna }]} numberOfLines={1}>{f.baris.total}</Text>
@@ -1863,7 +1860,7 @@ function CetakBon({ route, navigation }: any) {
                     <Text style={{ fontFamily: theme.font.sansSemi, fontSize: 11, color: '#000000', fontVariant: ['tabular-nums'] }} numberOfLines={1}>{f.tglDiBawahLabel}</Text>
                   </View>
                   ) : (
-                  <Text style={[s.tdCell, s.footLabel, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, f.kecil && f.l !== 'POTONGAN' ? { fontFamily: theme.font.sansSemi } : null, { fontSize: fsL, flex: 19.5 }]} numberOfLines={1}>{f.l}</Text>
+                  <Text style={[s.tdCell, s.footLabel, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, f.kecil ? { fontFamily: theme.font.sansSemi } : null, { fontSize: fsL, flex: 19.5 }]} numberOfLines={1}>{f.l}</Text>
                   )}
                   {f.lingkaran ? (
                   <View style={[s.tdCell, { flex: 31.7, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 4 }]}>
@@ -2087,7 +2084,7 @@ const s = StyleSheet.create({
   // kurang tebal) dan baris diturunkan (tinggi minimal 28 — sebelumnya
   // 34 dinilai terlalu tinggi).
   thCell: { fontFamily: theme.font.sansBold, fontSize: 12, lineHeight: 15, color: '#fff', textAlign: 'center', textAlignVertical: 'center', paddingVertical: 8, paddingHorizontal: 3, borderBottomWidth: 1, borderColor: '#475569' },
-  tdCell: { fontFamily: theme.font.sansBold, fontSize: 12, lineHeight: 15, color: '#1e293b', textAlignVertical: 'center', paddingVertical: 5, paddingHorizontal: 3, borderBottomWidth: 1, borderColor: '#94a3b8', minHeight: 26, fontVariant: ['tabular-nums'] },
+  tdCell: { fontFamily: theme.font.sansSemi, fontSize: 13.5, lineHeight: 16, color: '#1e293b', textAlignVertical: 'center', paddingVertical: 5, paddingHorizontal: 3, borderBottomWidth: 1, borderColor: '#94a3b8', minHeight: 26, fontVariant: ['tabular-nums'] },
   // Garis vertikal tabel FIX (perintah Jamalul 9 Des 20:33): digambar
   // sebagai garis absolut di posisi persen kolom yang tetap, BUKAN
   // border per sel — border per sel terbukti bergeser di baris kaki
@@ -2096,8 +2093,8 @@ const s = StyleSheet.create({
   // sel, yang memang lurus.
   garisV: { position: 'absolute', top: 0, bottom: 0, width: 1, backgroundColor: '#94a3b8', zIndex: 1 },
   garisVHead: { position: 'absolute', top: 0, bottom: 0, width: 1, backgroundColor: '#475569', zIndex: 2 },
-  footLabel: { fontFamily: theme.font.sansBold, textAlign: 'right', fontSize: 12 },
-  footVal: { fontFamily: theme.font.sansBold, textAlign: 'right', fontSize: 12, fontVariant: ['tabular-nums'] },
+  footLabel: { fontFamily: theme.font.sansBlack, textAlign: 'right', fontSize: 14 },
+  footVal: { fontFamily: theme.font.sansBlack, textAlign: 'right', fontSize: 15, fontVariant: ['tabular-nums'] },
   paperFoot: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 14, paddingHorizontal: 4 },
   kontakRow: { flexDirection: 'row', alignItems: 'center', gap: 7, paddingLeft: 10 },
   kontakIkon: { width: 33, height: 33, borderRadius: 17, backgroundColor: theme.colors.navy, alignItems: 'center', justifyContent: 'center' },
