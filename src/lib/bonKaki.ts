@@ -766,7 +766,7 @@ export function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: Bari
     // JUMLAH − LUNAS (uang penuh data lama dobel potongan = 0,
     // tidak tampil), belum lunas sebesar potongan barisnya.
     const potTampil = lunasPenuh ? total - (bayar + tukarTotal) : pot;
-    if (potTampil > 0) out.push({ l: 'POTONGAN', v: '- ' + formatAngka(potTampil), red: true, kecil: true });
+    if (potTampil > 0) out.push({ l: 'Disc•', v: '- ' + formatAngka(potTampil), red: true, kecil: true });
     if (lunasPenuh) {
       out.push({ l: 'LUNAS', ...(tglLunasDiBawah ? { tglDiBawahLabel: tglLunasDiBawah } : {}), v: formatAngka(bayar + tukarTotal), tebal: true, warna: '#047857', lingkaran: true });
     } else {

@@ -113,7 +113,7 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
     // tetap seperti semula (JUMLAH/SISA ikut tebal 700 kaki
     // tabel, cicilan tetap berat normal), dan label tanggal
     // cicilan tetap kecil seperti semula.
-    const cicilanKakiPdf = f.kecil && f.l !== 'POTONGAN';
+    const cicilanKakiPdf = f.kecil && f.l !== 'Disc•';
     const tetapKakiPdf = f.l === 'JUMLAH' || f.l === 'SISA' || cicilanKakiPdf;
     // Tulisan TF/TU diperbesar sedikit (Jamalul 22 Des):
     // 7,5pt -> 8,25pt. Di Arial lebar "TF-22/12" ±4em
@@ -938,7 +938,7 @@ function BonTagihan({ navigation }: any) {
                       <Text style={s.itemValEmerald}>{formatRupiah(g.jumlah)}</Text>
                       <Text style={s.itemMeta}>{formatTanggal(g.tgl)}</Text>
                       <Text style={s.itemMeta}>{g.metode} · {g.jenis}</Text>
-                      {g.potongan > 0 ? <Text style={s.itemPotongan}>potongan {formatRupiah(g.potongan)}</Text> : null}
+                      {g.potongan > 0 ? <Text style={s.itemPotongan}>Disc• {formatRupiah(g.potongan)}</Text> : null}
                       <View style={s.btnBaris}>
                         <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: namaBonDariTampil(g.nama), siklusPayIds: g.payIds, entriId: g.entriId })}>
                           <RiIcon name="printer-fill" size={14} color="#ffffff" /><Text style={s.cetakBtnText}>Cetak Bon</Text>
@@ -970,7 +970,7 @@ function BonTagihan({ navigation }: any) {
                       <View style={{ alignItems: 'flex-end' }}>
                         <Text style={s.itemValEmerald}>{formatRupiah(it.jumlah)}</Text>
                         <Text style={s.itemMeta}>{it.metode} · {it.jenis}</Text>
-                        {it.potongan > 0 ? <Text style={s.itemPotongan}>potongan {formatRupiah(it.potongan)}</Text> : null}
+                        {it.potongan > 0 ? <Text style={s.itemPotongan}>Disc• {formatRupiah(it.potongan)}</Text> : null}
                         <View style={s.btnBaris}>
                           <TouchableOpacity style={s.cetakBtn} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon', { kepada: namaBonDariTampil(it.nama), siklusPayIds: it.payIds, entriId: it.entriId })}>
                             <RiIcon name="printer-fill" size={14} color="#ffffff" /><Text style={s.cetakBtnText}>Cetak Bon</Text>
@@ -1888,7 +1888,7 @@ function CetakBon({ route, navigation }: any) {
                 // sansBlack, label cicilan tetap SemiBold), dan
                 // label tanggal cicilan tetap kecil seperti
                 // semula. Tanggal di bawah LUNAS tetap.
-                const cicilanKaki = f.kecil && f.l !== 'POTONGAN';
+                const cicilanKaki = f.kecil && f.l !== 'Disc•';
                 const tetapKaki = f.l === 'JUMLAH' || f.l === 'SISA' || cicilanKaki;
                 const fsV = 13.5;
                 // Tulisan TF/TU diperbesar sedikit (Jamalul
