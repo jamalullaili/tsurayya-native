@@ -62,10 +62,14 @@ function GlassTabBar({ state, navigation }: any) {
           experimentalBlurMethod="dimezisBlurView"
           style={[StyleSheet.absoluteFill, bar.pillBlur]}
         />
-        {/* Lapisan kaca: kilau atas kuat, pantulan bawah, garis cahaya dalam. */}
-        <LinearGradient colors={['rgba(255,255,255,0.30)', 'rgba(255,255,255,0.08)', 'rgba(255,255,255,0)']} locations={[0, 0.45, 1]} style={bar.pillSheen} pointerEvents="none" />
-        <LinearGradient colors={['rgba(120,170,255,0)', 'rgba(120,170,255,0.20)']} style={bar.pillPantulan} pointerEvents="none" />
+        {/* Kaca di atas kartu putih: tint navy cukup pekat agar batasnya
+            terbaca, lalu specular tepi atas + pantulan bawah ala iPhone.
+            Tanpa tint ini blur saja hilang menyatu dengan putih. */}
+        <LinearGradient colors={['rgba(16,58,112,0.34)', 'rgba(7,34,72,0.30)', 'rgba(3,18,42,0.46)']} locations={[0, 0.5, 1]} style={bar.pillTint} pointerEvents="none" />
+        <LinearGradient colors={['rgba(255,255,255,0.42)', 'rgba(255,255,255,0.12)', 'rgba(255,255,255,0)']} locations={[0, 0.4, 1]} style={bar.pillSheen} pointerEvents="none" />
+        <LinearGradient colors={['rgba(140,190,255,0)', 'rgba(140,190,255,0.28)']} style={bar.pillPantulan} pointerEvents="none" />
         <View style={bar.pillCahayaDalam} pointerEvents="none" />
+        <View style={bar.pillCahayaBawah} pointerEvents="none" />
         {/* Kapsul aktif bergeser halus mengikuti menu dipilih. */}
         {lebarItem > 0 && (
           <Animated.View pointerEvents="none" style={[bar.kapsulAktif, { width: lebarItem, transform: [{ translateX: geser }] }]}>
@@ -113,15 +117,17 @@ const bar = StyleSheet.create({
   // ikon/teks putih, kapsul aktif putih lembut gaya iPhone bergeser halus.
   // Bentuk kapsul penuh dan lebih sempit dari tepi layar.
   pill: {
-    flexDirection: 'row', backgroundColor: 'rgba(8,32,66,0.42)',
-    borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)',
+    flexDirection: 'row', backgroundColor: 'rgba(8,32,66,0.55)',
+    borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.45)',
     paddingHorizontal: 6, paddingVertical: 6,
-    shadowColor: '#061c3a', shadowOffset: { width: 0, height: 14 }, shadowOpacity: 0.38, shadowRadius: 30, elevation: 12,
+    shadowColor: '#061c3a', shadowOffset: { width: 0, height: 14 }, shadowOpacity: 0.45, shadowRadius: 34, elevation: 16,
   },
-  pillBlur: { borderRadius: 999, overflow: 'hidden', backgroundColor: 'rgba(8,32,66,0.30)' },
+  pillBlur: { borderRadius: 999, overflow: 'hidden', backgroundColor: 'rgba(8,32,66,0.38)' },
+  pillTint: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 999 },
   pillSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 34, borderTopLeftRadius: 999, borderTopRightRadius: 999 },
   pillPantulan: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 22, borderBottomLeftRadius: 999, borderBottomRightRadius: 999 },
-  pillCahayaDalam: { position: 'absolute', top: 1, left: 14, right: 14, height: 1, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.55)' },
+  pillCahayaDalam: { position: 'absolute', top: 1, left: 14, right: 14, height: 1, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.75)' },
+  pillCahayaBawah: { position: 'absolute', bottom: 1, left: 18, right: 18, height: 1, borderRadius: 999, backgroundColor: 'rgba(170,210,255,0.45)' },
   kapsulAktif: { position: 'absolute', top: 6, bottom: 6, left: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.90)', shadowColor: '#35507a', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.20, shadowRadius: 10, elevation: 3 },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 7, borderRadius: 999 },
   label: { fontSize: 10, fontWeight: '500', color: 'rgba(255,255,255,0.82)', letterSpacing: 0.2 },

@@ -51,7 +51,7 @@ export function AppHeader({ sticky, tanggal }: { sticky?: boolean; tanggal?: str
   const isi = (
     <>
       <Image source={LOGO} style={s.headerLogo} resizeMode="contain" />
-      <Text style={s.headerBrand} numberOfLines={1}>ATS-TSURAYYA</Text>
+      <Text style={[s.headerBrand, sticky && s.headerBrandSticky]} numberOfLines={1}>ATS-TSURAYYA</Text>
       {/* Pill tanggal bisa diketuk: mengubah tanggal Penjualan & Nota
           dari header menu mana pun (Jamalul 12 Des 01:39). */}
       <TouchableOpacity style={s.pill} onPress={() => setKalBuka(true)} activeOpacity={0.7}
@@ -78,12 +78,16 @@ export function AppHeader({ sticky, tanggal }: { sticky?: boolean; tanggal?: str
           permintaan Jamalul ("balikin lagi effect kacanya") — efek kaca
           lebih penting baginya daripada penghematan performa 04:19. */}
       <BlurView
-        intensity={75}
-        tint="light"
+        intensity={95}
+        tint="dark"
         experimentalBlurMethod="dimezisBlurView"
         style={[StyleSheet.absoluteFill, s.headerStickyBlur]}
       />
-      <LinearGradient colors={['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']} style={s.headerSheen} pointerEvents="none" />
+      {/* Navy glass senada floating: tint pekat agar terbaca di atas
+          kartu putih, specular atas, pantulan bawah; bentuk tetap full. */}
+      <LinearGradient colors={['rgba(16,58,112,0.34)', 'rgba(7,34,72,0.30)', 'rgba(3,18,42,0.46)']} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+      <LinearGradient colors={['rgba(255,255,255,0.42)', 'rgba(255,255,255,0.10)', 'rgba(255,255,255,0)']} locations={[0, 0.4, 1]} style={s.headerSheen} pointerEvents="none" />
+      <View style={s.headerCahayaBawah} pointerEvents="none" />
       <View style={[s.header, { marginBottom: 0 }]}>{isi}</View>
     </View>
   );
@@ -364,11 +368,14 @@ const s = StyleSheet.create({
   glassSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 88 },
   headerSticky: {
     paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, overflow: 'hidden',
-    backgroundColor: 'rgba(255,255,255,0.18)',
-    borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.45)', zIndex: 10,
+    backgroundColor: 'rgba(8,32,66,0.55)',
+    borderBottomWidth: 1, borderBottomColor: 'rgba(170,210,255,0.35)', zIndex: 10,
+    shadowColor: '#061c3a', shadowOffset: { width: 0, height: 10 }, shadowOpacity: 0.35, shadowRadius: 24, elevation: 12,
   },
-  headerStickyBlur: { backgroundColor: 'rgba(255,255,255,0.14)' },
-  headerSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 30 },
+  headerStickyBlur: { backgroundColor: 'rgba(8,32,66,0.38)' },
+  headerSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 34 },
+  headerCahayaBawah: { position: 'absolute', bottom: 1, left: 18, right: 18, height: 1, borderRadius: 999, backgroundColor: 'rgba(170,210,255,0.45)' },
+  headerBrandSticky: { color: '#ffffff' },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
   headerLogo: { width: 44, height: 44 },
   // Judul header memakai Playfair Display Black tertanam (pendekatan Georgia webfont);
