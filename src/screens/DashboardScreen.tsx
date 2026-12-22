@@ -882,7 +882,9 @@ const s = StyleSheet.create({
   setorSisaTxt: { fontSize: 11, fontWeight: '600', color: '#be123c', textAlign: 'right', marginTop: 1 },
   setorNama: { fontSize: 14, fontWeight: '600', color: '#1e293b' },
   setorKet: { fontSize: 12, color: '#64748b', marginTop: 1, lineHeight: 16 },
-  setorTuTxt: { fontSize: 11, fontWeight: '600', color: '#047857', textAlign: 'right', marginTop: 1, fontVariant: ['tabular-nums'] },
+  // Teks KU sama besar teks utama barisnya (tanggal/nama 14), bukan
+  // keterangan kecil 11 (Jamalul 22 Des: kekecilan).
+  setorTuTxt: { fontSize: 14, fontWeight: '600', color: '#047857', textAlign: 'right', marginTop: 1, fontVariant: ['tabular-nums'] },
   setorSisaAbu: { fontSize: 11, fontWeight: '500', color: '#64748b', textAlign: 'right', marginTop: 1, fontVariant: ['tabular-nums'] },
   // Footer tabel: Jumlah Tagihan (navy, latar slate-50, garis atas 2px),
   // baris TU (latar emerald tipis), Sisa Tagihan (rose, latar rose tipis).
@@ -890,8 +892,10 @@ const s = StyleSheet.create({
   setorFootLabel: { flex: 1, textAlign: 'right', fontSize: 13.5, fontWeight: '900', color: '#0b2f5b', textTransform: 'uppercase', letterSpacing: 0.5 },
   setorFootVal: { fontSize: 18, fontWeight: '900', color: '#0b2f5b', fontVariant: ['tabular-nums'] },
   setorFootTu: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 6, backgroundColor: 'rgba(236,253,245,0.3)', borderTopWidth: 1, borderTopColor: 'rgba(226,232,240,0.7)' },
-  setorFootTuLabel: { flex: 1, textAlign: 'right', fontSize: 12.5, color: '#334155' },
-  setorFootTuVal: { fontSize: 12.5, fontWeight: '800', color: '#1e293b', fontVariant: ['tabular-nums'] },
+  // Baris KU kaki kartu sama besar baris Jumlah/Sisa di atas-bawahnya:
+  // label 13,5 dan nominal 18 (Jamalul 22 Des: kekecilan).
+  setorFootTuLabel: { flex: 1, textAlign: 'right', fontSize: 13.5, color: '#334155' },
+  setorFootTuVal: { fontSize: 18, fontWeight: '800', color: '#1e293b', fontVariant: ['tabular-nums'] },
   setorFootSisa: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, backgroundColor: 'rgba(255,241,242,0.7)', borderTopWidth: 1, borderTopColor: '#cbd5e1' },
   setorFootLabelRose: { flex: 1, textAlign: 'right', fontSize: 13.5, fontWeight: '900', color: '#be123c', textTransform: 'uppercase', letterSpacing: 0.5 },
   setorFootValRose: { fontSize: 18, fontWeight: '900', color: '#be123c', fontVariant: ['tabular-nums'] },
