@@ -533,7 +533,7 @@ console.log('=== Skenario T: editor Diluar banyak item (audit 21 Des temuan 6) =
   const utuh = kaki(rows);
   cek('T utuh: JUMLAH asli 10jt', utuh.find((f) => f.l === 'JUMLAH')?.v, '10.000.000');
   cek('T utuh: LUNAS 9,9jt', utuh.find((f) => f.l === 'LUNAS')?.v, '9.900.000');
-  cek('T utuh: satu cicilan disembunyikan', utuh.some((f) => f.l.startsWith('CASH')), false);
+  cek('T utuh: satu cicilan disembunyikan', utuh.some((f) => /^\d{2}\//.test(f.l)), false);
 }
 console.log('=== Skenario U: kaki bon aturan final ===');
 {
@@ -546,19 +546,19 @@ console.log('=== Skenario U: kaki bon aturan final ===');
     { tgl: '2026-12-16', metode: 'Cash', jumlah: 5616000, jenis: 'Lunas' },
   ]);
   cek('U JUMLAH asli', hsk.find((f) => f.l === 'JUMLAH')?.v, '21.636.000');
-  cek('U dua TU tanggal sama tetap tampil', hsk.find((f) => f.l.startsWith('TU-'))?.v, '- 16.000.000');
-  cek('U CASH tampil', hsk.find((f) => f.l.startsWith('CASH-'))?.v, '- 5.616.000');
+  cek('U dua TU Cash tanggal sama tetap tampil tanggal saja', hsk.find((f) => f.l === '13/12/26')?.v, '- 16.000.000');
+  cek('U Cash lunas tampil tanggal saja', hsk.find((f) => f.l === '16/12/26')?.v, '- 5.616.000');
   cek('U LUNAS hijau dilingkari', hsk.find((f) => f.l === 'LUNAS')?.v + '/' + hsk.find((f) => f.l === 'LUNAS')?.lingkaran, '21.616.000/true');
   cek('U POTONGAN = JUMLAH - LUNAS', hsk.find((f) => f.l === 'POTONGAN')?.v, '- 20.000');
   // Satu transaksi satu cicilan lunas: tanpa JUMLAH, cicilan sembunyi.
   const satu = kakiBon([baris(10000000, 100000)], [{ tgl: '2026-12-16', metode: 'Cash', jumlah: 9900000, jenis: 'Lunas' }]);
   cek('U satu transaksi tanpa JUMLAH', satu.some((f) => f.l === 'JUMLAH'), false);
-  cek('U satu cicilan lunas disembunyikan', satu.some((f) => f.l.startsWith('CASH')), false);
+  cek('U satu cicilan lunas disembunyikan', satu.some((f) => /^\d{2}\//.test(f.l)), false);
   cek('U satu transaksi LUNAS', satu.find((f) => f.l === 'LUNAS')?.v, '9.900.000');
   // Tukar + satu cicilan: Cash tetap tampil, LUNAS = Cash + tukar.
   const tukar = kakiBon([baris(10000000)], [{ tgl: '2026-12-16', metode: 'Cash', jumlah: 6000000, jenis: 'Lunas' }],
     [{ desk: 'Spa', qty: 100, harga: 40000, hari: '2026-12-16' }]);
-  cek('U tukar: CASH tampil', tukar.find((f) => f.l.startsWith('CASH-'))?.v, '- 6.000.000');
+  cek('U tukar: Cash tampil tanggal saja', tukar.find((f) => f.l === '16/12/26')?.v, '- 6.000.000');
   cek('U tukar: JUMLAH centengan', tukar.filter((f) => f.l === 'JUMLAH').map((f) => f.v).join(','), '4.000.000');
   cek('U tukar: LUNAS Cash+tukar', tukar.find((f) => f.l === 'LUNAS')?.v, '10.000.000');
   // Sudah lunas Cash 10jt lalu tambah tukar 4jt: SISA minus merah.
@@ -566,12 +566,12 @@ console.log('=== Skenario U: kaki bon aturan final ===');
     [{ desk: 'Spa', qty: 100, harga: 40000, hari: '2026-12-16' }]);
   cek('U lunas+tukar: SISA -4jt', lebihTukar.find((f) => f.l === 'SISA')?.v, '-4.000.000');
   cek('U lunas+tukar: SISA merah', lebihTukar.find((f) => f.l === 'SISA')?.warna, '#be123c');
-  cek('U lunas+tukar: CASH tampil sebagai penjelasan', lebihTukar.some((f) => f.l.startsWith('CASH-')), true);
+  cek('U lunas+tukar: Cash tampil tanggal saja sebagai penjelasan', lebihTukar.some((f) => f.l === '16/12/26'), true);
   // Kelebihan bayar: SISA minus + cicilan tampil, bukan LUNAS.
   const lebih = kakiBon([baris(10000000)], [{ tgl: '2026-12-16', metode: 'Cash', jumlah: 11000000, jenis: 'Lunas' }]);
   cek('U kelebihan: SISA -1jt', lebih.find((f) => f.l === 'SISA')?.v, '-1.000.000');
   cek('U kelebihan: tanpa LUNAS', lebih.some((f) => f.l === 'LUNAS'), false);
-  cek('U kelebihan: CASH tampil', lebih.some((f) => f.l.startsWith('CASH-')), true);
+  cek('U kelebihan: Cash tampil tanggal saja', lebih.some((f) => f.l === '16/12/26'), true);
   // Tertutup TU penuh bukan lunas.
   const tuPenuh = kakiBon([baris(10000000)], [{ tgl: '2026-12-13', metode: 'Cash', jumlah: 10000000, jenis: 'TU' }]);
   cek('U TU penuh: SISA 0', tuPenuh.find((f) => f.l === 'SISA')?.v, '0');
@@ -728,7 +728,7 @@ console.log('=== Skenario Z: reset sesudah Batal/Hapus + penjaga tanggal (temuan
 }
 
 
-console.log('=== Skenario AA: kaki bon konversi TU Rp0, float, TU-TF, editor Rp1 ===');
+console.log('=== Skenario AA: kaki bon konversi TU Rp0, float, TF TU/Lunas, editor Rp1 ===');
 {
   const baris = (total, potongan = 0, lunas = true) => ({ tgl: '2026-12-16', desk: 'Ori', qty: 100, harga: total / 100, potongan, kunciItem: 'P:x' + total, lunas });
   // TU penuh + konversi Lunas Rp0: LUNAS tampil, bukan SISA 0.
@@ -736,7 +736,7 @@ console.log('=== Skenario AA: kaki bon konversi TU Rp0, float, TU-TF, editor Rp1
     { tgl: '2026-12-13', metode: 'Cash', jumlah: 10000000, jenis: 'TU' },
     { tgl: '2026-12-16', metode: 'Cash', jumlah: 0, jenis: 'Lunas' },
   ]);
-  cek('AA konversi TU: TU tampil', konv.find((f) => f.l.startsWith('TU-'))?.v, '- 10.000.000');
+  cek('AA konversi TU Cash: tanggal saja tampil', konv.find((f) => f.l === '13/12/26')?.v, '- 10.000.000');
   cek('AA konversi TU: LUNAS tampil', konv.find((f) => f.l === 'LUNAS')?.v, '10.000.000');
   cek('AA konversi TU: tanpa SISA', konv.some((f) => f.l === 'SISA'), false);
   // Potongan TU tanpa cash.
@@ -756,22 +756,22 @@ console.log('=== Skenario AA: kaki bon konversi TU Rp0, float, TU-TF, editor Rp1
   const koma = kakiBon([{ tgl: '2026-12-16', desk: 'Ori', qty: 10.7, harga: 85000, potongan: 0, lunas: true }],
     [{ tgl: '2026-12-16', metode: 'Cash', jumlah: 909500, jenis: 'Lunas' }]);
   cek('AA qty berkoma: LUNAS', koma.find((f) => f.l === 'LUNAS')?.v, '909.500');
-  cek('AA qty berkoma: CASH disembunyikan', koma.some((f) => f.l.startsWith('CASH')), false);
+  cek('AA qty berkoma: Cash disembunyikan', koma.some((f) => /^\d{2}\//.test(f.l)), false);
   cek('AA qty berkoma: tanpa SISA -0', koma.some((f) => f.l === 'SISA'), false);
   // TU TF tidak menyatu dengan pelunasan TF tanggal sama.
   const tuTf = kakiBon([baris(10000000)], [
     { tgl: '2026-12-16', metode: 'Tf', jumlah: 6000000, jenis: 'TU' },
     { tgl: '2026-12-16', metode: 'Tf', jumlah: 4000000, jenis: 'Lunas' },
   ]);
-  cek('AA TU-TF tampil sendiri', tuTf.find((f) => f.l.startsWith('TU-TF-'))?.v, '- 6.000.000');
-  cek('AA TU-TF: TF pelunasan tampil', tuTf.find((f) => f.l.startsWith('TF-'))?.v, '- 4.000.000');
+  cek('AA TF TU dan TF Lunas sama-sama TF-tanggal, nominal tidak menyatu',
+    tuTf.filter((f) => f.l === 'TF-16/12/26').map((f) => f.v).join('|'), '- 6.000.000|- 4.000.000');
   cek('AA TU-TF: LUNAS', tuTf.find((f) => f.l === 'LUNAS')?.v, '10.000.000');
   // Pelunasan pecah P+D Cash satu tanggal: CASH tidak dobel LUNAS.
   const pecah = kakiBon([baris(4000000), baris(6000000)], [
     { tgl: '2026-12-16', metode: 'Cash', jumlah: 4000000, jenis: 'Lunas' },
     { tgl: '2026-12-16', metode: 'Cash', jumlah: 6000000, jenis: 'Lunas' },
   ]);
-  cek('AA pecah Cash: tanpa CASH dobel', pecah.some((f) => f.l.startsWith('CASH')), false);
+  cek('AA pecah Cash: tanpa baris tanggal dobel', pecah.some((f) => /^\d{2}\//.test(f.l)), false);
   cek('AA pecah Cash: LUNAS sekali', pecah.filter((f) => f.l === 'LUNAS').length, 1);
   // Editor Diluar potongan Rp1: sub-baris tampil tetap LUNAS.
   const D = { id: 'aad1', nama: 'Sari', hari: '2026-12-02', mode: 'rincian', nominal: 0,
@@ -957,16 +957,16 @@ console.log('=== Skenario AG: kaki bon Bandi, TU/CASH uang asli (Jamalul 22 Des)
   cek('AG cicilan TU uang asli 10jt', cicilanBandi.find((c) => c.jenis === 'TU')?.jumlah, 10000000);
   cek('AG cicilan CASH uang asli 5.920.000', cicilanBandi.find((c) => c.jenis === 'Lunas')?.jumlah, 5920000);
   const bandi = kakiBon(rowsBandi, cicilanBandi);
-  cek('AG urutan kaki JUMLAH TU CASH LUNAS', bandi.filter((f) => f.l).map((f) => f.l).join('|'), 'JUMLAH|TU-11/12/26|CASH-13/12/26|LUNAS');
+  cek('AG urutan kaki JUMLAH tanggal TU Cash LUNAS', bandi.filter((f) => f.l).map((f) => f.l).join('|'), 'JUMLAH|11/12/26|13/12/26|LUNAS');
   cek('AG JUMLAH asli', bandi.find((f) => f.l === 'JUMLAH')?.v, '15.920.000');
-  cek('AG TU tampil 10jt bukan 9.980.000', bandi.find((f) => f.l.startsWith('TU-'))?.v, '- 10.000.000');
-  cek('AG CASH tampil 5.920.000', bandi.find((f) => f.l.startsWith('CASH-'))?.v, '- 5.920.000');
+  cek('AG TU Cash tampil 10jt tanggal saja bukan 9.980.000', bandi.find((f) => f.l === '11/12/26')?.v, '- 10.000.000');
+  cek('AG Cash tampil 5.920.000 tanggal saja', bandi.find((f) => f.l === '13/12/26')?.v, '- 5.920.000');
   cek('AG LUNAS uang penuh dilingkari', bandi.find((f) => f.l === 'LUNAS')?.v + '/' + bandi.find((f) => f.l === 'LUNAS')?.lingkaran, '15.920.000/true');
   cek('AG tanpa POTONGAN dobel', bandi.some((f) => f.l === 'POTONGAN'), false);
   cek('AG tanpa SISA', bandi.some((f) => f.l === 'SISA'), false);
   // Jalur editor (baris utuh) derivasi yang sama.
   const bandiEditor = kakiBon(rowsBandi, cicilanDariBarisTampil(rowsBandi, rowsBandi, alokBandi, bayarBandi));
-  cek('AG editor: TU tetap 10jt', bandiEditor.find((f) => f.l.startsWith('TU-'))?.v, '- 10.000.000');
+  cek('AG editor: TU Cash tetap 10jt tanggal saja', bandiEditor.find((f) => f.l === '11/12/26')?.v, '- 10.000.000');
   cek('AG editor: LUNAS tetap penuh', bandiEditor.find((f) => f.l === 'LUNAS')?.v, '15.920.000');
 
   // Kasus NORMAL berpotongan di transaksi tertutup TU (pola Q):
@@ -988,15 +988,15 @@ console.log('=== Skenario AG: kaki bon Bandi, TU/CASH uang asli (Jamalul 22 Des)
   cek('AG normal: cicilan TU asli 10jt', cicilanQ.find((c) => c.jenis === 'TU')?.jumlah, 10000000);
   cek('AG normal: cicilan CASH asli 5,6jt', cicilanQ.find((c) => c.jenis === 'Lunas')?.jumlah, 5600000);
   const kakiQ = kakiBon(rowsQ, cicilanQ);
-  cek('AG normal: urutan JUMLAH TU CASH POTONGAN LUNAS',
-    kakiQ.filter((f) => f.l).map((f) => f.l).join('|'), 'JUMLAH|TU-13/12/26|CASH-16/12/26|POTONGAN|LUNAS');
+  cek('AG normal: urutan JUMLAH tanggal TU Cash POTONGAN LUNAS',
+    kakiQ.filter((f) => f.l).map((f) => f.l).join('|'), 'JUMLAH|13/12/26|16/12/26|POTONGAN|LUNAS');
   cek('AG normal: TU + CASH + POTONGAN = JUMLAH',
     10000000 + 5600000 + 36000, 15636000);
   cek('AG normal: POTONGAN 36rb', kakiQ.find((f) => f.l === 'POTONGAN')?.v, '- 36.000');
   cek('AG normal: LUNAS TU+CASH', kakiQ.find((f) => f.l === 'LUNAS')?.v, '15.600.000');
   // Editor mengeluarkan baris cash: TU asli tetap, tanpa POTONGAN dobel.
   const kakiQEditor = kakiBon([rowsQ[0]], cicilanDariBarisTampil(rowsQ, [rowsQ[0]], alokQ, bayarQ));
-  cek('AG editor keluar B: TU asli 10jt', kakiQEditor.find((f) => f.l.startsWith('TU-'))?.v, '- 10.000.000');
+  cek('AG editor keluar B: TU Cash asli 10jt tanggal saja', kakiQEditor.find((f) => f.l === '13/12/26')?.v, '- 10.000.000');
   cek('AG editor keluar B: LUNAS 10jt', kakiQEditor.find((f) => f.l === 'LUNAS')?.v, '10.000.000');
   cek('AG editor keluar B: tanpa POTONGAN dobel', kakiQEditor.some((f) => f.l === 'POTONGAN'), false);
 
@@ -1022,7 +1022,7 @@ console.log('=== Skenario AG: kaki bon Bandi, TU/CASH uang asli (Jamalul 22 Des)
     { tgl: '2026-12-09', desk: 'Spa', qty: 100, harga: 100000, potongan: 0, kunciItem: 'P:ag2', lunas: false },
   ], [{ tgl: '2026-12-13', metode: 'Cash', jumlah: 9000000, jenis: 'Lunas' }]);
   cek('AG sebagian: urutan POTONGAN sebelum SISA',
-    sebagian.filter((f) => f.l).map((f) => f.l).join('|'), 'JUMLAH|CASH-13/12/26|POTONGAN|SISA');
+    sebagian.filter((f) => f.l).map((f) => f.l).join('|'), 'JUMLAH|13/12/26|POTONGAN|SISA');
   cek('AG sebagian: SISA sebenarnya', sebagian.find((f) => f.l === 'SISA')?.v, '10.900.000');
   cek('AG sebagian: tanpa LUNAS', sebagian.some((f) => f.l === 'LUNAS'), false);
   // Sisa kebetulan <= potongan tetapi ada baris belum lunas: bukan
@@ -1102,14 +1102,14 @@ console.log('=== Skenario AJ: lunas langsung tanpa TU ada tanggalnya (Jamalul 22
   // agar nominal tidak dobel, tanggalnya di bawah kata LUNAS.
   const langsung = kakiBon([barisAj(10000000), barisAj(5000000)],
     [{ tgl: '2026-12-22', metode: 'Cash', jumlah: 15000000, jenis: 'Lunas' }]);
-  cek('AJ langsung: tanpa baris CASH dobel', langsung.some((f) => f.l.startsWith('CASH')), false);
+  cek('AJ langsung Cash: tanpa baris tanggal dobel', langsung.some((f) => /^\d{2}\//.test(f.l)), false);
   cek('AJ langsung: tanggal di bawah kata LUNAS', langsung.find((f) => f.l === 'LUNAS')?.tglDiBawahLabel, '22/12/26');
   cek('AJ langsung: LUNAS sekali nominal penuh', langsung.filter((f) => f.l === 'LUNAS').map((f) => f.v).join(','), '15.000.000');
   // Langsung lunas TF berpotongan: POTONGAN sebelum LUNAS bertanggal.
   const tfPot = kakiBon([barisAj(10000000, 20000)],
     [{ tgl: '2026-12-21', metode: 'TF', jumlah: 9980000, jenis: 'Lunas' }]);
   cek('AJ TF potongan: urutan POTONGAN lalu LUNAS, tanggal di bawahnya',
-    tfPot.filter((f) => f.l).map((f) => f.l + (f.tglDiBawahLabel ? '/' + f.tglDiBawahLabel : '')).join('|'), 'POTONGAN|LUNAS/21/12/26');
+    tfPot.filter((f) => f.l).map((f) => f.l + (f.tglDiBawahLabel ? '/' + f.tglDiBawahLabel : '')).join('|'), 'POTONGAN|LUNAS/TF-21/12/26');
   // Potongan penuh (penanda Lunas Rp0): tanggal pelunasan tetap ada.
   const potPenuh = kakiBon([barisAj(10000000, 10000000)],
     [{ tgl: '2026-12-20', metode: 'Cash', jumlah: 0, jenis: 'Lunas' }]);
@@ -1119,15 +1119,15 @@ console.log('=== Skenario AJ: lunas langsung tanpa TU ada tanggalnya (Jamalul 22
     { tgl: '2026-12-18', metode: 'Cash', jumlah: 10000000, jenis: 'TU' },
     { tgl: '2026-12-22', metode: 'Cash', jumlah: 0, jenis: 'Lunas' },
   ]);
-  cek('AJ konversi TU: TU tampil, tanggal pelunasan di bawah LUNAS',
-    konv.filter((f) => f.l).map((f) => f.l + (f.tglDiBawahLabel ? '/' + f.tglDiBawahLabel : '')).join('|'), 'TU-18/12/26|LUNAS/22/12/26');
+  cek('AJ konversi TU Cash: tanggal saja tampil, tanggal pelunasan di bawah LUNAS',
+    konv.filter((f) => f.l).map((f) => f.l + (f.tglDiBawahLabel ? '/' + f.tglDiBawahLabel : '')).join('|'), '18/12/26|LUNAS/22/12/26');
   // TU + CASH: tanggal pelunasan sudah di baris CASH, label polos.
   const tuCash = kakiBon([barisAj(10000000), barisAj(5000000)], [
     { tgl: '2026-12-18', metode: 'Cash', jumlah: 10000000, jenis: 'TU' },
     { tgl: '2026-12-22', metode: 'Cash', jumlah: 5000000, jenis: 'Lunas' },
   ]);
   cek('AJ TU+CASH: LUNAS tanpa tanggal di bawah tidak dobel', tuCash.find((f) => f.l === 'LUNAS')?.tglDiBawahLabel, undefined);
-  cek('AJ TU+CASH: CASH bertanggal tampil', tuCash.some((f) => f.l === 'CASH-22/12/26'), true);
+  cek('AJ TU+Cash: Cash tanggal saja tampil', tuCash.some((f) => f.l === '22/12/26'), true);
 }
 
 console.log('=== Skenario AK: TF dobel grup P+D yatim, nama slash (Sugianto/Bg 22 Des) ===');
@@ -1152,7 +1152,7 @@ console.log('=== Skenario AK: TF dobel grup P+D yatim, nama slash (Sugianto/Bg 2
   cek('AK grup P+D yatim: cicilan TF asli sekali', pd.cic.map((c) => c.jumlah).join(','), '8280000');
   cek('AK grup P+D yatim: LUNAS tanggal di bawahnya, tanpa TF/SISA dobel',
     pd.kaki.map((f) => f.l + '=' + f.v + (f.tglDiBawahLabel ? '/' + f.tglDiBawahLabel : '')).join('|'),
-    'LUNAS=8.280.000/17/12/26');
+    'LUNAS=8.280.000/TF-17/12/26');
   // Varian baris D targetnya id transaksi Pengecer (sisi salah).
   const grupPdSalahSisi = [grupPd[0],
     pay('akD2', 'Sugianto/Bg', '2026-12-17', 8280000, 'Lunas', 3413, { metode: 'TF', kind: 'D', target_ids: ['ak1'], grup_id: 'gAk' })];
@@ -1179,7 +1179,7 @@ console.log('=== Skenario AK: TF dobel grup P+D yatim, nama slash (Sugianto/Bg 2
     cicEditor.map((c) => c.jumlah).join(','), '8280000');
   cek('AK editor: LUNAS tanggal di bawahnya',
     kakiBon(barisAk, cicEditor).filter((f) => f.l).map((f) => f.l + '=' + f.v + (f.tglDiBawahLabel ? '/' + f.tglDiBawahLabel : '')).join('|'),
-    'LUNAS=8.280.000/17/12/26');
+    'LUNAS=8.280.000/TF-17/12/26');
   // Penjaga: kelebihan bayar sungguhan satu baris tetap tampil
   // penuh sebagai SISA minus, tidak dipangkas penjaga dobel.
   const lebih = kakiAk([
@@ -1221,13 +1221,13 @@ console.log('=== Skenario AL: audit ulang dobel/yatim/tukar (22 Des) ===');
     [pay('al3a', 'Budi', '2026-12-17', 5000000, 'Lunas', 3532, { metode: 'TF', target_ids: ['al3'], grup_id: 'gAl3' }),
      pay('al3b', 'Budi', '2026-12-17', 5000000, 'Lunas', 3533, { metode: 'Cash', target_ids: ['al3'], grup_id: 'gAl3' })],
     [barisAl('al3', 10000000)]);
-  cek('AL TF+Cash sah: LUNAS 10jt', duaMetode.kaki.map((f) => f.l + '=' + f.v).join('|'), 'TF-17/12/26=- 5.000.000|CASH-17/12/26=- 5.000.000|LUNAS=10.000.000');
+  cek('AL TF+Cash sah: LUNAS 10jt', duaMetode.kaki.map((f) => f.l + '=' + f.v).join('|'), 'TF-17/12/26=- 5.000.000|17/12/26=- 5.000.000|LUNAS=10.000.000');
   // P+D tanpa target masing-masing penuh: sekali.
   const pdKosong = kakiAl([trx('al4', 'Budi', '2026-12-16', 5000000, 3541)], [],
     [pay('al4a', 'Budi', '2026-12-17', 5000000, 'TU', 3542, { grup_id: 'gAl4' }),
      pay('al4b', 'Budi', '2026-12-17', 5000000, 'TU', 3543, { kind: 'D', grup_id: 'gAl4' })],
     [barisAl('al4', 5000000, 0, false)]);
-  cek('AL TU P+D tanpa target: TU sekali SISA 0', pdKosong.kaki.map((f) => f.l + '=' + f.v).join('|'), 'TU-17/12/26=- 5.000.000|SISA=0');
+  cek('AL TU Cash P+D tanpa target: tanggal saja sekali SISA 0', pdKosong.kaki.map((f) => f.l + '=' + f.v).join('|'), '17/12/26=- 5.000.000|SISA=0');
   // Penyeimbang salinan sisi D tidak mengurangi dua kali.
   const penyeimbang = kakiAl(
     [trx('al5a', 'Budi', '2026-12-16', 10000000, 3551), trx('al5b', 'Budi', '2026-12-16', 5636000, 3552)], [],
@@ -1239,7 +1239,7 @@ console.log('=== Skenario AL: audit ulang dobel/yatim/tukar (22 Des) ===');
     [barisAl('al5a', 10000000, 36000), barisAl('al5b', 5636000)]);
   cek('AL penyeimbang salinan: CASH asli 5,6jt LUNAS pas',
     penyeimbang.kaki.map((f) => f.l + '=' + f.v).join('|'),
-    'JUMLAH=15.636.000|TU-13/12/26=- 10.000.000|CASH-16/12/26=- 5.600.000|POTONGAN=- 36.000|LUNAS=15.600.000');
+    'JUMLAH=15.636.000|13/12/26=- 10.000.000|16/12/26=- 5.600.000|POTONGAN=- 36.000|LUNAS=15.600.000');
   // Kelebihan grup tidak bocor ke editor subset.
   const itemLebih = [trx('al6a', 'Budi', '2026-12-16', 6000000, 3561), trx('al6b', 'Budi', '2026-12-16', 4000000, 3562)];
   const payLebih = [pay('al6p', 'Budi', '2026-12-17', 12000000, 'Lunas', 3563, { target_ids: ['al6a', 'al6b'], grup_id: 'gAl6' })];
@@ -1259,7 +1259,7 @@ console.log('=== Skenario AL: audit ulang dobel/yatim/tukar (22 Des) ===');
     [barisAl('al8', 10000000)]);
   cek('AL TU+cash lebih: SISA minus kelebihan tampil',
     tuCashLebih.kaki.map((f) => f.l + '=' + f.v).join('|'),
-    'TU-13/12/26=- 6.000.000|CASH-16/12/26=- 5.000.000|SISA=-1.000.000');
+    '13/12/26=- 6.000.000|16/12/26=- 5.000.000|SISA=-1.000.000');
   cek('AL uang tunai baris cash biasa utuh', uangTunaiBarisLunas(pay('al8p', 'Budi', '2026-12-16', 5000000, 'Lunas', 3583, { target_ids: ['al8'] }), tuCashLebih.alok), 5000000);
   // Saldo TU warisan menutup transaksi berikut: TU tampil di bonnya.
   const itemSaldo = [trx('al9a', 'Budi', '2026-12-10', 8000000, 3591), trx('al9b', 'Budi', '2026-12-20', 2000000, 3592)];
@@ -1268,15 +1268,15 @@ console.log('=== Skenario AL: audit ulang dobel/yatim/tukar (22 Des) ===');
     pay('al9s', 'Budi', '2026-12-17', 2000000, 'TU', 3594, { grup_id: 'gAl9' }),
   ];
   const bonSaldo = kakiAl(itemSaldo, [], paySaldo, [barisAl('al9b', 2000000, 0, false)], paySaldo.map((x) => x.id));
-  cek('AL saldo TU bon berikut: TU tampil SISA 0',
-    bonSaldo.kaki.map((f) => f.l + '=' + f.v).join('|'), 'TU-17/12/26=- 2.000.000|SISA=0');
+  cek('AL saldo TU Cash bon berikut: tanggal saja tampil SISA 0',
+    bonSaldo.kaki.map((f) => f.l + '=' + f.v).join('|'), '17/12/26=- 2.000.000|SISA=0');
   // Tukar sesudah lunas berpotongan tidak menyerap POTONGAN.
   const tukarSesudah = kakiBon([barisAl('al10', 10000000, 1000000)],
     [{ tgl: '2026-12-17', metode: 'Cash', jumlah: 9000000, jenis: 'Lunas' }],
     [{ desk: 'Spa', qty: 10, harga: 50000 }]).filter((f) => f.l);
   cek('AL tukar sesudah lunas potongan: SISA minus, bukan LUNAS naik',
     tukarSesudah.map((f) => f.l + '=' + f.v).join('|'),
-    'CASH-17/12/26=- 9.000.000|JUMLAH=500.000|POTONGAN=- 1.000.000|SISA=-500.000');
+    '17/12/26=- 9.000.000|JUMLAH=500.000|POTONGAN=- 1.000.000|SISA=-500.000');
   // POTONGAN kaki data dobel Bandi = 0 untuk skala jumlah bayar baris.
   cek('AL potongan kaki dobel Bandi nol',
     potonganTampilKaki([barisAl('al11a', 10000000, 10000), barisAl('al11b', 5920000, 10000)],
@@ -1318,7 +1318,7 @@ console.log('=== Skenario AM: baris se-grup target item luar bon (Sugianto/Bg 22
   cek('AM baris luar bon se-grup: LUNAS tanggal di bawahnya, tanpa TF/SISA dobel',
     kakiBon(barisAm, cicAm).filter((f) => f.l)
       .map((f) => f.l + '=' + f.v + (f.tglDiBawahLabel ? '/' + f.tglDiBawahLabel : '')).join('|'),
-    'LUNAS=8.280.000/17/12/26');
+    'LUNAS=8.280.000/TF-17/12/26');
   // Varian konversi: item luar tertutup TU, baris Lunas se-grup
   // sebesar totalnya tanpa rincian Lunas — uangnya bukan bon ini.
   const diluarKonv = [{ id: 'amd2', nama: 'Lain', hari: '2026-12-09', mode: 'nominal', nominal: 8280000, items: [], id_lama: '3603' }];
@@ -1362,7 +1362,7 @@ console.log('=== Skenario AN: pembayaran terhapus tidak dihitung (Sugianto/Bg 22
   cek('AN kaki LUNAS tanggal di bawahnya, tanpa TF/SISA dobel',
     kakiBon(barisAn, cicAn).filter((f) => f.l)
       .map((f) => f.l + '=' + f.v + (f.tglDiBawahLabel ? '/' + f.tglDiBawahLabel : '')).join('|'),
-    'LUNAS=8.280.000/17/12/26');
+    'LUNAS=8.280.000/TF-17/12/26');
   cek('AN uang tunai baris terhapus nol', uangTunaiBarisLunas(paysAn[1], alokAn), 0);
   // TU terhapus tidak menutup tagihan; transaksi terhapus tidak
   // ikut alokasi; barisHidup mempertahankan referensi array bersih.
@@ -1394,7 +1394,7 @@ console.log('=== Skenario AO: hapus pembayaran lalu bayar lagi tidak dobel (Sugi
   cek('AO kaki LUNAS tanggal di bawahnya, tanpa TF/SISA dobel',
     kakiBon(barisAo, cicAo).filter((f) => f.l)
       .map((f) => f.l + '=' + f.v + (f.tglDiBawahLabel ? '/' + f.tglDiBawahLabel : '')).join('|'),
-    'LUNAS=8.280.000/17/12/26');
+    'LUNAS=8.280.000/TF-17/12/26');
   // Varian TU+cash: salinan cash pelunasan beda grup persis sama
   // tidak menggandakan cash (TU 5jt + cash 3.280.000 menutup 8.280.000).
   const paysAoTu = [
@@ -1413,6 +1413,46 @@ console.log('=== Skenario AO: hapus pembayaran lalu bayar lagi tidak dobel (Sugi
   const alokAoLebih = buatAlokasi(paysAoLebih.slice(), itemAo.slice(), []);
   const cicAoLebih = cicilanBonDariPembayaran(barisAo, paysAoLebih, alokAoLebih, ['aol1']);
   cek('AO kelebihan satu baris tetap penuh', cicAoLebih.map((c) => c.jumlah).join(','), '9000000');
+}
+
+
+console.log('=== Skenario AP: keterangan TF-tanggal, Cash tanggal saja (Jamalul 22 Des) ===');
+{
+  const barisAp = (total) => ({ tgl: '2026-12-16', desk: 'Ori', qty: 100, harga: total / 100, potongan: 0, kunciItem: 'P:ap' + total, lunas: true });
+  const labelAp = (kaki) => kaki.filter((f) => f.l)
+    .map((f) => f.l + '=' + f.v + (f.tglDiBawahLabel ? '/' + f.tglDiBawahLabel : '')).join('|');
+  // Empat kombinasi: TF TU, TF Lunas, Cash TU, Cash Lunas.
+  const empat = kakiBon([barisAp(10000000)], [
+    { tgl: '2026-12-10', metode: 'TF', jumlah: 3000000, jenis: 'TU' },
+    { tgl: '2026-12-12', metode: 'TF', jumlah: 2000000, jenis: 'Lunas' },
+    { tgl: '2026-12-14', metode: 'Cash', jumlah: 3000000, jenis: 'TU' },
+    { tgl: '2026-12-16', metode: 'Cash', jumlah: 2000000, jenis: 'Lunas' },
+  ]);
+  cek('AP TF TU/Lunas TF-tanggal, Cash TU/Lunas tanggal saja', labelAp(empat),
+    'TF-10/12/26=- 3.000.000|TF-12/12/26=- 2.000.000|14/12/26=- 3.000.000|16/12/26=- 2.000.000|LUNAS=10.000.000');
+  // Metode+ tanggal sama TU vs Lunas: keterangan sama, nominal tetap
+  // dua baris tidak menyatu (Cash maupun TF).
+  const samaCash = kakiBon([barisAp(10000000)], [
+    { tgl: '2026-12-16', metode: 'Cash', jumlah: 6000000, jenis: 'TU' },
+    { tgl: '2026-12-16', metode: 'Cash', jumlah: 4000000, jenis: 'Lunas' },
+  ]);
+  cek('AP Cash TU+Lunas tanggal sama dua baris tanggal saja', labelAp(samaCash),
+    '16/12/26=- 6.000.000|16/12/26=- 4.000.000|LUNAS=10.000.000');
+  // Langsung lunas satu pembayaran: baris disembunyikan, keterangan
+  // di bawah LUNAS tetap TF-tanggal untuk TF, tanggal saja Cash.
+  const langsungTf = kakiBon([barisAp(10000000)],
+    [{ tgl: '2026-12-17', metode: 'Tf', jumlah: 10000000, jenis: 'Lunas' }]);
+  cek('AP langsung TF: TF-tanggal di bawah LUNAS', labelAp(langsungTf), 'LUNAS=10.000.000/TF-17/12/26');
+  const langsungCash = kakiBon([barisAp(10000000)],
+    [{ tgl: '2026-12-17', metode: 'Cash', jumlah: 10000000, jenis: 'Lunas' }]);
+  cek('AP langsung Cash: tanggal saja di bawah LUNAS', labelAp(langsungCash), 'LUNAS=10.000.000/17/12/26');
+  // TU belum lunas: TF tetap TF-tanggal, Cash tanggal saja, SISA.
+  const tuTfSisa = kakiBon([{ ...barisAp(10000000), lunas: false }],
+    [{ tgl: '2026-12-10', metode: 'TF', jumlah: 4000000, jenis: 'TU' }]);
+  cek('AP TU TF belum lunas TF-tanggal + SISA', labelAp(tuTfSisa), 'TF-10/12/26=- 4.000.000|SISA=6.000.000');
+  const tuCashSisa = kakiBon([{ ...barisAp(10000000), lunas: false }],
+    [{ tgl: '2026-12-10', metode: 'Cash', jumlah: 4000000, jenis: 'TU' }]);
+  cek('AP TU Cash belum lunas tanggal saja + SISA', labelAp(tuCashSisa), '10/12/26=- 4.000.000|SISA=6.000.000');
 }
 
 console.log(gagal ? `\nHASIL: ${gagal} GAGAL` : '\nHASIL: SEMUA LULUS');
