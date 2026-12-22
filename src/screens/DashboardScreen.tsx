@@ -813,7 +813,10 @@ const s = StyleSheet.create({
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#10b981', marginTop: 2 },
   dotPlaceholder: { width: 6, height: 6, marginTop: 2 },
   storeHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  storeIcon: { width: 40, height: 40, borderRadius: theme.radius.control, backgroundColor: 'rgba(255,255,255,0.65)', alignItems: 'center', justifyContent: 'center' },
+  // Kotak ikon database: latar putih 65% tanpa border tenggelam di kartu
+  // kaca (keluhan Jamalul 22 Des: kotaknya tidak kelihatan). Kini putih
+  // hampir pekat + garis navy tipis + bayangan lembut agar kotaknya tegas.
+  storeIcon: { width: 40, height: 40, borderRadius: theme.radius.control, backgroundColor: 'rgba(255,255,255,0.92)', borderWidth: 1, borderColor: 'rgba(11,47,91,0.16)', alignItems: 'center', justifyContent: 'center', ...theme.shadowSoft },
   storeTitle: { fontSize: 14, fontWeight: '700', color: '#0f172a' },
   storeStatus: { fontSize: 11, color: '#64748b', marginTop: 1 },
   storeSub: { fontSize: 10, color: '#94a3b8', marginTop: 1 },
@@ -851,7 +854,11 @@ const s = StyleSheet.create({
   // Android tidak muncul lapisan persegi kedua di dalam ubin).
   // Menu 3 ubin per baris (disetujui Jamalul 8 Des 00:14 dari gambar konsep;
   // sebelumnya 2 per baris).
-  menuItem: { flexBasis: '30%', flexGrow: 1, backgroundColor: 'rgba(255,255,255,0.62)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: theme.radius.tile, paddingVertical: 12, paddingHorizontal: 6, alignItems: 'center', ...theme.shadowSoft, elevation: 0 },
+  // Ubin menu dibuat lebih tegas (keluhan Jamalul 22 Des: kotak menu
+  // kurang kelihatan): putih 62% + border putih di atas kartu kaca
+  // terlalu samar, kini putih 88% + garis navy tipis + bayangan lebih
+  // terasa. Elevation tetap 0 (artefak persegi Android di kartu tembus).
+  menuItem: { flexBasis: '30%', flexGrow: 1, backgroundColor: 'rgba(255,255,255,0.88)', borderWidth: 1, borderColor: 'rgba(11,47,91,0.14)', borderRadius: theme.radius.tile, paddingVertical: 12, paddingHorizontal: 6, alignItems: 'center', shadowColor: '#35507a', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.14, shadowRadius: 10, elevation: 0 },
   menuLabel: { fontSize: 13, fontWeight: '800', color: theme.colors.ink, marginTop: 7, textAlign: 'center' },
   menuDesc: { fontSize: 10.5, color: theme.colors.muted, marginTop: 2, lineHeight: 14, textAlign: 'center' },
   th: { fontSize: 11, fontWeight: '700', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 },

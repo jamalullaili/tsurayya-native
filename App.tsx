@@ -1,4 +1,4 @@
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, Vibration, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { StatusBar } from 'expo-status-bar';
@@ -39,7 +39,7 @@ function GlassTabBar({ state, navigation }: any) {
     <View style={[bar.wrap, { paddingBottom: Math.max(12, insets.bottom) }]} pointerEvents="box-none">
       <View style={bar.pill}>
         <BlurView
-          intensity={92}
+          intensity={65}
           tint="light"
           experimentalBlurMethod="dimezisBlurView"
           style={[StyleSheet.absoluteFill, bar.pillBlur]}
@@ -53,7 +53,11 @@ function GlassTabBar({ state, navigation }: any) {
             const meta = TAB_META[route.name] ?? { label: route.name, set: 'ri' as const, icon: 'dashboard-fill' as const };
             const onPress = () => {
               const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-              if (!focused && !event.defaultPrevented) navigation.navigate(route.name);
+              if (!focused && !event.defaultPrevented) {
+                // Getar halus pindah menu seperti web (go(): vibrate(8)).
+                Vibration.vibrate(8);
+                navigation.navigate(route.name);
+              }
             };
             return (
               <TouchableOpacity key={route.key} onPress={onPress} activeOpacity={0.75}
@@ -75,15 +79,22 @@ const bar = StyleSheet.create({
   // .navkaca web: radius 32px, bg rgba(255,255,255,.52), border rgba(255,255,255,.62),
   // padding 6px; item nonaktif warna #0b2f5b opacity .6, label 10px;
   // aktif opacity 1 font-weight 600 dengan pill geser terang di belakangnya.
+  // Liquid glass (permintaan Jamalul 22 Des: menu floating kurang
+  // transparan): lapisan putih pill 55% + blur 42% bertumpuk jadi
+  // hampir pekat. Kini pill 22% + blur 14% saja, konten di baliknya
+  // tembus ter-blur; tepi putih terang + kilau atas yang menandai kaca.
   pill: {
-    flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.55)',
-    borderRadius: theme.radius.glass, borderWidth: 1, borderColor: 'rgba(255,255,255,0.85)',
+    flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.22)',
+    borderRadius: theme.radius.glass, borderWidth: 1, borderColor: 'rgba(255,255,255,0.9)',
     paddingHorizontal: 6, paddingVertical: 6,
     shadowColor: '#35507a', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.16, shadowRadius: 28, elevation: 10,
   },
-  pillBlur: { borderRadius: theme.radius.glass, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.42)' },
+  pillBlur: { borderRadius: theme.radius.glass, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.14)' },
   pillSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 30, borderTopLeftRadius: theme.radius.glass, borderTopRightRadius: theme.radius.glass },
-  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 6, borderRadius: theme.radius.glass - 6 },
+  // Radius item terpilih dikurangi (Jamalul 22 Des: terlalu rounded):
+  // glass-6 = 26 pada item setinggi ~50 jadi pil penuh; kini md 15,
+  // sebanding ukuran itemnya.
+  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 6, borderRadius: theme.radius.md },
   // Tab aktif kini pill NAVY PENUH dengan ikon/teks putih: bedanya tegas
   // dari jauh. Cara lama (pill putih 92% di atas kaca 55%) terlalu samar —
   // menu yang sedang tampil tidak kelihatan (keluhan Jamalul 10 Des 10:53).
