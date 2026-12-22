@@ -63,7 +63,7 @@ function GlassTabBar({ state, navigation }: any) {
     }).start();
   }, [idxAktif, lebarItem, geser]);
   return (
-    <View style={[bar.wrap, { paddingBottom: Math.max(20, insets.bottom + 8) }]} pointerEvents="box-none">
+    <View style={[bar.wrap, { paddingBottom: Math.max(12, insets.bottom) }]} pointerEvents="box-none">
       <View style={bar.pill} onLayout={(e) => setLebarPill(e.nativeEvent.layout.width)}>
         <KacaNavLatar radius={999} />
         {/* Sliding pill: kapsul aktif bergeser halus mengikuti menu dipilih. */}
