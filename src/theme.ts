@@ -98,3 +98,21 @@ export const theme = {
     elevation: 1,
   },
 } as const;
+
+// Satu patokan glassmorphism menu floating + sticky header (Jamalul
+// 23 Des 2026: warnanya harus sama persis). Tint biru-lavender inilah
+// yang membuat kaca terbaca di atas kartu putih; kedua permukaan
+// memakai nilai yang sama dari sini, tidak ditulis ulang sendiri.
+export const kacaNav = {
+  blurIntensity: 100,
+  latar: 'rgba(219,234,254,0.34)',
+  blurLatar: 'rgba(226,232,255,0.28)',
+  tint: ['rgba(191,219,254,0.44)', 'rgba(221,214,254,0.33)', 'rgba(219,234,254,0.26)'] as const,
+  tintLocations: [0, 0.55, 1] as const,
+  kilau: ['rgba(255,255,255,0.65)', 'rgba(255,255,255,0.18)', 'rgba(255,255,255,0)'] as const,
+  kilauLocations: [0, 0.4, 1] as const,
+  pantulan: ['rgba(255,255,255,0)', 'rgba(255,255,255,0.30)'] as const,
+  tepi: 'rgba(255,255,255,0.85)',
+  cahayaAtas: 'rgba(255,255,255,0.75)',
+  cahayaBawah: 'rgba(255,255,255,0.65)',
+} as const;

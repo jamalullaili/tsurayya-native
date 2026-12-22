@@ -16,7 +16,7 @@ import NotaScreen from './src/screens/NotaScreen';
 import LabaScreen from './src/screens/LabaScreen';
 import BonScreen from './src/screens/BonScreen';
 import { GradientBg } from './src/components/common';
-import { theme } from './src/theme';
+import { kacaNav, theme } from './src/theme';
 
 const Tab = createBottomTabNavigator();
 
@@ -67,7 +67,7 @@ function GlassTabBar({ state, navigation }: any) {
     <View style={[bar.wrap, { paddingBottom: Math.max(12, insets.bottom) }]} pointerEvents="box-none">
       <View style={bar.pill} onLayout={(e) => setLebarPill(e.nativeEvent.layout.width)}>
         <BlurView
-          intensity={100}
+          intensity={kacaNav.blurIntensity}
           tint="light"
           experimentalBlurMethod="dimezisBlurView"
           style={[StyleSheet.absoluteFill, bar.pillBlur]}
@@ -75,9 +75,9 @@ function GlassTabBar({ state, navigation }: any) {
         {/* Glassmorphism klasik pilihan Jamalul 23 Des 2026: kaca putih
             frosted tembus pandang, blur kuat, tepi putih halus, bayangan
             lembut. Navy gelap dibatalkan karena terlihat jelek. */}
-        <LinearGradient colors={['rgba(255,255,255,0.48)', 'rgba(255,255,255,0.28)', 'rgba(255,255,255,0.18)']} locations={[0, 0.5, 1]} style={bar.pillTint} pointerEvents="none" />
-        <LinearGradient colors={['rgba(255,255,255,0.65)', 'rgba(255,255,255,0.18)', 'rgba(255,255,255,0)']} locations={[0, 0.4, 1]} style={bar.pillSheen} pointerEvents="none" />
-        <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.30)']} style={bar.pillPantulan} pointerEvents="none" />
+        <LinearGradient colors={[...kacaNav.tint]} locations={[...kacaNav.tintLocations]} style={bar.pillTint} pointerEvents="none" />
+        <LinearGradient colors={[...kacaNav.kilau]} locations={[...kacaNav.kilauLocations]} style={bar.pillSheen} pointerEvents="none" />
+        <LinearGradient colors={[...kacaNav.pantulan]} style={bar.pillPantulan} pointerEvents="none" />
         <View style={bar.pillCahayaDalam} pointerEvents="none" />
         <View style={bar.pillCahayaBawah} pointerEvents="none" />
         {/* Sliding pill: kapsul aktif bergeser halus mengikuti menu dipilih. */}
@@ -127,17 +127,17 @@ const bar = StyleSheet.create({
   // Glassmorphism klasik: kaca putih frosted, ikon/teks navy, kapsul
   // aktif lembut bergeser halus. Bentuk kapsul penuh, sempit dari tepi.
   pill: {
-    flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.34)',
-    borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.78)',
+    flexDirection: 'row', backgroundColor: kacaNav.latar,
+    borderRadius: 999, borderWidth: 1, borderColor: kacaNav.tepi,
     paddingHorizontal: 6, paddingVertical: 6,
     shadowColor: '#35507a', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.18, shadowRadius: 30, elevation: 10,
   },
-  pillBlur: { borderRadius: 999, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.30)' },
+  pillBlur: { borderRadius: 999, overflow: 'hidden', backgroundColor: kacaNav.blurLatar },
   pillTint: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 999 },
   pillSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 34, borderTopLeftRadius: 999, borderTopRightRadius: 999 },
   pillPantulan: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 22, borderBottomLeftRadius: 999, borderBottomRightRadius: 999 },
-  pillCahayaDalam: { position: 'absolute', top: 1, left: 14, right: 14, height: 1, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.75)' },
-  pillCahayaBawah: { position: 'absolute', bottom: 1, left: 18, right: 18, height: 1, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.55)' },
+  pillCahayaDalam: { position: 'absolute', top: 1, left: 14, right: 14, height: 1, borderRadius: 999, backgroundColor: kacaNav.cahayaAtas },
+  pillCahayaBawah: { position: 'absolute', bottom: 1, left: 18, right: 18, height: 1, borderRadius: 999, backgroundColor: kacaNav.cahayaBawah },
   kapsulAktif: { position: 'absolute', top: 6, bottom: 6, left: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.90)', shadowColor: '#35507a', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.20, shadowRadius: 10, elevation: 3 },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 7, borderRadius: 999 },
   label: { fontSize: 10, fontWeight: '500', color: 'rgba(11,47,91,0.55)', letterSpacing: 0.2 },

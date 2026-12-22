@@ -3,7 +3,7 @@ import { FaIcon, PhIcon } from './icons';
 import { ActivityIndicator, Image, Modal, Pressable, StyleSheet, Text, TouchableOpacity, View, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
-import { theme } from '../theme';
+import { kacaNav, theme } from '../theme';
 import CariGlobal from './CariGlobal';
 import { pakaiTanggalBersama } from '../lib/tanggalBersama';
 
@@ -78,7 +78,7 @@ export function AppHeader({ sticky, tanggal }: { sticky?: boolean; tanggal?: str
           permintaan Jamalul ("balikin lagi effect kacanya") — efek kaca
           lebih penting baginya daripada penghematan performa 04:19. */}
       <BlurView
-        intensity={100}
+        intensity={kacaNav.blurIntensity}
         tint="light"
         experimentalBlurMethod="dimezisBlurView"
         style={[StyleSheet.absoluteFill, s.headerStickyBlur]}
@@ -88,8 +88,10 @@ export function AppHeader({ sticky, tanggal }: { sticky?: boolean; tanggal?: str
       {/* Tint biru-lavender di latar FULL header: putih polos hilang di
           atas kartu putih (keluhan Jamalul 23 Des 01:53), tint inilah
           yang membuat kaca header terbaca, bukan pill-nya. */}
-      <LinearGradient colors={['rgba(191,219,254,0.55)', 'rgba(221,214,254,0.42)', 'rgba(219,234,254,0.34)']} locations={[0, 0.55, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
-      <LinearGradient colors={['rgba(255,255,255,0.65)', 'rgba(255,255,255,0.18)', 'rgba(255,255,255,0)']} locations={[0, 0.4, 1]} style={s.headerSheen} pointerEvents="none" />
+      <LinearGradient colors={[...kacaNav.tint]} locations={[...kacaNav.tintLocations]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+      <LinearGradient colors={[...kacaNav.kilau]} locations={[...kacaNav.kilauLocations]} style={s.headerSheen} pointerEvents="none" />
+      <LinearGradient colors={[...kacaNav.pantulan]} style={s.headerPantulan} pointerEvents="none" />
+      <View style={s.headerCahayaAtas} pointerEvents="none" />
       <View style={s.headerCahayaBawah} pointerEvents="none" />
       <View style={[s.header, { marginBottom: 0 }]}>{isi}</View>
     </View>
@@ -371,13 +373,15 @@ const s = StyleSheet.create({
   glassSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 88 },
   headerSticky: {
     paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, overflow: 'hidden',
-    backgroundColor: 'rgba(219,234,254,0.42)',
-    borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.9)', zIndex: 10,
+    backgroundColor: kacaNav.latar,
+    borderBottomWidth: 1, borderBottomColor: kacaNav.tepi, zIndex: 10,
     shadowColor: '#35507a', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.14, shadowRadius: 24, elevation: 8,
   },
-  headerStickyBlur: { backgroundColor: 'rgba(226,232,255,0.36)' },
+  headerStickyBlur: { backgroundColor: kacaNav.blurLatar },
   headerSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 34 },
-  headerCahayaBawah: { position: 'absolute', bottom: 1, left: 18, right: 18, height: 1, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.65)' },
+  headerPantulan: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 22 },
+  headerCahayaAtas: { position: 'absolute', top: 1, left: 14, right: 14, height: 1, borderRadius: 999, backgroundColor: kacaNav.cahayaAtas },
+  headerCahayaBawah: { position: 'absolute', bottom: 1, left: 18, right: 18, height: 1, borderRadius: 999, backgroundColor: kacaNav.cahayaBawah },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
   headerLogo: { width: 44, height: 44 },
   // Judul header memakai Playfair Display Black tertanam (pendekatan Georgia webfont);
