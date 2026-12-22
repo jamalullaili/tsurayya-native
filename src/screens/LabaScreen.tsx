@@ -74,6 +74,9 @@ export default function LabaScreen() {
   const [loading, setLoading] = useState(true);
   // Kartu tanggal yang rinciannya terbuka (ketuk kartu untuk buka/tutup).
   const [kartuBuka, setKartuBuka] = useState<Set<string>>(new Set());
+  // Urutan kartu tanggal (tombol di atas, pola Nota/Bon): lama = tanggal
+  // terlama dulu (bawaan), baru = terbaru dulu.
+  const [urutKartu, setUrutKartu] = useState<'lama' | 'baru'>('lama');
   const [error, setError] = useState<string | null>(null);
 
   const versiData = pakaiVersiData();
@@ -192,6 +195,10 @@ export default function LabaScreen() {
   // 9 Des 11:37) — satu baris, tidak memanjang seiring bulan bertambah.
   const bulanIni = ringkas;
   const daftarBulan = useMemo(() => bulanRows.map((b) => b.key), [bulanRows]);
+  // Tampilan kartu mengikuti urutan terpilih; angka & total tidak berubah.
+  const hariTampil = urutKartu === 'lama' ? hariRows : [...hariRows].reverse();
+  const semuaKartuTerbuka = hariRows.length > 0 && hariRows.every((h) => kartuBuka.has(h.key));
+  const toggleSemuaKartu = () => setKartuBuka(semuaKartuTerbuka ? new Set() : new Set(hariRows.map((h) => h.key)));
   const bukaPilihBulan = () => {
     if (bulanAktif) setTahunPopup(Number(bulanAktif.slice(0, 4)));
     setBulanPopup(true);
@@ -253,6 +260,18 @@ export default function LabaScreen() {
           Jual/Modal/Ongkos/UM terbuka. Tanpa geser menyamping. */}
       <View style={s.rinciHead}>
         <Text style={s.cardTitle2}>Rincian per hari</Text>
+        {/* Tombol urutan + buka/tutup semua di atas kartu (Jamalul
+            22 Des), pola & ikon yang sama dengan Nota/Bon. */}
+        <TouchableOpacity style={s.toolBtn} activeOpacity={0.75}
+          accessibilityRole="button" accessibilityLabel={urutKartu === 'lama' ? 'Urutkan terbaru dulu' : 'Urutkan terlama dulu'}
+          onPress={() => setUrutKartu((u) => (u === 'lama' ? 'baru' : 'lama'))}>
+          <PhIcon name={urutKartu === 'lama' ? 'caret-double-down' : 'caret-double-up'} size={17} color="#334155" />
+        </TouchableOpacity>
+        <TouchableOpacity style={s.toolBtn} activeOpacity={0.75}
+          accessibilityRole="button" accessibilityLabel={semuaKartuTerbuka ? 'Tutup semua kartu' : 'Buka semua kartu'}
+          onPress={toggleSemuaKartu}>
+          <PhIcon name={semuaKartuTerbuka ? 'arrows-in-simple' : 'arrows-out-simple'} size={17} color="#334155" />
+        </TouchableOpacity>
         {bulanAktif ? (
           <TouchableOpacity style={s.bulanBox} activeOpacity={0.7} onPress={bukaPilihBulan}>
             <Text style={s.bulanTeks}>{modeRange && ringkas ? ringkas.label : bulanLabel(bulanAktif)}</Text>
@@ -262,10 +281,11 @@ export default function LabaScreen() {
       </View>
       {hariRows.length === 0 ? (
         <GlassCard><Text style={s.emptyData}>Belum ada data di periode ini.</Text></GlassCard>
-      ) : hariRows.map((h) => {
+      ) : hariTampil.map((h) => {
         const buka = kartuBuka.has(h.key);
         return (
-          <GlassCard key={h.key} style={{ paddingVertical: 14, paddingHorizontal: 18, marginBottom: 10 }}>
+          // Kartu sebelum dibuka lebih tinggi (Jamalul 22 Des).
+          <GlassCard key={h.key} style={{ paddingVertical: buka ? 14 : 21, paddingHorizontal: 18, marginBottom: 10 }}>
             <TouchableOpacity activeOpacity={0.7}
               accessibilityRole="button" accessibilityState={{ expanded: buka }}
               accessibilityLabel={`${formatTanggal(h.key)}, laba ${formatAngka(h.untung)}`}
@@ -285,16 +305,18 @@ export default function LabaScreen() {
                 <View style={s.kartuRinci}>
                   {/* 1 baris 2 nominal seperti Penjualan (Jamalul 22 Des):
                       Penjualan|Modal, Ongkos|Uang Makan, Sudah Bayar|
-                      Belum Bayar. Keterangan teks + ikon, semuanya satu
-                      set Phosphor yang sama dengan ikon strip/tab lain
-                      (chart-bar Penjualan, wallet Sudah Bayar,
-                      clock-countdown Belum Bayar). Ikon+teks di atas,
-                      nominal full selebar sel di bawahnya satu baris,
-                      font tetap tidak mengecil dan tidak patah. */}
+                      Belum Bayar. Keterangan teks + ikon yang sama dengan
+                      ikon strip/tab lain beserta warnanya (chart-bar
+                      Penjualan navy, wallet Sudah Bayar hijau,
+                      clock-countdown Belum Bayar merah; Uang Makan
+                      hand-coin yang sama dengan tab/Dashboard, cokelat
+                      amber Modal/Ongkos/UM strip atas). Ikon+teks di
+                      atas, nominal full selebar sel di bawahnya satu
+                      baris, font tetap tidak mengecil dan tidak patah. */}
                   {([
-                    [[<PhIcon name="chart-bar" size={16} color="#64748b" />, 'Penjualan', h.jual], [<PhIcon name="receipt" size={16} color="#64748b" />, 'Modal', h.modal]],
-                    [[<PhIcon name="truck" size={16} color="#64748b" />, 'Ongkos', h.ongkos], [<PhIcon name="fork-knife" size={16} color="#64748b" />, 'Uang Makan', h.makan]],
-                    [[<PhIcon name="wallet" size={16} color="#64748b" />, 'Sudah Bayar', h.bayar], [<PhIcon name="clock-countdown" size={16} color="#64748b" />, 'Belum Bayar', h.kurang]],
+                    [[<PhIcon name="chart-bar" size={16} color="#0f172a" />, 'Penjualan', h.jual], [<PhIcon name="receipt" size={16} color="#9d174d" />, 'Modal', h.modal]],
+                    [[<PhIcon name="truck" size={16} color="#0f766e" />, 'Ongkos', h.ongkos], [<RiIcon name="hand-coin-fill" size={16} color="#b45309" />, 'Uang Makan', h.makan]],
+                    [[<PhIcon name="wallet" size={16} color="#047857" />, 'Sudah Bayar', h.bayar], [<PhIcon name="clock-countdown" size={16} color="#be123c" />, 'Belum Bayar', h.kurang]],
                   ] as const).map((pasangan) => (
                     <View key={pasangan[0][1]} style={s.kartuRow}>
                       {pasangan.map(([ikon, lb, v], i) => (
@@ -376,8 +398,9 @@ const s = StyleSheet.create({
   stripDivider: { width: 1, backgroundColor: 'rgba(11,47,91,0.10)', marginVertical: 2 },
   stripLabel: { fontSize: 10.5, fontWeight: '600', color: '#64748b', marginTop: 5, textAlign: 'center', lineHeight: 13 },
   stripVal: { fontFamily: theme.font.sansBlack, marginTop: 3, fontVariant: ['tabular-nums'], textAlign: 'center', letterSpacing: -0.3 },
-  cardTitle2: { fontSize: 15.5, fontWeight: '800', color: '#0f172a' },
-  rinciHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 4, paddingBottom: 12 },
+  cardTitle2: { flex: 1, fontSize: 15.5, fontWeight: '800', color: '#0f172a' },
+  rinciHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4, paddingBottom: 12 },
+  toolBtn: { width: 38, height: 38, borderRadius: 12, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', alignItems: 'center', justifyContent: 'center', ...theme.shadowCard },
   bulanBox: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 12, height: 38, paddingHorizontal: 12, ...theme.shadowCard },
   bulanTeks: { fontSize: 13, fontWeight: '700', color: '#1e293b' },
   bulanCaret: { fontSize: 12, fontWeight: '700', color: '#64748b' },
