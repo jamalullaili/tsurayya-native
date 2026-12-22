@@ -107,7 +107,7 @@ function GlassTabBar({ state, navigation }: any) {
 }
 
 const bar = StyleSheet.create({
-  wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 24, paddingBottom: 12 },
+  wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 16, paddingBottom: 12 },
   // Putih padat bayangan kuat, kapsul penuh sempit dari tepi;
   // ikon/teks biru navy kuat, pill aktif navy gelap ikon/teks putih.
   pill: {
