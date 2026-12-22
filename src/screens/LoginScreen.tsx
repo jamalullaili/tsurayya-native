@@ -138,7 +138,7 @@ const s = StyleSheet.create({
   sandiWrap: { marginTop: 14, justifyContent: 'center' },
   sandiBtn: { position: 'absolute', right: 4, width: 42, height: 42, alignItems: 'center', justifyContent: 'center' },
   bioBaris: { flexDirection: 'row', alignItems: 'center', gap: 9, marginTop: 14 },
-  bioKotak: { width: 20, height: 20, borderRadius: 6, borderWidth: 1.5, borderColor: '#94a3b8', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.9)' },
+  bioKotak: { width: 20, height: 20, borderRadius: theme.radius.micro, borderWidth: 1.5, borderColor: '#94a3b8', alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.9)' },
   bioKotakAktif: { backgroundColor: theme.colors.navy, borderColor: theme.colors.navy },
   bioCentang: { color: '#fff', fontSize: 12, fontWeight: '800', lineHeight: 14 },
   bioTxt: { flex: 1, fontSize: 12.5, color: theme.colors.text, lineHeight: 17 },

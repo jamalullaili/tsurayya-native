@@ -77,12 +77,12 @@ const bar = StyleSheet.create({
   // aktif opacity 1 font-weight 600 dengan pill geser terang di belakangnya.
   pill: {
     flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.55)',
-    borderRadius: 28, borderWidth: 1, borderColor: 'rgba(255,255,255,0.85)',
+    borderRadius: theme.radius.glass, borderWidth: 1, borderColor: 'rgba(255,255,255,0.85)',
     paddingHorizontal: 6, paddingVertical: 6,
     shadowColor: '#35507a', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.16, shadowRadius: 28, elevation: 10,
   },
-  pillBlur: { borderRadius: 28, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.42)' },
-  pillSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 30, borderTopLeftRadius: 28, borderTopRightRadius: 28 },
+  pillBlur: { borderRadius: theme.radius.glass, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.42)' },
+  pillSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 30, borderTopLeftRadius: theme.radius.glass, borderTopRightRadius: theme.radius.glass },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 6, borderRadius: 24 },
   // Tab aktif kini pill NAVY PENUH dengan ikon/teks putih: bedanya tegas
   // dari jauh. Cara lama (pill putih 92% di atas kaca 55%) terlalu samar —

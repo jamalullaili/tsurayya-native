@@ -112,17 +112,17 @@ export function Card({ children, style }: { children: React.ReactNode; style?: o
  * CSS web; backgroundColor semi-transparan pada BlurView sekaligus jadi fallback
  * bila blur native tidak tersedia/bermasalah di perangkat Android tertentu.
  */
-export function GlassCard({ children, style }: { children: React.ReactNode; style?: object }) {
+export function GlassCard({ children, style, radius = theme.radius.glass }: { children: React.ReactNode; style?: object; radius?: number }) {
   return (
-    <View style={[s.glass, style]}>
+    <View style={[s.glass, { borderRadius: radius }, style]}>
       <BlurView
         intensity={88}
         tint="light"
         experimentalBlurMethod="dimezisBlurView"
-        style={[StyleSheet.absoluteFill, s.glassBlur]}
+        style={[StyleSheet.absoluteFill, s.glassBlur, { borderRadius: radius }]}
       />
       {/* Kilau liquid glass: gradien putih tipis memudar dari tepi atas kartu. */}
-      <LinearGradient colors={['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']} style={s.glassSheen} pointerEvents="none" />
+      <LinearGradient colors={['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']} style={[s.glassSheen, { borderTopLeftRadius: radius, borderTopRightRadius: radius }]} pointerEvents="none" />
       {children}
     </View>
   );
@@ -283,7 +283,7 @@ export function BannerTanggal({ label, tanggal, onUbah }: {
 const s = StyleSheet.create({
   tabRow: { flexDirection: 'row', gap: 10, marginBottom: 16 },
   tabKartu: {
-    flex: 1, borderRadius: theme.radius.card, borderWidth: 1, paddingVertical: 14, paddingHorizontal: 12,
+    flex: 1, borderRadius: theme.radius.tile, borderWidth: 1, paddingVertical: 14, paddingHorizontal: 12,
     alignItems: 'center', justifyContent: 'center', gap: 5,
   },
   tabKartuAktif: { backgroundColor: '#334155', borderColor: '#334155', ...theme.shadowCard },
@@ -308,14 +308,14 @@ const s = StyleSheet.create({
   bannerBtnTeks: { fontSize: 19, fontWeight: '700', color: '#1c1917', lineHeight: 21 },
   bannerPill: { fontSize: 15.5, fontWeight: '700', color: '#1c1917', backgroundColor: '#ffffff', borderRadius: 999, borderWidth: 1, borderColor: '#e7e5e4', paddingHorizontal: 16, paddingVertical: 8, overflow: 'hidden' },
   kalLatar: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', alignItems: 'center', justifyContent: 'center', padding: 24 },
-  kalKartu: { backgroundColor: '#ffffff', borderRadius: 20, padding: 16, width: '100%', maxWidth: 360 },
+  kalKartu: { backgroundColor: '#ffffff', borderRadius: theme.radius.glass, padding: 16, width: '100%', maxWidth: 360 },
   kalHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
   kalJudul: { fontSize: 16.5, fontWeight: '800', color: '#0f172a' },
   kalNav: { flexDirection: 'row', gap: 6 },
   kalGrid: { flexDirection: 'row', flexWrap: 'wrap' },
   kalSel: { width: '14.28%', padding: 1, alignItems: 'center' },
   kalDow: { fontSize: 11, fontWeight: '700', color: '#94a3b8', paddingVertical: 4 },
-  kalUbin: { width: '100%', aspectRatio: 1, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  kalUbin: { width: '100%', aspectRatio: 1, borderRadius: theme.radius.md, alignItems: 'center', justifyContent: 'center' },
   kalUbinPilih: { backgroundColor: '#334155' },
   kalUbinHariIni: { borderWidth: 2.5, borderColor: '#0b2f5b' },
   kalTgl: { fontSize: 14, fontWeight: '600', color: '#1c1917' },
@@ -324,7 +324,7 @@ const s = StyleSheet.create({
   kalKakiBtn: { fontSize: 13.5, fontWeight: '700', color: '#0b2f5b', paddingVertical: 6, paddingHorizontal: 8 },
   c: { padding: 24, alignItems: 'center', gap: 10 },
   t: { color: theme.colors.muted, fontSize: 14, textAlign: 'center', lineHeight: 20 },
-  b: { backgroundColor: theme.colors.navy, borderRadius: theme.radius.button, paddingHorizontal: 16, paddingVertical: 10 },
+  b: { backgroundColor: theme.colors.navy, borderRadius: theme.radius.control, paddingHorizontal: 16, paddingVertical: 10 },
   bt: { color: '#fff', fontWeight: '700' },
   card: {
     backgroundColor: theme.colors.card, borderRadius: theme.radius.card,

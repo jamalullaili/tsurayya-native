@@ -70,7 +70,7 @@ function SkeletonDashboard() {
     return () => anim.stop();
   }, [op]);
   const bar = (w: number | string, h: number, mt = 10) => (
-    <Animated.View style={{ opacity: op, width: w as any, height: h, marginTop: mt, borderRadius: 8, backgroundColor: 'rgba(11,47,91,0.10)' }} />
+    <Animated.View style={{ opacity: op, width: w as any, height: h, marginTop: mt, borderRadius: theme.radius.xs, backgroundColor: 'rgba(11,47,91,0.10)' }} />
   );
   return (
     <GlassCard>
@@ -441,7 +441,7 @@ export default function DashboardScreen({ navigation }: any) {
           Android. Kartu "Laba per bulan" dan "Belum bayar" di bawah DIHAPUS
           karena sudah terwakili strip ini. */}
       {pernahMuat ? (
-        <GlassCard style={{ paddingVertical: 14, paddingHorizontal: 4 }}>
+        <GlassCard radius={theme.radius.card} style={{ paddingVertical: 14, paddingHorizontal: 4 }}>
           <View style={s.stripRow}>
             <TouchableOpacity style={s.stripCell} activeOpacity={0.7} onPress={() => navigation.navigate('Laba')}>
               <PhIcon name="chart-line-up" size={19} color="#047857" />
@@ -799,7 +799,7 @@ const s = StyleSheet.create({
   // pada ubin ~44px) ditolak Jamalul 7 Des 23:05: "terlalu bulet, ga bagus".
   // Ubin memenuhi sel (width 100%) + padding sel 1 agar jarak antar tanggal
   // mepet, tidak longgar (permintaan Jamalul 7 Des 23:23).
-  calDay: { width: '100%', aspectRatio: 1, borderRadius: 14, overflow: 'hidden', alignSelf: 'center', alignItems: 'center', justifyContent: 'center' },
+  calDay: { width: '100%', aspectRatio: 1, borderRadius: theme.radius.md, overflow: 'hidden', alignSelf: 'center', alignItems: 'center', justifyContent: 'center' },
   // Tanggal berisi transaksi persis web: bg-stone-100 (#f5f5f4), teks stone-900.
   calDayAda: { backgroundColor: '#f5f5f4' },
   // Tanggal terpilih persis web: bg-stone-900 (#1c1917), teks putih, tanpa bayangan.
@@ -813,29 +813,29 @@ const s = StyleSheet.create({
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#10b981', marginTop: 2 },
   dotPlaceholder: { width: 6, height: 6, marginTop: 2 },
   storeHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  storeIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: 'rgba(255,255,255,0.65)', alignItems: 'center', justifyContent: 'center' },
+  storeIcon: { width: 40, height: 40, borderRadius: theme.radius.control, backgroundColor: 'rgba(255,255,255,0.65)', alignItems: 'center', justifyContent: 'center' },
   storeTitle: { fontSize: 14, fontWeight: '700', color: '#0f172a' },
   storeStatus: { fontSize: 11, color: '#64748b', marginTop: 1 },
   storeSub: { fontSize: 10, color: '#94a3b8', marginTop: 1 },
   storeLink: { fontSize: 12, fontWeight: '600', color: theme.colors.navy },
-  storeCard: { backgroundColor: theme.colors.card, borderRadius: 16, padding: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)' },
+  storeCard: { backgroundColor: theme.colors.card, borderRadius: theme.radius.inner, padding: 12, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)' },
   storeCardHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 },
   storeCardTitle: { fontSize: 13, fontWeight: '700', color: '#0f172a' },
   storeBadge: { fontSize: 10, fontWeight: '600', color: '#475569', backgroundColor: '#f1f5f9', borderRadius: 999, paddingHorizontal: 8, paddingVertical: 2, overflow: 'hidden' },
-  storeBox: { backgroundColor: 'rgba(255,255,255,0.55)', borderRadius: 10, padding: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.9)' },
+  storeBox: { backgroundColor: 'rgba(255,255,255,0.55)', borderRadius: theme.radius.control, padding: 10, borderWidth: 1, borderColor: 'rgba(255,255,255,0.9)' },
   storeBoxText: { fontSize: 12, color: '#475569', lineHeight: 17 },
-  storeBtn: { marginTop: 8, alignSelf: 'flex-start', backgroundColor: theme.colors.navy, borderRadius: 10, paddingHorizontal: 12, paddingVertical: 7 },
+  storeBtn: { marginTop: 8, alignSelf: 'flex-start', backgroundColor: theme.colors.navy, borderRadius: theme.radius.sm, paddingHorizontal: 12, paddingVertical: 7 },
   storeBtnText: { color: '#fff', fontWeight: '700', fontSize: 12 },
   // Tombol aksi akordeon Penyimpanan (mengikuti btn-navy / btn-light web).
   actRow: { flexDirection: 'row', gap: 8, marginTop: 8 },
-  actBtn: { flex: 1, borderRadius: 10, paddingVertical: 9, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
+  actBtn: { flex: 1, borderRadius: theme.radius.buttonSm, paddingVertical: 9, paddingHorizontal: 8, alignItems: 'center', justifyContent: 'center' },
   actBtnNavy: { backgroundColor: theme.colors.navy },
   actBtnLight: { backgroundColor: 'rgba(255,255,255,0.7)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)' },
   actBtnMati: { opacity: 0.5 },
   actBtnText: { color: '#fff', fontWeight: '700', fontSize: 12 },
   actBtnTextDark: { color: '#334155', fontWeight: '700', fontSize: 12 },
   storeNote: { fontSize: 10, color: '#94a3b8', lineHeight: 14, marginTop: 8 },
-  driveFile: { borderRadius: 10, paddingHorizontal: 10, paddingVertical: 8, backgroundColor: 'rgba(255,255,255,0.45)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.8)' },
+  driveFile: { borderRadius: theme.radius.buttonSm, paddingHorizontal: 10, paddingVertical: 8, backgroundColor: 'rgba(255,255,255,0.45)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.8)' },
   driveFilePilih: { borderColor: theme.colors.navy, backgroundColor: 'rgba(255,255,255,0.85)' },
   driveFileNama: { fontSize: 11.5, fontWeight: '600', color: '#0f172a' },
   driveFileTgl: { fontSize: 10.5, color: '#64748b', marginTop: 1 },
@@ -851,7 +851,7 @@ const s = StyleSheet.create({
   // Android tidak muncul lapisan persegi kedua di dalam ubin).
   // Menu 3 ubin per baris (disetujui Jamalul 8 Des 00:14 dari gambar konsep;
   // sebelumnya 2 per baris).
-  menuItem: { flexBasis: '30%', flexGrow: 1, backgroundColor: 'rgba(255,255,255,0.62)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 18, paddingVertical: 12, paddingHorizontal: 6, alignItems: 'center', ...theme.shadowSoft, elevation: 0 },
+  menuItem: { flexBasis: '30%', flexGrow: 1, backgroundColor: 'rgba(255,255,255,0.62)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: theme.radius.tile, paddingVertical: 12, paddingHorizontal: 6, alignItems: 'center', ...theme.shadowSoft, elevation: 0 },
   menuLabel: { fontSize: 13, fontWeight: '800', color: theme.colors.ink, marginTop: 7, textAlign: 'center' },
   menuDesc: { fontSize: 10.5, color: theme.colors.muted, marginTop: 2, lineHeight: 14, textAlign: 'center' },
   th: { fontSize: 11, fontWeight: '700', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 },

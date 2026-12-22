@@ -450,7 +450,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
         </View>
       ) : null}
       {tabP === 'penjualan' && vm ? (
-        <GlassCard style={{ paddingVertical: 14, paddingHorizontal: 4, marginBottom: 16 }}>
+        <GlassCard radius={theme.radius.card} style={{ paddingVertical: 14, paddingHorizontal: 4, marginBottom: 16 }}>
           <View style={s.stripRow}>
             <View style={s.stripCell}>
               <RiIcon name="shopping-cart-2-fill" size={19} color="#0f172a" />
@@ -488,7 +488,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
 
       {tabP === 'lapak' && vm ? (
         <>
-          <GlassCard style={{ paddingVertical: 14, paddingHorizontal: 8, marginBottom: 16 }}>
+          <GlassCard radius={theme.radius.card} style={{ paddingVertical: 14, paddingHorizontal: 8, marginBottom: 16 }}>
             <View style={s.stripRow}>
               <View style={s.stripCell}>
                 <RiIcon name="bill-fill" size={19} color="#9d174d" />
@@ -874,7 +874,7 @@ const s = StyleSheet.create({
   lapakRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 7 },
   lapakKet: { fontSize: 12.5, color: '#64748b', marginTop: 1 },
   lapakNilai: { fontSize: 14.5, fontWeight: '700', color: '#1e293b' },
-  warnStrip: { marginBottom: 12, backgroundColor: 'rgba(254,243,199,0.85)', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7 },
+  warnStrip: { marginBottom: 12, backgroundColor: 'rgba(254,243,199,0.85)', borderRadius: theme.radius.buttonSm, paddingHorizontal: 10, paddingVertical: 7 },
   warnStripText: { fontSize: 12, fontWeight: '700', color: '#92400e', textAlign: 'center' },
   // Strip Penjualan disamakan PERSIS dengan strip Dashboard (permintaan
   // Jamalul 8 Des 15:54, biar seragam): GlassCard + ikon Ph di atas
@@ -882,7 +882,7 @@ const s = StyleSheet.create({
   stripPanel: { borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.08)', marginTop: 12, paddingTop: 10, paddingHorizontal: 10 },
   stripPanelTitle: { fontSize: 11.5, fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 2 },
   stripRow: { flexDirection: 'row', alignItems: 'stretch' },
-  btnFoto: { backgroundColor: '#0b2f5b', borderRadius: 18, paddingVertical: 13, paddingHorizontal: 16, marginBottom: 14, alignItems: 'center' },
+  btnFoto: { backgroundColor: '#0b2f5b', borderRadius: theme.radius.md, paddingVertical: 13, paddingHorizontal: 16, marginBottom: 14, alignItems: 'center' },
   btnFotoTeks: { color: '#ffffff', fontSize: 15.5, fontWeight: '800' },
   btnFotoSub: { color: '#bfdbfe', fontSize: 12, marginTop: 3 },
   stripCell: { flex: 1, alignItems: 'center', paddingHorizontal: 2 },
@@ -897,17 +897,17 @@ const s = StyleSheet.create({
   navHeadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
   btnTambah: { backgroundColor: '#334155', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   btnTambahText: { color: '#fff', fontSize: 12.5, fontWeight: '700' },
-  btnTambahKecil: { backgroundColor: '#334155', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 6 },
+  btnTambahKecil: { backgroundColor: '#334155', borderRadius: theme.radius.xs, paddingHorizontal: 10, paddingVertical: 6 },
   btnTambahKecilText: { color: '#fff', fontSize: 11.5, fontWeight: '700' },
   btnHeader: { borderWidth: 1, borderColor: 'rgba(255,255,255,0.55)', backgroundColor: 'rgba(255,255,255,0.14)', borderRadius: 999, paddingHorizontal: 13, paddingVertical: 7 },
   btnHeaderText: { color: '#fff', fontSize: 12.5, fontWeight: '700' },
   subHeadRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 16, paddingRight: 12, marginTop: 14, marginBottom: 6 },
   subHeadText: { fontSize: 13, fontWeight: '700', color: '#64748b', textTransform: 'uppercase', letterSpacing: 0.6 },
   aksiRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
-  aksiEdit: { backgroundColor: '#eef4fb', borderWidth: 1, borderColor: '#c7dbf5', borderRadius: 9, width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
-  btnBayar: { alignSelf: 'flex-start', backgroundColor: '#047857', borderRadius: 7, paddingHorizontal: 9, paddingVertical: 4 },
+  aksiEdit: { backgroundColor: '#eef4fb', borderWidth: 1, borderColor: '#c7dbf5', borderRadius: theme.radius.sm, width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
+  btnBayar: { alignSelf: 'flex-start', backgroundColor: '#047857', borderRadius: theme.radius.xs, paddingHorizontal: 9, paddingVertical: 4 },
   btnBayarText: { color: '#fff', fontSize: 11.5, fontWeight: '700' },
-  btnEditBayar: { alignSelf: 'flex-start', backgroundColor: '#e2e8f0', borderRadius: 7, paddingHorizontal: 9, paddingVertical: 4 },
+  btnEditBayar: { alignSelf: 'flex-start', backgroundColor: '#e2e8f0', borderRadius: theme.radius.xs, paddingHorizontal: 9, paddingVertical: 4 },
   btnEditBayarText: { color: '#334155', fontSize: 11.5, fontWeight: '700' },
   bAksi: { width: 60, paddingLeft: 14 },
   cAksi: { width: 48, alignSelf: 'center' },
@@ -921,7 +921,7 @@ const s = StyleSheet.create({
   pengirimCard: { backgroundColor: theme.colors.card, borderRadius: theme.radius.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', marginBottom: 16, overflow: 'hidden', ...theme.shadowCard, paddingBottom: 14 },
   pengirimHead: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 15 },
   pengirimNama: { color: '#fff', fontWeight: '800', fontSize: 21 },
-  centenganBadge: { alignSelf: 'flex-start', backgroundColor: '#fcd34d', color: '#78350f', fontSize: 10.5, fontWeight: '800', borderRadius: 6, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden', marginTop: 4 },
+  centenganBadge: { alignSelf: 'flex-start', backgroundColor: '#fcd34d', color: '#78350f', fontSize: 10.5, fontWeight: '800', borderRadius: theme.radius.micro, paddingHorizontal: 6, paddingVertical: 2, overflow: 'hidden', marginTop: 4 },
   ongkosLine: { color: '#bae6fd', fontSize: 14, marginTop: 2 },
   ongkosVal: { color: '#fff', fontWeight: '600' },
   diluarSub: { color: '#fde68a', fontSize: 13.5, marginTop: 2 },

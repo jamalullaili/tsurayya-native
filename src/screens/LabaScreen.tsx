@@ -228,7 +228,7 @@ export default function LabaScreen() {
       {/* Laba per bulan — strip 3 kotak seperti Penjualan (perintah
           Jamalul 9 Des 19:58): Penjualan | Modal + Ongkos | Laba untuk
           periode terpilih; baris periode di atasnya membuka pemilih. */}
-      <GlassCard style={{ paddingVertical: 14, paddingHorizontal: 4, marginBottom: 16 }}>
+      <GlassCard radius={theme.radius.card} style={{ paddingVertical: 14, paddingHorizontal: 4, marginBottom: 16 }}>
         <TouchableOpacity activeOpacity={0.7} onPress={bukaPilihBulan} style={s.periodeRow}>
           <Text style={s.periodeLabel}>{bulanIni ? bulanIni.label : 'Pilih periode'}</Text>
           {bulanIni ? <Text style={s.periodeHari}>{bulanIni.hari} hari</Text> : null}
@@ -280,12 +280,12 @@ export default function LabaScreen() {
         ) : null}
       </View>
       {hariRows.length === 0 ? (
-        <GlassCard><Text style={s.emptyData}>Belum ada data di periode ini.</Text></GlassCard>
+        <GlassCard radius={theme.radius.card}><Text style={s.emptyData}>Belum ada data di periode ini.</Text></GlassCard>
       ) : hariTampil.map((h) => {
         const buka = kartuBuka.has(h.key);
         return (
           // Kartu sebelum dibuka lebih tinggi (Jamalul 22 Des).
-          <GlassCard key={h.key} style={{ paddingVertical: buka ? 14 : 21, paddingHorizontal: 18, marginBottom: 10 }}>
+          <GlassCard key={h.key} radius={theme.radius.card} style={{ paddingVertical: buka ? 14 : 21, paddingHorizontal: 18, marginBottom: 10 }}>
             <TouchableOpacity activeOpacity={0.7}
               accessibilityRole="button" accessibilityState={{ expanded: buka }}
               accessibilityLabel={`${formatTanggal(h.key)}, laba ${formatAngka(h.untung)}`}
@@ -402,8 +402,8 @@ const s = StyleSheet.create({
   stripVal: { fontFamily: theme.font.sansBlack, marginTop: 3, fontVariant: ['tabular-nums'], textAlign: 'center', letterSpacing: -0.3 },
   cardTitle2: { flex: 1, fontSize: 15.5, fontWeight: '800', color: '#0f172a' },
   rinciHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4, paddingBottom: 12 },
-  toolBtn: { width: 38, height: 38, borderRadius: 12, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', alignItems: 'center', justifyContent: 'center', ...theme.shadowCard },
-  bulanBox: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 12, height: 38, paddingHorizontal: 12, ...theme.shadowCard },
+  toolBtn: { width: 38, height: 38, borderRadius: theme.radius.control, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', alignItems: 'center', justifyContent: 'center', ...theme.shadowCard },
+  bulanBox: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: theme.radius.control, height: 38, paddingHorizontal: 12, ...theme.shadowCard },
   bulanTeks: { fontSize: 13, fontWeight: '700', color: '#1e293b' },
   bulanCaret: { fontSize: 12, fontWeight: '700', color: '#64748b' },
   kartuHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
@@ -421,20 +421,20 @@ const s = StyleSheet.create({
   emptyData: { textAlign: 'center', fontStyle: 'italic', color: '#94a3b8', fontSize: 13, paddingVertical: 14 },
   // Popup pemilih bulan-tahun — sama dengan popup Rekap Nota.
   popupLatar: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', alignItems: 'center', justifyContent: 'center', padding: 22 },
-  popupPanel: { backgroundColor: '#ffffff', borderRadius: 28, padding: 20, width: '100%', maxWidth: 380 },
+  popupPanel: { backgroundColor: '#ffffff', borderRadius: theme.radius.glass, padding: 20, width: '100%', maxWidth: 380 },
   popupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 },
   popupJudul: { fontSize: 19, fontWeight: '800', color: '#0b2f5b' },
   popupX: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
   popupXT: { fontSize: 16, color: '#94a3b8', fontWeight: '700' },
-  bulanOpsi: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#f1f5f9', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 8 },
+  bulanOpsi: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: '#f1f5f9', borderRadius: theme.radius.md, paddingHorizontal: 14, paddingVertical: 12, marginBottom: 8 },
   bulanOpsiOn: { backgroundColor: '#334155' },
   bulanOpsiT: { fontSize: 15, fontWeight: '700', color: '#1e293b' },
   tahunRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12, paddingHorizontal: 2 },
-  tahunBtn: { width: 38, height: 38, borderRadius: 12, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center' },
+  tahunBtn: { width: 38, height: 38, borderRadius: theme.radius.control, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center' },
   tahunBtnT: { fontSize: 19, color: '#334155', fontWeight: '700' },
   tahunTeks: { fontSize: 17, fontWeight: '800', color: '#0b2f5b' },
   blnGrid: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' },
-  blnSel: { width: '31.5%', backgroundColor: '#f1f5f9', borderRadius: 14, paddingVertical: 12, alignItems: 'center', marginBottom: 8 },
+  blnSel: { width: '31.5%', backgroundColor: '#f1f5f9', borderRadius: theme.radius.md, paddingVertical: 12, alignItems: 'center', marginBottom: 8 },
   blnSelOn: { backgroundColor: '#334155' },
   blnSelT: { fontSize: 14.5, fontWeight: '700', color: '#1e293b' },
 });

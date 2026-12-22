@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { theme } from '../theme';
 import { FaIcon } from './icons';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { supabase } from '../lib/supabase';
@@ -399,22 +400,22 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
 }
 
 const s = StyleSheet.create({
-  input: { backgroundColor: '#f1f5f9', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15.5, color: '#0f172a' },
+  input: { backgroundColor: '#f1f5f9', borderRadius: theme.radius.md, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15.5, color: '#0f172a' },
   duaKolom: { flexDirection: 'row', gap: 10, marginTop: 14 },
   isiSisa: { fontSize: 12, fontWeight: '800', color: '#4338ca', textDecorationLine: 'underline', marginBottom: 6 },
-  ringkasanBox: { flexDirection: 'row', backgroundColor: '#f8fafc', borderRadius: 16, paddingVertical: 12, marginTop: 6 },
+  ringkasanBox: { flexDirection: 'row', backgroundColor: '#f8fafc', borderRadius: theme.radius.inner, paddingVertical: 12, marginTop: 6 },
   ringkasanSel: { flex: 1, alignItems: 'center', paddingHorizontal: 4 },
   ringkasanSelGaris: { borderLeftWidth: 1, borderLeftColor: 'rgba(11,47,91,0.10)' },
   ringkasanLabel: { fontSize: 9.5, fontWeight: '700', letterSpacing: 0.5, textTransform: 'uppercase', color: '#78716c', textAlign: 'center' },
   ringkasanVal: { fontSize: 16, fontWeight: '800', color: '#0f172a', marginTop: 4, textAlign: 'center' },
-  cekKartu: { borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 16, padding: 14, marginTop: 14 },
+  cekKartu: { borderWidth: 1, borderColor: '#e2e8f0', borderRadius: theme.radius.inner, padding: 14, marginTop: 14 },
   cekKepala: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
   cekJudul: { fontSize: 12.5, fontWeight: '700', color: '#334155' },
   cekLink: { fontSize: 12.5, fontWeight: '700', color: '#4338ca', textDecorationLine: 'underline' },
   cekKosong: { fontSize: 12.5, color: '#a8a29e', fontStyle: 'italic', textAlign: 'center', paddingVertical: 8 },
   cekBaris: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 9 },
   cekBarisGaris: { borderTopWidth: 1, borderTopColor: '#f5f5f4' },
-  cekKotak: { width: 21, height: 21, borderRadius: 6, borderWidth: 1.5, borderColor: '#cbd5e1', backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
+  cekKotak: { width: 21, height: 21, borderRadius: theme.radius.micro, borderWidth: 1.5, borderColor: '#cbd5e1', backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
   cekKotakOn: { backgroundColor: '#0b2f5b', borderColor: '#0b2f5b' },
   cekCentang: { color: '#ffffff', fontSize: 12, fontWeight: '900' },
   cekLabel: { flex: 1, fontSize: 13.5, color: '#1c1917' },
@@ -424,10 +425,10 @@ const s = StyleSheet.create({
   lencanaTU: { backgroundColor: '#ffedd5' },
   lencanaBelum: { backgroundColor: '#ffe4e6' },
   lencanaTeks: { fontSize: 10.5, fontWeight: '800' },
-  potonganBox: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: '#fffbeb', borderWidth: 1, borderColor: '#fde68a', borderRadius: 14, padding: 11, marginTop: 12 },
+  potonganBox: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: '#fffbeb', borderWidth: 1, borderColor: '#fde68a', borderRadius: theme.radius.md, padding: 11, marginTop: 12 },
   potonganBoxTeks: { flex: 1, fontSize: 12.5, color: '#92400e' },
-  riwayatKartu: { borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 16, padding: 14, marginTop: 14 },
-  riwayatBaris: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 9, borderTopWidth: 1, borderTopColor: '#f5f5f4', borderRadius: 8, paddingHorizontal: 4 },
+  riwayatKartu: { borderWidth: 1, borderColor: '#e2e8f0', borderRadius: theme.radius.inner, padding: 14, marginTop: 14 },
+  riwayatBaris: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 9, borderTopWidth: 1, borderTopColor: '#f5f5f4', borderRadius: theme.radius.buttonSm, paddingHorizontal: 4 },
   riwayatJumlah: { fontSize: 13.5, fontWeight: '800', color: '#1c1917' },
   riwayatSub: { fontSize: 11, color: '#78716c', marginTop: 1 },
   riwayatBtn: { backgroundColor: '#eef4fb', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 7 },

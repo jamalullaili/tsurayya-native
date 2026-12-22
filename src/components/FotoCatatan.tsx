@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { theme } from '../theme';
 import {
   ActivityIndicator, Alert, Image, Linking, Modal, ScrollView, StyleSheet,
   Text, TextInput, TouchableOpacity, View,
@@ -642,7 +643,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
 
 const s = StyleSheet.create({
   latar: { flex: 1, backgroundColor: 'rgba(15,23,42,0.35)', justifyContent: 'center', padding: 16 },
-  kartu: { backgroundColor: '#ffffff', borderRadius: 28, maxHeight: '94%', shadowColor: '#0f172a', shadowOpacity: 0.28, shadowRadius: 28, shadowOffset: { width: 0, height: 14 }, elevation: 12 },
+  kartu: { backgroundColor: '#ffffff', borderRadius: theme.radius.glass, maxHeight: '94%', shadowColor: '#0f172a', shadowOpacity: 0.28, shadowRadius: 28, shadowOffset: { width: 0, height: 14 }, elevation: 12 },
   kepala: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 22, paddingTop: 20, paddingBottom: 4 },
   judul: { fontSize: 19, fontWeight: '800', color: '#0f172a', flex: 1 },
   tutup: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
@@ -651,15 +652,15 @@ const s = StyleSheet.create({
   label: { fontSize: 11.5, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase', color: '#94a3b8', marginTop: 14, marginBottom: 7 },
   teks: { fontSize: 14, lineHeight: 20, color: '#334155', marginTop: 8 },
   teksKecil: { fontSize: 12, lineHeight: 17, color: '#64748b', marginTop: 8 },
-  input: { borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14.5, color: '#0f172a', backgroundColor: '#f1f5f9' },
-  btnUtama: { marginTop: 14, backgroundColor: '#0b2f5b', borderRadius: 14, paddingVertical: 13, alignItems: 'center' },
+  input: { borderRadius: theme.radius.md, paddingHorizontal: 12, paddingVertical: 10, fontSize: 14.5, color: '#0f172a', backgroundColor: '#f1f5f9' },
+  btnUtama: { marginTop: 14, backgroundColor: '#0b2f5b', borderRadius: theme.radius.md, paddingVertical: 13, alignItems: 'center' },
   btnUtamaTeks: { color: '#ffffff', fontSize: 14.5, fontWeight: '800' },
-  btnPilih: { marginTop: 12, backgroundColor: '#eef4fb', borderRadius: 14, paddingVertical: 13, alignItems: 'center', borderWidth: 1, borderColor: '#c7dbf5' },
+  btnPilih: { marginTop: 12, backgroundColor: '#eef4fb', borderRadius: theme.radius.md, paddingVertical: 13, alignItems: 'center', borderWidth: 1, borderColor: '#c7dbf5' },
   btnPilihTeks: { color: '#0b2f5b', fontSize: 14.5, fontWeight: '800' },
   tautan: { marginTop: 14, fontSize: 13, fontWeight: '700', color: '#4338ca', textDecorationLine: 'underline' },
   fotoBaris: { flexDirection: 'row', gap: 10, marginTop: 12, flexWrap: 'wrap' },
   fotoBungkus: { position: 'relative' },
-  foto: { width: 92, height: 120, borderRadius: 12, backgroundColor: '#e2e8f0' },
+  foto: { width: 92, height: 120, borderRadius: theme.radius.inner, backgroundColor: '#e2e8f0' },
   fotoHapus: { position: 'absolute', top: -7, right: -7, width: 24, height: 24, borderRadius: 12, backgroundColor: '#dc2626', alignItems: 'center', justifyContent: 'center' },
   fotoHapusTeks: { color: '#ffffff', fontSize: 15, fontWeight: '800', lineHeight: 17 },
   kaki: { flexDirection: 'row', gap: 10, paddingHorizontal: 22, paddingTop: 10, paddingBottom: 18 },
@@ -667,9 +668,9 @@ const s = StyleSheet.create({
   btnBatalTeks: { fontSize: 14.5, fontWeight: '700', color: '#475569' },
   btnSimpan: { flex: 1, paddingVertical: 13, borderRadius: 999, backgroundColor: '#0b2f5b', alignItems: 'center', justifyContent: 'center' },
   btnSimpanTeks: { fontSize: 14.5, fontWeight: '800', color: '#ffffff' },
-  grup: { backgroundColor: '#f8fafc', borderRadius: 18, padding: 12, marginTop: 14 },
+  grup: { backgroundColor: '#f8fafc', borderRadius: theme.radius.tile, padding: 12, marginTop: 14 },
   grupLabel: { fontSize: 12, fontWeight: '800', color: '#64748b', alignSelf: 'center' },
-  barang: { backgroundColor: '#ffffff', borderRadius: 14, padding: 10, marginTop: 10 },
+  barang: { backgroundColor: '#ffffff', borderRadius: theme.radius.md, padding: 10, marginTop: 10 },
   baris: { flexDirection: 'row', gap: 6, alignItems: 'center', marginBottom: 6 },
   barisInfo: { fontSize: 12, color: '#64748b', marginLeft: 4, marginBottom: 7 },
   ingat: { fontSize: 12, fontWeight: '700', color: '#dc2626', marginBottom: 7 },

@@ -29,9 +29,19 @@ export const theme = {
   // Sebaran stop gradien: biru cepat melunak dari kiri-atas, lavender/pink
   // lembut mendominasi tengah-kanan, mint hanya aksen tipis di ujung bawah.
   gradientLocations: [0, 0.3, 0.55, 0.8, 1] as const,
-  // Radius efektif web: .card = 22px; kartu kaca besar 28px mengikuti
-  // referensi "Kaca Modern" (sudut lebih membulat dan lembut).
-  radius: { card: 22, glass: 28, input: 14, button: 14, pill: 999 },
+  // Skala radius sebanding ukuran elemen (permintaan Jamalul 22 Des 2026):
+  // bukan angka yang sama untuk semua kotak, melainkan kelihatan sama
+  // membulatnya — kotak/tombol kecil radiusnya kecil, yang besar lebih
+  // besar. Patokannya tinggi elemen: lencana/cek ~20px -> micro, tombol
+  // mungil ~26-30px -> xs/sm, tombol kecil ~34-38px -> buttonSm/control,
+  // input & tombol utama ~44-52px -> md, kotak isi/subkartu -> inner,
+  // ubin setengah/sepertiga layar -> tile, kartu selebar layar -> card,
+  // panel/popup & kartu kaca besar -> glass. Pil dan lingkaran penuh
+  // tetap pill, tidak ikut skala ini.
+  radius: {
+    micro: 6, xs: 8, sm: 9, buttonSm: 10, control: 12, md: 14,
+    input: 14, button: 14, inner: 16, tile: 18, card: 22, glass: 28, pill: 999,
+  },
   spacing: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 },
   font: {
     // Fallback serif bawaan (dipakai bila font tertanam gagal dimuat).

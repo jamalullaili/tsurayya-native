@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { theme } from '../theme';
 import { FaIcon } from './icons';
 import { Alert, KeyboardAvoidingView, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, type TextInputInstance } from 'react-native';
 import * as Crypto from 'expo-crypto';
@@ -1633,7 +1634,7 @@ export const PenjualanCrudModal = React.memo(function PenjualanCrudModal({ targe
 const s = StyleSheet.create({
   latar: { flex: 1, backgroundColor: 'rgba(15,23,42,0.35)', justifyContent: 'center', padding: 16 },
   kartu: {
-    backgroundColor: '#ffffff', borderRadius: 28,
+    backgroundColor: '#ffffff', borderRadius: theme.radius.glass,
     maxHeight: '92%', shadowColor: '#0f172a', shadowOpacity: 0.28, shadowRadius: 28, shadowOffset: { width: 0, height: 14 }, elevation: 12,
   },
   kepala: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 22, paddingTop: 20, paddingBottom: 4 },
@@ -1645,7 +1646,7 @@ const s = StyleSheet.create({
   label: { fontSize: 11.5, fontWeight: '700', letterSpacing: 0.8, textTransform: 'uppercase', color: '#94a3b8', marginTop: 14, marginBottom: 7 },
   labelBaris: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' },
   isiSisa: { fontSize: 11.5, fontWeight: '800', color: '#4338ca', textDecorationLine: 'underline', marginBottom: 6 },
-  input: { borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15.5, color: '#0f172a', backgroundColor: '#f1f5f9' },
+  input: { borderRadius: theme.radius.md, paddingHorizontal: 14, paddingVertical: 12, fontSize: 15.5, color: '#0f172a', backgroundColor: '#f1f5f9' },
   pilihanBaris: { flexDirection: 'row', gap: 4, backgroundColor: '#f1f5f9', borderRadius: 999, padding: 4 },
   pilihan: { flex: 1, alignItems: 'center', paddingHorizontal: 8, paddingVertical: 9, borderRadius: 999, backgroundColor: 'transparent' },
   pilihanAktif: { backgroundColor: '#ffffff', shadowColor: '#0f172a', shadowOpacity: 0.14, shadowRadius: 6, shadowOffset: { width: 0, height: 2 }, elevation: 2 },
@@ -1670,33 +1671,33 @@ const s = StyleSheet.create({
   itemSilang: { width: 30, height: 30, borderRadius: 999, backgroundColor: '#fff1f2', alignItems: 'center', justifyContent: 'center' },
   itemSilangTeks: { color: '#e11d48', fontSize: 16, fontWeight: '800', lineHeight: 18 },
   totalBaris: { fontSize: 14.5, fontWeight: '800', color: '#0b2f5b', marginTop: 14 },
-  totalTampil: { fontSize: 16, fontWeight: '800', color: '#0b2f5b', backgroundColor: '#f1f5f9', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 12 },
+  totalTampil: { fontSize: 16, fontWeight: '800', color: '#0b2f5b', backgroundColor: '#f1f5f9', borderRadius: theme.radius.md, paddingHorizontal: 14, paddingVertical: 12 },
   // Samakan dengan gaya keterangan sisa qty (sisaQty): ukuran, tebal,
   // dan jarak yang sama agar seragam (permintaan Jamalul 8 Des 14:23);
   // warnanya abu slate karena ini petunjuk, bukan status.
   catatanKecil: { fontSize: 12.5, fontWeight: '600', color: '#64748b', marginTop: 10, lineHeight: 17 },
   sisaQty: { fontSize: 12.5, fontWeight: '600', color: '#047857', marginTop: 10, lineHeight: 17 },
   tglBaris: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  tglBtn: { width: 34, height: 40, borderRadius: 12, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center' },
+  tglBtn: { width: 34, height: 40, borderRadius: theme.radius.control, backgroundColor: '#f1f5f9', alignItems: 'center', justifyContent: 'center' },
   tglBtnTeks: { fontSize: 19, fontWeight: '700', color: '#0b2f5b' },
-  tglPill: { fontSize: 14, fontWeight: '700', color: '#0f172a', backgroundColor: '#f1f5f9', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10 },
-  btnItem: { marginTop: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: '#cbd5e1', borderRadius: 12, paddingVertical: 10, alignItems: 'center' },
+  tglPill: { fontSize: 14, fontWeight: '700', color: '#0f172a', backgroundColor: '#f1f5f9', borderRadius: theme.radius.control, paddingHorizontal: 12, paddingVertical: 10 },
+  btnItem: { marginTop: 12, borderWidth: 1, borderStyle: 'dashed', borderColor: '#cbd5e1', borderRadius: theme.radius.control, paddingVertical: 10, alignItems: 'center' },
   btnItemTeks: { fontSize: 13.5, fontWeight: '700', color: '#0369a1' },
-  ringkasanBox: { flexDirection: 'row', backgroundColor: '#f8fafc', borderRadius: 16, paddingVertical: 12, marginTop: 6 },
+  ringkasanBox: { flexDirection: 'row', backgroundColor: '#f8fafc', borderRadius: theme.radius.inner, paddingVertical: 12, marginTop: 6 },
   ringkasanSel: { flex: 1, alignItems: 'center', paddingHorizontal: 4 },
   // Perapihan popup Bayar (render konsep disetujui Jamalul 8 Des 18:06):
   // garis pemisah antar kolom ringkasan seperti strip, nilai lebih besar.
   ringkasanSelGaris: { borderLeftWidth: 1, borderLeftColor: 'rgba(11,47,91,0.10)' },
   ringkasanLabel: { fontSize: 9.5, fontWeight: '700', letterSpacing: 0.5, textTransform: 'uppercase', color: '#78716c', textAlign: 'center' },
   ringkasanVal: { fontSize: 16, fontWeight: '800', color: '#0f172a', marginTop: 4, textAlign: 'center' },
-  cekKartu: { borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 16, padding: 14, marginTop: 14 },
+  cekKartu: { borderWidth: 1, borderColor: '#e2e8f0', borderRadius: theme.radius.inner, padding: 14, marginTop: 14 },
   cekKepala: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 },
   cekJudul: { fontSize: 12.5, fontWeight: '700', color: '#334155' },
   cekLink: { fontSize: 12.5, fontWeight: '700', color: '#4338ca', textDecorationLine: 'underline' },
   cekKosong: { fontSize: 12.5, color: '#a8a29e', fontStyle: 'italic', textAlign: 'center', paddingVertical: 8 },
   cekBaris: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 9 },
   cekBarisGaris: { borderTopWidth: 1, borderTopColor: '#f5f5f4' },
-  cekKotak: { width: 21, height: 21, borderRadius: 6, borderWidth: 1.5, borderColor: '#cbd5e1', backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
+  cekKotak: { width: 21, height: 21, borderRadius: theme.radius.micro, borderWidth: 1.5, borderColor: '#cbd5e1', backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
   cekKotakOn: { backgroundColor: '#0b2f5b', borderColor: '#0b2f5b' },
   cekCentang: { color: '#ffffff', fontSize: 12, fontWeight: '900' },
   cekLabel: { flex: 1, fontSize: 13.5, color: '#1c1917' },
@@ -1709,12 +1710,12 @@ const s = StyleSheet.create({
   cekTertutup: { fontSize: 10, fontWeight: '700', color: '#9a3412', marginTop: 1 },
   discBaris: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingLeft: 30, paddingBottom: 9 },
   discLabel: { flex: 1, fontSize: 12, fontWeight: '700', color: '#047857' },
-  discInput: { width: 110, backgroundColor: '#f0fdf4', borderWidth: 1, borderColor: '#bbf7d0', borderRadius: 10, paddingHorizontal: 10, paddingVertical: 7, fontSize: 13.5, fontWeight: '700', color: '#065f46', textAlign: 'right' },
+  discInput: { width: 110, backgroundColor: '#f0fdf4', borderWidth: 1, borderColor: '#bbf7d0', borderRadius: theme.radius.buttonSm, paddingHorizontal: 10, paddingVertical: 7, fontSize: 13.5, fontWeight: '700', color: '#065f46', textAlign: 'right' },
   discInfo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 12 },
   discInfoTeks: { flex: 1, fontSize: 12.5, color: '#78716c' },
   discInfoLink: { fontSize: 12.5, fontWeight: '800', color: '#4338ca', textDecorationLine: 'underline' },
-  riwayatKartu: { borderWidth: 1, borderColor: '#e2e8f0', borderRadius: 16, padding: 14, marginTop: 14 },
-  riwayatBaris: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 9, borderTopWidth: 1, borderTopColor: '#f5f5f4', borderRadius: 8, paddingHorizontal: 4 },
+  riwayatKartu: { borderWidth: 1, borderColor: '#e2e8f0', borderRadius: theme.radius.inner, padding: 14, marginTop: 14 },
+  riwayatBaris: { flexDirection: 'row', alignItems: 'center', gap: 9, paddingVertical: 9, borderTopWidth: 1, borderTopColor: '#f5f5f4', borderRadius: theme.radius.buttonSm, paddingHorizontal: 4 },
   riwayatJumlah: { fontSize: 13.5, fontWeight: '800', color: '#1c1917' },
   riwayatSub: { fontSize: 11, color: '#78716c', marginTop: 1 },
   // Tombol Edit/Hapus dibuat pil besar yang gampang diketuk (koreksi
