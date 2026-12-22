@@ -75,7 +75,10 @@ export const theme = {
     shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.12,
     shadowRadius: 24,
-    elevation: 5,
+    // elevation 0, sama shadowCard: elevation Android pada kartu tembus
+    // pandang menggambar persegi putih di dalam kartu (keluhan Jamalul
+    // 22 Des 2026 di kotak-kotak Dashboard). Bayangan iOS tetap jalan.
+    elevation: 0,
   },
   shadowCard: {
     shadowColor: '#35507a',

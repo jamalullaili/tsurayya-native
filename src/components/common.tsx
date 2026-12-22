@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { FaIcon, PhIcon } from './icons';
-import { ActivityIndicator, Image, Modal, Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ActivityIndicator, Image, Modal, Pressable, StyleSheet, Text, TouchableOpacity, View, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
 import { theme } from '../theme';
@@ -113,17 +113,27 @@ export function Card({ children, style }: { children: React.ReactNode; style?: o
  * bila blur native tidak tersedia/bermasalah di perangkat Android tertentu.
  */
 export function GlassCard({ children, style, radius = theme.radius.glass }: { children: React.ReactNode; style?: object; radius?: number }) {
+  // Padding TIDAK di wadah kartu: lapisan blur/kilau absoluteFill di wadah
+  // ber-padding akan masuk sejauh padding-nya, tampil sebagai kotak putih
+  // kedua di dalam kartu (keluhan Jamalul 22 Des 2026, kotak-kotak
+  // Dashboard). Padding dari style pemanggil dipindah ke pembungkus isi,
+  // lapisan kaca penuh sampai tepi kartu dan terpotong radiusnya.
+  const flat = (StyleSheet.flatten(style) ?? {}) as ViewStyle;
+  const { padding, paddingHorizontal, paddingVertical, paddingTop, paddingBottom, paddingLeft, paddingRight, ...wadah } = flat;
+  const isi = { padding, paddingHorizontal, paddingVertical, paddingTop, paddingBottom, paddingLeft, paddingRight };
   return (
-    <View style={[s.glass, { borderRadius: radius }, style]}>
-      <BlurView
-        intensity={88}
-        tint="light"
-        experimentalBlurMethod="dimezisBlurView"
-        style={[StyleSheet.absoluteFill, s.glassBlur, { borderRadius: radius }]}
-      />
-      {/* Kilau liquid glass: gradien putih tipis memudar dari tepi atas kartu. */}
-      <LinearGradient colors={['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']} style={[s.glassSheen, { borderTopLeftRadius: radius, borderTopRightRadius: radius }]} pointerEvents="none" />
-      {children}
+    <View style={[s.glass, { borderRadius: radius }, wadah]}>
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]}>
+        <BlurView
+          intensity={88}
+          tint="light"
+          experimentalBlurMethod="dimezisBlurView"
+          style={[StyleSheet.absoluteFill, s.glassBlur]}
+        />
+        {/* Kilau liquid glass: gradien putih tipis memudar dari tepi atas kartu. */}
+        <LinearGradient colors={['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']} style={s.glassSheen} />
+      </View>
+      <View style={[s.glassIsi, isi]}>{children}</View>
     </View>
   );
 }
@@ -334,10 +344,11 @@ const s = StyleSheet.create({
   glass: {
     backgroundColor: 'rgba(255,255,255,0.5)', borderRadius: theme.radius.glass,
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)',
-    padding: 20, marginBottom: 16, ...theme.shadow,
+    marginBottom: 16, ...theme.shadow,
   },
-  glassBlur: { borderRadius: theme.radius.glass, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.4)' },
-  glassSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 88, borderTopLeftRadius: theme.radius.glass, borderTopRightRadius: theme.radius.glass },
+  glassIsi: { padding: 20 },
+  glassBlur: { backgroundColor: 'rgba(255,255,255,0.4)' },
+  glassSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 88 },
   headerSticky: {
     paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, overflow: 'hidden',
     backgroundColor: 'rgba(255,255,255,0.38)',

@@ -477,10 +477,9 @@ export default function DashboardScreen({ navigation }: any) {
 
       {/* Buka catatan + kalender */}
       <GlassCard>
-        {/* Lapisan putih tambahan: kartu kalender web bg-white padat, agar ubin
-            stone-100 tanggal bertransaksi terbaca jelas seperti web (di atas
-            kaca tembus pandang ubinnya tampak seperti kotak putih hantu). */}
-        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.38)', borderRadius: theme.radius.glass }]} />
+        {/* Tanpa lapisan putih tambahan di dalam kartu (keluhan Jamalul
+            22 Des 2026: kotak putih di dalam kotak Dashboard tidak rapi);
+            warna ubin tanggal keisi tetap stone seperti semula. */}
         <Text style={s.calTitle}>Buka catatan</Text>
         <Text style={s.calSub}>Pilih tanggal untuk membuka catatan penjualan pada hari itu.</Text>
         <View style={s.calHead}>
