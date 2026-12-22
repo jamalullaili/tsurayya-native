@@ -107,6 +107,21 @@ export const kacaNav = {
   blurIntensity: 100,
   latar: 'rgba(219,234,254,0.34)',
   blurLatar: 'rgba(226,232,255,0.28)',
+  // Kompensasi latar (Jamalul 23 Des 01:58: sticky harus sama persis
+  // dengan floating): lapisan biru-lavender cukup pekat DI ATAS blur
+  // menelan perbedaan latar belakangnya — floating melayang di atas
+  // kartu putih, sticky di atas gradien biru, tanpa lapisan ini hasil
+  // visualnya tetap beda walau tint/blur-nya sama. Dengan kompensasi
+  // ini pengaruh latar belakang tinggal sisa kecil, dua-duanya tampil
+  // warna yang sama, tetap tembus pandang sedikit.
+  kompensasi: 'rgba(219,234,254,0.52)',
+  bayangan: {
+    shadowColor: '#35507a',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.18,
+    shadowRadius: 30,
+    elevation: 10,
+  },
   tint: ['rgba(191,219,254,0.44)', 'rgba(221,214,254,0.33)', 'rgba(219,234,254,0.26)'] as const,
   tintLocations: [0, 0.55, 1] as const,
   kilau: ['rgba(255,255,255,0.65)', 'rgba(255,255,255,0.18)', 'rgba(255,255,255,0)'] as const,

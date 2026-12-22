@@ -26,6 +26,34 @@ export function GradientBg() {
   );
 }
 
+/**
+ * Lapisan kaca navigasi SATU-SATUNYA untuk menu floating dan sticky
+ * header (Jamalul 23 Des 01:58: harus sama persis). Urutan lapisan
+ * identik di kedua permukaan: blur, kompensasi latar (menelan beda
+ * latar belakang kartu putih vs gradien), tint, kilau atas, pantulan
+ * bawah, garis cahaya. Jangan menulis ulang lapisan ini di tempat
+ * lain; beda satu nilai saja hasilnya terlihat beda di HP.
+ */
+export function KacaNavLatar({ radius = 0 }: { radius?: number }) {
+  const penuh = [StyleSheet.absoluteFill, { borderRadius: radius }] as const;
+  return (
+    <View style={[...penuh, { overflow: 'hidden' }]} pointerEvents="none">
+      <BlurView
+        intensity={kacaNav.blurIntensity}
+        tint="light"
+        experimentalBlurMethod="dimezisBlurView"
+        style={[...penuh, { backgroundColor: kacaNav.blurLatar, overflow: 'hidden' }]}
+      />
+      <View style={[...penuh, { backgroundColor: kacaNav.kompensasi }]} pointerEvents="none" />
+      <LinearGradient colors={[...kacaNav.tint]} locations={[...kacaNav.tintLocations]} style={penuh} pointerEvents="none" />
+      <LinearGradient colors={[...kacaNav.kilau]} locations={[...kacaNav.kilauLocations]} style={s.kacaNavKilau} pointerEvents="none" />
+      <LinearGradient colors={[...kacaNav.pantulan]} style={s.kacaNavPantulan} pointerEvents="none" />
+      <View style={s.kacaNavCahayaAtas} pointerEvents="none" />
+      <View style={s.kacaNavCahayaBawah} pointerEvents="none" />
+    </View>
+  );
+}
+
 export function formatTanggalPill(d = new Date()): string {
   const dd = String(d.getDate()).padStart(2, '0');
   const mm = String(d.getMonth() + 1).padStart(2, '0');
@@ -74,25 +102,7 @@ export function AppHeader({ sticky, tanggal }: { sticky?: boolean; tanggal?: str
   // ter-blur. Padding horizontal 16 konsisten dengan isi screen.
   return (
     <View style={s.headerSticky}>
-      {/* BlurView dikembalikan untuk semua platform 8 Des 12:47 atas
-          permintaan Jamalul ("balikin lagi effect kacanya") — efek kaca
-          lebih penting baginya daripada penghematan performa 04:19. */}
-      <BlurView
-        intensity={kacaNav.blurIntensity}
-        tint="light"
-        experimentalBlurMethod="dimezisBlurView"
-        style={[StyleSheet.absoluteFill, s.headerStickyBlur]}
-      />
-      {/* Glassmorphism klasik senada floating: kaca putih frosted
-          tembus pandang, blur kuat, tepi putih halus; bentuk tetap full. */}
-      {/* Tint biru-lavender di latar FULL header: putih polos hilang di
-          atas kartu putih (keluhan Jamalul 23 Des 01:53), tint inilah
-          yang membuat kaca header terbaca, bukan pill-nya. */}
-      <LinearGradient colors={[...kacaNav.tint]} locations={[...kacaNav.tintLocations]} style={StyleSheet.absoluteFill} pointerEvents="none" />
-      <LinearGradient colors={[...kacaNav.kilau]} locations={[...kacaNav.kilauLocations]} style={s.headerSheen} pointerEvents="none" />
-      <LinearGradient colors={[...kacaNav.pantulan]} style={s.headerPantulan} pointerEvents="none" />
-      <View style={s.headerCahayaAtas} pointerEvents="none" />
-      <View style={s.headerCahayaBawah} pointerEvents="none" />
+      <KacaNavLatar />
       <View style={[s.header, { marginBottom: 0 }]}>{isi}</View>
     </View>
   );
@@ -375,13 +385,12 @@ const s = StyleSheet.create({
     paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, overflow: 'hidden',
     backgroundColor: kacaNav.latar,
     borderBottomWidth: 1, borderBottomColor: kacaNav.tepi, zIndex: 10,
-    shadowColor: '#35507a', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.14, shadowRadius: 24, elevation: 8,
+    ...kacaNav.bayangan,
   },
-  headerStickyBlur: { backgroundColor: kacaNav.blurLatar },
-  headerSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 34 },
-  headerPantulan: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 22 },
-  headerCahayaAtas: { position: 'absolute', top: 1, left: 14, right: 14, height: 1, borderRadius: 999, backgroundColor: kacaNav.cahayaAtas },
-  headerCahayaBawah: { position: 'absolute', bottom: 1, left: 18, right: 18, height: 1, borderRadius: 999, backgroundColor: kacaNav.cahayaBawah },
+  kacaNavKilau: { position: 'absolute', top: 0, left: 0, right: 0, height: 34 },
+  kacaNavPantulan: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 22 },
+  kacaNavCahayaAtas: { position: 'absolute', top: 1, left: 14, right: 14, height: 1, borderRadius: 999, backgroundColor: kacaNav.cahayaAtas },
+  kacaNavCahayaBawah: { position: 'absolute', bottom: 1, left: 18, right: 18, height: 1, borderRadius: 999, backgroundColor: kacaNav.cahayaBawah },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
   headerLogo: { width: 44, height: 44 },
   // Judul header memakai Playfair Display Black tertanam (pendekatan Georgia webfont);

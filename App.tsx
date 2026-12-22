@@ -4,7 +4,6 @@ import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
-import { BlurView } from 'expo-blur';
 import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
@@ -15,7 +14,7 @@ import PenjualanScreen from './src/screens/PenjualanScreen';
 import NotaScreen from './src/screens/NotaScreen';
 import LabaScreen from './src/screens/LabaScreen';
 import BonScreen from './src/screens/BonScreen';
-import { GradientBg } from './src/components/common';
+import { GradientBg, KacaNavLatar } from './src/components/common';
 import { kacaNav, theme } from './src/theme';
 
 const Tab = createBottomTabNavigator();
@@ -66,20 +65,7 @@ function GlassTabBar({ state, navigation }: any) {
   return (
     <View style={[bar.wrap, { paddingBottom: Math.max(12, insets.bottom) }]} pointerEvents="box-none">
       <View style={bar.pill} onLayout={(e) => setLebarPill(e.nativeEvent.layout.width)}>
-        <BlurView
-          intensity={kacaNav.blurIntensity}
-          tint="light"
-          experimentalBlurMethod="dimezisBlurView"
-          style={[StyleSheet.absoluteFill, bar.pillBlur]}
-        />
-        {/* Glassmorphism klasik pilihan Jamalul 23 Des 2026: kaca putih
-            frosted tembus pandang, blur kuat, tepi putih halus, bayangan
-            lembut. Navy gelap dibatalkan karena terlihat jelek. */}
-        <LinearGradient colors={[...kacaNav.tint]} locations={[...kacaNav.tintLocations]} style={bar.pillTint} pointerEvents="none" />
-        <LinearGradient colors={[...kacaNav.kilau]} locations={[...kacaNav.kilauLocations]} style={bar.pillSheen} pointerEvents="none" />
-        <LinearGradient colors={[...kacaNav.pantulan]} style={bar.pillPantulan} pointerEvents="none" />
-        <View style={bar.pillCahayaDalam} pointerEvents="none" />
-        <View style={bar.pillCahayaBawah} pointerEvents="none" />
+        <KacaNavLatar radius={999} />
         {/* Sliding pill: kapsul aktif bergeser halus mengikuti menu dipilih. */}
         {lebarItem > 0 && (
           <Animated.View pointerEvents="none" style={[bar.kapsulAktif, { width: lebarItem, transform: [{ translateX: geser }] }]}>
@@ -130,14 +116,8 @@ const bar = StyleSheet.create({
     flexDirection: 'row', backgroundColor: kacaNav.latar,
     borderRadius: 999, borderWidth: 1, borderColor: kacaNav.tepi,
     paddingHorizontal: 6, paddingVertical: 6,
-    shadowColor: '#35507a', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.18, shadowRadius: 30, elevation: 10,
+    ...kacaNav.bayangan,
   },
-  pillBlur: { borderRadius: 999, overflow: 'hidden', backgroundColor: kacaNav.blurLatar },
-  pillTint: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 999 },
-  pillSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 34, borderTopLeftRadius: 999, borderTopRightRadius: 999 },
-  pillPantulan: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 22, borderBottomLeftRadius: 999, borderBottomRightRadius: 999 },
-  pillCahayaDalam: { position: 'absolute', top: 1, left: 14, right: 14, height: 1, borderRadius: 999, backgroundColor: kacaNav.cahayaAtas },
-  pillCahayaBawah: { position: 'absolute', bottom: 1, left: 18, right: 18, height: 1, borderRadius: 999, backgroundColor: kacaNav.cahayaBawah },
   kapsulAktif: { position: 'absolute', top: 6, bottom: 6, left: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.90)', shadowColor: '#35507a', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.20, shadowRadius: 10, elevation: 3 },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 7, borderRadius: 999 },
   label: { fontSize: 10, fontWeight: '500', color: 'rgba(11,47,91,0.55)', letterSpacing: 0.2 },
