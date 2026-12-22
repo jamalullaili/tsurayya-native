@@ -827,7 +827,7 @@ function FormDiluar({ target, tanggal, semua, onClose, onSaved, onBerubah }: {
   const simpan = jalankan(simpanInti);
   const simpanLagi = !d ? lanjut(async () => { await simpanInti(); setNama(''); setNominal(''); setItems([{ nama: '', berat: '', harga: '' }, { nama: '', berat: '', harga: '' }]); }) : undefined;
 
-  const hapus = d ? () => konfirmasiHapus(`Hapus entri Di Luar "${d.nama}" ini?`, async () => {
+  const hapus = d ? () => konfirmasiHapus(`Hapus entri Diluar "${d.nama}" ini?`, async () => {
     await lemparBilaGagal(supabase.from('diluar').update({ dihapus: true }).eq('id', d.id));
   }) : undefined;
 

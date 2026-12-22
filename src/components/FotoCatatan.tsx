@@ -325,7 +325,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
           if (keDesimal(it.qty) > 0) {
             items.push({ nama: seragamBarang(it.nama), berat: keDesimal(it.qty), harga: keAngka(it.harga) });
           } else if (it.nama.trim() || keAngka(it.harga) > 0) {
-            dilewatiSimpan.push(`item Di Luar "${it.nama.trim() || '(tanpa nama)'}" di ${d.nama.trim() || '(tanpa nama)'} (jumlah kosong)`);
+            dilewatiSimpan.push(`item Diluar "${it.nama.trim() || '(tanpa nama)'}" di ${d.nama.trim() || '(tanpa nama)'} (qty kosong)`);
           }
         }
         if (!d.nama.trim() || !items.length) {
@@ -349,7 +349,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
       if (diluarBaru.length) await lemparBilaGagal(supabase.from('diluar').insert(diluarBaru));
       invalidateCache(['pengirim', 'barang_masuk', 'transaksi_pengecer', 'diluar']);
       Alert.alert('Tersimpan',
-        `${barangBaru.length} barang masuk, ${trxBaru.length} baris penjualan, ${diluarBaru.length} Di Luar untuk ${tanggal.split('-').reverse().join('/')} sudah masuk.`
+        `${barangBaru.length} barang masuk, ${trxBaru.length} baris penjualan, ${diluarBaru.length} Diluar untuk ${tanggal.split('-').reverse().join('/')} sudah masuk.`
         + (dilewatiSimpan.length ? `\n\nDilewati: ${dilewatiSimpan.join('; ')}.` : ''));
       onSaved();
     } catch (e: any) {
