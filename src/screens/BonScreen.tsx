@@ -109,7 +109,7 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
   // sejajar batas kedua nominal (Jamalul 22 Des), sama layar.
   // Total asli warna sama saja, jumlah bayarnya hijau dan
   // miring; Disc• di kaki juga miring (Jamalul 22 Des).
-  const body = rows.map((r) => { const g = gayaIsiPdf(r.desk); return `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri deskripsi" style="${g}">${escapeHtml(r.desk)}</td><td style="${g}">${escapeHtml(r.qty)}</td><td style="${g};vertical-align:middle">${escapeHtml(r.harga)}${r.bayar ? `<sup style="font-size:7pt;color:#047857;font-weight:400"> ${escapeHtml(r.bayar)}</sup>` : ''}</td><td class="kanan" style="${g}">${escapeHtml(r.total)}${r.totalBayar !== undefined ? `<br><span style="color:#047857;font-style:italic;padding-right:1mm;margin-right:-1mm">${escapeHtml(r.totalBayar)}</span>` : ''}</td></tr>`; }).join('');
+  const body = rows.map((r) => { const g = gayaIsiPdf(r.desk); return `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri deskripsi" style="${g}">${escapeHtml(r.desk)}</td><td style="${g}">${escapeHtml(r.qty)}</td><td style="${g};vertical-align:middle">${escapeHtml(r.harga)}${r.bayar ? `<sup style="font-size:7pt;color:#047857;font-weight:400"> ${escapeHtml(r.bayar)}</sup>` : ''}</td><td class="kanan" style="${g}">${escapeHtml(r.total)}${r.totalBayar !== undefined ? `<br><span style="color:#047857;font-style:italic;padding-right:1.6mm;margin-right:-1.6mm">${escapeHtml(r.totalBayar)}</span>` : ''}</td></tr>`; }).join('');
   const foot = footer.map((f) => {
     // Baris tukar di tfoot: tanpa gaya ini ikut tebal 700 kaki
     // tabel, beda dari isi DESK; samakan persis (tanggal tetap).
@@ -145,10 +145,14 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
     // miringnya punya ruang dan tidak mepet garis.
     const gayaL = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}${gayaFontLabelPdf}${gayaMiringPdf}${discKakiPdf || lunasKakiPdf ? ';padding-right:2.2mm' : ''}`;
     const gayaV = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}${gayaFontNilaiPdf}${gayaMiringPdf}${discKakiPdf ? ';padding-right:2.2mm' : ''}`;
+    // Lingkaran dirapatkan (screenshot Jamalul 22 Des):
+    // sebelumnya menjulur jauh keluar samping kanan tabel;
+    // sekarang hanya sedikit melewati garis kanan, nominal
+    // tetap ukuran penuh di tengah lingkaran. Sama layar.
     const nilai = f.lingkaran
       ? (gambar?.coretan
-        ? `<span style="position:relative;display:inline-block;padding:1pt 8pt"><img src="${gambar.coretan}" style="position:absolute;left:-14pt;right:-14pt;top:-9pt;bottom:-9pt;width:calc(100% + 28pt);height:calc(100% + 18pt)">${escapeHtml(f.v)}</span>`
-        : `<span style="position:relative;display:inline-block;padding:1pt 8pt"><svg style="position:absolute;left:-10pt;top:-6pt;width:calc(100% + 20pt);height:calc(100% + 12pt)" viewBox="0 0 120 40" preserveAspectRatio="none"><path d="M62 4 C30 2 6 8 5 19 C4 31 34 38 64 37 C96 36 116 30 115 18 C114 7 88 3 56 5" fill="none" stroke="rgba(0,0,0,0.7)" stroke-width="2.4" stroke-linecap="round"/></svg>${escapeHtml(f.v)}</span>`)
+        ? `<span style="position:relative;display:inline-block;padding:1pt 5pt"><img src="${gambar.coretan}" style="position:absolute;left:-6pt;right:-6pt;top:-8pt;bottom:-8pt;width:calc(100% + 12pt);height:calc(100% + 16pt)">${escapeHtml(f.v)}</span>`
+        : `<span style="position:relative;display:inline-block;padding:1pt 5pt"><svg style="position:absolute;left:-5pt;top:-5pt;width:calc(100% + 10pt);height:calc(100% + 10pt)" viewBox="0 0 120 40" preserveAspectRatio="none"><path d="M62 4 C30 2 6 8 5 19 C4 31 34 38 64 37 C96 36 116 30 115 18 C114 7 88 3 56 5" fill="none" stroke="rgba(0,0,0,0.7)" stroke-width="2.4" stroke-linecap="round"/></svg>${escapeHtml(f.v)}</span>`)
       : escapeHtml(f.v);
     // Tanggal pelunasan langsung tanpa TU: kecil hitam di bawah
     // kata LUNAS saja (Jamalul 22 Des), bukan sebaris.
@@ -1885,7 +1889,13 @@ function CetakBon({ route, navigation }: any) {
                         bayar di bawahnya dan miring (Jamalul
                         22 Des). */}
                     <Text style={{ fontSize: fsIsi, lineHeight: 16, color: '#1e293b', fontFamily: theme.font.sansSemi, fontVariant: ['tabular-nums'] }} numberOfLines={1} allowFontScaling={false}>{r.total}</Text>
-                    {r.totalBayar !== undefined ? <Text style={{ fontSize: fsIsi, lineHeight: 16, color: '#047857', fontFamily: theme.font.sansSemi, fontStyle: 'italic', fontVariant: ['tabular-nums'], paddingRight: 4, marginRight: -4 }} numberOfLines={1} allowFontScaling={false}>{r.totalBayar}</Text> : null}
+                    {/* Spasi ekor (NBSP, tidak terpangkas layout): miring Android memotong glyph
+                        terakhir di batas advance-nya walau ada
+                        padding (screenshot Jamalul 22 Des);
+                        spasi memberi ruang miring, margin negatif
+                        mengembalikan nominal sejajar total di
+                        atasnya. */ }
+                    {r.totalBayar !== undefined ? <Text style={{ fontSize: fsIsi, lineHeight: 16, color: '#047857', fontFamily: theme.font.sansSemi, fontStyle: 'italic', fontVariant: ['tabular-nums'], paddingRight: 4, marginRight: -8 }} numberOfLines={1} allowFontScaling={false}>{r.totalBayar + '\u00A0'}</Text> : null}
                   </View>
                 </View>
                 );
@@ -1964,17 +1974,22 @@ function CetakBon({ route, navigation }: any) {
                     <Text style={{ fontFamily: theme.font.sansSemi, fontSize: 10.5, color: '#000000', fontVariant: ['tabular-nums'] }} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{f.tglDiBawahLabel}</Text>
                   </View>
                   ) : (
-                  <Text style={[s.tdCell, s.footLabel, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, (!tetapKaki && !lunasKaki) || f.kecil ? { fontFamily: theme.font.sansSemi } : null, { fontSize: fsL, flex: 19.5 }, cicilanKaki ? { paddingLeft: 0, paddingRight: 2 } : null, discKaki ? { fontStyle: 'italic', paddingRight: 7 } : null, lunasKaki ? { paddingRight: 9 } : null]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{f.l}</Text>
+                  <Text style={[s.tdCell, s.footLabel, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, (!tetapKaki && !lunasKaki) || f.kecil ? { fontFamily: theme.font.sansSemi } : null, { fontSize: fsL, flex: 19.5 }, cicilanKaki ? { paddingLeft: 0, paddingRight: 2 } : null, discKaki ? { fontStyle: 'italic', paddingRight: 3 } : null, lunasKaki ? { paddingRight: 9 } : null]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{discKaki ? f.l + '\u00A0' : f.l}</Text>
                   )}
                   {f.lingkaran ? (
-                  <View style={[s.tdCell, { flex: 31.7, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 4 }]}>
-                    <View style={{ position: 'relative', paddingHorizontal: 14, paddingVertical: 4 }}>
-                      <Image source={CORETAN} style={{ position: 'absolute', left: -22, right: -22, top: -16, bottom: -16, width: undefined, height: undefined }} resizeMode="stretch" />
+                  /* Lingkaran dirapatkan (screenshot Jamalul
+                     22 Des): sebelumnya menjulur jauh keluar
+                     samping kanan tabel. Nominal kini sejajar
+                     nominal kaki lain (12 dari garis kanan),
+                     lingkaran hanya sedikit melewati garis. */
+                  <View style={[s.tdCell, { flex: 31.7, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 6 }]}>
+                    <View style={{ position: 'relative', paddingHorizontal: 6, paddingVertical: 4 }}>
+                      <Image source={CORETAN} style={{ position: 'absolute', left: -9, right: -9, top: -12, bottom: -12, width: undefined, height: undefined }} resizeMode="stretch" />
                       <Text style={[s.footVal, { color: '#047857', fontSize: fsV }, tetapKaki || lunasKaki ? { lineHeight: 16 } : { fontFamily: theme.font.sansSemi, lineHeight: 16 }]} numberOfLines={1} allowFontScaling={tetapKaki && !lunasKaki ? undefined : false}>{f.v}</Text>
                     </View>
                   </View>
                   ) : (
-                  <Text style={[s.tdCell, s.footVal, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, tetapKaki || lunasKaki ? null : { fontFamily: theme.font.sansSemi }, next?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { fontSize: fsV, flex: 31.7, textAlign: 'right', paddingRight: 10 }, discKaki ? { fontStyle: 'italic' } : null]} numberOfLines={1} allowFontScaling={false}>{f.v}</Text>
+                  <Text style={[s.tdCell, s.footVal, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, tetapKaki || lunasKaki ? null : { fontFamily: theme.font.sansSemi }, next?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { fontSize: fsV, flex: 31.7, textAlign: 'right', paddingRight: discKaki ? 6 : 10 }, discKaki ? { fontStyle: 'italic' } : null]} numberOfLines={1} allowFontScaling={false}>{discKaki ? f.v + '\u00A0' : f.v}</Text>
                   )}
                 </View>
                 </React.Fragment>
