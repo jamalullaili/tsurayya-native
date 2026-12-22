@@ -83,21 +83,22 @@ function GlassTabBar({ state, navigation }: any) {
 }
 
 const bar = StyleSheet.create({
-  wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 10, paddingBottom: 12 },
+  wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 24, paddingBottom: 12 },
   // .navkaca web: radius 32px, bg rgba(255,255,255,.52), border rgba(255,255,255,.62),
   // padding 6px; item nonaktif warna #0b2f5b opacity .6, label 10px;
   // aktif opacity 1 font-weight 600 dengan pill geser terang di belakangnya.
   // Liquid glass varian 3 pilihan Jamalul 23 Des 2026: kaca bening nyaris
-  // transparan, hanya blur + bayangan, tanpa tepi tegas.
+  // transparan, hanya blur + bayangan, tanpa tepi tegas. Bentuk kapsul
+  // penuh dan lebih sempit dari tepi layar (rounded tadi dapat, kata Jamalul).
   pill: {
     flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.16)',
-    borderRadius: 21,
+    borderRadius: 999,
     paddingHorizontal: 6, paddingVertical: 6,
     shadowColor: '#35507a', shadowOffset: { width: 0, height: 14 }, shadowOpacity: 0.24, shadowRadius: 30, elevation: 12,
   },
-  pillBlur: { borderRadius: 21, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.10)' },
-  pillSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 30, borderTopLeftRadius: 21, borderTopRightRadius: 21 },
-  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 6, borderRadius: theme.radius.md },
+  pillBlur: { borderRadius: 999, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.10)' },
+  pillSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 30, borderTopLeftRadius: 999, borderTopRightRadius: 999 },
+  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 7, borderRadius: 999 },
   // Menu aktif kapsul putih lembut, ikon/label navy (varian 3).
   itemActive: { backgroundColor: 'rgba(255,255,255,0.88)', shadowColor: '#35507a', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.18, shadowRadius: 10, elevation: 3 },
   label: { fontSize: 10, fontWeight: '500', color: 'rgba(11,47,91,0.72)', letterSpacing: 0.2 },
