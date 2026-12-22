@@ -28,13 +28,14 @@ const HARI_ID = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 
 // Menu Dashboard tinggal empat (perintah Jamalul 22 Des 2026): ubin
 // Uang Makan dan Cetak Bon dihapus — Uang Makan tetap tab di menu Laba,
-// Cetak Bon tetap tombol Cetak di menu Bon. Label, desc, dan ikon sama
-// web (remixicon penjualan/nota, phosphor fill laba/bon).
-const MENU: Array<{ target: string; label: string; desc: string; set: 'ri' | 'ph'; icon: RiName | PhName }> = [
-  { target: 'Penjualan', label: 'Penjualan', desc: 'Catatan barang & pengecer', set: 'ri', icon: 'shopping-cart-2-fill' },
-  { target: 'Nota', label: 'Nota', desc: 'Rekap & setoran pengirim', set: 'ri', icon: 'file-edit-fill' },
-  { target: 'Laba', label: 'Laba', desc: 'Per bulan & per hari', set: 'ph', icon: 'chart-line-up' },
-  { target: 'Bon', label: 'Bon', desc: 'Yang belum dibayar (Pengecer & Diluar)', set: 'ph', icon: 'receipt' },
+// Cetak Bon tetap tombol Cetak di menu Bon. Teks ubin hanya label yang
+// sama persis dengan tab menu floating (tanpa keterangan tambahan), dan
+// ikonnya sama web (remixicon penjualan/nota, phosphor fill laba/bon).
+const MENU: Array<{ target: string; label: string; set: 'ri' | 'ph'; icon: RiName | PhName }> = [
+  { target: 'Penjualan', label: 'Penjualan', set: 'ri', icon: 'shopping-cart-2-fill' },
+  { target: 'Nota', label: 'Nota', set: 'ri', icon: 'file-edit-fill' },
+  { target: 'Laba', label: 'Laba', set: 'ph', icon: 'chart-line-up' },
+  { target: 'Bon', label: 'Bon', set: 'ph', icon: 'receipt' },
 ];
 
 interface BulanRow { key: string; label: string; hari: number; untung: number; }
@@ -623,7 +624,6 @@ export default function DashboardScreen({ navigation }: any) {
                 ? <RiIcon name={m.icon as RiName} size={24} color={theme.colors.navy} />
                 : <PhIcon name={m.icon as PhName} size={24} color={theme.colors.navy} />}
               <Text style={s.menuLabel}>{m.label}</Text>
-              <Text style={s.menuDesc}>{m.desc}</Text>
             </TouchableOpacity>
           ))}
         </View>
@@ -851,7 +851,7 @@ const s = StyleSheet.create({
   stripLabel: { fontSize: 10.5, fontWeight: '600', color: '#64748b', marginTop: 5, textAlign: 'center', lineHeight: 13 },
   stripVal: { fontWeight: '900', marginTop: 3, fontVariant: ['tabular-nums'], textAlign: 'center', letterSpacing: -0.3 },
   menuGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
-  // Satu permukaan saja: ikon + judul + subjudul langsung di atas ubin kaca
+  // Satu permukaan saja: ikon + label langsung di atas ubin kaca
   // semi-transparan (tanpa kotak putih inset dan tanpa elevation, agar di
   // Android tidak muncul lapisan persegi kedua di dalam ubin).
   // Menu 2 ubin per baris (perintah Jamalul 22 Des 2026, tinggal empat
@@ -864,7 +864,6 @@ const s = StyleSheet.create({
   // tetap 0 (artefak persegi Android di kartu tembus).
   menuItem: { flexBasis: '47%', flexGrow: 1, backgroundColor: 'rgba(255,255,255,0.88)', borderWidth: 1, borderColor: 'rgba(11,47,91,0.07)', borderRadius: theme.radius.tile, paddingVertical: 12, paddingHorizontal: 6, alignItems: 'center', shadowColor: '#35507a', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.08, shadowRadius: 8, elevation: 0 },
   menuLabel: { fontSize: 13, fontWeight: '800', color: theme.colors.ink, marginTop: 7, textAlign: 'center' },
-  menuDesc: { fontSize: 10.5, color: theme.colors.muted, marginTop: 2, lineHeight: 14, textAlign: 'center' },
   th: { fontSize: 11, fontWeight: '700', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 },
   // --- Setoran Belum Lunas (kartu per pengirim & gabungan Centengan, web) ---
   // Permukaan mengikuti kartu "Laba per bulan": card kaca, radius card,
