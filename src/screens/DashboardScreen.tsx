@@ -328,11 +328,14 @@ export default function DashboardScreen({ navigation }: any) {
     setDriveSemua(false);
     driveSapaRef.current = false;
   }, [drive.versiToken]);
-  // Pasang daftar baru sekaligus validasi pilihan: pilihan yang sudah
-  // tidak ada di daftar diganti cadangan terbaru (atau dikosongkan).
+  // Pasang daftar baru: tampil yang terbaru saja, sisanya lewat
+  // "Lihat semua"; pilihan selalu cadangan terbaru.
   const terapkanDaftarDrive = useCallback((files: DriveFile[]) => {
     setDriveFiles(files);
-    setDrivePilih((pilih) => (files.some((f) => f.id === pilih) ? pilih : (files[0]?.id ?? '')));
+    // Daftar baru selalu mulai dari yang terbaru saja; pilihan ikut
+    // yang terbaru agar tombol Pulihkan tidak menunjuk berkas tersembunyi.
+    setDriveSemua(false);
+    setDrivePilih(files[0]?.id ?? '');
   }, []);
   useEffect(() => {
     if (bacaSaja || !drive.terhubung || driveSapaRef.current) return;
@@ -594,16 +597,21 @@ export default function DashboardScreen({ navigation }: any) {
               </View>
               {driveFiles.length ? (
                 <View style={{ gap: 6, marginTop: 2 }}>
-                  {(driveSemua ? driveFiles : driveFiles.slice(0, 3)).map((f) => (
+                  {(driveSemua ? driveFiles : driveFiles.slice(0, 1)).map((f) => (
                     <TouchableOpacity key={f.id} activeOpacity={0.75} onPress={() => setDrivePilih(f.id)}
                       style={[s.driveFile, drivePilih === f.id && s.driveFilePilih]}>
                       <Text style={s.driveFileNama} numberOfLines={1}>{f.name}</Text>
                       <Text style={s.driveFileTgl}>{f.createdTime ? new Date(f.createdTime).toLocaleString('id-ID') : ''}</Text>
                     </TouchableOpacity>
                   ))}
-                  {driveFiles.length > 3 ? (
-                    <TouchableOpacity style={[s.actBtn, s.actBtnLight]} activeOpacity={0.8} onPress={() => setDriveSemua((v) => !v)}>
-                      <Text style={s.actBtnTextDark}>{driveSemua ? 'Tampilkan 3 terbaru saja' : `Lihat semua ${driveFiles.length} cadangan`}</Text>
+                  {driveFiles.length > 1 ? (
+                    <TouchableOpacity style={[s.actBtn, s.actBtnLight]} activeOpacity={0.8} onPress={() => {
+                      // Menutup daftar: pilihan kembali ke yang terbaru,
+                      // jangan sampai Pulihkan menunjuk berkas tersembunyi.
+                      if (driveSemua) setDrivePilih(driveFiles[0]?.id ?? '');
+                      setDriveSemua((v) => !v);
+                    }}>
+                      <Text style={s.actBtnTextDark}>{driveSemua ? 'Tampilkan yang terbaru saja' : `Lihat semua ${driveFiles.length} cadangan`}</Text>
                     </TouchableOpacity>
                   ) : null}
                   <TouchableOpacity style={[s.actBtn, s.actBtnLight, (!drivePilih || driveBusy) && s.actBtnMati]} activeOpacity={0.8} disabled={!drivePilih || driveBusy} onPress={onDriveRestore}>
