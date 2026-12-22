@@ -14,7 +14,8 @@
     },
     "name": "ATS-TSURAYYA",
     "scheme": [
-      "ats-tsurayya"
+      "ats-tsurayya",
+      "com.googleusercontent.apps.747476887362-st0k72k6suuprl34alh1v1j5up8hq5io"
     ],
     "orientation": "portrait",
     "plugins": [

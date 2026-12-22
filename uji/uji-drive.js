@@ -21,9 +21,11 @@ const harus = (kondisi, pesan) => { if (!kondisi) throw new Error(pesan || 'tida
 const CONTOH = '123456789012-abcdefghijklmnopqrstuvwx.apps.googleusercontent.com';
 const REDIRECT = 'com.googleusercontent.apps.123456789012-abcdefghijklmnopqrstuvwx:/oauth2redirect';
 
-cek('konfigurasi bawaan belum terisi = fallback, bukan client karangan', () => {
-  harus(CLIENT_ID_ANDROID === '', 'CLIENT_ID_ANDROID harus kosong sampai client Android sungguhan dibuat');
-  harus(pilihJalurDrive(false, CLIENT_ID_ANDROID) === 'implicit-web');
+cek('konfigurasi client Android terisi = PKCE native di APK, fallback di Expo Go', () => {
+  harus(CLIENT_ID_ANDROID === '747476887362-st0k72k6suuprl34alh1v1j5up8hq5io.apps.googleusercontent.com');
+  harus(skemaBalikAndroid(CLIENT_ID_ANDROID) === 'com.googleusercontent.apps.747476887362-st0k72k6suuprl34alh1v1j5up8hq5io');
+  harus(pilihJalurDrive(false, CLIENT_ID_ANDROID) === 'pkce-native');
+  harus(pilihJalurDrive(true, CLIENT_ID_ANDROID) === 'implicit-web');
 });
 
 cek('clientIdSah menerima bentuk Google, menolak kosong/placeholder/potong', () => {

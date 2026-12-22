@@ -15,7 +15,9 @@
 //    package/SHA-1-nya milik Expo, bukan aplikasi ini) dan selama client
 //    Android belum dikonfigurasi. Jalur ini MATI bila web dimatikan.
 //
-// CARA MENGAKTIFKAN JALUR 1 (langkah Google Cloud, belum dikerjakan):
+// CARA MENGAKTIFKAN JALUR 1 (langkah a-c sudah dikerjakan 2026-12-23;
+// client Android package com.jamalullaili.atstsurayya, SHA-1 APK release
+// B8:3B:E7:E8:28:94:D2:B1:7E:6E:73:DD:C8:0F:B9:3B:09:AD:8D:49):
 //   a. Di Google Cloud Console, project yang sama dengan client web
 //      (nomor project 747476887362), buat OAuth client tipe "Android"
 //      dengan package name: com.jamalullaili.atstsurayya
@@ -47,9 +49,11 @@
 
 /** OAuth client tipe Web yang sekarang dipakai jalur fallback + web. */
 export const CLIENT_ID_WEB = '747476887362-4mpjr3jdfi81e4lldspn5murtdnoj1st.apps.googleusercontent.com';
-/** OAuth client tipe Android untuk jalur PKCE native. Kosong = belum
- *  dikonfigurasi, aplikasi terpasang masih memakai fallback web. */
-export const CLIENT_ID_ANDROID = '';
+/** OAuth client tipe Android untuk jalur PKCE native (package
+ *  com.jamalullaili.atstsurayya, SHA-1 APK release di kepala berkas).
+ *  Aktif di APK berikutnya yang dibangun ulang dengan skema balik
+ *  app.json; Expo Go tetap fallback web. */
+export const CLIENT_ID_ANDROID = '747476887362-st0k72k6suuprl34alh1v1j5up8hq5io.apps.googleusercontent.com';
 export const SCOPE_DRIVE = 'https://www.googleapis.com/auth/drive.file';
 /** Alamat balik fallback: halaman perantara di web yang meneruskan
  *  token ke aplikasi. Harus terdaftar di Authorized redirect URIs
