@@ -280,7 +280,13 @@ export default function LabaScreen() {
               <View style={s.kartuHead}>
                 <Text style={s.kartuTgl}>{formatTanggal(h.key)}</Text>
                 <FaIcon name="chevron-down" size={13} color="#64748b" style={{ transform: [{ rotate: buka ? '180deg' : '0deg' }] }} />
-                <Text numberOfLines={1} style={[s.kartuLaba, { color: warnaLaba(h.untung, h.semuaLunas) }]}>{formatAngka(h.untung)}</Text>
+                {/* Ikon laba yang sama dengan strip/tab (Jamalul 22 Des),
+                    warnanya mengikuti status: hijau laba lunas, oranye
+                    omset, merah rugi — sama persis dengan nominalnya. */}
+                <View style={s.kartuLabaWrap}>
+                  <PhIcon name="chart-line-up" size={17} color={warnaLaba(h.untung, h.semuaLunas)} />
+                  <Text numberOfLines={1} style={[s.kartuLaba, { color: warnaLaba(h.untung, h.semuaLunas) }]}>{formatAngka(h.untung)}</Text>
+                </View>
               </View>
               {buka ? (
                 <View style={s.kartuRinci}>
@@ -365,7 +371,8 @@ const s = StyleSheet.create({
   bulanCaret: { fontSize: 12, fontWeight: '700', color: '#64748b' },
   kartuHead: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   kartuTgl: { fontSize: 15.5, fontWeight: '800', color: theme.colors.navy, fontVariant: ['tabular-nums'] },
-  kartuLaba: { flex: 1, textAlign: 'right', fontSize: 17, fontFamily: theme.font.sansBlack, fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
+  kartuLabaWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6 },
+  kartuLaba: { textAlign: 'right', fontSize: 17, fontFamily: theme.font.sansBlack, fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
   kartuRinci: { borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.08)', marginTop: 10, paddingTop: 8, gap: 5 },
   kartuRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
   kartuLabel: { fontSize: 13.5, fontWeight: '600', color: '#64748b' },
