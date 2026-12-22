@@ -107,6 +107,58 @@ export function periksaStrukturCadangan(d: any, format: string): void {
   if (total === 0) throw new Error('Cadangan tampak kosong. Pemulihan dibatalkan untuk melindungi data.');
 }
 
+// Tabel yang di server tidak punya kolom id_lama: kunci itu (cadangan
+// lama bisa memuatnya) dibuang dari payload, RPC menolak kolom asing.
+const TANPA_ID_LAMA = new Set(['pembayaran_rincian', 'pecahan_nota']);
+
+/**
+ * Payload RPC ats_pulihkan_cadangan: hanya 12 tabel dikenal, hanya
+ * kolom allowlist per tabel (sama dengan KOLOM di atas), nilai null
+ * dipertahankan agar kolom yang dikosongkan di cadangan ikut kosong.
+ * Pemulihan atomik di server; tidak ada jalur tulis per tabel lagi.
+ */
+export function buatPayloadPulihkan(
+  tabel: Record<string, Array<Record<string, unknown>>>,
+): Record<string, Array<Record<string, unknown>>> {
+  const hasil: Record<string, Array<Record<string, unknown>>> = {};
+  for (const t of TABEL_CADANGAN) {
+    const kolom = Object.keys(KOLOM[t]).filter((k) => !(k === 'id_lama' && TANPA_ID_LAMA.has(t)));
+    hasil[t] = (tabel[t] ?? []).map((r) => {
+      const baris: Record<string, unknown> = {};
+      for (const k of kolom) if (r[k] !== undefined) baris[k] = r[k];
+      return baris;
+    });
+  }
+  return hasil;
+}
+
+/**
+ * Pesan error pemulihan atomik. RPC belum terpasang TIDAK jatuh
+ * diam-diam ke restore lama yang tidak atomik: ditolak jelas, data
+ * tidak diubah. Error berkode dari server berarti transaksi server
+ * batal seluruhnya (data lama utuh); error tanpa kode (jaringan
+ * putus) hasilnya tidak diketahui, tetapi mengulang cadangan yang
+ * sama aman karena restore idempoten.
+ */
+export function pesanErrorPulihkan(error: { code?: string; message?: string } | null | undefined): string {
+  const pesan = String(error?.message ?? '').trim();
+  const kode = String(error?.code ?? '').trim();
+  if (kode === 'PGRST202' || kode === '42883'
+    || /could not find the function.*ats_pulihkan_cadangan|function .*ats_pulihkan_cadangan.* does not exist/i.test(pesan)) {
+    return 'Pemulihan atomik belum terpasang di server (fungsi ats_pulihkan_cadangan belum ada). '
+      + 'Pemulihan dibatalkan dan data tidak diubah. Pasang supabase/rpc-restore-atomik.sql di Supabase dulu, lalu ulangi.';
+  }
+  if (kode === '42501' || /hanya admin/i.test(pesan)) {
+    return 'Hanya admin yang boleh memulihkan cadangan. Data tidak diubah.';
+  }
+  if (kode) {
+    return `Pemulihan gagal di server dan dibatalkan seluruhnya, data tidak diubah.${pesan ? ` (${pesan})` : ''}`;
+  }
+  return 'Pemulihan terputus sebelum ada jawaban server, jadi hasilnya tidak diketahui. '
+    + 'Periksa data; bila belum berubah, ulangi pemulihan dari cadangan yang sama (aman diulang).'
+    + (pesan ? ` (${pesan})` : '');
+}
+
 /** String kanonis (kunci terurut) untuk checksum: urutan kunci JSON
  *  tidak mengubah hasil, isi yang diubah mengubah checksum. */
 export function stringKanonis(v: unknown): string {

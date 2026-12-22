@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ambilTabel, invalidateCache, supabase, TABEL_ATS } from './supabase';
 import { buatAlokasi, statusTrx } from './hitung';
 import { peranDariEmail } from './peran';
-import { periksaStrukturCadangan, selCsv, stringKanonis } from './keamananData';
+import { buatPayloadPulihkan, periksaStrukturCadangan, pesanErrorPulihkan, selCsv, stringKanonis } from './keamananData';
 import * as Crypto from 'expo-crypto';
 import type { BarangMasuk, Diluar, Pembayaran, Pengirim, TransaksiPengecer } from './types';
 
@@ -13,9 +13,12 @@ import type { BarangMasuk, Diluar, Pembayaran, Pengirim, TransaksiPengecer } fro
 //  - Simpan JSON : unduh/bagikan file JSON berisi SELURUH data (semua tabel
 //    Supabase, termasuk baris terhapus lunak, agar pulih utuh).
 //  - Muat JSON   : pulihkan HANYA dari file hasil Simpan JSON aplikasi ini
-//    (penanda format diperiksa ketat). Pemulihan = upsert per id mengikuti
-//    pola tulis web (supabase-write.js), lalu baris aktif yang tidak ada di
-//    cadangan ditandai dihapus (soft-delete, tidak dihapus permanen).
+//    (penanda format diperiksa ketat). Pemulihan atomik satu transaksi
+//    server lewat RPC ats_pulihkan_cadangan (supabase/rpc-restore-
+//    atomik.sql): upsert per id 12 tabel + soft-delete baris aktif yang
+//    tidak ada di cadangan, semuanya jadi atau semuanya batal. Bila RPC
+//    belum terpasang pemulihan ditolak jelas, TIDAK jatuh diam-diam ke
+//    restore per tabel lama yang bisa berhenti sebagian.
 //  - Ekspor Excel (CSV): kolom & format persis exportCSV() web (';',
 //    BOM UTF-8, CRLF); nama file memakai tanggal + jam agar cadangan
 //    beberapa kali sehari tidak saling menimpa/membingungkan.
@@ -240,100 +243,35 @@ export function teksRingkasan(r: RingkasanCadangan): string {
   return r.perTabel.map((x) => `${x.tabel}: ${x.jumlah}`).join('\n');
 }
 
-// Urutan tulis aman terhadap relasi antar tabel (induk sebelum anak).
-const URUTAN_TULIS = [
-  'pengirim', 'uang_makan_anak', 'barang_masuk', 'transaksi_pengecer', 'diluar',
-  'pembayaran', 'setoran_pengirim', 'pecahan_nota', 'uang_makan_bayar',
-  'uang_makan_absen', 'pembayaran_rincian', 'riwayat',
-] as const;
-
 /**
- * Terapkan cadangan ke Supabase: upsert semua baris per id (pola tulis web),
- * lalu baris aktif yang tidak ada di cadangan ditandai dihapus (soft-delete).
- * Mengembalikan jumlah baris yang ditulis.
- */
-async function terapkanCadangan(data: CadanganAts): Promise<number> {
-  await pastikanAdminCadangan();
-  // Periksa kelengkapan SEBELUM menulis apa pun (validasiCadangan sudah
-  // melakukannya; penjaga ini untuk pemanggil langsung).
-  for (const t of URUTAN_TULIS) {
-    if (!Array.isArray(data.tabel[t])) throw new Error(`Cadangan tidak utuh: bagian "${t}" tidak ada. Pemulihan dibatalkan untuk melindungi data.`);
-  }
-  let ditulis = 0;
-  let tahap = '';
-  try {
-    // Upsert SEMUA tabel dulu, baru soft-delete baris ekstra: gagal di
-    // tengah tidak mengosongkan tabel yang belum sempat ditulis.
-    for (const t of URUTAN_TULIS) {
-      const rows = data.tabel[t];
-      tahap = `menulis tabel "${t}"`;
-      for (let i = 0; i < rows.length; i += 200) {
-        const potong = rows.slice(i, i + 200);
-        const { error } = await supabase.from(t).upsert(potong as any, { onConflict: 'id' });
-        if (error) throw new Error(`${t}: ${error.message}`);
-        ditulis += potong.length;
-      }
-    }
-    for (const t of URUTAN_TULIS) {
-      const rows = data.tabel[t];
-      tahap = `mengosongkan baris ekstra tabel "${t}"`;
-      const idCadangan = new Set(rows.map((r) => String((r as any).id)));
-      const sekarang = await ambilSemuaBaris(t, 'id,dihapus');
-      const ekstra = sekarang.filter((r) => !idCadangan.has(String(r.id)) && r.dihapus !== true).map((r) => String(r.id));
-      for (let i = 0; i < ekstra.length; i += 200) {
-        const { error } = await supabase.from(t).update({ dihapus: true }).in('id', ekstra.slice(i, i + 200));
-        if (error) throw new Error(`${t}: ${error.message}`);
-      }
-    }
-    return ditulis;
-  } catch (e: any) {
-    // Pemulihan tidak atomik: sebagian tabel mungkin sudah tertimpa.
-    // Katakan apa adanya agar tidak dikira data masih utuh seperti semula.
-    throw new Error(
-      `Pemulihan berhenti SEBAGIAN saat ${tahap}: ${e?.message ?? 'Terjadi kesalahan.'} `
-      + `${ditulis} baris sudah ditulis sebelum gagal, jadi data sekarang campuran lama dan cadangan. `
-      + 'Periksa koneksi lalu ulangi pemulihan dari cadangan yang sama sampai selesai.',
-    );
-  } finally {
-    // Berhasil maupun gagal sebagian, data sudah berubah: cache lama
-    // tidak boleh tampil lagi.
-    invalidateCache();
-  }
-}
-
-/**
- * Pulihkan dengan jaring pengaman: keadaan sekarang dicadangkan dulu
- * di memori; bila penerapan gagal sebagian, keadaan semula diterapkan
- * lagi (rollback) agar data tidak tertinggal campuran lama/cadangan.
- * Checksum cadangan baru diverifikasi sebelum satu baris pun ditulis.
+ * Pulihkan atomik lewat satu panggilan RPC server: upsert 12 tabel +
+ * soft-delete baris ekstra dalam satu transaksi Postgres, jadi gagal
+ * di tengah tidak meninggalkan data campuran lama/cadangan dan tidak
+ * perlu snapshot/rollback di klien. Checksum cadangan baru
+ * diverifikasi sebelum RPC dipanggil. Mutex mencegah dua pemulihan
+ * bersamaan dari perangkat ini; advisory lock server mencegahnya
+ * antar perangkat.
  */
 let pemulihanBerjalan = false;
 export async function pulihkanCadangan(data: CadanganAts): Promise<number> {
   if (pemulihanBerjalan) throw new Error('Pemulihan lain sedang berjalan. Tunggu sampai selesai.');
   pemulihanBerjalan = true;
   try {
-    return await pulihkanCadanganDalam(data);
+    await pastikanAdminCadangan();
+    periksaStrukturCadangan(data, FORMAT_CADANGAN);
+    await verifikasiChecksumCadangan(data);
+    const total = TABEL_ATS.reduce((a, t) => a + data.tabel[t].length, 0);
+    const { data: hasil, error } = await supabase.rpc('ats_pulihkan_cadangan', {
+      p_tabel: buatPayloadPulihkan(data.tabel),
+    });
+    if (error) throw new Error(pesanErrorPulihkan(error));
+    const ditulis = Number((hasil as any)?.ditulis);
+    return Number.isFinite(ditulis) && ditulis > 0 ? ditulis : total;
   } finally {
     pemulihanBerjalan = false;
-  }
-}
-
-async function pulihkanCadanganDalam(data: CadanganAts): Promise<number> {
-  await pastikanAdminCadangan();
-  periksaStrukturCadangan(data, FORMAT_CADANGAN);
-  await verifikasiChecksumCadangan(data);
-  const semula = await kumpulkanCadangan();
-  try {
-    return await terapkanCadangan(data);
-  } catch (e: any) {
-    try {
-      await terapkanCadangan(semula);
-    } catch (e2: any) {
-      throw new Error(
-        `${e?.message ?? 'Pemulihan gagal.'} Pengembalian ke keadaan semula JUGA gagal: ${e2?.message ?? 'kesalahan tidak dikenal'} `
-        + 'Data bisa campuran; jangan pakai aplikasi dulu, periksa koneksi lalu ulangi pemulihan dari cadangan yang sama.',
-      );
-    }
-    throw new Error(`${e?.message ?? 'Pemulihan gagal.'} Data sudah dikembalikan ke keadaan sebelum pemulihan.`);
+    // Berhasil, gagal di server (data lama utuh), maupun jawaban
+    // hilang (mungkin sudah ter-commit): cache lama tidak boleh
+    // tampil lagi, ambil segar dari server.
+    invalidateCache();
   }
 }
