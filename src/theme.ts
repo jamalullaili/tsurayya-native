@@ -103,8 +103,7 @@ export const theme = {
 // 23 Des 2026: "Coba warna putih untuk floating.. tapi kasih bayang
 // biar kelihatan diatas"). Tanpa blur/transparansi; bayangan kuat
 // memisahkan floating putih dari kartu putih di bawahnya. Ikon/teks
-// biru navy kuat, terpilih paling tegas, pill aktif abu sangat
-// tipis sliding.
+// biru navy kuat, pill aktif navy ikon/teks putih sliding.
 export const kacaNav = {
   latar: '#ffffff',
   bayangan: {
