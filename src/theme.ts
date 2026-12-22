@@ -101,7 +101,8 @@ export const theme = {
 
 // Floating biru muda/lembut GLASS senada gradien latar aplikasi
 // (Jamalul 23 Des 2026: navy glass warnanya jelek). Ikon/teks navy,
-// pill aktif navy ikon putih. Sticky header transparan glass terang
+// pill aktif transparan putih tipis, menu terpilih lebih putih.
+// Sticky header transparan glass terang
 // memakai kacaSticky di bawah, bentuknya tetap full.
 export const kacaNav = {
   blurIntensity: 82,
