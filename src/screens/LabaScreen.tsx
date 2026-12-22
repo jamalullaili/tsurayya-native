@@ -306,17 +306,17 @@ export default function LabaScreen() {
                   {/* 1 baris 2 nominal seperti Penjualan (Jamalul 22 Des):
                       Penjualan|Modal, Ongkos|Uang Makan, Sudah Bayar|
                       Belum Bayar. Keterangan teks + ikon yang sama dengan
-                      ikon strip/tab lain beserta warnanya (chart-bar
-                      Penjualan navy, wallet Sudah Bayar hijau,
-                      clock-countdown Belum Bayar merah; Uang Makan
-                      hand-coin yang sama dengan tab/Dashboard, cokelat
-                      amber Modal/Ongkos/UM strip atas). Ikon+teks di
+                      ikon floating tab bawah, semuanya satu set Remix
+                      fill (Penjualan shopping-cart, Modal file-edit
+                      seperti ikon Nota, Ongkos truck, Uang Makan
+                      hand-coin, Sudah Bayar wallet, Belum Bayar time),
+                      warnanya tetap per keterangan. Ikon+teks di
                       atas, nominal full selebar sel di bawahnya satu
                       baris, font tetap tidak mengecil dan tidak patah. */}
                   {([
-                    [[<PhIcon name="chart-bar" size={16} color="#0f172a" />, 'Penjualan', h.jual], [<PhIcon name="receipt" size={16} color="#9d174d" />, 'Modal', h.modal]],
-                    [[<PhIcon name="truck" size={16} color="#0f766e" />, 'Ongkos', h.ongkos], [<RiIcon name="hand-coin-fill" size={16} color="#b45309" />, 'Uang Makan', h.makan]],
-                    [[<PhIcon name="wallet" size={16} color="#047857" />, 'Sudah Bayar', h.bayar], [<PhIcon name="clock-countdown" size={16} color="#be123c" />, 'Belum Bayar', h.kurang]],
+                    [[<RiIcon name="shopping-cart-2-fill" size={16} color="#0f172a" />, 'Penjualan', h.jual], [<RiIcon name="file-edit-fill" size={16} color="#9d174d" />, 'Modal', h.modal]],
+                    [[<RiIcon name="truck-fill" size={16} color="#0f766e" />, 'Ongkos', h.ongkos], [<RiIcon name="hand-coin-fill" size={16} color="#b45309" />, 'Uang Makan', h.makan]],
+                    [[<RiIcon name="wallet-fill" size={16} color="#047857" />, 'Sudah Bayar', h.bayar], [<RiIcon name="time-fill" size={16} color="#be123c" />, 'Belum Bayar', h.kurang]],
                   ] as const).map((pasangan) => (
                     <View key={pasangan[0][1]} style={s.kartuRow}>
                       {pasangan.map(([ikon, lb, v], i) => (
