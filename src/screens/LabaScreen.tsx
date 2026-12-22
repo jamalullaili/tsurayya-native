@@ -312,22 +312,22 @@ export default function LabaScreen() {
                       kecuali Sudah Bayar wallet dan Belum Bayar
                       clock-countdown Phosphor persis strip Penjualan
                       (Jamalul 22 Des), warnanya tetap per keterangan.
-                      Ikon+teks di
-                      atas, nominal full selebar sel di bawahnya satu
-                      baris, font tetap tidak mengecil dan tidak patah. */}
+                      Ikon+teks dan nominalnya satu baris di tiap sel
+                      (Jamalul 22 Des): keterangan di kiri, nominal full
+                      rata kanan tidak menyusut dan tidak patah. */}
                   {([
                     [[<RiIcon name="shopping-cart-2-fill" size={16} color="#0f172a" />, 'Penjualan', h.jual], [<RiIcon name="file-edit-fill" size={16} color="#9d174d" />, 'Modal', h.modal]],
                     [[<RiIcon name="truck-fill" size={16} color="#0f766e" />, 'Ongkos', h.ongkos], [<RiIcon name="hand-coin-fill" size={16} color="#b45309" />, 'Uang Makan', h.makan]],
                     [[<PhIcon name="wallet" size={16} color="#047857" />, 'Sudah Bayar', h.bayar], [<PhIcon name="clock-countdown" size={16} color="#be123c" />, 'Belum Bayar', h.kurang]],
                   ] as const).map((pasangan) => (
                     <View key={pasangan[0][1]} style={s.kartuRow}>
-                      {pasangan.map(([ikon, lb, v], i) => (
-                        <View key={lb} style={[s.kartuSel, i === 1 && s.kartuSelKanan]} accessibilityLabel={`${lb} ${formatAngka(v)}`}>
+                      {pasangan.map(([ikon, lb, v]) => (
+                        <View key={lb} style={s.kartuSel} accessibilityLabel={`${lb} ${formatAngka(v)}`}>
                           <View style={s.kartuLabelRow}>
                             {ikon}
                             <Text numberOfLines={1} style={s.kartuLabel}>{lb}</Text>
                           </View>
-                          <Text numberOfLines={1} style={[s.kartuVal, i === 1 && s.kartuValKanan]}>{formatAngka(v)}</Text>
+                          <Text numberOfLines={1} style={s.kartuVal}>{formatAngka(v)}</Text>
                         </View>
                       ))}
                     </View>
@@ -412,12 +412,12 @@ const s = StyleSheet.create({
   kartuLaba: { textAlign: 'right', fontSize: 17, fontFamily: theme.font.sansBlack, fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
   kartuRinci: { borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.08)', marginTop: 10, paddingTop: 10, gap: 10 },
   kartuRow: { flexDirection: 'row', gap: 12 },
-  kartuSel: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 3 },
-  kartuSelKanan: { alignItems: 'flex-end' },
-  kartuLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  kartuLabel: { fontSize: 11.5, fontWeight: '600', color: '#64748b', lineHeight: 14 },
-  kartuVal: { alignSelf: 'stretch', fontSize: 15.5, fontFamily: theme.font.sansBlack, color: '#1e293b', fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
-  kartuValKanan: { textAlign: 'right' },
+  // Teks + nominal satu baris per sel: keterangan menyusut duluan,
+  // nominal tidak menyusut agar tampil full dan tidak patah.
+  kartuSel: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
+  kartuLabelRow: { flexShrink: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 5 },
+  kartuLabel: { flexShrink: 1, fontSize: 11.5, fontWeight: '600', color: '#64748b', lineHeight: 14 },
+  kartuVal: { flexShrink: 0, textAlign: 'right', fontSize: 14.5, fontFamily: theme.font.sansBlack, color: '#1e293b', fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
   emptyData: { textAlign: 'center', fontStyle: 'italic', color: '#94a3b8', fontSize: 13, paddingVertical: 14 },
   // Popup pemilih bulan-tahun — sama dengan popup Rekap Nota.
   popupLatar: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', alignItems: 'center', justifyContent: 'center', padding: 22 },
