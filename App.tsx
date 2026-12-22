@@ -34,9 +34,8 @@ const TAB_META: Record<string, { label: string; set: 'ri' | 'ph'; icon: RiName |
   // baris dan Cari Global tetap membuka bon yang sama (ubin Cetak Bon
   // Dashboard dihapus 22 Des 2026).
 };
-/** Tab bar pill kaca melayang seperti screenshot: radius 21 proporsional, semi-transparan, shadow.
- *  BlurView di balik item meniru backdrop-blur web; backgroundColor semi-transparan
- *  pada BlurView = fallback bila blur native bermasalah. */
+/** Tab bar pill melayang abu gelap padat (Jamalul 23 Des 2026):
+ *  tanpa blur/transparansi, ikon/teks putih, pill aktif sliding. */
 function GlassTabBar({ state, navigation }: any) {
   const insets = useSafeAreaInsets();
   const ruteTampil = state.routes.filter((route: any) => route.name !== 'CetakBon');
@@ -108,11 +107,8 @@ function GlassTabBar({ state, navigation }: any) {
 
 const bar = StyleSheet.create({
   wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 24, paddingBottom: 12 },
-  // .navkaca web: radius 32px, bg rgba(255,255,255,.52), border rgba(255,255,255,.62),
-  // padding 6px; item nonaktif warna #0b2f5b opacity .6, label 10px;
-  // aktif opacity 1 font-weight 600 dengan pill geser terang di belakangnya.
-  // Glassmorphism klasik: kaca putih frosted, ikon/teks navy, kapsul
-  // aktif lembut bergeser halus. Bentuk kapsul penuh, sempit dari tepi.
+  // Abu gelap padat, kapsul penuh sempit dari tepi; ikon/teks putih,
+  // terpilih putih terang, pill aktif transparan tipis bergeser halus.
   pill: {
     flexDirection: 'row', backgroundColor: kacaNav.latar,
     borderRadius: 999, borderWidth: 1, borderColor: kacaNav.tepi,

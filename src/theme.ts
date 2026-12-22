@@ -99,15 +99,12 @@ export const theme = {
   },
 } as const;
 
-// Floating abu-abu gelap GLASS transparan (Jamalul 23 Des 2026:
-// "Gman klo warna floating abu abu gelap tpi tanparan"). Ikon/teks
-// putih redup, menu terpilih putih terang, pill aktif transparan.
-// Sticky header transparan glass terang memakai kacaSticky di bawah.
+// Floating abu-abu gelap PADAT, sticky putih PADAT (Jamalul 23 Des 2026:
+// "Coba ga usah trnaparang floating dan sticky nya"). Tanpa blur dan
+// tanpa transparansi di keduanya. Ikon/teks floating putih, menu
+// terpilih putih terang, pill aktif transparan tipis sliding.
 export const kacaNav = {
-  blurIntensity: 82,
-  latar: 'rgba(38,38,42,0.42)',
-  blurLatar: 'rgba(38,38,42,0.34)',
-  kompensasi: 'rgba(38,38,42,0.30)',
+  latar: '#2c2c30',
   bayangan: {
     shadowColor: '#1c1c1e',
     shadowOffset: { width: 0, height: 10 },
@@ -115,22 +112,11 @@ export const kacaNav = {
     shadowRadius: 26,
     elevation: 8,
   },
-  tint: ['rgba(58,58,64,0.40)', 'rgba(38,38,42,0.34)', 'rgba(28,28,32,0.42)'] as const,
-  tintLocations: [0, 0.55, 1] as const,
-  kilau: ['rgba(255,255,255,0.34)', 'rgba(255,255,255,0.10)', 'rgba(255,255,255,0)'] as const,
-  kilauLocations: [0, 0.4, 1] as const,
-  pantulan: ['rgba(255,255,255,0)', 'rgba(255,255,255,0.16)'] as const,
-  tepi: 'rgba(255,255,255,0.42)',
-  cahayaAtas: 'rgba(255,255,255,0.62)',
-  cahayaBawah: 'rgba(255,255,255,0.22)',
+  tepi: '#3a3a40',
 } as const;
 
-// Sticky header full transparan glass terang: isi yang lewat di
-// bawahnya samar terlihat ter-blur, bukan putih padat.
+// Sticky header full putih padat, tanpa blur/transparansi.
 export const kacaSticky = {
-  blurIntensity: 72,
-  latar: 'rgba(255,255,255,0.26)',
-  blurLatar: 'rgba(255,255,255,0.20)',
-  kilau: ['rgba(255,255,255,0.42)', 'rgba(255,255,255,0)'] as const,
-  tepiBawah: 'rgba(255,255,255,0.55)',
+  latar: '#ffffff',
+  tepiBawah: '#e5e7eb',
 } as const;

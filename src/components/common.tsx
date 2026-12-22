@@ -27,27 +27,15 @@ export function GradientBg() {
 }
 
 /**
- * Lapisan kaca abu gelap transparan untuk menu floating saja, tembus pandang
- * di atas kartu putih (Jamalul 23 Des 2026). Sticky header
- * transparan glass terang memakai kacaSticky, bukan lapisan ini.
+ * Latar abu gelap padat menu floating (Jamalul 23 Des 2026): tanpa
+ * blur dan tanpa transparansi. Sticky header putih padat.
  */
 export function KacaNavLatar({ radius = 0 }: { radius?: number }) {
-  const penuh = [StyleSheet.absoluteFill, { borderRadius: radius }] as const;
   return (
-    <View style={[...penuh, { overflow: 'hidden' }]} pointerEvents="none">
-      <BlurView
-        intensity={kacaNav.blurIntensity}
-        tint="dark"
-        experimentalBlurMethod="dimezisBlurView"
-        style={[...penuh, { backgroundColor: kacaNav.blurLatar, overflow: 'hidden' }]}
-      />
-      <View style={[...penuh, { backgroundColor: kacaNav.kompensasi }]} pointerEvents="none" />
-      <LinearGradient colors={[...kacaNav.tint]} locations={[...kacaNav.tintLocations]} style={penuh} pointerEvents="none" />
-      <LinearGradient colors={[...kacaNav.kilau]} locations={[...kacaNav.kilauLocations]} style={s.kacaNavKilau} pointerEvents="none" />
-      <LinearGradient colors={[...kacaNav.pantulan]} style={s.kacaNavPantulan} pointerEvents="none" />
-      <View style={s.kacaNavCahayaAtas} pointerEvents="none" />
-      <View style={s.kacaNavCahayaBawah} pointerEvents="none" />
-    </View>
+    <View
+      style={[StyleSheet.absoluteFill, { borderRadius: radius, backgroundColor: kacaNav.latar }]}
+      pointerEvents="none"
+    />
   );
 }
 
@@ -93,21 +81,11 @@ export function AppHeader({ sticky, tanggal }: { sticky?: boolean; tanggal?: str
     </>
   );
   if (!sticky) return <View style={s.header}>{isi}</View>;
-  // Sticky: header tetap terlihat saat halaman di-scroll, bentuk full.
-  // Transparan glass terang (Jamalul 23 Des 2026): blur + putih sangat
-  // tembus pandang + kilau atas + garis bawah tipis; konten yang lewat
-  // di bawahnya samar terlihat. Padding horizontal 16 seperti isi screen.
+  // Sticky: header tetap terlihat saat halaman di-scroll, bentuk full,
+  // putih padat tanpa blur/transparansi (Jamalul 23 Des 2026).
+  // Padding horizontal 16 seperti isi screen.
   return (
     <View style={s.headerSticky}>
-      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
-        <BlurView
-          intensity={kacaSticky.blurIntensity}
-          tint="light"
-          experimentalBlurMethod="dimezisBlurView"
-          style={[StyleSheet.absoluteFill, { backgroundColor: kacaSticky.blurLatar }]}
-        />
-        <LinearGradient colors={[...kacaSticky.kilau]} style={s.headerStickyKilau} />
-      </View>
       <View style={[s.header, { marginBottom: 0 }]}>{isi}</View>
     </View>
   );
@@ -394,11 +372,6 @@ const s = StyleSheet.create({
     shadowColor: '#35507a', shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08, shadowRadius: 12, elevation: 4,
   },
-  headerStickyKilau: { position: 'absolute', top: 0, left: 0, right: 0, height: 34 },
-  kacaNavKilau: { position: 'absolute', top: 0, left: 0, right: 0, height: 34 },
-  kacaNavPantulan: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 22 },
-  kacaNavCahayaAtas: { position: 'absolute', top: 1, left: 14, right: 14, height: 1, borderRadius: 999, backgroundColor: kacaNav.cahayaAtas },
-  kacaNavCahayaBawah: { position: 'absolute', bottom: 1, left: 18, right: 18, height: 1, borderRadius: 999, backgroundColor: kacaNav.cahayaBawah },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
   headerLogo: { width: 44, height: 44 },
   // Judul header memakai Playfair Display Black tertanam (pendekatan Georgia webfont);
