@@ -70,6 +70,55 @@ const normMetode = (m: string | null | undefined) => {
   return v || 'Cash';
 };
 
+// Tanggal TF/TU kaki bon kecil bertingkat seperti pecahan
+// (Jamalul 22 Des, bentuk 1/3): "TF-" tetap, DD naik, MM di
+// tengah, YY turun, garis miringnya di antara tingkatnya.
+// Tahun tetap tampil (DD/MM/YY) tetapi lebarnya ringkas dan
+// tetap satu baris rapih di kolom HARGA; HP sempit mengecil
+// pas secukupnya. Satu bentuk untuk kertas layar (gambar WA
+// ikut kertas) dan PDF (WA jatuh PDF ikut HTML yang sama).
+const PECAH_TF_TU = /^(TF|TU)-(\d{2})\/(\d{2})\/(\d{2})$/;
+function LabelTfTuPecahan({ label, warna, lebarKolom }: { label: string; warna: string; lebarKolom: number }) {
+  const m = label.match(PECAH_TF_TU);
+  if (!m) return null;
+  const skala = Math.min(1, Math.max(0.72, (lebarKolom - 2) / 60));
+  const fsAwalan = 11 * skala;
+  const fsTanggal = 9.5 * skala;
+  const fsMiring = 13.5 * skala;
+  const gayaTanggal = (geser: number) => ({
+    fontFamily: theme.font.sansSemi, fontSize: fsTanggal, lineHeight: 11 * skala,
+    color: warna, fontVariant: ['tabular-nums'] as const,
+    transform: [{ translateY: geser * skala }],
+  });
+  const gayaMiring = (geser: number) => ({
+    fontFamily: theme.font.sansSemi, fontSize: fsMiring, lineHeight: 14 * skala,
+    color: warna, transform: [{ translateY: geser * skala }],
+  });
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', height: 18 }} accessibilityLabel={label}>
+      <Text style={{ fontFamily: theme.font.sansSemi, fontSize: fsAwalan, lineHeight: 13 * skala, color: warna }} numberOfLines={1} allowFontScaling={false}>{m[1]}-</Text>
+      <Text style={gayaTanggal(-4.6)} numberOfLines={1} allowFontScaling={false}>{m[2]}</Text>
+      <Text style={gayaMiring(-2.3)} numberOfLines={1} allowFontScaling={false}>/</Text>
+      <Text style={gayaTanggal(0)} numberOfLines={1} allowFontScaling={false}>{m[3]}</Text>
+      <Text style={gayaMiring(2.3)} numberOfLines={1} allowFontScaling={false}>/</Text>
+      <Text style={gayaTanggal(4.6)} numberOfLines={1} allowFontScaling={false}>{m[4]}</Text>
+    </View>
+  );
+}
+// Bentuk pecahan yang sama untuk PDF: awalan ukuran label kaki,
+// tanggalnya lebih kecil bertingkat turun DD -> MM -> YY.
+function labelKakiHtml(label: string): string {
+  return label.split(' · ').map((satu) => {
+    const m = satu.match(PECAH_TF_TU);
+    if (!m) return escapeHtml(satu);
+    const angka = (isi: string, geser: string) =>
+      `<span style="display:inline-block;font-size:0.86em;transform:translateY(${geser})">${isi}</span>`;
+    const miring = (geser: string) =>
+      `<span style="display:inline-block;font-size:1.22em;line-height:1;transform:translateY(${geser})">/</span>`;
+    return `${m[1]}-${angka(m[2], '-0.48em')}${miring('-0.2em')}${angka(m[3], '0')}${miring('0.2em')}${angka(m[4], '0.48em')}`;
+  }).join(' · ');
+}
+
 // Kop & kontak diambil persis dari konstanta USAHA + template #bon-cetak di index.html web.
 const USAHA = {
   nama: 'ATS-TSURAYYA',
@@ -115,9 +164,9 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
     // cicilan tetap kecil seperti semula.
     const cicilanKakiPdf = f.kecil && f.l !== 'POTONGAN';
     const tetapKakiPdf = f.l === 'JUMLAH' || f.l === 'SISA' || cicilanKakiPdf;
-    // Tulisan TF/TU diperbesar sedikit (Jamalul 22 Des):
-    // 7,5pt -> 8,25pt. Di Arial lebar "TF-22/12" ±4em
-    // = ±44px, masih muat isi kolom HARGA PDF ±61px, jadi
+    // Tulisan TF/TU 8,25pt, tanggalnya kecil bertingkat
+    // seperti pecahan DD/MM/YY (Jamalul 22 Des): lebarnya
+    // ±58px, masih muat isi kolom HARGA PDF ±61px, jadi
     // tetap satu baris dan rapi; TUKAR yang lebih panjang
     // tetap 7,5pt agar tidak terpotong.
     const gayaFontLabelPdf = cicilanKakiPdf
@@ -137,8 +186,8 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
       : escapeHtml(f.v);
     // Tanggal pelunasan langsung tanpa TU: kecil hitam di bawah
     // kata LUNAS saja (Jamalul 22 Des), bukan sebaris.
-    const label = escapeHtml(f.l) + (f.tglDiBawahLabel
-      ? `<br><span style="font-size:8.25pt;font-weight:400;color:#000;white-space:nowrap">${escapeHtml(f.tglDiBawahLabel)}</span>` : '');
+    const label = labelKakiHtml(f.l) + (f.tglDiBawahLabel
+      ? `<br><span style="font-size:8.25pt;font-weight:400;color:#000;white-space:nowrap">${labelKakiHtml(f.tglDiBawahLabel)}</span>` : '');
     return `<tr><td></td><td></td><td></td><td style="${gayaL}">${label}</td><td style="${gayaV}">${nilai}</td></tr>`;
   }).join('');
   const adaLunas = footer.some((f) => f.l === 'LUNAS');
@@ -1886,21 +1935,14 @@ function CetakBon({ route, navigation }: any) {
                 const cicilanKaki = f.kecil && f.l !== 'POTONGAN';
                 const tetapKaki = f.l === 'JUMLAH' || f.l === 'SISA' || cicilanKaki;
                 const fsV = 13.5;
-                // Tulisan TF/TU diperbesar sedikit (Jamalul
-                // 22 Des): sebelumnya TF/TU-tanggal 10 tetap.
-                // Sekarang dasar 11, dihitung dari lebar huruf
-                // nyata pas kolom HARGA (bantalan kanan 2,
-                // padding kiri label cicilan dibuang) agar
-                // tetap satu baris dan rapi di lebar HP apa
-                // pun, dan mengecil pas secukupnya di HP
-                // sempit daripada terpotong. Hanya tulisan TF/TU
-                // yang diubah: tanggal saja (Lunas Cash)
-                // tetap 11,5 dan TUKAR tetap 9,5 seperti
-                // semula.
+                // Tanggal TF/TU kecil bertingkat seperti
+                // pecahan DD/MM/YY (Jamalul 22 Des), dirender
+                // LabelTfTuPecahan pas kolom HARGA agar tetap
+                // satu baris dan rapi di lebar HP apa pun.
+                // Tanggal saja (Lunas Cash) tetap 11,5 dan
+                // TUKAR tetap 9,5 seperti semula.
                 const fsL = cicilanKaki
-                  ? (f.l.startsWith('TF-') || f.l.startsWith('TU-')
-                    ? ukuranDeskripsi(f.l, lebarKolomLabelKaki, 11, 2)
-                    : f.l.length <= 9 ? 11.5 : 9.5)
+                  ? (f.l.length <= 9 ? 11.5 : 9.5)
                   : 13.5;
                 if (f.baris) {
                 const fsIsiTukar = ukuranDeskripsi(f.baris.desk, lebarKolomDesk, 13.5, 8);
@@ -1925,7 +1967,20 @@ function CetakBon({ route, navigation }: any) {
                     <Text style={[s.footLabel, { color: f.warna, fontSize: fsL }, tetapKaki ? null : { fontFamily: theme.font.sansSemi, lineHeight: 16, fontVariant: ['tabular-nums'] }]} numberOfLines={1} allowFontScaling={tetapKaki ? undefined : false}>{f.l}</Text>
                     {/* Tanggal di bawah kata LUNAS saja: font standar
                         kecil, warna hitam (Jamalul 22 Des). */}
-                    <Text style={{ fontFamily: theme.font.sansSemi, fontSize: 11, color: '#000000', fontVariant: ['tabular-nums'] }} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{f.tglDiBawahLabel}</Text>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' }}>
+                      {f.tglDiBawahLabel.split(' · ').map((satu, j) => (
+                        <React.Fragment key={j}>
+                          {j > 0 ? <Text style={{ fontFamily: theme.font.sansSemi, fontSize: 11, color: '#000000' }} allowFontScaling={false}> · </Text> : null}
+                          {PECAH_TF_TU.test(satu)
+                            ? <LabelTfTuPecahan label={satu} warna="#000000" lebarKolom={lebarKolomLabelKaki} />
+                            : <Text style={{ fontFamily: theme.font.sansSemi, fontSize: 11, color: '#000000', fontVariant: ['tabular-nums'] }} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{satu}</Text>}
+                        </React.Fragment>
+                      ))}
+                    </View>
+                  </View>
+                  ) : PECAH_TF_TU.test(f.l) ? (
+                  <View style={[s.tdCell, { flex: 19.5, paddingLeft: 0, paddingRight: 2, justifyContent: 'center' }]}>
+                    <LabelTfTuPecahan label={f.l} warna={f.warna || (f.red ? '#be123c' : '#0b2f5b')} lebarKolom={lebarKolomLabelKaki} />
                   </View>
                   ) : (
                   <Text style={[s.tdCell, s.footLabel, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, !tetapKaki || f.kecil ? { fontFamily: theme.font.sansSemi } : null, { fontSize: fsL, flex: 19.5 }, cicilanKaki ? { paddingLeft: 0, paddingRight: 2 } : null]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{f.l}</Text>
