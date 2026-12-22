@@ -116,8 +116,8 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
     const cicilanKakiPdf = f.kecil && f.l !== 'POTONGAN';
     const tetapKakiPdf = f.l === 'JUMLAH' || f.l === 'SISA' || cicilanKakiPdf;
     // Tulisan TF/TU diperbesar sedikit (Jamalul 22 Des):
-    // 7,5pt -> 8,25pt. Di Arial lebar "TF-22/12/26" ±5,39em
-    // = ±59px, masih muat isi kolom HARGA PDF ±61px, jadi
+    // 7,5pt -> 8,25pt. Di Arial lebar "TF-22/12" ±4em
+    // = ±44px, masih muat isi kolom HARGA PDF ±61px, jadi
     // tetap satu baris dan rapi; TUKAR yang lebih panjang
     // tetap 7,5pt agar tidak terpotong.
     const gayaFontLabelPdf = cicilanKakiPdf
@@ -1892,9 +1892,8 @@ function CetakBon({ route, navigation }: any) {
                 // nyata pas kolom HARGA (bantalan kanan 2,
                 // padding kiri label cicilan dibuang) agar
                 // tetap satu baris dan rapi di lebar HP apa
-                // pun: ±10,5 di HP 393, 11 di HP 412, dan
-                // mengecil pas secukupnya di HP sempit
-                // daripada terpotong. Hanya tulisan TF/TU
+                // pun, dan mengecil pas secukupnya di HP
+                // sempit daripada terpotong. Hanya tulisan TF/TU
                 // yang diubah: tanggal saja (Lunas Cash)
                 // tetap 11,5 dan TUKAR tetap 9,5 seperti
                 // semula.

@@ -630,8 +630,9 @@ export function potonganTampilKaki(rowsTampil: BarisNota[], cicilan: Cicilan[], 
  *  - JUMLAH = total asli baris tampil (hanya bila baris > 1; satu
  *    transaksi tanpa JUMLAH).
  *  - Keterangan pembayaran (Jamalul 22 Des): TF, TU maupun Lunas,
- *    tampil "TF-tanggal"; TU Cash tampil "TU-tanggal"; Lunas Cash
- *    langsung tanggalnya saja. Pengelompokan nominal TU dan Lunas
+ *    tampil "TF-dd/mm" tanpa tahun; TU Cash tampil "TU-dd/mm"
+ *    tanpa tahun; Lunas Cash langsung tanggalnya saja.
+ *    Pengelompokan nominal TU dan Lunas
  *    tetap terpisah walau keterangannya sama persis.
  *  - Baris pembayaran tampil bila cicilan > 1, atau ada tukar, atau
  *    belum lunas / kelebihan bayar; satu cicilan yang melunasi
@@ -689,14 +690,17 @@ export function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: Bari
   if (rowsTampil.length > 1) out.push({ l: 'JUMLAH', v: formatAngka(total), tebal: true });
 
   const dmDari = (tgl: string) => (tgl.length >= 10 ? `${tgl.slice(8, 10)}/${tgl.slice(5, 7)}/${tgl.slice(2, 4)}` : formatTanggal(tgl));
+  const dmTanpaTahun = (tgl: string) => (tgl.length >= 10
+    ? `${tgl.slice(8, 10)}/${tgl.slice(5, 7)}`
+    : formatTanggal(tgl).replace(/\/\d{2}$/, ''));
   // Keterangan pembayaran (Jamalul 22 Des): TF, TU maupun Lunas,
-  // selalu "TF-tanggal"; TU Cash "TU-tanggal"; Lunas Cash langsung
-  // tanggalnya saja.
+  // selalu "TF-dd/mm" tanpa tahun; TU Cash "TU-dd/mm" tanpa
+  // tahun; Lunas Cash langsung tanggalnya saja.
   const labelBayar = (metode: string, tgl: string, jenis: string) => {
     const m = (metode || '').trim().toLowerCase();
-    if (m === 'tf') return `TF-${dmDari(tgl)}`;
+    if (m === 'tf') return `TF-${dmTanpaTahun(tgl)}`;
     if (m === 'tukar') return `TUKAR-${dmDari(tgl)}`;
-    if (jenis !== 'Lunas') return `TU-${dmDari(tgl)}`;
+    if (jenis !== 'Lunas') return `TU-${dmTanpaTahun(tgl)}`;
     return dmDari(tgl);
   };
   interface GrupCicilan { jenis: string; metode: string; tgl: string; jumlah: number }
