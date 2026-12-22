@@ -102,7 +102,10 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
   // mengecil, sebaris ikut mengecil), berat normal, angka
   // tabular; pangkat harga bayar tetap kecil.
   const gayaIsiPdf = (desk: string) => `font-size:${ukuranDeskripsi(desk, lebarKolomDeskPdf, 9, 7.6)}px;font-weight:400;font-variant-numeric:tabular-nums`;
-  const body = rows.map((r) => { const g = gayaIsiPdf(r.desk); return `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri deskripsi" style="${g}">${escapeHtml(r.desk)}</td><td style="${g}">${escapeHtml(r.qty)}</td><td style="${g}">${escapeHtml(r.harga)}${r.bayar ? `<sup style="font-size:7pt;color:#047857;font-weight:400"> ${escapeHtml(r.bayar)}</sup>` : ''}</td><td class="kanan" style="${g}${r.pot ? ';color:#be123c' : ''}">${escapeHtml(r.total)}${r.totalBayar !== undefined ? `<br><span style="color:#047857">${escapeHtml(r.totalBayar)}</span>` : ''}</td></tr>`; }).join('');
+  // TOTAL HARGA ada Disc = dua nominal bertumpuk: HARGA
+  // vertical-align middle agar di tengah atas-bawahnya,
+  // sejajar batas kedua nominal (Jamalul 22 Des), sama layar.
+  const body = rows.map((r) => { const g = gayaIsiPdf(r.desk); return `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri deskripsi" style="${g}">${escapeHtml(r.desk)}</td><td style="${g}">${escapeHtml(r.qty)}</td><td style="${g};vertical-align:middle">${escapeHtml(r.harga)}${r.bayar ? `<sup style="font-size:7pt;color:#047857;font-weight:400"> ${escapeHtml(r.bayar)}</sup>` : ''}</td><td class="kanan" style="${g}${r.pot ? ';color:#be123c' : ''}">${escapeHtml(r.total)}${r.totalBayar !== undefined ? `<br><span style="color:#047857">${escapeHtml(r.totalBayar)}</span>` : ''}</td></tr>`; }).join('');
   const foot = footer.map((f) => {
     // Baris tukar di tfoot: tanpa gaya ini ikut tebal 700 kaki
     // tabel, beda dari isi DESK; samakan persis (tanggal tetap).
@@ -1856,7 +1859,14 @@ function CetakBon({ route, navigation }: any) {
                   <Text style={[s.tdCell, { flex: 16.5, textAlign: 'center', fontSize: 11.5 }]} numberOfLines={1}>{r.tgl}</Text>
                   <Text style={[s.tdCell, { flex: 16.5, paddingLeft: 5, paddingRight: 3, fontSize: fsIsi }]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{r.desk}</Text>
                   <Text style={[s.tdCell, { flex: 15.8, textAlign: 'center', fontSize: fsIsi }]} numberOfLines={1} allowFontScaling={false}>{r.qty}</Text>
-                  <View style={[s.tdCell, { flex: 19.5, flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start' }]}><Text style={{ fontSize: fsIsi, lineHeight: 16, color: '#0b2f5b', fontFamily: theme.font.sansSemi, fontVariant: ['tabular-nums'] }} allowFontScaling={false}>{r.harga}</Text>{r.bayar ? <Text style={{ fontSize: 10, color: '#047857', fontFamily: theme.font.sansSemi, lineHeight: 12, marginLeft: 2, marginTop: 1 }} allowFontScaling={false}>{r.bayar}</Text> : null}</View>
+                  {/* TOTAL HARGA ada Disc = dua nominal bertumpuk
+                      (asli di atas, bayar di bawah): HARGA dibuat
+                      di tengah atas-bawahnya (Jamalul 22 Des),
+                      digeser setengah tinggi baris (8 dari
+                      lineHeight 16) agar pusatnya sejajar batas
+                      kedua nominal; pangkat ikut geser sama agar
+                      tetap pangkat. Tanpa Disc tidak digeser. */}
+                  <View style={[s.tdCell, { flex: 19.5, flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start' }]}><Text style={{ fontSize: fsIsi, lineHeight: 16, color: '#0b2f5b', fontFamily: theme.font.sansSemi, fontVariant: ['tabular-nums'], marginTop: r.totalBayar !== undefined ? 8 : 0 }} allowFontScaling={false}>{r.harga}</Text>{r.bayar ? <Text style={{ fontSize: 10, color: '#047857', fontFamily: theme.font.sansSemi, lineHeight: 12, marginLeft: 2, marginTop: r.totalBayar !== undefined ? 9 : 1 }} allowFontScaling={false}>{r.bayar}</Text> : null}</View>
                   <View style={[s.tdCell, i === barisKertas.length - 1 && footer[0]?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { flex: 31.7, alignItems: 'flex-end', paddingRight: 10 }]}>
                     <Text style={[{ fontSize: fsIsi, lineHeight: 16, color: '#1e293b', fontFamily: theme.font.sansSemi, fontVariant: ['tabular-nums'] }, r.pot > 0 ? { color: '#be123c' } : null]} numberOfLines={1} allowFontScaling={false}>{r.total}</Text>
                     {r.totalBayar !== undefined ? <Text style={{ fontSize: fsIsi, lineHeight: 16, color: '#047857', fontFamily: theme.font.sansSemi, fontVariant: ['tabular-nums'] }} numberOfLines={1} allowFontScaling={false}>{r.totalBayar}</Text> : null}
