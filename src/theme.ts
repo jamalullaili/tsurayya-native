@@ -99,31 +99,30 @@ export const theme = {
   },
 } as const;
 
-// Floating biru muda/lembut GLASS senada gradien latar aplikasi
-// (Jamalul 23 Des 2026: navy glass warnanya jelek). Ikon/teks navy,
-// pill aktif transparan putih tipis, menu terpilih lebih putih.
-// Sticky header transparan glass terang
-// memakai kacaSticky di bawah, bentuknya tetap full.
+// Floating abu-abu gelap GLASS transparan (Jamalul 23 Des 2026:
+// "Gman klo warna floating abu abu gelap tpi tanparan"). Ikon/teks
+// putih redup, menu terpilih putih terang, pill aktif transparan.
+// Sticky header transparan glass terang memakai kacaSticky di bawah.
 export const kacaNav = {
   blurIntensity: 82,
-  latar: 'rgba(165,198,245,0.36)',
-  blurLatar: 'rgba(194,216,248,0.28)',
-  kompensasi: 'rgba(194,216,248,0.26)',
+  latar: 'rgba(38,38,42,0.42)',
+  blurLatar: 'rgba(38,38,42,0.34)',
+  kompensasi: 'rgba(38,38,42,0.30)',
   bayangan: {
-    shadowColor: '#35507a',
+    shadowColor: '#1c1c1e',
     shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.18,
+    shadowOpacity: 0.28,
     shadowRadius: 26,
     elevation: 8,
   },
-  tint: ['rgba(165,198,245,0.34)', 'rgba(194,216,248,0.26)', 'rgba(221,227,249,0.32)'] as const,
+  tint: ['rgba(58,58,64,0.40)', 'rgba(38,38,42,0.34)', 'rgba(28,28,32,0.42)'] as const,
   tintLocations: [0, 0.55, 1] as const,
-  kilau: ['rgba(255,255,255,0.55)', 'rgba(255,255,255,0.16)', 'rgba(255,255,255,0)'] as const,
+  kilau: ['rgba(255,255,255,0.34)', 'rgba(255,255,255,0.10)', 'rgba(255,255,255,0)'] as const,
   kilauLocations: [0, 0.4, 1] as const,
-  pantulan: ['rgba(255,255,255,0)', 'rgba(255,255,255,0.28)'] as const,
-  tepi: 'rgba(255,255,255,0.72)',
-  cahayaAtas: 'rgba(255,255,255,0.85)',
-  cahayaBawah: 'rgba(165,198,245,0.45)',
+  pantulan: ['rgba(255,255,255,0)', 'rgba(255,255,255,0.16)'] as const,
+  tepi: 'rgba(255,255,255,0.42)',
+  cahayaAtas: 'rgba(255,255,255,0.62)',
+  cahayaBawah: 'rgba(255,255,255,0.22)',
 } as const;
 
 // Sticky header full transparan glass terang: isi yang lewat di

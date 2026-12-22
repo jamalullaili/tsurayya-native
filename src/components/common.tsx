@@ -27,8 +27,8 @@ export function GradientBg() {
 }
 
 /**
- * Lapisan kaca biru muda/lembut untuk menu floating saja, senada
- * gradien latar aplikasi (Jamalul 23 Des 2026). Sticky header
+ * Lapisan kaca abu gelap transparan untuk menu floating saja, tembus pandang
+ * di atas kartu putih (Jamalul 23 Des 2026). Sticky header
  * transparan glass terang memakai kacaSticky, bukan lapisan ini.
  */
 export function KacaNavLatar({ radius = 0 }: { radius?: number }) {
@@ -37,7 +37,7 @@ export function KacaNavLatar({ radius = 0 }: { radius?: number }) {
     <View style={[...penuh, { overflow: 'hidden' }]} pointerEvents="none">
       <BlurView
         intensity={kacaNav.blurIntensity}
-        tint="light"
+        tint="dark"
         experimentalBlurMethod="dimezisBlurView"
         style={[...penuh, { backgroundColor: kacaNav.blurLatar, overflow: 'hidden' }]}
       />

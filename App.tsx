@@ -95,8 +95,8 @@ function GlassTabBar({ state, navigation }: any) {
               <TouchableOpacity key={route.key} onPress={onPress} activeOpacity={0.75}
                 style={bar.item}>
                 {meta.set === 'ri'
-                  ? <RiIcon name={meta.icon as RiName} size={20} color={focused ? '#ffffff' : 'rgba(11,47,91,0.55)'} />
-                  : <PhIcon name={meta.icon as PhName} size={20} color={focused ? '#ffffff' : 'rgba(11,47,91,0.55)'} />}
+                  ? <RiIcon name={meta.icon as RiName} size={20} color={focused ? '#ffffff' : 'rgba(255,255,255,0.62)'} />
+                  : <PhIcon name={meta.icon as PhName} size={20} color={focused ? '#ffffff' : 'rgba(255,255,255,0.62)'} />}
                 <Text style={[bar.label, focused && bar.labelActive]} numberOfLines={1}>{meta.label}</Text>
               </TouchableOpacity>
             );
@@ -121,8 +121,8 @@ const bar = StyleSheet.create({
   },
   kapsulAktif: { position: 'absolute', top: 6, bottom: 6, left: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.45)', shadowColor: '#ffffff', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.18, shadowRadius: 8, elevation: 2 },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 7, borderRadius: 999 },
-  label: { fontSize: 10, fontWeight: '500', color: 'rgba(11,47,91,0.55)', letterSpacing: 0.2 },
-  labelActive: { color: '#ffffff', fontWeight: '700', textShadowColor: 'rgba(11,47,91,0.35)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
+  label: { fontSize: 10, fontWeight: '500', color: 'rgba(255,255,255,0.62)', letterSpacing: 0.2 },
+  labelActive: { color: '#ffffff', fontWeight: '700', textShadowColor: 'rgba(0,0,0,0.35)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
 });
 
 function MainTabs() {
