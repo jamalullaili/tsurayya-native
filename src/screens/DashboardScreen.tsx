@@ -420,7 +420,8 @@ export default function DashboardScreen({ navigation }: any) {
 
       <Text style={s.bismillah}>{BISMILLAH}</Text>
 
-      {/* Kartu kop besar — persis screenshot HP web: putih, garis atas navy 4px (border-t-[#0b2f5b]) */}
+      {/* Kartu kop besar — putih kaca, tanpa garis biru di atasnya
+          (permintaan Jamalul 22 Des 2026). */}
       <GlassCard style={s.kop}>
         <View style={s.kopRow}>
           <Image source={LOGO} style={s.kopLogo} resizeMode="contain" />
@@ -769,8 +770,9 @@ const s = StyleSheet.create({
   // (di web: font-family 'Aref Ruqaa'). Aref Ruqaa punya metrik tinggi, jadi
   // lineHeight dibuat longgar agar tanda baca/diakritik Arab tidak terpotong.
   bismillah: { textAlign: 'center', fontFamily: theme.font.arabic, fontSize: 32, color: '#111111', marginVertical: 10, lineHeight: 56 },
-  // border-t-4 border-t-[#0b2f5b] pada kartu kop web.
-  kop: { paddingVertical: 22, borderTopWidth: 4, borderTopColor: '#0b2f5b' },
+  // Tanpa garis atas biru/navy (dihilangkan atas permintaan Jamalul
+  // 22 Des 2026); tepi kartu kop sama kartu kaca lain.
+  kop: { paddingVertical: 22 },
   kopRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   kopLogo: { width: 106, height: 106 },
   // Judul kop: Playfair Display Black tertanam (serif bold tegas, pendekatan
