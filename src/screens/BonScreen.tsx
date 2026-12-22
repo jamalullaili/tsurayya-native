@@ -116,21 +116,23 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
     // dengan isi DESK PDF (9px), hanya ukurannya: ketebalannya
     // tetap seperti semula (JUMLAH/SISA ikut tebal 700 kaki
     // tabel, cicilan tetap berat normal), dan label tanggal
-    // cicilan tetap kecil seperti semula.
+    // cicilan tetap kecil seperti semula. Teks LUNAS dan
+    // nominalnya dibuat tebal 700 senada JUMLAH (Jamalul
+    // 22 Des); tanggal TU/TF dikecilkan sedikit lagi.
     const cicilanKakiPdf = f.kecil && f.l !== 'Disc•';
+    const lunasKakiPdf = f.l === 'LUNAS';
     const tetapKakiPdf = f.l === 'JUMLAH' || f.l === 'SISA' || cicilanKakiPdf;
-    // Tulisan TF/TU diperbesar sedikit (Jamalul 22 Des):
-    // 7,5pt -> 8,25pt. Di Arial lebar "TF-22/12" ±4em
-    // = ±44px, masih muat isi kolom HARGA PDF ±61px, jadi
-    // tetap satu baris dan rapi; TUKAR yang lebih panjang
-    // tetap 7,5pt agar tidak terpotong.
+    // Tulisan TF/TU dikecilkan sedikit lagi (Jamalul
+    // 22 Des): 8,25pt -> 7,75pt, tetap satu baris dan
+    // rapi; TUKAR yang lebih panjang tetap 7,5pt agar
+    // tidak terpotong.
     const gayaFontLabelPdf = cicilanKakiPdf
-      ? `;font-size:${f.l.startsWith('TUKAR-') ? '7.5' : '8.25'}pt;font-weight:400;white-space:nowrap`
-      : tetapKakiPdf
-        ? ';font-size:9px'
+      ? `;font-size:${f.l.startsWith('TUKAR-') ? '7.5' : '7.75'}pt;font-weight:400;white-space:nowrap`
+      : tetapKakiPdf || lunasKakiPdf
+        ? ';font-size:9px;font-weight:700;font-variant-numeric:tabular-nums'
         : ';font-size:9px;font-weight:400;font-variant-numeric:tabular-nums';
-    const gayaFontNilaiPdf = tetapKakiPdf && !cicilanKakiPdf
-      ? ';font-size:9px;font-variant-numeric:tabular-nums'
+    const gayaFontNilaiPdf = (tetapKakiPdf && !cicilanKakiPdf) || lunasKakiPdf
+      ? ';font-size:9px;font-weight:700;font-variant-numeric:tabular-nums'
       : ';font-size:9px;font-weight:400;font-variant-numeric:tabular-nums';
     const gayaL = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}${gayaFontLabelPdf}`;
     const gayaV = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}${gayaFontNilaiPdf}`;
@@ -142,7 +144,7 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
     // Tanggal pelunasan langsung tanpa TU: kecil hitam di bawah
     // kata LUNAS saja (Jamalul 22 Des), bukan sebaris.
     const label = escapeHtml(f.l) + (f.tglDiBawahLabel
-      ? `<br><span style="font-size:8.25pt;font-weight:400;color:#000;white-space:nowrap">${escapeHtml(f.tglDiBawahLabel)}</span>` : '');
+      ? `<br><span style="font-size:7.75pt;font-weight:400;color:#000;white-space:nowrap">${escapeHtml(f.tglDiBawahLabel)}</span>` : '');
     return `<tr><td></td><td></td><td></td><td style="${gayaL}">${label}</td><td style="${gayaV}">${nilai}</td></tr>`;
   }).join('');
   const adaLunas = footer.some((f) => f.l === 'LUNAS');
@@ -1901,13 +1903,17 @@ function CetakBon({ route, navigation }: any) {
                 // (JUMLAH/SISA dan nominal cicilan tetap
                 // sansBlack, label cicilan tetap SemiBold), dan
                 // label tanggal cicilan tetap kecil seperti
-                // semula. Tanggal di bawah LUNAS tetap.
+                // semula. Teks LUNAS dan nominalnya dibuat
+                // tebal sansBlack senada JUMLAH (Jamalul
+                // 22 Des); tanggal TU/TF dikecilkan sedikit
+                // lagi, termasuk di bawah kata LUNAS.
                 const cicilanKaki = f.kecil && f.l !== 'Disc•';
+                const lunasKaki = f.l === 'LUNAS';
                 const tetapKaki = f.l === 'JUMLAH' || f.l === 'SISA' || cicilanKaki;
                 const fsV = 13.5;
-                // Tulisan TF/TU diperbesar sedikit (Jamalul
-                // 22 Des): sebelumnya TF/TU-tanggal 10 tetap.
-                // Sekarang dasar 11, dihitung dari lebar huruf
+                // Tulisan TF/TU dikecilkan sedikit lagi
+                // (Jamalul 22 Des): dasar 10,5, dihitung dari
+                // lebar huruf
                 // nyata pas kolom HARGA (bantalan kanan 2,
                 // padding kiri label cicilan dibuang) agar
                 // tetap satu baris dan rapi di lebar HP apa
@@ -1918,7 +1924,7 @@ function CetakBon({ route, navigation }: any) {
                 // semula.
                 const fsL = cicilanKaki
                   ? (f.l.startsWith('TF-') || f.l.startsWith('TU-')
-                    ? ukuranDeskripsi(f.l, lebarKolomLabelKaki, 11, 2)
+                    ? ukuranDeskripsi(f.l, lebarKolomLabelKaki, 10.5, 2)
                     : f.l.length <= 9 ? 11.5 : 9.5)
                   : 13.5;
                 if (f.baris) {
@@ -1941,23 +1947,23 @@ function CetakBon({ route, navigation }: any) {
                   <Text style={[s.tdCell, { flex: 15.8 }]}>{''}</Text>
                   {f.tglDiBawahLabel ? (
                   <View style={[s.tdCell, { flex: 19.5, alignItems: 'flex-end' }]}>
-                    <Text style={[s.footLabel, { color: f.warna, fontSize: fsL }, tetapKaki ? null : { fontFamily: theme.font.sansSemi, lineHeight: 16, fontVariant: ['tabular-nums'] }]} numberOfLines={1} allowFontScaling={tetapKaki ? undefined : false}>{f.l}</Text>
+                    <Text style={[s.footLabel, { color: f.warna, fontSize: fsL }, tetapKaki || lunasKaki ? { lineHeight: 16, fontVariant: ['tabular-nums'] } : { fontFamily: theme.font.sansSemi, lineHeight: 16, fontVariant: ['tabular-nums'] }]} numberOfLines={1} allowFontScaling={tetapKaki && !lunasKaki ? undefined : false}>{f.l}</Text>
                     {/* Tanggal di bawah kata LUNAS saja: font standar
                         kecil, warna hitam (Jamalul 22 Des). */}
-                    <Text style={{ fontFamily: theme.font.sansSemi, fontSize: 11, color: '#000000', fontVariant: ['tabular-nums'] }} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{f.tglDiBawahLabel}</Text>
+                    <Text style={{ fontFamily: theme.font.sansSemi, fontSize: 10.5, color: '#000000', fontVariant: ['tabular-nums'] }} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{f.tglDiBawahLabel}</Text>
                   </View>
                   ) : (
-                  <Text style={[s.tdCell, s.footLabel, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, !tetapKaki || f.kecil ? { fontFamily: theme.font.sansSemi } : null, { fontSize: fsL, flex: 19.5 }, cicilanKaki ? { paddingLeft: 0, paddingRight: 2 } : null]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{f.l}</Text>
+                  <Text style={[s.tdCell, s.footLabel, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, (!tetapKaki && !lunasKaki) || f.kecil ? { fontFamily: theme.font.sansSemi } : null, { fontSize: fsL, flex: 19.5 }, cicilanKaki ? { paddingLeft: 0, paddingRight: 2 } : null]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{f.l}</Text>
                   )}
                   {f.lingkaran ? (
                   <View style={[s.tdCell, { flex: 31.7, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 4 }]}>
                     <View style={{ position: 'relative', paddingHorizontal: 14, paddingVertical: 4 }}>
                       <Image source={CORETAN} style={{ position: 'absolute', left: -22, right: -22, top: -16, bottom: -16, width: undefined, height: undefined }} resizeMode="stretch" />
-                      <Text style={[s.footVal, { color: '#047857', fontSize: fsV }, tetapKaki ? null : { fontFamily: theme.font.sansSemi, lineHeight: 16 }]} numberOfLines={1} allowFontScaling={tetapKaki ? undefined : false}>{f.v}</Text>
+                      <Text style={[s.footVal, { color: '#047857', fontSize: fsV }, tetapKaki || lunasKaki ? { lineHeight: 16 } : { fontFamily: theme.font.sansSemi, lineHeight: 16 }]} numberOfLines={1} allowFontScaling={tetapKaki && !lunasKaki ? undefined : false}>{f.v}</Text>
                     </View>
                   </View>
                   ) : (
-                  <Text style={[s.tdCell, s.footVal, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, tetapKaki ? null : { fontFamily: theme.font.sansSemi }, next?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { fontSize: fsV, flex: 31.7, textAlign: 'right', paddingRight: 10 }]} numberOfLines={1} allowFontScaling={false}>{f.v}</Text>
+                  <Text style={[s.tdCell, s.footVal, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, tetapKaki || lunasKaki ? null : { fontFamily: theme.font.sansSemi }, next?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { fontSize: fsV, flex: 31.7, textAlign: 'right', paddingRight: 10 }]} numberOfLines={1} allowFontScaling={false}>{f.v}</Text>
                   )}
                 </View>
                 </React.Fragment>
