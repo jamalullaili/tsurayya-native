@@ -26,17 +26,15 @@ const BISMILLAH = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَ
 const NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 const HARI_ID = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 
-// Menu persis daftar `menu` di index.html web (label, desc, DAN ikon sama:
-// remixicon untuk dashboard/penjualan/nota/uangmakan/cetak, phosphor fill
-// untuk laba/bon).
-const MENU: Array<{ target: string; label: string; desc: string; set: 'ri' | 'ph'; icon: RiName | PhName; params?: object }> = [
+// Menu Dashboard tinggal empat (perintah Jamalul 22 Des 2026): ubin
+// Uang Makan dan Cetak Bon dihapus — Uang Makan tetap tab di menu Laba,
+// Cetak Bon tetap tombol Cetak di menu Bon. Label, desc, dan ikon sama
+// web (remixicon penjualan/nota, phosphor fill laba/bon).
+const MENU: Array<{ target: string; label: string; desc: string; set: 'ri' | 'ph'; icon: RiName | PhName }> = [
   { target: 'Penjualan', label: 'Penjualan', desc: 'Catatan barang & pengecer', set: 'ri', icon: 'shopping-cart-2-fill' },
   { target: 'Nota', label: 'Nota', desc: 'Rekap & setoran pengirim', set: 'ri', icon: 'file-edit-fill' },
   { target: 'Laba', label: 'Laba', desc: 'Per bulan & per hari', set: 'ph', icon: 'chart-line-up' },
   { target: 'Bon', label: 'Bon', desc: 'Yang belum dibayar (Pengecer & Diluar)', set: 'ph', icon: 'receipt' },
-  // Uang Makan kini tab di dalam menu Laba (perintah Jamalul 9 Des 19:58).
-  { target: 'Laba', label: 'Uang Makan', desc: 'Anak buah & rekap kehadiran', set: 'ri', icon: 'hand-coin-fill', params: { tab: 'um' } },
-  { target: 'CetakBon', label: 'Cetak Bon', desc: 'Cetak bon untuk tagihan', set: 'ri', icon: 'printer-fill' },
 ];
 
 interface BulanRow { key: string; label: string; hari: number; untung: number; }
@@ -620,7 +618,7 @@ export default function DashboardScreen({ navigation }: any) {
         <View style={s.menuGrid}>
           {MENU.map((m) => (
             <TouchableOpacity key={m.label} style={s.menuItem} activeOpacity={0.75}
-              onPress={() => navigation.navigate(m.target, { ...m.params, nonce: Date.now() })}>
+              onPress={() => navigation.navigate(m.target, { nonce: Date.now() })}>
               {m.set === 'ri'
                 ? <RiIcon name={m.icon as RiName} size={24} color={theme.colors.navy} />
                 : <PhIcon name={m.icon as PhName} size={24} color={theme.colors.navy} />}
@@ -852,13 +850,13 @@ const s = StyleSheet.create({
   // Satu permukaan saja: ikon + judul + subjudul langsung di atas ubin kaca
   // semi-transparan (tanpa kotak putih inset dan tanpa elevation, agar di
   // Android tidak muncul lapisan persegi kedua di dalam ubin).
-  // Menu 3 ubin per baris (disetujui Jamalul 8 Des 00:14 dari gambar konsep;
-  // sebelumnya 2 per baris).
+  // Menu 2 ubin per baris (perintah Jamalul 22 Des 2026, tinggal empat
+  // menu; sebelumnya 3 per baris).
   // Ubin menu dibuat lebih tegas (keluhan Jamalul 22 Des: kotak menu
   // kurang kelihatan): putih 62% + border putih di atas kartu kaca
   // terlalu samar, kini putih 88% + garis navy tipis + bayangan lebih
   // terasa. Elevation tetap 0 (artefak persegi Android di kartu tembus).
-  menuItem: { flexBasis: '30%', flexGrow: 1, backgroundColor: 'rgba(255,255,255,0.88)', borderWidth: 1, borderColor: 'rgba(11,47,91,0.14)', borderRadius: theme.radius.tile, paddingVertical: 12, paddingHorizontal: 6, alignItems: 'center', shadowColor: '#35507a', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.14, shadowRadius: 10, elevation: 0 },
+  menuItem: { flexBasis: '47%', flexGrow: 1, backgroundColor: 'rgba(255,255,255,0.88)', borderWidth: 1, borderColor: 'rgba(11,47,91,0.14)', borderRadius: theme.radius.tile, paddingVertical: 12, paddingHorizontal: 6, alignItems: 'center', shadowColor: '#35507a', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.14, shadowRadius: 10, elevation: 0 },
   menuLabel: { fontSize: 13, fontWeight: '800', color: theme.colors.ink, marginTop: 7, textAlign: 'center' },
   menuDesc: { fontSize: 10.5, color: theme.colors.muted, marginTop: 2, lineHeight: 14, textAlign: 'center' },
   th: { fontSize: 11, fontWeight: '700', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 },

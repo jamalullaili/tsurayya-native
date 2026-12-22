@@ -31,7 +31,8 @@ const TAB_META: Record<string, { label: string; set: 'ri' | 'ph'; icon: RiName |
   // Cetak Bon tidak lagi di menu floating (perintah Jamalul 22 Des 2026):
   // tombolnya pindah ke menu Bon di samping nominal Total Belum Bayar.
   // Rutenya tetap ada (tersembunyi dari pill) agar tombol Cetak Bon per
-  // baris, ubin Dashboard, dan Cari Global tetap membuka bon yang sama.
+  // baris dan Cari Global tetap membuka bon yang sama (ubin Cetak Bon
+  // Dashboard dihapus 22 Des 2026).
 };
 /** Tab bar pill kaca melayang seperti screenshot: radius 21 proporsional, semi-transparan, shadow.
  *  BlurView di balik item meniru backdrop-blur web; backgroundColor semi-transparan
@@ -114,10 +115,10 @@ function MainTabs() {
       {/* Cetak Bon = layar Bon yang sama dalam mode cetak (web: view 'cetak'
           memakai nota/bon yang sama), tersembunyi dari pill floating:
           dibuka dari tombol di samping nominal Belum Bayar menu Bon,
-          tombol per baris, ubin Dashboard, dan Cari Global. */}
+          tombol per baris dan Cari Global. */}
       <Tab.Screen name="CetakBon" component={BonScreen} initialParams={{ mode: 'cetak' }} />
-      {/* Uang Makan adalah tab di dalam Laba (kartu Menu Dashboard
-          membuka Laba dengan tab 'um'), bukan route tersendiri. */}
+      {/* Uang Makan adalah tab di dalam Laba, bukan route tersendiri
+          (ubin Uang Makan Dashboard dihapus 22 Des 2026). */}
     </Tab.Navigator>
   );
 }

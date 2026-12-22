@@ -46,7 +46,7 @@ interface Data {
  * 20 Des).
  * Perintah Jamalul 9 Des 19:58 mengubah dua hal: (1) layar ini kini punya
  * DUA TAB seragam Nota/Bon (TabKartuDua) — "Laba" dan "Uang Makan" (menu
- * Uang Makan pindah ke sini; ubin Dashboard membuka tab itu langsung);
+ * Uang Makan pindah ke sini; ubin Uang Makan Dashboard dihapus 22 Des 2026);
  * (2) kotak atas "Laba per bulan" menjadi STRIP 3 KOTAK seperti Penjualan
  * (Penjualan | Modal + Ongkos | Laba periode terpilih) dengan baris
  * periode yang membuka pemilih bulan-tahun yang sama.
