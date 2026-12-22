@@ -72,8 +72,12 @@ export function AppHeader({ sticky, tanggal }: { sticky?: boolean; tanggal?: str
   // Kaca bersih lembut, senada persis menu floating (Jamalul 22 Des:
   // liquid glass sebelumnya jelek, coba bentuk lain): blur sedang 55,
   // putih cukup (wadah 42% + blur 28%) agar isi header tetap jelas,
-  // tepi putih halus, tanpa kilau diagonal keras.
-  // Padding horizontal 16 konsisten dengan isi screen.
+  // tanpa kilau diagonal keras.
+  // TANPA lapisan tepi dalam: garis persegi inset di dalam header
+  // terbaca sebagai kotak putih tidak transparan (Jamalul 22 Des
+  // 15:47, floating sudah mending tapi header jelek). Padding ada di
+  // baris isi, bukan wadah, agar BlurView penuh sampai tepi header
+  // dan tidak menyisakan persegi putih di dalam.
   return (
     <View style={s.headerSticky}>
       {/* BlurView dikembalikan untuk semua platform 8 Des 12:47 atas
@@ -85,8 +89,7 @@ export function AppHeader({ sticky, tanggal }: { sticky?: boolean; tanggal?: str
         experimentalBlurMethod="dimezisBlurView"
         style={[StyleSheet.absoluteFill, s.headerStickyBlur]}
       />
-      <View style={s.headerEdge} pointerEvents="none" />
-      <View style={[s.header, { marginBottom: 0 }]}>{isi}</View>
+      <View style={[s.header, s.headerStickyIsi]}>{isi}</View>
     </View>
   );
 }
@@ -341,14 +344,13 @@ const s = StyleSheet.create({
   glassBlur: { borderRadius: theme.radius.glass, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.4)' },
   glassSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 88, borderTopLeftRadius: theme.radius.glass, borderTopRightRadius: theme.radius.glass },
   headerSticky: {
-    paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10,
     backgroundColor: 'rgba(255,255,255,0.42)',
     borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.65)', zIndex: 10,
     shadowColor: '#35507a', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.10, shadowRadius: 18, elevation: 6,
   },
   headerStickyBlur: { backgroundColor: 'rgba(255,255,255,0.28)' },
-  // Tepi dalam halus mengikuti tepi header.
-  headerEdge: { position: 'absolute', top: 1, left: 1, right: 1, bottom: 1, borderWidth: 1, borderColor: 'rgba(255,255,255,0.45)' },
+  // Padding baris isi sticky (dulu di wadah): 16 konsisten isi screen.
+  headerStickyIsi: { marginBottom: 0, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
   headerLogo: { width: 44, height: 44 },
   // Judul header memakai Playfair Display Black tertanam (pendekatan Georgia webfont);
