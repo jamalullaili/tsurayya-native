@@ -35,7 +35,8 @@ const TAB_META: Record<string, { label: string; set: 'ri' | 'ph'; icon: RiName |
   // Dashboard dihapus 22 Des 2026).
 };
 /** Tab bar pill melayang putih padat berbayang kuat (Jamalul 23 Des
- *  2026): tanpa blur/transparansi, ikon/teks navy, pill aktif sliding. */
+ *  2026): tanpa blur/transparansi, ikon/teks biru navy kuat,
+ *  terpilih paling tegas, pill aktif sliding. */
 function GlassTabBar({ state, navigation }: any) {
   const insets = useSafeAreaInsets();
   const ruteTampil = state.routes.filter((route: any) => route.name !== 'CetakBon');
@@ -68,9 +69,9 @@ function GlassTabBar({ state, navigation }: any) {
         {/* Sliding pill: kapsul aktif bergeser halus mengikuti menu dipilih. */}
         {lebarItem > 0 && (
           <Animated.View pointerEvents="none" style={[bar.kapsulAktif, { width: lebarItem, transform: [{ translateX: geser }] }]}>
-            {/* Pill aktif abu sangat tipis; menu terpilih navy terang
-                tebal, yang lain navy redup. */}
-            <LinearGradient colors={['rgba(11,47,91,0.10)', 'rgba(11,47,91,0.05)']} style={StyleSheet.absoluteFill} />
+            {/* Pill aktif abu sangat tipis; ikon/teks semua biru navy
+                kuat, menu terpilih navy paling gelap dan tebal. */}
+            <LinearGradient colors={['rgba(4,30,63,0.14)', 'rgba(4,30,63,0.07)']} style={StyleSheet.absoluteFill} />
           </Animated.View>
         )}
         {state.routes
@@ -94,8 +95,8 @@ function GlassTabBar({ state, navigation }: any) {
               <TouchableOpacity key={route.key} onPress={onPress} activeOpacity={0.75}
                 style={bar.item}>
                 {meta.set === 'ri'
-                  ? <RiIcon name={meta.icon as RiName} size={20} color={focused ? '#0b2f5b' : 'rgba(11,47,91,0.45)'} />
-                  : <PhIcon name={meta.icon as PhName} size={20} color={focused ? '#0b2f5b' : 'rgba(11,47,91,0.45)'} />}
+                  ? <RiIcon name={meta.icon as RiName} size={20} color={focused ? '#041e3f' : '#0b2f5b'} />
+                  : <PhIcon name={meta.icon as PhName} size={20} color={focused ? '#041e3f' : '#0b2f5b'} />}
                 <Text style={[bar.label, focused && bar.labelActive]} numberOfLines={1}>{meta.label}</Text>
               </TouchableOpacity>
             );
@@ -108,17 +109,18 @@ function GlassTabBar({ state, navigation }: any) {
 const bar = StyleSheet.create({
   wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 24, paddingBottom: 12 },
   // Putih padat bayangan kuat, kapsul penuh sempit dari tepi;
-  // ikon/teks navy redup, terpilih navy terang, pill abu tipis.
+  // ikon/teks biru navy kuat, terpilih paling tegas, pill abu tipis.
   pill: {
     flexDirection: 'row', backgroundColor: kacaNav.latar,
-    borderRadius: 999, borderWidth: 1, borderColor: kacaNav.tepi,
+    // Tanpa garis tepi (Jamalul 23 Des 2026); bayangan tetap.
+    borderRadius: 999,
     paddingHorizontal: 6, paddingVertical: 6,
     ...kacaNav.bayangan,
   },
-  kapsulAktif: { position: 'absolute', top: 6, bottom: 6, left: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(11,47,91,0.12)' },
+  kapsulAktif: { position: 'absolute', top: 6, bottom: 6, left: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(4,30,63,0.18)' },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 7, borderRadius: 999 },
-  label: { fontSize: 10, fontWeight: '500', color: 'rgba(11,47,91,0.45)', letterSpacing: 0.2 },
-  labelActive: { color: '#0b2f5b', fontWeight: '700' },
+  label: { fontSize: 10, fontWeight: '600', color: '#0b2f5b', letterSpacing: 0.2 },
+  labelActive: { color: '#041e3f', fontWeight: '800' },
 });
 
 function MainTabs() {

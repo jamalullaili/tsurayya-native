@@ -103,7 +103,7 @@ export const theme = {
 // 23 Des 2026: "Coba warna putih untuk floating.. tapi kasih bayang
 // biar kelihatan diatas"). Tanpa blur/transparansi; bayangan kuat
 // memisahkan floating putih dari kartu putih di bawahnya. Ikon/teks
-// navy redup, terpilih navy terang tebal, pill aktif abu sangat
+// biru navy kuat, terpilih paling tegas, pill aktif abu sangat
 // tipis sliding.
 export const kacaNav = {
   latar: '#ffffff',
@@ -114,7 +114,6 @@ export const kacaNav = {
     shadowRadius: 28,
     elevation: 14,
   },
-  tepi: '#dbe3ee',
 } as const;
 
 // Sticky header full putih padat, tanpa blur/transparansi.
