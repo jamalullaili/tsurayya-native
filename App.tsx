@@ -1,4 +1,5 @@
-import { ActivityIndicator, StyleSheet, Text, TouchableOpacity, Vibration, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, Easing, StyleSheet, Text, TouchableOpacity, Vibration, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { StatusBar } from 'expo-status-bar';
@@ -39,17 +40,38 @@ const TAB_META: Record<string, { label: string; set: 'ri' | 'ph'; icon: RiName |
  *  pada BlurView = fallback bila blur native bermasalah. */
 function GlassTabBar({ state, navigation }: any) {
   const insets = useSafeAreaInsets();
+  const ruteTampil = state.routes.filter((route: any) => route.name !== 'CetakBon');
+  const namaAktif = state.routes[state.index]?.name === 'CetakBon' ? 'Bon' : state.routes[state.index]?.name;
+  const idxAktif = Math.max(0, ruteTampil.findIndex((route: any) => route.name === namaAktif));
+  const [lebarPill, setLebarPill] = useState(0);
+  const geser = useRef(new Animated.Value(0)).current;
+  const lebarItem = lebarPill > 0 ? (lebarPill - 12) / ruteTampil.length : 0;
+  useEffect(() => {
+    if (!lebarItem) return;
+    Animated.timing(geser, {
+      toValue: idxAktif * lebarItem, duration: 320,
+      easing: Easing.out(Easing.cubic), useNativeDriver: true,
+    }).start();
+  }, [idxAktif, lebarItem, geser]);
   return (
     <View style={[bar.wrap, { paddingBottom: Math.max(12, insets.bottom) }]} pointerEvents="box-none">
-      <View style={bar.pill}>
+      <View style={bar.pill} onLayout={(e) => setLebarPill(e.nativeEvent.layout.width)}>
         <BlurView
-          intensity={70}
+          intensity={95}
           tint="light"
           experimentalBlurMethod="dimezisBlurView"
           style={[StyleSheet.absoluteFill, bar.pillBlur]}
         />
-        {/* Kilau liquid glass di tepi atas pill tab bar. */}
-        <LinearGradient colors={['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']} style={bar.pillSheen} pointerEvents="none" />
+        {/* Lapisan kaca: kilau atas kuat, pantulan bawah, garis cahaya dalam. */}
+        <LinearGradient colors={['rgba(255,255,255,0.75)', 'rgba(255,255,255,0.18)', 'rgba(255,255,255,0)']} locations={[0, 0.45, 1]} style={bar.pillSheen} pointerEvents="none" />
+        <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.35)']} style={bar.pillPantulan} pointerEvents="none" />
+        <View style={bar.pillCahayaDalam} pointerEvents="none" />
+        {/* Kapsul aktif bergeser halus mengikuti menu dipilih. */}
+        {lebarItem > 0 && (
+          <Animated.View pointerEvents="none" style={[bar.kapsulAktif, { width: lebarItem, transform: [{ translateX: geser }] }]}>
+            <LinearGradient colors={['rgba(255,255,255,0.98)', 'rgba(255,255,255,0.72)']} style={StyleSheet.absoluteFill} />
+          </Animated.View>
+        )}
         {state.routes
           // Cetak Bon tersembunyi dari pill floating; saat layarnya aktif,
           // item Bon yang menyala dan ketukannya kembali ke daftar Bon.
@@ -69,7 +91,7 @@ function GlassTabBar({ state, navigation }: any) {
             };
             return (
               <TouchableOpacity key={route.key} onPress={onPress} activeOpacity={0.75}
-                style={[bar.item, focused && bar.itemActive]}>
+                style={bar.item}>
                 {meta.set === 'ri'
                   ? <RiIcon name={meta.icon as RiName} size={20} color={focused ? '#0b2f5b' : 'rgba(11,47,91,0.72)'} />
                   : <PhIcon name={meta.icon as PhName} size={20} color={focused ? '#0b2f5b' : 'rgba(11,47,91,0.72)'} />}
@@ -91,16 +113,17 @@ const bar = StyleSheet.create({
   // transparan, hanya blur + bayangan, tanpa tepi tegas. Bentuk kapsul
   // penuh dan lebih sempit dari tepi layar (rounded tadi dapat, kata Jamalul).
   pill: {
-    flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.16)',
-    borderRadius: 999,
+    flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.10)',
+    borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.70)',
     paddingHorizontal: 6, paddingVertical: 6,
     shadowColor: '#35507a', shadowOffset: { width: 0, height: 14 }, shadowOpacity: 0.24, shadowRadius: 30, elevation: 12,
   },
-  pillBlur: { borderRadius: 999, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.10)' },
-  pillSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 30, borderTopLeftRadius: 999, borderTopRightRadius: 999 },
+  pillBlur: { borderRadius: 999, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.06)' },
+  pillSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 34, borderTopLeftRadius: 999, borderTopRightRadius: 999 },
+  pillPantulan: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 22, borderBottomLeftRadius: 999, borderBottomRightRadius: 999 },
+  pillCahayaDalam: { position: 'absolute', top: 1, left: 14, right: 14, height: 1, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.95)' },
+  kapsulAktif: { position: 'absolute', top: 6, bottom: 6, left: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.90)', shadowColor: '#35507a', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.20, shadowRadius: 10, elevation: 3 },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 7, borderRadius: 999 },
-  // Menu aktif kapsul putih lembut, ikon/label navy (varian 3).
-  itemActive: { backgroundColor: 'rgba(255,255,255,0.88)', shadowColor: '#35507a', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.18, shadowRadius: 10, elevation: 3 },
   label: { fontSize: 10, fontWeight: '500', color: 'rgba(11,47,91,0.72)', letterSpacing: 0.2 },
   labelActive: { color: '#0b2f5b', fontWeight: '700' },
 });
