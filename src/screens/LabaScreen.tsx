@@ -15,13 +15,6 @@ const ukuranStrip = (n: number) => {
   const t = formatRupiah(n).length;
   return t <= 10 ? 19 : t <= 12 ? 17.5 : t <= 14 ? 15.5 : 14.5;
 };
-// Ukuran pasti angka tabel rincian dari panjang teks: total sebulan
-// bisa >= Rp100jt (11+ huruf) dan dulu terpotong digitnya di kolom
-// ~90px huruf 15 (audit 21 Des temuan 13).
-const ukuranAngka = (n: number, dasar: number) => {
-  const t = formatAngka(n).length;
-  return t <= 10 ? dasar : t <= 12 ? dasar - 1.5 : t <= 14 ? dasar - 3 : dasar - 4;
-};
 // Warna laba final (Jamalul 18 Des): laba lunas hijau, masih omset
 // amber, rugi merah — rugi tetap merah walau belum lunas.
 const warnaLaba = (untung: number, semuaLunas: boolean) =>
@@ -290,10 +283,22 @@ export default function LabaScreen() {
               </View>
               {buka ? (
                 <View style={s.kartuRinci}>
-                  {([['Jual', h.jual], ['Modal', h.modal], ['Ongkos', h.ongkos], ['UM', h.makan]] as const).map(([lb, v]) => (
-                    <View key={lb} style={s.kartuRow}>
-                      <Text style={s.kartuLabel}>{lb}</Text>
-                      <Text numberOfLines={1} style={[s.kartuVal, { fontSize: ukuranAngka(v, 14.5) }]}>{formatAngka(v)}</Text>
+                  {/* 1 baris 2 nominal seperti Penjualan (Jamalul 22 Des):
+                      Penjualan|Modal, Ongkos|Uang Makan, Sudah Bayar|
+                      Belum Bayar. Nominal full satu baris, font tetap
+                      tidak mengecil dan tidak patah. */}
+                  {([
+                    [[<PhIcon name="receipt" size={17} color="#64748b" />, 'Penjualan', h.jual], [<PhIcon name="wallet" size={17} color="#64748b" />, 'Modal', h.modal]],
+                    [[<PhIcon name="truck" size={17} color="#64748b" />, 'Ongkos', h.ongkos], [<PhIcon name="fork-knife" size={17} color="#64748b" />, 'Uang Makan', h.makan]],
+                    [[<RiIcon name="hand-coin-fill" size={17} color="#64748b" />, 'Sudah Bayar', h.bayar], [<PhIcon name="clock-countdown" size={17} color="#64748b" />, 'Belum Bayar', h.kurang]],
+                  ] as const).map((pasangan) => (
+                    <View key={pasangan[0][1]} style={s.kartuRow}>
+                      {pasangan.map(([ikon, lb, v], i) => (
+                        <View key={lb} style={[s.kartuSel, i === 1 && s.kartuSelKanan]} accessibilityLabel={`${lb} ${formatAngka(v)}`}>
+                          {ikon}
+                          <Text numberOfLines={1} style={s.kartuVal}>{formatAngka(v)}</Text>
+                        </View>
+                      ))}
                     </View>
                   ))}
                 </View>
@@ -373,10 +378,11 @@ const s = StyleSheet.create({
   kartuTgl: { fontSize: 15.5, fontWeight: '800', color: theme.colors.navy, fontVariant: ['tabular-nums'] },
   kartuLabaWrap: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 6 },
   kartuLaba: { textAlign: 'right', fontSize: 17, fontFamily: theme.font.sansBlack, fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
-  kartuRinci: { borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.08)', marginTop: 10, paddingTop: 8, gap: 5 },
-  kartuRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  kartuLabel: { fontSize: 13.5, fontWeight: '600', color: '#64748b' },
-  kartuVal: { color: '#1e293b', fontVariant: ['tabular-nums'], textAlign: 'right' },
+  kartuRinci: { borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.08)', marginTop: 10, paddingTop: 10, gap: 10 },
+  kartuRow: { flexDirection: 'row', gap: 12 },
+  kartuSel: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 7 },
+  kartuSelKanan: { justifyContent: 'flex-end' },
+  kartuVal: { fontSize: 15.5, fontFamily: theme.font.sansBlack, color: '#1e293b', fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
   emptyData: { textAlign: 'center', fontStyle: 'italic', color: '#94a3b8', fontSize: 13, paddingVertical: 14 },
   // Popup pemilih bulan-tahun — sama dengan popup Rekap Nota.
   popupLatar: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', alignItems: 'center', justifyContent: 'center', padding: 22 },
