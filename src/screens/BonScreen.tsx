@@ -107,7 +107,7 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
   // sejajar batas kedua nominal (Jamalul 22 Des), sama layar.
   // Total asli warna sama saja, jumlah bayarnya hijau dan
   // miring; Disc• di kaki juga miring (Jamalul 22 Des).
-  const body = rows.map((r) => { const g = gayaIsiPdf(r.desk); return `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri deskripsi" style="${g}">${escapeHtml(r.desk)}</td><td style="${g}">${escapeHtml(r.qty)}</td><td style="${g};vertical-align:middle">${escapeHtml(r.harga)}${r.bayar ? `<sup style="font-size:7pt;color:#047857;font-weight:400"> ${escapeHtml(r.bayar)}</sup>` : ''}</td><td class="kanan" style="${g}">${escapeHtml(r.total)}${r.totalBayar !== undefined ? `<br><span style="color:#047857;font-style:italic">${escapeHtml(r.totalBayar)}</span>` : ''}</td></tr>`; }).join('');
+  const body = rows.map((r) => { const g = gayaIsiPdf(r.desk); return `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri deskripsi" style="${g}">${escapeHtml(r.desk)}</td><td style="${g}">${escapeHtml(r.qty)}</td><td style="${g};vertical-align:middle">${escapeHtml(r.harga)}${r.bayar ? `<sup style="font-size:7pt;color:#047857;font-weight:400"> ${escapeHtml(r.bayar)}</sup>` : ''}</td><td class="kanan" style="${g}">${escapeHtml(r.total)}${r.totalBayar !== undefined ? `<br><span style="color:#047857;font-style:italic;padding-right:1mm;margin-right:-1mm">${escapeHtml(r.totalBayar)}</span>` : ''}</td></tr>`; }).join('');
   const foot = footer.map((f) => {
     // Baris tukar di tfoot: tanpa gaya ini ikut tebal 700 kaki
     // tabel, beda dari isi DESK; samakan persis (tanggal tetap).
@@ -137,8 +137,12 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
       ? ';font-size:9px;font-weight:700;font-variant-numeric:tabular-nums'
       : ';font-size:9px;font-weight:400;font-variant-numeric:tabular-nums';
     const gayaMiringPdf = discKakiPdf ? ';font-style:italic' : '';
-    const gayaL = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}${gayaFontLabelPdf}${gayaMiringPdf}`;
-    const gayaV = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}${gayaFontNilaiPdf}${gayaMiringPdf}`;
+    // Teks miring seperti kepotong di tepi kanan dan label
+    // LUNAS + tanggalnya terlalu mepet garis kanan (Jamalul
+    // 22 Des): bantalan kanan sel Disc/LUNAS ditambah agar
+    // miringnya punya ruang dan tidak mepet garis.
+    const gayaL = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}${gayaFontLabelPdf}${gayaMiringPdf}${discKakiPdf || lunasKakiPdf ? ';padding-right:2.2mm' : ''}`;
+    const gayaV = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}${gayaFontNilaiPdf}${gayaMiringPdf}${discKakiPdf ? ';padding-right:2.2mm' : ''}`;
     const nilai = f.lingkaran
       ? (gambar?.coretan
         ? `<span style="position:relative;display:inline-block;padding:1pt 8pt"><img src="${gambar.coretan}" style="position:absolute;left:-14pt;right:-14pt;top:-9pt;bottom:-9pt;width:calc(100% + 28pt);height:calc(100% + 18pt)">${escapeHtml(f.v)}</span>`
@@ -1879,7 +1883,7 @@ function CetakBon({ route, navigation }: any) {
                         bayar di bawahnya dan miring (Jamalul
                         22 Des). */}
                     <Text style={{ fontSize: fsIsi, lineHeight: 16, color: '#1e293b', fontFamily: theme.font.sansSemi, fontVariant: ['tabular-nums'] }} numberOfLines={1} allowFontScaling={false}>{r.total}</Text>
-                    {r.totalBayar !== undefined ? <Text style={{ fontSize: fsIsi, lineHeight: 16, color: '#047857', fontFamily: theme.font.sansSemi, fontStyle: 'italic', fontVariant: ['tabular-nums'] }} numberOfLines={1} allowFontScaling={false}>{r.totalBayar}</Text> : null}
+                    {r.totalBayar !== undefined ? <Text style={{ fontSize: fsIsi, lineHeight: 16, color: '#047857', fontFamily: theme.font.sansSemi, fontStyle: 'italic', fontVariant: ['tabular-nums'], paddingRight: 4, marginRight: -4 }} numberOfLines={1} allowFontScaling={false}>{r.totalBayar}</Text> : null}
                   </View>
                 </View>
                 );
@@ -1951,14 +1955,14 @@ function CetakBon({ route, navigation }: any) {
                   <Text style={[s.tdCell, { flex: 16.5 }]}>{''}</Text>
                   <Text style={[s.tdCell, { flex: 15.8 }]}>{''}</Text>
                   {f.tglDiBawahLabel ? (
-                  <View style={[s.tdCell, { flex: 19.5, alignItems: 'flex-end' }]}>
+                  <View style={[s.tdCell, { flex: 19.5, alignItems: 'flex-end', paddingRight: 9 }]}>
                     <Text style={[s.footLabel, { color: f.warna, fontSize: fsL }, tetapKaki || lunasKaki ? { lineHeight: 16, fontVariant: ['tabular-nums'] } : { fontFamily: theme.font.sansSemi, lineHeight: 16, fontVariant: ['tabular-nums'] }]} numberOfLines={1} allowFontScaling={tetapKaki && !lunasKaki ? undefined : false}>{f.l}</Text>
                     {/* Tanggal di bawah kata LUNAS saja: font standar
                         kecil, warna hitam (Jamalul 22 Des). */}
                     <Text style={{ fontFamily: theme.font.sansSemi, fontSize: 10.5, color: '#000000', fontVariant: ['tabular-nums'] }} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{f.tglDiBawahLabel}</Text>
                   </View>
                   ) : (
-                  <Text style={[s.tdCell, s.footLabel, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, (!tetapKaki && !lunasKaki) || f.kecil ? { fontFamily: theme.font.sansSemi } : null, { fontSize: fsL, flex: 19.5 }, cicilanKaki ? { paddingLeft: 0, paddingRight: 2 } : null, discKaki ? { fontStyle: 'italic' } : null]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{f.l}</Text>
+                  <Text style={[s.tdCell, s.footLabel, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, (!tetapKaki && !lunasKaki) || f.kecil ? { fontFamily: theme.font.sansSemi } : null, { fontSize: fsL, flex: 19.5 }, cicilanKaki ? { paddingLeft: 0, paddingRight: 2 } : null, discKaki ? { fontStyle: 'italic', paddingRight: 7 } : null, lunasKaki ? { paddingRight: 9 } : null]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{f.l}</Text>
                   )}
                   {f.lingkaran ? (
                   <View style={[s.tdCell, { flex: 31.7, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 4 }]}>
