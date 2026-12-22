@@ -105,8 +105,9 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
   // TOTAL HARGA ada Disc = dua nominal bertumpuk: HARGA
   // vertical-align middle agar di tengah atas-bawahnya,
   // sejajar batas kedua nominal (Jamalul 22 Des), sama layar.
-  // Total asli warna sama saja, jumlah bayarnya hijau.
-  const body = rows.map((r) => { const g = gayaIsiPdf(r.desk); return `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri deskripsi" style="${g}">${escapeHtml(r.desk)}</td><td style="${g}">${escapeHtml(r.qty)}</td><td style="${g};vertical-align:middle">${escapeHtml(r.harga)}${r.bayar ? `<sup style="font-size:7pt;color:#047857;font-weight:400"> ${escapeHtml(r.bayar)}</sup>` : ''}</td><td class="kanan" style="${g}">${escapeHtml(r.total)}${r.totalBayar !== undefined ? `<br><span style="color:#047857">${escapeHtml(r.totalBayar)}</span>` : ''}</td></tr>`; }).join('');
+  // Total asli warna sama saja, jumlah bayarnya hijau dan
+  // miring; Disc• di kaki juga miring (Jamalul 22 Des).
+  const body = rows.map((r) => { const g = gayaIsiPdf(r.desk); return `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri deskripsi" style="${g}">${escapeHtml(r.desk)}</td><td style="${g}">${escapeHtml(r.qty)}</td><td style="${g};vertical-align:middle">${escapeHtml(r.harga)}${r.bayar ? `<sup style="font-size:7pt;color:#047857;font-weight:400"> ${escapeHtml(r.bayar)}</sup>` : ''}</td><td class="kanan" style="${g}">${escapeHtml(r.total)}${r.totalBayar !== undefined ? `<br><span style="color:#047857;font-style:italic">${escapeHtml(r.totalBayar)}</span>` : ''}</td></tr>`; }).join('');
   const foot = footer.map((f) => {
     // Baris tukar di tfoot: tanpa gaya ini ikut tebal 700 kaki
     // tabel, beda dari isi DESK; samakan persis (tanggal tetap).
@@ -119,7 +120,8 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
     // cicilan tetap kecil seperti semula. Teks LUNAS dan
     // nominalnya dibuat tebal 700 senada JUMLAH (Jamalul
     // 22 Des); tanggal TU/TF dikecilkan sedikit lagi.
-    const cicilanKakiPdf = f.kecil && f.l !== 'Disc•';
+    const discKakiPdf = f.l === 'Disc•';
+    const cicilanKakiPdf = f.kecil && !discKakiPdf;
     const lunasKakiPdf = f.l === 'LUNAS';
     const tetapKakiPdf = f.l === 'JUMLAH' || f.l === 'SISA' || cicilanKakiPdf;
     // Tulisan TF/TU dikecilkan sedikit lagi (Jamalul
@@ -134,8 +136,9 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
     const gayaFontNilaiPdf = (tetapKakiPdf && !cicilanKakiPdf) || lunasKakiPdf
       ? ';font-size:9px;font-weight:700;font-variant-numeric:tabular-nums'
       : ';font-size:9px;font-weight:400;font-variant-numeric:tabular-nums';
-    const gayaL = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}${gayaFontLabelPdf}`;
-    const gayaV = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}${gayaFontNilaiPdf}`;
+    const gayaMiringPdf = discKakiPdf ? ';font-style:italic' : '';
+    const gayaL = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}${gayaFontLabelPdf}${gayaMiringPdf}`;
+    const gayaV = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}${gayaFontNilaiPdf}${gayaMiringPdf}`;
     const nilai = f.lingkaran
       ? (gambar?.coretan
         ? `<span style="position:relative;display:inline-block;padding:1pt 8pt"><img src="${gambar.coretan}" style="position:absolute;left:-14pt;right:-14pt;top:-9pt;bottom:-9pt;width:calc(100% + 28pt);height:calc(100% + 18pt)">${escapeHtml(f.v)}</span>`
@@ -1873,9 +1876,10 @@ function CetakBon({ route, navigation }: any) {
                   <View style={[s.tdCell, i === barisKertas.length - 1 && footer[0]?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { flex: 31.7, alignItems: 'flex-end', paddingRight: 10 }]}>
                     {/* TOTAL HARGA warna sama saja walau ada Disc
                         (Jamalul 22 Des); yang hijau hanya jumlah
-                        bayar di bawahnya. */}
+                        bayar di bawahnya dan miring (Jamalul
+                        22 Des). */}
                     <Text style={{ fontSize: fsIsi, lineHeight: 16, color: '#1e293b', fontFamily: theme.font.sansSemi, fontVariant: ['tabular-nums'] }} numberOfLines={1} allowFontScaling={false}>{r.total}</Text>
-                    {r.totalBayar !== undefined ? <Text style={{ fontSize: fsIsi, lineHeight: 16, color: '#047857', fontFamily: theme.font.sansSemi, fontVariant: ['tabular-nums'] }} numberOfLines={1} allowFontScaling={false}>{r.totalBayar}</Text> : null}
+                    {r.totalBayar !== undefined ? <Text style={{ fontSize: fsIsi, lineHeight: 16, color: '#047857', fontFamily: theme.font.sansSemi, fontStyle: 'italic', fontVariant: ['tabular-nums'] }} numberOfLines={1} allowFontScaling={false}>{r.totalBayar}</Text> : null}
                   </View>
                 </View>
                 );
@@ -1907,7 +1911,8 @@ function CetakBon({ route, navigation }: any) {
                 // tebal sansBlack senada JUMLAH (Jamalul
                 // 22 Des); tanggal TU/TF dikecilkan sedikit
                 // lagi, termasuk di bawah kata LUNAS.
-                const cicilanKaki = f.kecil && f.l !== 'Disc•';
+                const discKaki = f.l === 'Disc•';
+                const cicilanKaki = f.kecil && !discKaki;
                 const lunasKaki = f.l === 'LUNAS';
                 const tetapKaki = f.l === 'JUMLAH' || f.l === 'SISA' || cicilanKaki;
                 const fsV = 13.5;
@@ -1953,7 +1958,7 @@ function CetakBon({ route, navigation }: any) {
                     <Text style={{ fontFamily: theme.font.sansSemi, fontSize: 10.5, color: '#000000', fontVariant: ['tabular-nums'] }} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{f.tglDiBawahLabel}</Text>
                   </View>
                   ) : (
-                  <Text style={[s.tdCell, s.footLabel, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, (!tetapKaki && !lunasKaki) || f.kecil ? { fontFamily: theme.font.sansSemi } : null, { fontSize: fsL, flex: 19.5 }, cicilanKaki ? { paddingLeft: 0, paddingRight: 2 } : null]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{f.l}</Text>
+                  <Text style={[s.tdCell, s.footLabel, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, (!tetapKaki && !lunasKaki) || f.kecil ? { fontFamily: theme.font.sansSemi } : null, { fontSize: fsL, flex: 19.5 }, cicilanKaki ? { paddingLeft: 0, paddingRight: 2 } : null, discKaki ? { fontStyle: 'italic' } : null]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{f.l}</Text>
                   )}
                   {f.lingkaran ? (
                   <View style={[s.tdCell, { flex: 31.7, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 4 }]}>
@@ -1963,7 +1968,7 @@ function CetakBon({ route, navigation }: any) {
                     </View>
                   </View>
                   ) : (
-                  <Text style={[s.tdCell, s.footVal, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, tetapKaki || lunasKaki ? null : { fontFamily: theme.font.sansSemi }, next?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { fontSize: fsV, flex: 31.7, textAlign: 'right', paddingRight: 10 }]} numberOfLines={1} allowFontScaling={false}>{f.v}</Text>
+                  <Text style={[s.tdCell, s.footVal, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, tetapKaki || lunasKaki ? null : { fontFamily: theme.font.sansSemi }, next?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { fontSize: fsV, flex: 31.7, textAlign: 'right', paddingRight: 10 }, discKaki ? { fontStyle: 'italic' } : null]} numberOfLines={1} allowFontScaling={false}>{f.v}</Text>
                   )}
                 </View>
                 </React.Fragment>
@@ -2059,7 +2064,7 @@ const s = StyleSheet.create({
   itemValRose: { fontFamily: theme.font.sansBlack, fontSize: 16.5, color: '#be123c', fontVariant: ['tabular-nums'] },
   itemValEmerald: { fontFamily: theme.font.sansBlack, fontSize: 16.5, color: '#047857', fontVariant: ['tabular-nums'] },
   itemMeta: { fontSize: 12.5, color: '#64748b', marginTop: 2 },
-  itemPotongan: { fontSize: 12.5, color: '#be123c', marginTop: 2, fontFamily: 'OpenSans_600SemiBold' },
+  itemPotongan: { fontSize: 12.5, color: '#be123c', marginTop: 2, fontFamily: 'OpenSans_600SemiBold', fontStyle: 'italic' },
   tertutupTuTeks: { fontSize: 12, fontWeight: '700', color: '#9a3412', marginTop: 1 },
   totalRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
   cetakBtn: { backgroundColor: theme.colors.navy, borderRadius: theme.radius.sm, paddingHorizontal: 11, paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 6 },
