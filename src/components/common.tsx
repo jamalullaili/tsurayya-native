@@ -85,7 +85,10 @@ export function AppHeader({ sticky, tanggal }: { sticky?: boolean; tanggal?: str
       />
       {/* Glassmorphism klasik senada floating: kaca putih frosted
           tembus pandang, blur kuat, tepi putih halus; bentuk tetap full. */}
-      <LinearGradient colors={['rgba(255,255,255,0.48)', 'rgba(255,255,255,0.28)', 'rgba(255,255,255,0.18)']} locations={[0, 0.5, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
+      {/* Tint biru-lavender di latar FULL header: putih polos hilang di
+          atas kartu putih (keluhan Jamalul 23 Des 01:53), tint inilah
+          yang membuat kaca header terbaca, bukan pill-nya. */}
+      <LinearGradient colors={['rgba(191,219,254,0.55)', 'rgba(221,214,254,0.42)', 'rgba(219,234,254,0.34)']} locations={[0, 0.55, 1]} style={StyleSheet.absoluteFill} pointerEvents="none" />
       <LinearGradient colors={['rgba(255,255,255,0.65)', 'rgba(255,255,255,0.18)', 'rgba(255,255,255,0)']} locations={[0, 0.4, 1]} style={s.headerSheen} pointerEvents="none" />
       <View style={s.headerCahayaBawah} pointerEvents="none" />
       <View style={[s.header, { marginBottom: 0 }]}>{isi}</View>
@@ -368,11 +371,11 @@ const s = StyleSheet.create({
   glassSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 88 },
   headerSticky: {
     paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, overflow: 'hidden',
-    backgroundColor: 'rgba(255,255,255,0.34)',
-    borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.78)', zIndex: 10,
+    backgroundColor: 'rgba(219,234,254,0.42)',
+    borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.9)', zIndex: 10,
     shadowColor: '#35507a', shadowOffset: { width: 0, height: 8 }, shadowOpacity: 0.14, shadowRadius: 24, elevation: 8,
   },
-  headerStickyBlur: { backgroundColor: 'rgba(255,255,255,0.30)' },
+  headerStickyBlur: { backgroundColor: 'rgba(226,232,255,0.36)' },
   headerSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 34 },
   headerCahayaBawah: { position: 'absolute', bottom: 1, left: 18, right: 18, height: 1, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.65)' },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
@@ -386,9 +389,11 @@ const s = StyleSheet.create({
   // emoji tidak tampak naik/turun terhadap teks di sebelahnya.
   pill: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 5, height: 36,
-    backgroundColor: 'rgba(255,255,255,0.55)',
+    // Pill tanggal/pencarian kembali bentuk awal: putih nyaris padat
+    // terbaca, yang glass latar header full-nya (Jamalul 23 Des 01:53).
+    backgroundColor: 'rgba(255,255,255,0.96)',
     borderRadius: theme.radius.pill, paddingHorizontal: 11,
-    borderWidth: 1, borderColor: 'rgba(255,255,255,0.85)',
+    borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)',
     shadowColor: '#35507a', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.10, shadowRadius: 8, elevation: 2,
   },
   pillText: { fontSize: 12, fontWeight: '700', color: theme.colors.ink, lineHeight: 15, includeFontPadding: false },
