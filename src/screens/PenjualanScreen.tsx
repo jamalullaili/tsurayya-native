@@ -454,7 +454,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
           <View style={s.stripRow}>
             <View style={s.stripCell}>
               <RiIcon name="shopping-cart-2-fill" size={19} color="#0f172a" />
-              <Text style={s.stripLabel}>Penjualan Hari Ini</Text>
+              <Text style={s.stripLabel}>Penjualan</Text>
               <Text style={[s.stripVal, { color: '#0f172a', fontSize: ukuranNilaiStrip(vm.ringkasan.jual) }]} numberOfLines={1}>{formatRupiah(vm.ringkasan.jual)}</Text>
             </View>
             <View style={s.stripDivider} />
