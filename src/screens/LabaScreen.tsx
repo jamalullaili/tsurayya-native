@@ -6,7 +6,7 @@ import type { BarangMasuk, Diluar, PecahanNota, Pembayaran, PembayaranRincian, P
 import { formatAngka, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
 import { bayarTrx, buatAlokasi, buatLapakBayar, hitungLabaPerBulan, sisaTrx, type HasilAlokasi, type LabaBulanRow, makanHarianMap } from '../lib/hitung';
 import { AppHeader, GlassCard, StateView, TabKartuDua, screenStyles } from '../components/common';
-import { PhIcon, RiIcon } from '../components/icons';
+import { FaIcon, PhIcon, RiIcon } from '../components/icons';
 import { UangMakanIsi } from './UangMakanScreen';
 import { theme } from '../theme';
 
@@ -79,6 +79,8 @@ export default function LabaScreen() {
   const [bulanPopup, setBulanPopup] = useState(false);
   const [tahunPopup, setTahunPopup] = useState(() => new Date().getFullYear());
   const [loading, setLoading] = useState(true);
+  // Kartu tanggal yang rinciannya terbuka (ketuk kartu untuk buka/tutup).
+  const [kartuBuka, setKartuBuka] = useState<Set<string>>(new Set());
   const [error, setError] = useState<string | null>(null);
 
   const versiData = pakaiVersiData();
@@ -253,56 +255,45 @@ export default function LabaScreen() {
         </View>
       </GlassCard>
 
-      {/* Rincian per hari — persis tabel web, termasuk kolom Ongkos */}
-      <GlassCard style={{ padding: 0, overflow: 'hidden' }}>
-        <View style={s.rinciHead}>
-          <Text style={s.cardTitle2}>Rincian per hari</Text>
-          {bulanAktif ? (
-            <TouchableOpacity style={s.bulanBox} activeOpacity={0.7} onPress={bukaPilihBulan}>
-              <Text style={s.bulanTeks}>{modeRange && ringkas ? ringkas.label : bulanLabel(bulanAktif)}</Text>
-              <Text style={s.bulanCaret}>▾</Text>
+      {/* Rincian per hari — kartu per tanggal bisa diklik (Jamalul
+          22 Des): ringkas tanggal + laba warna status, ketuk rincian
+          Jual/Modal/Ongkos/UM terbuka. Tanpa geser menyamping. */}
+      <View style={s.rinciHead}>
+        <Text style={s.cardTitle2}>Rincian per hari</Text>
+        {bulanAktif ? (
+          <TouchableOpacity style={s.bulanBox} activeOpacity={0.7} onPress={bukaPilihBulan}>
+            <Text style={s.bulanTeks}>{modeRange && ringkas ? ringkas.label : bulanLabel(bulanAktif)}</Text>
+            <Text style={s.bulanCaret}>▾</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+      {hariRows.length === 0 ? (
+        <GlassCard><Text style={s.emptyData}>Belum ada data di periode ini.</Text></GlassCard>
+      ) : hariRows.map((h) => {
+        const buka = kartuBuka.has(h.key);
+        return (
+          <GlassCard key={h.key} style={{ paddingVertical: 14, paddingHorizontal: 18, marginBottom: 10 }}>
+            <TouchableOpacity activeOpacity={0.7} style={s.kartuHead}
+              accessibilityRole="button" accessibilityState={{ expanded: buka }}
+              accessibilityLabel={`${formatTanggal(h.key)}, laba ${formatAngka(h.untung)}`}
+              onPress={() => setKartuBuka((prev) => { const n = new Set(prev); if (n.has(h.key)) n.delete(h.key); else n.add(h.key); return n; })}>
+              <Text style={s.kartuTgl}>{formatTanggal(h.key)}</Text>
+              <Text numberOfLines={1} style={[s.kartuLaba, { color: warnaLaba(h.untung, h.semuaLunas), fontSize: ukuranAngka(h.untung, 17) }]}>{formatAngka(h.untung)}</Text>
+              <FaIcon name="chevron-down" size={13} color="#64748b" style={{ transform: [{ rotate: buka ? '180deg' : '0deg' }] }} />
             </TouchableOpacity>
-          ) : null}
-        </View>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-          <View>
-            <View style={[s.thRow, { paddingHorizontal: 20 }]}>
-              <Text style={[s.th, s.cTgl, s.thTengah]}>Tanggal</Text>
-              <Text style={[s.th, s.cNum, s.thTengah]}>Hasil penjualan</Text>
-              <Text style={[s.th, s.cNum, s.thTengah]}>Modal</Text>
-              <Text style={[s.th, s.cOngkos, s.thTengah]}>Ongkos</Text>
-              <Text style={[s.th, s.cOngkos, s.thTengah]}>Uang makan</Text>
-              <Text style={[s.th, s.cNum, s.thTengah]}>Sudah dibayar</Text>
-              <Text style={[s.th, s.cNum, s.thTengah]}>Belum Dibayar</Text>
-              <Text style={[s.th, s.cNum, s.thTengah]}>Laba</Text>
-            </View>
-            {hariRows.length === 0 ? <Text style={[s.emptyData, { paddingHorizontal: 20, textAlign: 'left' }]}>Belum ada data di periode ini.</Text> : hariRows.map((h) => (
-              <View key={h.key} style={[s.tdRow, { paddingHorizontal: 20 }]}>
-                <Text style={[s.td, s.cTgl, { fontWeight: '600' }]}>{formatTanggal(h.key)}</Text>
-                <Text numberOfLines={1} style={[s.td, s.cNum, { fontSize: ukuranAngka(h.jual, 14.5) }]}>{formatAngka(h.jual)}</Text>
-                <Text numberOfLines={1} style={[s.td, s.cNum, { fontSize: ukuranAngka(h.modal, 14.5) }]}>{formatAngka(h.modal)}</Text>
-                <Text numberOfLines={1} style={[s.td, s.cOngkos, { fontSize: ukuranAngka(h.ongkos, 14.5) }]}>{formatAngka(h.ongkos)}</Text>
-                <Text numberOfLines={1} style={[s.td, s.cOngkos, { fontSize: ukuranAngka(h.makan, 14.5) }]}>{formatAngka(h.makan)}</Text>
-                <Text numberOfLines={1} style={[s.td, s.cNum, { color: '#047857', fontSize: ukuranAngka(h.bayar, 14.5) }]}>{formatAngka(h.bayar)}</Text>
-                <Text numberOfLines={1} style={[s.td, s.cNum, { color: '#be123c', fontSize: ukuranAngka(h.kurang, 14.5) }]}>{formatAngka(h.kurang)}</Text>
-                <Text numberOfLines={1} style={[s.tdLaba, s.cNum, { color: warnaLaba(h.untung, h.semuaLunas), fontSize: ukuranAngka(h.untung, 15.5) }]}>{formatAngka(h.untung)}</Text>
-              </View>
-            ))}
-            {bulanAktif ? (
-              <View style={[s.tdRow, s.totalRow, { paddingHorizontal: 20 }]}>
-                <Text style={[s.tfLabel, s.cTgl]}>Total</Text>
-                <Text numberOfLines={1} style={[s.tdBulan, s.cNum, { fontSize: ukuranAngka(tot.jual, 15) }]}>{formatAngka(tot.jual)}</Text>
-                <Text numberOfLines={1} style={[s.tdBulan, s.cNum, { fontSize: ukuranAngka(tot.modal, 15) }]}>{formatAngka(tot.modal)}</Text>
-                <Text numberOfLines={1} style={[s.tdBulan, s.cOngkos, { fontSize: ukuranAngka(tot.ongkos, 15) }]}>{formatAngka(tot.ongkos)}</Text>
-                <Text numberOfLines={1} style={[s.tdBulan, s.cOngkos, { fontSize: ukuranAngka(tot.makan, 15) }]}>{formatAngka(tot.makan)}</Text>
-                <Text numberOfLines={1} style={[s.tdBulan, s.cNum, { fontSize: ukuranAngka(tot.bayar, 15) }]}>{formatAngka(tot.bayar)}</Text>
-                <Text numberOfLines={1} style={[s.tdBulan, s.cNum, { fontSize: ukuranAngka(tot.kurang, 15) }]}>{formatAngka(tot.kurang)}</Text>
-                <Text numberOfLines={1} style={[s.tdBulan, s.cNum, { color: labaColor, fontSize: ukuranAngka(tot.untung, 15) }]}>{formatAngka(tot.untung)}</Text>
+            {buka ? (
+              <View style={s.kartuRinci}>
+                {([['Jual', h.jual], ['Modal', h.modal], ['Ongkos', h.ongkos], ['UM', h.makan]] as const).map(([lb, v]) => (
+                  <View key={lb} style={s.kartuRow}>
+                    <Text style={s.kartuLabel}>{lb}</Text>
+                    <Text numberOfLines={1} style={[s.kartuVal, { fontSize: ukuranAngka(v, 14.5) }]}>{formatAngka(v)}</Text>
+                  </View>
+                ))}
               </View>
             ) : null}
-          </View>
-        </ScrollView>
-      </GlassCard>
+          </GlassCard>
+        );
+      })}
       </ScrollView>
       )}
 
@@ -366,23 +357,17 @@ const s = StyleSheet.create({
   stripLabel: { fontSize: 10.5, fontWeight: '600', color: '#64748b', marginTop: 5, textAlign: 'center', lineHeight: 13 },
   stripVal: { fontFamily: theme.font.sansBlack, marginTop: 3, fontVariant: ['tabular-nums'], textAlign: 'center', letterSpacing: -0.3 },
   cardTitle2: { fontSize: 15.5, fontWeight: '800', color: '#0f172a' },
-  rinciHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 20, paddingTop: 16, paddingBottom: 10 },
+  rinciHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 4, paddingBottom: 12 },
   bulanBox: { flexDirection: 'row', alignItems: 'center', gap: 7, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: 12, height: 38, paddingHorizontal: 12, ...theme.shadowCard },
   bulanTeks: { fontSize: 13, fontWeight: '700', color: '#1e293b' },
   bulanCaret: { fontSize: 12, fontWeight: '700', color: '#64748b' },
-  thRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 10, backgroundColor: 'rgba(255,255,255,0.42)' },
-  thTengah: { textAlign: 'center', paddingRight: 12 },
-  th: { fontSize: 12, fontWeight: '700', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 },
-  tdRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, paddingVertical: 9, borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.05)' },
-  totalRow: { borderTopWidth: 2, borderTopColor: 'rgba(11,47,91,0.15)', backgroundColor: 'rgba(255,255,255,0.5)' },
-  td: { fontSize: 14.5, color: '#334155', fontVariant: ['tabular-nums'] },
-  tdBulan: { fontSize: 15, fontWeight: '600', color: theme.colors.ink, fontVariant: ['tabular-nums'] },
-  tdLaba: { fontFamily: theme.font.sansBlack, fontSize: 15.5, fontVariant: ['tabular-nums'] },
-  tfLabel: { fontSize: 11, fontWeight: '700', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 },
-  cTgl: { width: 64 },
-  // Kolom angka rincian rata kanan (rapihan manual Jamalul 20 Des).
-  cNum: { width: 110, textAlign: 'right', paddingRight: 12 },
-  cOngkos: { width: 92, textAlign: 'right', paddingRight: 12 },
+  kartuHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  kartuTgl: { flex: 1, fontSize: 15.5, fontWeight: '800', color: theme.colors.navy, fontVariant: ['tabular-nums'] },
+  kartuLaba: { fontFamily: theme.font.sansBlack, fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
+  kartuRinci: { borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.08)', marginTop: 10, paddingTop: 8, gap: 5 },
+  kartuRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
+  kartuLabel: { fontSize: 13.5, fontWeight: '600', color: '#64748b' },
+  kartuVal: { color: '#1e293b', fontVariant: ['tabular-nums'], textAlign: 'right' },
   emptyData: { textAlign: 'center', fontStyle: 'italic', color: '#94a3b8', fontSize: 13, paddingVertical: 14 },
   // Popup pemilih bulan-tahun — sama dengan popup Rekap Nota.
   popupLatar: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', alignItems: 'center', justifyContent: 'center', padding: 22 },
