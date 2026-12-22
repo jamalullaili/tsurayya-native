@@ -144,7 +144,7 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
     <div class="garis"></div>
     <div class="yth"><div class="ythL">Kepada Yth.:</div><div class="ythN">${escapeHtml(kepada || '-')}</div></div>
     <table><colgroup><col style="width:16.5%"><col style="width:16.5%"><col style="width:15.8%"><col style="width:19.5%"><col style="width:31.7%"></colgroup>
-    <thead><tr><th>TGL</th><th>Barang</th><th>JML</th><th>HARGA</th><th>TOTAL HARGA</th></tr></thead>
+    <thead><tr><th>TGL</th><th>Barang</th><th>QTY</th><th>HARGA</th><th>TOTAL HARGA</th></tr></thead>
     <tbody>${body}</tbody>
     <tfoot>${foot}</tfoot></table>
     ${adaLunas ? '<div class="stempel"><span>LUNAS</span></div>' : ''}
@@ -1654,14 +1654,14 @@ function CetakBon({ route, navigation }: any) {
                 <PemilihTanggal nilai={tanggal} onUbah={setTanggal} />
                 <View style={{ flexDirection: 'row', gap: 6, marginTop: 12 }}>
                   <View style={{ flex: 5 }}><Text style={labelKolom}>Nama Barang</Text></View>
-                  <View style={{ flex: 2 }}><Text style={labelKolom}>Jumlah</Text></View>
+                  <View style={{ flex: 2 }}><Text style={labelKolom}>Qty</Text></View>
                   <View style={{ flex: 4 }}><Text style={labelKolom}>Harga</Text></View>
                   <View style={{ width: 30 }} />
                 </View>
                 {items.map((r, i) => (
                   <View key={i} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 8 }}>
                     <TextInput ref={daftarRef(`desk-${i}`)} style={[s.input, { flex: 5 }]} value={r.deskripsi} onChangeText={(t) => setItems((arr) => arr.map((x, j) => (j === i ? { ...x, deskripsi: t } : x)))} placeholder="Nama barang" placeholderTextColor="#94a3b8" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => enterBerikut(`desk-${i}`)} />
-                    <TextInput ref={daftarRef(`qty-${i}`)} style={[s.input, { flex: 2, textAlign: 'center' }]} value={r.qty} onChangeText={(t) => setItems((arr) => arr.map((x, j) => (j === i ? { ...x, qty: formatKetikDesimal(t) } : x)))} placeholder="Jumlah" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => enterBerikut(`qty-${i}`)} />
+                    <TextInput ref={daftarRef(`qty-${i}`)} style={[s.input, { flex: 2, textAlign: 'center' }]} value={r.qty} onChangeText={(t) => setItems((arr) => arr.map((x, j) => (j === i ? { ...x, qty: formatKetikDesimal(t) } : x)))} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => enterBerikut(`qty-${i}`)} />
                     <TextInput ref={daftarRef(`harga-${i}`)} style={[s.input, { flex: 4 }]} value={r.harga ? formatKetik(r.harga) : ''} onChangeText={(t) => setItems((arr) => arr.map((x, j) => (j === i ? { ...x, harga: t.replace(/[^\d]/g, '') } : x)))} placeholder="Harga" placeholderTextColor="#94a3b8" keyboardType="numeric" returnKeyType={i === items.length - 1 ? 'done' : 'next'} blurOnSubmit={false} onSubmitEditing={() => enterBerikut(`harga-${i}`)} />
                     {items.length > 1 ? (
                       <TouchableOpacity style={s.hapusBtn} onPress={() => setItems((arr) => arr.filter((_, j) => j !== i))} activeOpacity={0.7}><Text style={s.hapusText}>×</Text></TouchableOpacity>
@@ -1738,7 +1738,7 @@ function CetakBon({ route, navigation }: any) {
               <View style={[s.tr, s.trHead]}>
                 <Text style={[s.thCell, { flex: 16.5 }]}>TGL</Text>
                 <Text style={[s.thCell, { flex: 16.5 }]}>Barang</Text>
-                <Text style={[s.thCell, { flex: 15.8 }]}>JML</Text>
+                <Text style={[s.thCell, { flex: 15.8 }]}>QTY</Text>
                 <Text style={[s.thCell, { flex: 19.5 }]}>HARGA</Text>
                 <Text style={[s.thCell, { flex: 31.7 }]}>TOTAL HARGA</Text>
                 {[16.5, 33, 48.8, 68.3].map((p) => (
