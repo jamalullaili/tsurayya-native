@@ -302,7 +302,7 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
             <Text style={s.cekJudul}>Pilih tagihan yang dilunasi</Text>
             <View style={{ flexDirection: 'row', gap: 12 }}>
               <TouchableOpacity onPress={() => setPilih(new Set(items.map((i) => i.id)))} activeOpacity={0.7}><Text style={s.cekLink}>Semua</Text></TouchableOpacity>
-              <TouchableOpacity onPress={() => setPilih(new Set())} activeOpacity={0.7}><Text style={s.cekLink}>Reset</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => setPilih(new Set())} activeOpacity={0.7}><Text style={s.cekLink}>Atur Ulang</Text></TouchableOpacity>
             </View>
           </View>
           {items.length === 0 ? <Text style={s.cekKosong}>Tidak ada yang belum dibayar.</Text> : items.map((it, idx) => {
@@ -354,7 +354,7 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
         {target.jenis === 'Centengan' ? (
           <View style={{ flex: 1 }}>
             <Label teks="Metode" />
-            <Pilihan opsi={[{ nilai: 'Cash', label: 'Cash' }, { nilai: 'Tf', label: 'Tf' }]} nilai={metode} onPilih={setMetode} />
+            <Pilihan opsi={[{ nilai: 'Cash', label: 'Tunai' }, { nilai: 'Tf', label: 'TF' }]} nilai={metode} onPilih={setMetode} />
           </View>
         ) : null}
         <View style={{ flex: 1 }}>
@@ -382,7 +382,7 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
                 </Text>
                 <Text style={s.riwayatSub}>
                   {r.niat === 'Lunas' ? 'Lunas' : 'KU'} · {formatTanggal(r.tanggal)}
-                  {target.jenis === 'Centengan' ? ` · ${r.metode === 'Cash' ? 'Cash' : 'Tf'}` : ''}
+                  {target.jenis === 'Centengan' ? ` · ${r.metode === 'Cash' ? 'Tunai' : 'TF'}` : ''}
                 </Text>
               </View>
               <TouchableOpacity style={s.riwayatBtn} activeOpacity={0.8} onPress={() => masukEdit(r)}>

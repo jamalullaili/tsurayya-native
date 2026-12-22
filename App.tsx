@@ -23,7 +23,7 @@ const Tab = createBottomTabNavigator();
 // menu web tanpa 'uangmakan' (idxNav di index.html menyaring uangmakan dari navigasi).
 // Ikon = ikon daftar `menu` web yang sama (remixicon & phosphor fill).
 const TAB_META: Record<string, { label: string; set: 'ri' | 'ph'; icon: RiName | PhName }> = {
-  Dashboard: { label: 'Dashboard', set: 'ri', icon: 'dashboard-fill' },
+  Dashboard: { label: 'Dasbor', set: 'ri', icon: 'dashboard-fill' },
   Penjualan: { label: 'Penjualan', set: 'ri', icon: 'shopping-cart-2-fill' },
   Nota: { label: 'Nota', set: 'ri', icon: 'file-edit-fill' },
   Laba: { label: 'Laba', set: 'ph', icon: 'chart-line-up' },

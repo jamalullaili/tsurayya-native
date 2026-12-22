@@ -624,14 +624,14 @@ export default function NotaScreen({ route, navigation }: any) {
       ) : null}
       {tab === 'nota' && vm ? (
         <>
-          {/* Ringkasan hari (Opsi D): baris Laba/Omset berikon di atas,
+          {/* Ringkasan hari (Opsi D): baris Laba/Omzet berikon di atas,
               lalu strip Penjualan / Modal / Ongkos berikon set floating
               yang sama dengan rincian Laba (Jamalul 22 Des). */}
           <GlassCard radius={theme.radius.card} style={{ paddingTop: 12, paddingBottom: 14, paddingHorizontal: 4, marginBottom: 16 }}>
             <View style={s.labaRow}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
                 <PhIcon name="chart-line-up" size={19} color={vm.laba < 0 ? '#be123c' : vm.semuaLunas ? '#047857' : '#d97706'} />
-                <Text style={s.labaRowLabel}>{vm.semuaLunas ? 'Laba' : 'Omset'}</Text>
+                <Text style={s.labaRowLabel}>{vm.semuaLunas ? 'Laba' : 'Omzet'}</Text>
               </View>
               <Text style={[s.labaRowVal, { color: vm.laba < 0 ? '#be123c' : vm.semuaLunas ? '#047857' : '#d97706' }]} numberOfLines={1}>{formatRupiah(vm.laba)}</Text>
             </View>
@@ -682,7 +682,7 @@ export default function NotaScreen({ route, navigation }: any) {
                 const labaP = (lunasP ? bayarP : vm.jualP(p)) - vm.modalP(p) - (p.jenis === 'Centengan' ? 0 : (Number(p.ongkos) || 0));
                 // Laba per barang kecil di bawah Hasil (Jamalul 19 Des):
                 // tanpa teks label, warna saja — dan warna ikut basis
-                // kepala kartu (lunas semua hijau, masih omset amber,
+                // kepala kartu (lunas semua hijau, masih omzet amber,
                 // rugi merah), bukan lunas per barang itu sendiri.
                 // Ongkos pengirim dibagi per kg (centengan tanpa
                 // ongkos), basis hasil mengikuti kepala (lunas = uang
@@ -691,7 +691,7 @@ export default function NotaScreen({ route, navigation }: any) {
                 // agar tidak tampil Rugi/Laba palsu, tetapi labanya
                 // tetap diperhitungkan: selisihnya (dan pembulatan)
                 // ditampung baris tampil terakhir, jadi jumlah yang
-                // tampil pas Laba/Omset kepala kartu.
+                // tampil pas Laba/Omzet kepala kartu.
                 const labaRows = (() => {
                   const totalQty = rows.reduce((a, x) => a + x.masuk, 0);
                   const ongkosTot = p.jenis === 'Centengan' ? 0 : (Number(p.ongkos) || 0);
@@ -737,7 +737,7 @@ export default function NotaScreen({ route, navigation }: any) {
                           </>)}
                       </View>
                       <View style={{ alignItems: 'flex-end' }}>
-                        <Text style={s.headLabaLabel}>{lunasP ? 'Laba' : 'Omset'}</Text>
+                        <Text style={s.headLabaLabel}>{lunasP ? 'Laba' : 'Omzet'}</Text>
                         <Text style={s.headLabaVal}>{formatRupiah(labaP)}</Text>
                       </View>
                     </View>
@@ -753,7 +753,7 @@ export default function NotaScreen({ route, navigation }: any) {
                       <View>
                         <View style={s.thRow}>
                           <Text style={[s.th, s.cNo]}>No</Text><Text style={[s.th, s.cBarang]}>Barang</Text>
-                          <Text style={[s.th, s.cQty]}>Qty</Text><Text style={[s.th, s.cModalKg]}>Modal / kg</Text>
+                          <Text style={[s.th, s.cQty]}>Jml</Text><Text style={[s.th, s.cModalKg]}>Modal / kg</Text>
                           <Text style={[s.th, s.cModalTot]}>Modal total</Text><Text style={[s.th, s.cJual]}>Hasil penjualan</Text>
                         </View>
                         {rows.length === 0 ? <Text style={s.emptyCell}>Belum ada barang masuk.</Text> : (() => { let no = 0; return rows.map((r, ri) => { if (r.primer) no += 1; return (
@@ -862,7 +862,7 @@ export default function NotaScreen({ route, navigation }: any) {
                               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
                                 {[...new Set(data!.setoran
                                   .filter((x) => x.hari === tanggal && kunciNama(data!.pengirim.find((pp) => pp.id === x.pengirim_id)?.nama) === kunciNama(p.nama))
-                                  .map((x) => (x.metode === 'Cash' ? 'Cash' : 'Tf')))].map((ket) => (
+                                  .map((x) => (x.metode === 'Cash' ? 'Tunai' : 'TF')))].map((ket) => (
                                   <Text key={ket} style={s.ketBadge}>{ket}</Text>
                                 ))}
                               </View>

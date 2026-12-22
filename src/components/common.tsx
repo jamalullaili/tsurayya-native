@@ -61,7 +61,7 @@ export function AppHeader({ sticky, tanggal }: { sticky?: boolean; tanggal?: str
       </TouchableOpacity>
       {kalBuka ? <PopupKalender tanggal={tanggalAktif} onPilih={(iso) => { setTanggalBersama(iso); setKalBuka(false); }} onTutup={() => setKalBuka(false)} /> : null}
       <TouchableOpacity style={[s.pill, s.searchPill]} onPress={() => setCariBuka(true)} activeOpacity={0.7}
-        accessibilityRole="button" accessibilityLabel="Cari nama pengecer atau pihak diluar">
+        accessibilityRole="button" accessibilityLabel="Cari nama pengecer atau pihak di luar">
         <FaIcon name="cari" size={17} color="#0b2f5b" />
       </TouchableOpacity>
       <CariGlobal buka={cariBuka} onTutup={() => setCariBuka(false)} />

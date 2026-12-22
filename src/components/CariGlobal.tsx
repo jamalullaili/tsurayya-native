@@ -134,8 +134,8 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
       ...e,
       info: e.kontananId ? e.info
         : [...e.namaPenuh].filter((n) => kunciNama(n) !== e.kunci).join(' · ')
-          || (e.adaPengecer && e.adaDiluar ? 'Transaksi harian · Catatan Diluar'
-            : e.adaPengecer ? 'Transaksi harian' : 'Catatan Diluar'),
+          || (e.adaPengecer && e.adaDiluar ? 'Transaksi harian · Catatan Di Luar'
+            : e.adaPengecer ? 'Transaksi harian' : 'Catatan Di Luar'),
     }));
   }, [trx, diluar, barang]);
 
@@ -256,7 +256,7 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
                   </View>
                 ) : null}
                 {statusMuat === 'siap' && query.trim() && !hasil.length ? <Text style={s.kosong}>Tidak ada nama yang cocok.</Text> : null}
-                {!query.trim() ? <Text style={s.kosong}>Ketik nama pengecer atau pihak diluar untuk mencari transaksinya.</Text> : null}
+                {!query.trim() ? <Text style={s.kosong}>Ketik nama pengecer atau pihak di luar untuk mencari transaksinya.</Text> : null}
               </ScrollView>
             </>
           ) : (

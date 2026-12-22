@@ -15,7 +15,7 @@ const ukuranStrip = (n: number) => {
   const t = formatRupiah(n).length;
   return t <= 10 ? 19 : t <= 12 ? 17.5 : t <= 14 ? 15.5 : 14.5;
 };
-// Warna laba final (Jamalul 18 Des): laba lunas hijau, masih omset
+// Warna laba final (Jamalul 18 Des): laba lunas hijau, masih omzet
 // amber, rugi merah — rugi tetap merah walau belum lunas.
 const warnaLaba = (untung: number, semuaLunas: boolean) =>
   untung < 0 ? '#dc2626' : semuaLunas ? '#047857' : '#d97706';
@@ -295,7 +295,7 @@ export default function LabaScreen() {
                 <FaIcon name="chevron-down" size={13} color="#64748b" style={{ transform: [{ rotate: buka ? '180deg' : '0deg' }] }} />
                 {/* Ikon laba yang sama dengan strip/tab (Jamalul 22 Des),
                     warnanya mengikuti status: hijau laba lunas, oranye
-                    omset, merah rugi — sama persis dengan nominalnya. */}
+                    omzet, merah rugi — sama persis dengan nominalnya. */}
                 <View style={s.kartuLabaWrap}>
                   <PhIcon name="chart-line-up" size={17} color={warnaLaba(h.untung, h.semuaLunas)} />
                   <Text numberOfLines={1} style={[s.kartuLaba, { color: warnaLaba(h.untung, h.semuaLunas) }]}>{formatAngka(h.untung)}</Text>

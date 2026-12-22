@@ -32,8 +32,8 @@ export default function LoginScreen() {
   const pesanSalah = (e: any) => {
     const m = String(e?.message ?? '');
     setError(/invalid login credentials/i.test(m)
-      ? 'Email atau password salah. Periksa lagi, atau minta akun dibuatkan oleh admin.'
-      : (m || 'Login gagal'));
+      ? 'Email atau kata sandi salah. Periksa lagi, atau minta akun dibuatkan oleh admin.'
+      : (m || 'Masuk gagal'));
   };
   const submit = async () => {
     if (!bisaMasuk) return;
@@ -83,12 +83,12 @@ export default function LoginScreen() {
         <BlurView intensity={60} tint="light" experimentalBlurMethod="dimezisBlurView" style={[StyleSheet.absoluteFill, s.cardBlur]} />
         <Image source={LOGO} style={s.logoImg} resizeMode="contain" />
         <Text style={s.logo}>ATS-TSURAYYA</Text>
-        <Text style={s.sub}>Supplier dan Distributor Hasil Bumi</Text>
+        <Text style={s.sub}>Pemasok dan Distributor Hasil Bumi</Text>
         <Text style={s.sub}>Pasar Induk Sayur Mayur Kramat Jati, Jakarta Timur</Text>
         <TextInput style={s.input} autoCapitalize="none" autoComplete="email" keyboardType="email-address" placeholder="Email" value={email} onChangeText={setEmail} placeholderTextColor={theme.colors.muted} returnKeyType="next" />
         <View style={s.sandiWrap}>
-          <TextInput style={[s.input, { marginTop: 0, paddingRight: 52 }]} secureTextEntry={!lihatSandi} autoComplete="password" placeholder="Password" value={password} onChangeText={setPassword} placeholderTextColor={theme.colors.muted} returnKeyType="done" onSubmitEditing={submit} />
-          <TouchableOpacity style={s.sandiBtn} activeOpacity={0.6} onPress={() => setLihatSandi((v) => !v)} accessibilityLabel={lihatSandi ? 'Sembunyikan password' : 'Lihat password'}>
+          <TextInput style={[s.input, { marginTop: 0, paddingRight: 52 }]} secureTextEntry={!lihatSandi} autoComplete="password" placeholder="Kata Sandi" value={password} onChangeText={setPassword} placeholderTextColor={theme.colors.muted} returnKeyType="done" onSubmitEditing={submit} />
+          <TouchableOpacity style={s.sandiBtn} activeOpacity={0.6} onPress={() => setLihatSandi((v) => !v)} accessibilityLabel={lihatSandi ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}>
             <PhIcon name={lihatSandi ? 'eye-slash' : 'eye'} size={21} color={theme.colors.muted} />
           </TouchableOpacity>
         </View>
