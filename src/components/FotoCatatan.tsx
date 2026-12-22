@@ -394,7 +394,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                 <>
                   <Text style={s.teks}>Fitur ini membaca foto buku catatanmu memakai AI gambar Gemini. Masukkan <Text style={{ fontWeight: '800' }}>kunci API Gemini punyamu</Text> (gratis) — tersimpan hanya di HP ini, tidak dikirim ke mana-mana selain ke Google saat membaca foto.</Text>
                   <Text style={s.label}>Kunci API Gemini</Text>
-                  <TextInput value={kunciIsi} onChangeText={setKunciIsi} placeholder="Tempel kunci (diawali AIza…)" placeholderTextColor="#94a3b8" style={s.input} autoCapitalize="none" autoCorrect={false} />
+                  <TextInput value={kunciIsi} onChangeText={setKunciIsi} placeholder="Tempel kunci (diawali AIza…)" placeholderTextColor="#94a3b8" style={s.input} autoCapitalize="none" autoCorrect={false} secureTextEntry autoComplete="off" />
                   <TouchableOpacity style={s.btnUtama} activeOpacity={0.85} onPress={() => Linking.openURL('https://aistudio.google.com/apikey')}>
                     <Text style={s.btnUtamaTeks}>Ambil kunci gratis di Google AI Studio</Text>
                   </TouchableOpacity>

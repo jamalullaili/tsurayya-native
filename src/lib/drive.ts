@@ -28,7 +28,9 @@ const KUNCI_STATE = 'ats_drive_state_login';
  *  ats-tsurayya://oauth#access_token=... (aplikasi terpasang) atau
  *  exp://.../--/oauth#access_token=... (Expo Go). */
 export function uraiUrlOAuth(url: string): { token: string; detik: number; state: string; error: string } | null {
-  if (!url || !url.includes('oauth')) return null;
+  // Hanya skema/path balik yang persis dikenal, bukan URL apa pun
+  // yang mengandung kata oauth.
+  if (!url || !(/^(ats-tsurayya:\/\/oauth|exp:\/\/[^#?]+\/--\/oauth)([?#]|$)/.test(url))) return null;
   const potong = url.includes('#') ? url.split('#').slice(1).join('#')
     : url.includes('?') ? url.split('?').slice(1).join('?') : '';
   if (!potong) return null;
@@ -169,8 +171,10 @@ export function useGoogleDrive(aktif: boolean) {
       if (!hasil) return;
       // Token balik yang tiba saat bukan admin dibuang, tidak disimpan.
       if (!aktifRef.current) { await hapusTokenDrive(); return; }
-      const pending = await SecureStore.getItemAsync(KUNCI_STATE).catch(() => null);
-      if (!pending || hasil.state !== pending) return;
+      const pendingMentah = await SecureStore.getItemAsync(KUNCI_STATE).catch(() => null);
+      let pending: { state?: string; kedaluwarsa?: number } | null = null;
+      try { pending = pendingMentah ? JSON.parse(pendingMentah) : null; } catch { pending = null; }
+      if (!pending?.state || hasil.state !== pending.state || (pending.kedaluwarsa ?? 0) < Date.now()) return;
       await SecureStore.deleteItemAsync(KUNCI_STATE).catch(() => {});
       if (hasil.token) {
         await SecureStore.setItemAsync(KUNCI_TOKEN, JSON.stringify({
@@ -226,18 +230,39 @@ export function useGoogleDrive(aktif: boolean) {
     if (!aktifRef.current) { setGalatAuth('Hanya admin yang bisa menghubungkan Google Drive.'); return; }
     setGalatAuth(null);
     if (!request) { setGalatAuth('Permintaan login belum siap, coba lagi sebentar.'); return; }
-    await SecureStore.setItemAsync(KUNCI_STATE, stateLogin, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY }).catch(() => {});
+    try {
+      await SecureStore.setItemAsync(
+        KUNCI_STATE,
+        JSON.stringify({ state: stateLogin, kedaluwarsa: Date.now() + 10 * 60 * 1000 }),
+        { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY },
+      );
+    } catch {
+      setGalatAuth('Login Google dibatalkan: penanda keamanan gagal disimpan.');
+      return;
+    }
     await promptAsync();
   }, [request, promptAsync, stateLogin]);
 
   const driveRequest = useCallback(async (url: string, options: RequestInit = {}): Promise<Response> => {
     if (!aktifRef.current) throw new Error('Hanya admin yang bisa memakai backup Google Drive.');
     if (!token) throw new Error('Belum terhubung ke Google Drive.');
-    const res = await fetch(url, { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` } });
+    const tokenDipakai = token;
+    const pembatal = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = pembatal ? setTimeout(() => pembatal.abort(), 120_000) : null;
+    let res: Response;
+    try {
+      res = await fetch(url, { ...options, signal: pembatal?.signal, headers: { ...(options.headers || {}), Authorization: `Bearer ${tokenDipakai}` } });
+    } catch (e: any) {
+      if (e?.name === 'AbortError') throw new Error('Google Drive terlalu lama menjawab. Periksa koneksi lalu coba lagi.');
+      throw e;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
     if (!res.ok) {
       let detail = '';
       try { detail = (await res.clone().json())?.error?.message || ''; } catch { /* abaikan */ }
-      if (res.status === 401) await putuskan();
+      // 401 dari request token lama tidak boleh membuang token baru.
+      if (res.status === 401 && tokenRef.current === tokenDipakai) await putuskan();
       throw new Error(`Drive ${res.status}${detail ? ': ' + detail : '. Tekan Hubungkan Google Drive lagi.'}`);
     }
     return res;
@@ -262,15 +287,23 @@ export function useGoogleDrive(aktif: boolean) {
   const listBackups = useCallback(async (): Promise<DriveFile[]> => {
     const folderId = await ensureFolder();
     const q = encodeURIComponent(`'${folderId}' in parents and trashed=false`);
-    const data = await (await driveRequest(`https://www.googleapis.com/drive/v3/files?q=${q}&pageSize=100&orderBy=createdTime desc&fields=files(id,name,createdTime)`)).json();
-    return ((data.files || []) as DriveFile[]).filter(
+    const semua: DriveFile[] = [];
+    let pageToken = '';
+    for (let halaman = 0; halaman < 20; halaman++) {
+      const pt = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : '';
+      const data = await (await driveRequest(`https://www.googleapis.com/drive/v3/files?q=${q}&pageSize=100&orderBy=createdTime desc&fields=nextPageToken,files(id,name,createdTime)${pt}`)).json();
+      semua.push(...((data.files || []) as DriveFile[]));
+      pageToken = typeof data.nextPageToken === 'string' ? data.nextPageToken : '';
+      if (!pageToken) break;
+    }
+    return semua.filter(
       (f) => f && typeof f.id === 'string' && f.id && typeof f.name === 'string',
     );
   }, [driveRequest, ensureFolder]);
 
   const uploadJson = useCallback(async (json: string, name: string): Promise<DriveFile> => {
     const folderId = await ensureFolder();
-    const boundary = 'atsbackup' + Date.now();
+    const boundary = 'atsbackup' + Crypto.randomUUID();
     const meta = JSON.stringify({ name, parents: [folderId], mimeType: 'application/json' });
     const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${meta}\r\n--${boundary}\r\nContent-Type: application/json\r\n\r\n${json}\r\n--${boundary}--`;
     const res = await driveRequest('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name', {
@@ -280,7 +313,11 @@ export function useGoogleDrive(aktif: boolean) {
     if (!file.id) throw new Error('Drive tidak mengembalikan ID file.');
     // Verifikasi seperti web: isi di Drive harus sama dengan yang dikirim.
     const verifikasi = await (await driveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media`)).text();
-    if (verifikasi !== json) throw new Error('Verifikasi isi backup tidak cocok.');
+    if (verifikasi !== json) {
+      // File rusak tidak ditinggalkan sebagai calon restore.
+      await driveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}`, { method: 'DELETE' }).catch(() => {});
+      throw new Error('Verifikasi isi backup tidak cocok.');
+    }
     return file as DriveFile;
   }, [driveRequest, ensureFolder]);
 

@@ -31,12 +31,14 @@ cek('angka string ditolak', () => { const d = cadanganSah(); d.tabel.pengirim[0]
 cek('tanggal rusak ditolak', () => { const d = cadanganSah(); d.tabel.pengirim[0].hari = '22/12/2026'; harusLempar(() => periksaStrukturCadangan(d, 'ats-tsurayya-backup'), 'tidak valid'); });
 cek('items kolom asing ditolak', () => { const d = cadanganSah(); d.tabel.diluar[0].items[0].jahat = 1; harusLempar(() => periksaStrukturCadangan(d, 'ats-tsurayya-backup'), 'tidak valid'); });
 cek('checksum format rusak ditolak', () => { const d = cadanganSah(); d.checksum = 'xyz'; harusLempar(() => periksaStrukturCadangan(d, 'ats-tsurayya-backup'), 'Checksum'); });
+cek('tanggal kalender mustahil ditolak', () => { const d = cadanganSah(); d.tabel.pengirim[0].hari = '2026-02-31'; harusLempar(() => periksaStrukturCadangan(d, 'ats-tsurayya-backup'), 'tidak valid'); });
 cek('cadangan kosong ditolak', () => { const d = cadanganSah(); for (const t of TABEL_CADANGAN) d.tabel[t] = []; harusLempar(() => periksaStrukturCadangan(d, 'ats-tsurayya-backup'), 'kosong'); });
 
 cek('CSV formula dinetralkan', () => {
   harus(selCsv('=cmd') === '"\'=cmd"');
   harus(selCsv('+62') === '"\'+62"');
   harus(selCsv('-5') === '"\'-5"');
+  harus(selCsv(-5) === '"-5"');
   harus(selCsv('@nama') === '"\'@nama"');
   harus(selCsv('  =x') === '"\'  =x"');
   harus(selCsv('H. SK') === '"H. SK"');

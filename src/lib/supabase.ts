@@ -190,6 +190,8 @@ export async function tetapkanPemilikCache(userId: string | null): Promise<void>
   let tersimpan: string | null = null;
   try { tersimpan = await AsyncStorage.getItem(KUNCI_PEMILIK_CACHE); } catch { /* anggap tidak diketahui */ }
   if (tersimpan !== userId) invalidateCache();
+  // Sapu cache plaintext versi lama yang tidak lagi dipakai.
+  for (const t of TABEL_ATS) AsyncStorage.removeItem('ats_cache_tabel_v1_' + t).catch(() => {});
   pemilikCache = userId;
   try {
     if (userId) await AsyncStorage.setItem(KUNCI_PEMILIK_CACHE, userId);

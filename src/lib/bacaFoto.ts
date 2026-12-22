@@ -1,4 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
+import { supabase } from './supabase';
+import { peranDariEmail } from './peran';
 
 // Pembaca foto buku catatan harian Jamalul memakai AI gambar Gemini
 // (kunci API milik pengguna sendiri, disimpan HANYA di SecureStore
@@ -24,10 +26,16 @@ const K_KUNCI = 'ats_gemini_api_key';
 // Dulu 503 langsung gagal padahal model cadangan belum dicoba.
 const DAFTAR_MODEL = ['gemini-3.5-flash', 'gemini-3-flash', 'gemini-2.5-flash'];
 
+async function adminGemini(): Promise<boolean> {
+  const { data } = await supabase.auth.getSession().catch(() => ({ data: { session: null } } as any));
+  return peranDariEmail(data.session?.user?.email) === 'admin';
+}
 export async function ambilKunciGemini(): Promise<string> {
+  if (!(await adminGemini())) return '';
   try { return (await SecureStore.getItemAsync(K_KUNCI)) || ''; } catch { return ''; }
 }
 export async function simpanKunciGemini(k: string): Promise<void> {
+  if (!(await adminGemini())) throw new Error('Hanya admin yang bisa menyimpan kunci Gemini.');
   const v = k.trim();
   if (v) await SecureStore.setItemAsync(K_KUNCI, v, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
   else await SecureStore.deleteItemAsync(K_KUNCI);
@@ -103,6 +111,7 @@ export async function bacaFotoCatatan(
   gambar: Array<GambarFoto | string>,
   onStatus?: (teks: string) => void,
 ): Promise<HasilBacaFoto> {
+  if (!(await adminGemini())) throw new Error('Hanya admin yang bisa memakai Foto Catatan.');
   const parts: any[] = [{ text: PROMPT }];
   for (const g of gambar) {
     const uri = typeof g === 'string' ? '' : g.uri;
@@ -197,14 +206,14 @@ export async function bacaFotoCatatan(
   const qtyDesimal = (v: any) => { const n = angkaMentah(v); return n > 0 ? Math.round(n * 1000) / 1000 : 0; };
   const hasil: HasilBacaFoto = {
     tanggal: /^\d{4}-\d{2}-\d{2}$/.test(String(data?.tanggal || '')) ? String(data.tanggal) : '',
-    pengirim: (Array.isArray(data?.pengirim) ? data.pengirim : []).map((p: any) => ({
+    pengirim: (Array.isArray(data?.pengirim) ? data.pengirim.slice(0, 50) : []).map((p: any) => ({
       nama: String(p?.nama || '').trim(),
       ongkos: uang(p?.ongkos),
-      barang: (Array.isArray(p?.barang) ? p.barang : []).map((b: any) => ({
+      barang: (Array.isArray(p?.barang) ? p.barang.slice(0, 50) : []).map((b: any) => ({
         nama: String(b?.nama || '').trim(),
         dus: uang(b?.dus),
         qtyTotal: qtyDesimal(b?.qtyTotal),
-        pembeli: (Array.isArray(b?.pembeli) ? b.pembeli : []).map((x: any) => ({
+        pembeli: (Array.isArray(b?.pembeli) ? b.pembeli.slice(0, 200) : []).map((x: any) => ({
           nama: String(x?.nama || '').trim(),
           lapak: !!x?.lapak || /^lp(\s*ii)?$/i.test(String(x?.nama || '').trim()),
           lapakJenis: (String(x?.lapakJenis || '').trim().toLowerCase() === 'lapak ii'
@@ -217,9 +226,9 @@ export async function bacaFotoCatatan(
         })),
       })),
     })),
-    diluar: (Array.isArray(data?.diluar) ? data.diluar : []).map((d: any) => ({
+    diluar: (Array.isArray(data?.diluar) ? data.diluar.slice(0, 100) : []).map((d: any) => ({
       nama: String(d?.nama || '').trim(),
-      items: (Array.isArray(d?.items) ? d.items : []).map((it: any) => ({
+      items: (Array.isArray(d?.items) ? d.items.slice(0, 50) : []).map((it: any) => ({
         nama: String(it?.nama || '').trim(),
         qty: qtyDesimal(it?.qty),
         harga: uang(it?.harga),

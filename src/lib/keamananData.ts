@@ -29,6 +29,12 @@ const KOLOM: Record<string, Record<string, string>> = {
 };
 
 const TANGGAL = /^\d{4}-\d{2}-\d{2}$/;
+const tanggalKalenderSah = (v: string) => {
+  if (!TANGGAL.test(v)) return false;
+  const [y, m, d] = v.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+};
 
 function nilaiSah(jenis: string, v: unknown): boolean {
   if (v === null || v === undefined) return true;
@@ -37,17 +43,17 @@ function nilaiSah(jenis: string, v: unknown): boolean {
     case 'idRef': return typeof v === 'string' && v.length <= 128;
     case 'idLama': return (typeof v === 'string' && v.length <= 128) || (typeof v === 'number' && Number.isFinite(v));
     case 'teks': return typeof v === 'string' && v.length <= 10000;
-    case 'angka': return typeof v === 'number' && Number.isFinite(v);
+    case 'angka': return typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 1e15;
     case 'bool': return typeof v === 'boolean';
-    case 'tanggal': return typeof v === 'string' && (v === '' || TANGGAL.test(v));
+    case 'tanggal': return typeof v === 'string' && (v === '' || tanggalKalenderSah(v));
     case 'waktu': return typeof v === 'string' && v.length <= 64 && !Number.isNaN(Date.parse(v));
     case 'daftarId': return Array.isArray(v) && v.length <= 10000 && v.every((x) => typeof x === 'string' && x.length <= 128);
-    case 'daftarTanggal': return Array.isArray(v) && v.length <= 10000 && v.every((x) => typeof x === 'string' && TANGGAL.test(x));
+    case 'daftarTanggal': return Array.isArray(v) && v.length <= 10000 && v.every((x) => typeof x === 'string' && tanggalKalenderSah(x));
     case 'items': return Array.isArray(v) && v.length <= 1000 && v.every((it) => {
       if (!it || typeof it !== 'object' || Array.isArray(it)) return false;
       return Object.entries(it as Record<string, unknown>).every(([k, x]) => {
         if (k === 'nama') return x === null || x === undefined || (typeof x === 'string' && x.length <= 10000);
-        if (['berat', 'qty', 'harga', 'total'].includes(k)) return x === null || x === undefined || (typeof x === 'number' && Number.isFinite(x));
+        if (['berat', 'qty', 'harga', 'total'].includes(k)) return x === null || x === undefined || (typeof x === 'number' && Number.isFinite(x) && Math.abs(x) <= 1e15);
         return false;
       });
     });
@@ -68,7 +74,8 @@ export function periksaStrukturCadangan(d: any, format: string): void {
     throw new Error('Format cadangan tidak dikenali. Hanya file hasil "Simpan JSON" aplikasi ini yang bisa dipulihkan.');
   }
   if (d.exportedAt !== undefined && d.exportedAt !== null
-    && (typeof d.exportedAt !== 'string' || Number.isNaN(Date.parse(d.exportedAt)))) {
+    && (typeof d.exportedAt !== 'string' || Number.isNaN(Date.parse(d.exportedAt))
+      || Date.parse(d.exportedAt) > Date.now() + 24 * 60 * 60 * 1000)) {
     throw new Error('Tanggal pembuatan cadangan tidak valid.');
   }
   if (d.checksum !== undefined && d.checksum !== null
@@ -113,6 +120,9 @@ export function stringKanonis(v: unknown): string {
  *  (= + - @ tab CR) dinetralkan dengan apostrof agar nama seperti
  *  "=cmd" tidak dieksekusi Excel/Sheets saat file dibuka. */
 export function selCsv(v: unknown): string {
+  // Angka asli (termasuk negatif sah) tetap angka di spreadsheet;
+  // hanya teks berawalan formula yang dinetralkan.
+  if (typeof v === 'number' && Number.isFinite(v)) return '"' + String(v) + '"';
   let s = String(v ?? '');
   if (/^[\t\r ]*[=+\-@]/.test(s)) s = "'" + s;
   return '"' + s.replace(/"/g, '""') + '"';
@@ -123,7 +133,16 @@ export function selCsv(v: unknown): string {
 export function pecahNilai(nilai: string, ukuran = 1500): string[] {
   if (!nilai) return [''];
   const hasil: string[] = [];
-  for (let i = 0; i < nilai.length; i += ukuran) hasil.push(nilai.slice(i, i + ukuran));
+  for (let i = 0; i < nilai.length;) {
+    let akhir = Math.min(i + ukuran, nilai.length);
+    // Jangan belah pasangan surrogate di batas potongan.
+    if (akhir < nilai.length) {
+      const c = nilai.charCodeAt(akhir - 1);
+      if (c >= 0xd800 && c <= 0xdbff) akhir -= 1;
+    }
+    hasil.push(nilai.slice(i, akhir));
+    i = akhir;
+  }
   return hasil;
 }
 
@@ -146,37 +165,51 @@ export function buatPenyimpananSesiAman(
   lama: PenyimpananKunciNilai,
 ): PenyimpananKunciNilai {
   const kunciMeta = (k: string) => `${k}__meta`;
-  const kunciPotong = (k: string, i: number) => `${k}__${i}`;
-  async function bacaMeta(k: string): Promise<{ jumlah: number; panjang: number } | null> {
+  const kunciPotong = (k: string, gen: string, i: number) => `${k}__${gen}__${i}`;
+  // Antrean per kunci: refresh/login/logout bersamaan tidak mencampur
+  // potongan sesi lama dan baru.
+  const antrean = new Map<string, Promise<unknown>>();
+  const antre = <T,>(k: string, fn: () => Promise<T>): Promise<T> => {
+    const sebelum = antrean.get(k) ?? Promise.resolve();
+    const jalan = sebelum.catch(() => {}).then(fn);
+    antrean.set(k, jalan);
+    jalan.catch(() => {}).finally(() => { if (antrean.get(k) === jalan) antrean.delete(k); });
+    return jalan;
+  };
+  let genCounter = 0;
+  async function bacaMeta(k: string): Promise<{ jumlah: number; panjang: number; gen: string } | null> {
     try {
       const mentah = await aman.getItem(kunciMeta(k));
       if (!mentah) return null;
       const m = JSON.parse(mentah);
       if (!Number.isInteger(m?.jumlah) || m.jumlah < 1 || m.jumlah > 100
-        || !Number.isInteger(m?.panjang) || m.panjang < 0) return null;
+        || !Number.isInteger(m?.panjang) || m.panjang < 0
+        || typeof m?.gen !== 'string' || !/^[a-z0-9]+$/.test(m.gen)) return null;
       return m;
     } catch { return null; }
   }
+  async function hapusPotongan(k: string, gen: string, jumlah: number) {
+    for (let i = 0; i < jumlah; i++) await aman.removeItem(kunciPotong(k, gen, i)).catch(() => {});
+  }
   async function tulis(k: string, nilai: string): Promise<void> {
-    const lamaMeta = await bacaMeta(k);
+    const metaLama = await bacaMeta(k);
+    // Generasi baru: potongan ditulis di kunci baru, metadata sebagai
+    // penunjuk terakhir. Mati di tengah = sesi lama tetap utuh.
+    const gen = `${Date.now().toString(36)}${(genCounter++).toString(36)}`;
     const potongan = pecahNilai(nilai);
-    for (let i = 0; i < potongan.length; i++) await aman.setItem(kunciPotong(k, i), potongan[i]);
-    await aman.setItem(kunciMeta(k), JSON.stringify({ jumlah: potongan.length, panjang: nilai.length }));
-    if (lamaMeta && lamaMeta.jumlah > potongan.length) {
-      for (let i = potongan.length; i < lamaMeta.jumlah; i++) {
-        await aman.removeItem(kunciPotong(k, i)).catch(() => {});
-      }
-    }
+    for (let i = 0; i < potongan.length; i++) await aman.setItem(kunciPotong(k, gen, i), potongan[i]);
+    await aman.setItem(kunciMeta(k), JSON.stringify({ jumlah: potongan.length, panjang: nilai.length, gen }));
+    if (metaLama) await hapusPotongan(k, metaLama.gen, metaLama.jumlah);
     await lama.removeItem(k).catch(() => {});
   }
   return {
-    async getItem(k) {
+    getItem: (k) => antre(k, async () => {
       const meta = await bacaMeta(k);
       if (meta) {
         const bagian: string[] = [];
         for (let i = 0; i < meta.jumlah; i++) {
-          const potong = await aman.getItem(kunciPotong(k, i));
-          if (potong === null) return null; // potongan hilang: anggap tidak ada sesi, jangan kembalikan separuh
+          const potong = await aman.getItem(kunciPotong(k, meta.gen, i));
+          if (potong === null) return null;
           bagian.push(potong);
         }
         const nilai = bagian.join('');
@@ -184,18 +217,16 @@ export function buatPenyimpananSesiAman(
       }
       const nilaiLama = await lama.getItem(k).catch(() => null);
       if (nilaiLama) {
-        // Migrasi diam-diam; gagal migrasi tidak boleh menghilangkan sesi.
         try { await tulis(k, nilaiLama); } catch { return nilaiLama; }
       }
       return nilaiLama;
-    },
-    async setItem(k, nilai) { await tulis(k, nilai); },
-    async removeItem(k) {
+    }),
+    setItem: (k, nilai) => antre(k, () => tulis(k, nilai)),
+    removeItem: (k) => antre(k, async () => {
       const meta = await bacaMeta(k);
       await aman.removeItem(kunciMeta(k)).catch(() => {});
-      const jumlah = meta?.jumlah ?? 0;
-      for (let i = 0; i < jumlah; i++) await aman.removeItem(kunciPotong(k, i)).catch(() => {});
+      if (meta) await hapusPotongan(k, meta.gen, meta.jumlah);
       await lama.removeItem(k).catch(() => {});
-    },
+    }),
   };
 }

@@ -120,8 +120,13 @@ export function pesanBackup(terakhir: number): string {
 async function bagikanFile(nama: string, isi: string, mimeType: string, dialogTitle: string) {
   const uri = `${FileSystem.cacheDirectory}${nama}`;
   await FileSystem.writeAsStringAsync(uri, isi, { encoding: FileSystem.EncodingType.UTF8 });
-  if (!(await Sharing.isAvailableAsync())) throw new Error('Berbagi file tidak tersedia di perangkat ini.');
-  await Sharing.shareAsync(uri, { mimeType, dialogTitle, UTI: mimeType === 'application/json' ? 'public.json' : 'public.comma-separated-values-text' });
+  try {
+    if (!(await Sharing.isAvailableAsync())) throw new Error('Berbagi file tidak tersedia di perangkat ini.');
+    await Sharing.shareAsync(uri, { mimeType, dialogTitle, UTI: mimeType === 'application/json' ? 'public.json' : 'public.comma-separated-values-text' });
+  } finally {
+    // Salinan plaintext di cache tidak ditinggalkan sesudah dibagikan.
+    await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
+  }
 }
 
 /**
@@ -257,6 +262,8 @@ async function terapkanCadangan(data: CadanganAts): Promise<number> {
   let ditulis = 0;
   let tahap = '';
   try {
+    // Upsert SEMUA tabel dulu, baru soft-delete baris ekstra: gagal di
+    // tengah tidak mengosongkan tabel yang belum sempat ditulis.
     for (const t of URUTAN_TULIS) {
       const rows = data.tabel[t];
       tahap = `menulis tabel "${t}"`;
@@ -266,10 +273,9 @@ async function terapkanCadangan(data: CadanganAts): Promise<number> {
         if (error) throw new Error(`${t}: ${error.message}`);
         ditulis += potong.length;
       }
-      // Soft-delete baris yang tidak ada di cadangan agar hasil pulih sama
-      // dengan isi cadangan (mengikuti web yang mengganti seluruh data).
-      // Tabel cadangan yang kosong pun dikosongkan di sini, sesuai
-      // janji dialog konfirmasi.
+    }
+    for (const t of URUTAN_TULIS) {
+      const rows = data.tabel[t];
       tahap = `mengosongkan baris ekstra tabel "${t}"`;
       const idCadangan = new Set(rows.map((r) => String((r as any).id)));
       const sekarang = await ambilSemuaBaris(t, 'id,dihapus');
@@ -301,7 +307,18 @@ async function terapkanCadangan(data: CadanganAts): Promise<number> {
  * lagi (rollback) agar data tidak tertinggal campuran lama/cadangan.
  * Checksum cadangan baru diverifikasi sebelum satu baris pun ditulis.
  */
+let pemulihanBerjalan = false;
 export async function pulihkanCadangan(data: CadanganAts): Promise<number> {
+  if (pemulihanBerjalan) throw new Error('Pemulihan lain sedang berjalan. Tunggu sampai selesai.');
+  pemulihanBerjalan = true;
+  try {
+    return await pulihkanCadanganDalam(data);
+  } finally {
+    pemulihanBerjalan = false;
+  }
+}
+
+async function pulihkanCadanganDalam(data: CadanganAts): Promise<number> {
   await pastikanAdminCadangan();
   periksaStrukturCadangan(data, FORMAT_CADANGAN);
   await verifikasiChecksumCadangan(data);
