@@ -798,8 +798,11 @@ const s = StyleSheet.create({
   // Ubin memenuhi sel (width 100%) + padding sel 1 agar jarak antar tanggal
   // mepet, tidak longgar (permintaan Jamalul 7 Des 23:23).
   calDay: { width: '100%', aspectRatio: 1, borderRadius: theme.radius.md, overflow: 'hidden', alignSelf: 'center', alignItems: 'center', justifyContent: 'center' },
-  // Tanggal berisi transaksi persis web: bg-stone-100 (#f5f5f4), teks stone-900.
-  calDayAda: { backgroundColor: '#f5f5f4' },
+  // Tanggal berisi transaksi: gaya sama ubin menu & kotak ikon database
+  // (Jamalul 22 Des: garisnya terlalu mencolok, tanggal keisi disamakan) —
+  // putih lembut tembus + garis navy sangat tipis senada keduanya, bukan
+  // lagi kotak stone pekat. Teks tetap stone-900.
+  calDayAda: { backgroundColor: 'rgba(255,255,255,0.78)', borderWidth: 1, borderColor: 'rgba(11,47,91,0.07)' },
   // Tanggal terpilih persis web: bg-stone-900 (#1c1917), teks putih, tanpa bayangan.
   calDayActive: { backgroundColor: '#334155' },
   calDayText: { fontSize: 12, fontWeight: '600', color: '#78716c' },
@@ -812,9 +815,10 @@ const s = StyleSheet.create({
   dotPlaceholder: { width: 6, height: 6, marginTop: 2 },
   storeHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   // Kotak ikon database: latar putih 65% tanpa border tenggelam di kartu
-  // kaca (keluhan Jamalul 22 Des: kotaknya tidak kelihatan). Kini putih
-  // hampir pekat + garis navy tipis + bayangan lembut agar kotaknya tegas.
-  storeIcon: { width: 40, height: 40, borderRadius: theme.radius.control, backgroundColor: 'rgba(255,255,255,0.92)', borderWidth: 1, borderColor: 'rgba(11,47,91,0.16)', alignItems: 'center', justifyContent: 'center', ...theme.shadowSoft },
+  // kaca (keluhan Jamalul 22 Des: kotaknya tidak kelihatan), jadi putih
+  // hampir pekat + bayangan lembut; garisnya dilembutkan lagi hari yang
+  // sama (terlalu mencolok) ke navy 7%, senada ubin menu & tanggal keisi.
+  storeIcon: { width: 40, height: 40, borderRadius: theme.radius.control, backgroundColor: 'rgba(255,255,255,0.92)', borderWidth: 1, borderColor: 'rgba(11,47,91,0.07)', alignItems: 'center', justifyContent: 'center', ...theme.shadowSoft },
   storeTitle: { fontSize: 14, fontWeight: '700', color: '#0f172a' },
   storeStatus: { fontSize: 11, color: '#64748b', marginTop: 1 },
   storeSub: { fontSize: 10, color: '#94a3b8', marginTop: 1 },
@@ -854,9 +858,11 @@ const s = StyleSheet.create({
   // menu; sebelumnya 3 per baris).
   // Ubin menu dibuat lebih tegas (keluhan Jamalul 22 Des: kotak menu
   // kurang kelihatan): putih 62% + border putih di atas kartu kaca
-  // terlalu samar, kini putih 88% + garis navy tipis + bayangan lebih
-  // terasa. Elevation tetap 0 (artefak persegi Android di kartu tembus).
-  menuItem: { flexBasis: '47%', flexGrow: 1, backgroundColor: 'rgba(255,255,255,0.88)', borderWidth: 1, borderColor: 'rgba(11,47,91,0.14)', borderRadius: theme.radius.tile, paddingVertical: 12, paddingHorizontal: 6, alignItems: 'center', shadowColor: '#35507a', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.14, shadowRadius: 10, elevation: 0 },
+  // terlalu samar, kini putih 88%. Garis + bayangannya dilembutkan lagi
+  // hari yang sama (terlalu mencolok): garis navy 7% senada kotak ikon
+  // database & tanggal kalender keisi, bayangan lebih tipis. Elevation
+  // tetap 0 (artefak persegi Android di kartu tembus).
+  menuItem: { flexBasis: '47%', flexGrow: 1, backgroundColor: 'rgba(255,255,255,0.88)', borderWidth: 1, borderColor: 'rgba(11,47,91,0.07)', borderRadius: theme.radius.tile, paddingVertical: 12, paddingHorizontal: 6, alignItems: 'center', shadowColor: '#35507a', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.08, shadowRadius: 8, elevation: 0 },
   menuLabel: { fontSize: 13, fontWeight: '800', color: theme.colors.ink, marginTop: 7, textAlign: 'center' },
   menuDesc: { fontSize: 10.5, color: theme.colors.muted, marginTop: 2, lineHeight: 14, textAlign: 'center' },
   th: { fontSize: 11, fontWeight: '700', color: '#475569', textTransform: 'uppercase', letterSpacing: 0.5 },
