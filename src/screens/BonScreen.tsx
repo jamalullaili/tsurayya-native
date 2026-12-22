@@ -750,7 +750,21 @@ function BonTagihan({ navigation }: any) {
         <>
           <Card style={{ padding: 20 }}>
             <Text style={s.totalLabel}>Total Belum Bayar (Pengecer &amp; Diluar)</Text>
-            <Text style={s.totalValRose}>{formatRupiah(vm.total)}</Text>
+            <View style={s.totalRow}>
+              {(() => {
+                const teksTotal = formatRupiah(vm.total);
+                // Ukuran pasti dari panjang teks (pola total Pembayaran,
+                // tanpa auto-shrink): nominal panjang tidak menabrak
+                // tombol Cetak Bon di sampingnya.
+                const fs = teksTotal.length > 15 ? 24 : teksTotal.length > 13 ? 27 : teksTotal.length > 11 ? 29 : 32;
+                return <Text style={[s.totalValRose, { flex: 1, marginTop: 0, fontSize: fs }]} numberOfLines={1}>{teksTotal}</Text>;
+              })()}
+              {/* Tombol Cetak Bon pindah dari menu floating ke sini, di
+                  samping nominal Belum Bayar (perintah Jamalul 22 Des 2026). */}
+              <TouchableOpacity style={[s.cetakBtn, s.cetakTotalBtn]} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon')}>
+                <RiIcon name="printer-fill" size={15} color="#ffffff" /><Text style={s.cetakBtnText}>Cetak Bon</Text>
+              </TouchableOpacity>
+            </View>
             <Text style={s.totalSub}>{vm.pihak} pihak belum lunas</Text>
           </Card>
           {toolbar(mode, setMode, urut, setUrut, toggleSemua, semuaBuka, cari, setCari, vm.namaTagihan)}
@@ -1791,7 +1805,8 @@ function CetakBon({ route, navigation }: any) {
 }
 
 export default function BonScreen({ route, navigation }: any) {
-  // Tab "Bon" = daftar tagihan web (view 'bon'); tab "Cetak Bon" = view 'cetak'.
+  // Rute "Bon" = daftar tagihan web (view 'bon'); rute "CetakBon" (mode
+  // cetak, tersembunyi dari menu floating) = view 'cetak'.
   if (route?.params?.mode === 'cetak') return <CetakBon route={route} navigation={navigation} />;
   return <BonTagihan navigation={navigation} />;
 }
@@ -1848,7 +1863,11 @@ const s = StyleSheet.create({
   itemMeta: { fontSize: 12.5, color: '#64748b', marginTop: 2 },
   itemPotongan: { fontSize: 12.5, color: '#be123c', marginTop: 2, fontFamily: 'OpenSans_600SemiBold' },
   tertutupTuTeks: { fontSize: 12, fontWeight: '700', color: '#9a3412', marginTop: 1 },
+  totalRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
   cetakBtn: { backgroundColor: theme.colors.navy, borderRadius: theme.radius.sm, paddingHorizontal: 11, paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 6 },
+  // Tombol Cetak Bon di samping nominal total: sedikit lebih tinggi dari
+  // tombol per baris, radius sebanding ukurannya (control).
+  cetakTotalBtn: { borderRadius: theme.radius.control, paddingHorizontal: 13, paddingVertical: 10 },
   cetakBtnText: { color: '#fff', fontSize: 13, fontWeight: '700' },
   bulanBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 7, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: theme.radius.control, height: 40, paddingHorizontal: 11, ...theme.shadowCard },
   bulanTeks: { fontSize: 13, fontWeight: '600', color: '#334155' },

@@ -28,7 +28,10 @@ const TAB_META: Record<string, { label: string; set: 'ri' | 'ph'; icon: RiName |
   Nota: { label: 'Nota', set: 'ri', icon: 'file-edit-fill' },
   Laba: { label: 'Laba', set: 'ph', icon: 'chart-line-up' },
   Bon: { label: 'Bon', set: 'ph', icon: 'receipt' },
-  CetakBon: { label: 'Cetak Bon', set: 'ri', icon: 'printer-fill' },
+  // Cetak Bon tidak lagi di menu floating (perintah Jamalul 22 Des 2026):
+  // tombolnya pindah ke menu Bon di samping nominal Total Belum Bayar.
+  // Rutenya tetap ada (tersembunyi dari pill) agar tombol Cetak Bon per
+  // baris, ubin Dashboard, dan Cari Global tetap membuka bon yang sama.
 };
 /** Tab bar pill kaca melayang seperti screenshot: radius 21 proporsional, semi-transparan, shadow.
  *  BlurView di balik item meniru backdrop-blur web; backgroundColor semi-transparan
@@ -47,13 +50,17 @@ function GlassTabBar({ state, navigation }: any) {
         {/* Kilau liquid glass di tepi atas pill tab bar. */}
         <LinearGradient colors={['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']} style={bar.pillSheen} pointerEvents="none" />
         {state.routes
+          // Cetak Bon tersembunyi dari pill floating; saat layarnya aktif,
+          // item Bon yang menyala dan ketukannya kembali ke daftar Bon.
+          .filter((route: any) => route.name !== 'CetakBon')
           .map((route: any) => {
             const idx = state.routes.findIndex((x: any) => x.key === route.key);
-            const focused = state.index === idx;
+            const aktif = state.index === idx;
+            const focused = aktif || (route.name === 'Bon' && state.routes[state.index]?.name === 'CetakBon');
             const meta = TAB_META[route.name] ?? { label: route.name, set: 'ri' as const, icon: 'dashboard-fill' as const };
             const onPress = () => {
               const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-              if (!focused && !event.defaultPrevented) {
+              if (!aktif && !event.defaultPrevented) {
                 // Getar halus pindah menu seperti web (go(): vibrate(8)).
                 Vibration.vibrate(8);
                 navigation.navigate(route.name);
@@ -104,7 +111,10 @@ function MainTabs() {
       <Tab.Screen name="Nota" component={NotaScreen} />
       <Tab.Screen name="Laba" component={LabaScreen} />
       <Tab.Screen name="Bon" component={BonScreen} />
-      {/* Cetak Bon = layar Bon yang sama dalam mode cetak (web: view 'cetak' memakai nota/bon yang sama). */}
+      {/* Cetak Bon = layar Bon yang sama dalam mode cetak (web: view 'cetak'
+          memakai nota/bon yang sama), tersembunyi dari pill floating:
+          dibuka dari tombol di samping nominal Belum Bayar menu Bon,
+          tombol per baris, ubin Dashboard, dan Cari Global. */}
       <Tab.Screen name="CetakBon" component={BonScreen} initialParams={{ mode: 'cetak' }} />
       {/* Uang Makan adalah tab di dalam Laba (kartu Menu Dashboard
           membuka Laba dengan tab 'um'), bukan route tersendiri. */}
