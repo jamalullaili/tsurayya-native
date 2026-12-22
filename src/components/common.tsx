@@ -362,19 +362,13 @@ const s = StyleSheet.create({
   glassIsi: { padding: 20 },
   glassBlur: { backgroundColor: 'rgba(255,255,255,0.4)' },
   glassSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 88 },
-  // Sticky header varian 2 konsep liquid glass (pilihan Jamalul 23 Des
-  // 2026): kapsul kaca terang melayang lepas tepi, tanpa tepian navy
-  // (“Ga usah kasi tepian navy”), bayangan kuat, senada floating.
   headerSticky: {
-    marginHorizontal: 12, marginTop: 8, marginBottom: 6,
-    paddingHorizontal: 14, paddingTop: 9, paddingBottom: 9,
-    backgroundColor: 'rgba(255,255,255,0.55)',
-    borderRadius: 24, borderWidth: 1, borderColor: 'rgba(255,255,255,0.85)',
-    shadowColor: '#0b2f5b', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.32, shadowRadius: 20, elevation: 14,
-    zIndex: 10,
+    paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, overflow: 'hidden',
+    backgroundColor: 'rgba(255,255,255,0.38)',
+    borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.75)', zIndex: 10,
   },
-  headerStickyBlur: { borderRadius: 24, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.42)' },
-  headerSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 30, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
+  headerStickyBlur: { backgroundColor: 'rgba(255,255,255,0.32)' },
+  headerSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 30 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
   headerLogo: { width: 44, height: 44 },
   // Judul header memakai Playfair Display Black tertanam (pendekatan Georgia webfont);
@@ -389,7 +383,7 @@ const s = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.92)',
     borderRadius: theme.radius.pill, paddingHorizontal: 11,
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)',
-    shadowColor: '#35507a', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.16, shadowRadius: 8, elevation: 2,
+    shadowColor: '#35507a', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.10, shadowRadius: 8, elevation: 2,
   },
   pillText: { fontSize: 12, fontWeight: '700', color: theme.colors.ink, lineHeight: 15, includeFontPadding: false },
   searchPill: { width: 40, paddingHorizontal: 0 },
