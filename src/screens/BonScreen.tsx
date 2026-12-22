@@ -66,15 +66,15 @@ function NilaiBelumBayar({ total, sisa, tu }: { total: number; sisa: number; tu:
 const normMetode = (m: string | null | undefined) => {
   const v = (m || '').trim();
   if (/^tf$/i.test(v)) return 'TF';
-  if (/^cash$/i.test(v)) return 'Tunai';
-  return v || 'Tunai';
+  if (/^cash$/i.test(v)) return 'Cash';
+  return v || 'Cash';
 };
 
 // Kop & kontak diambil persis dari konstanta USAHA + template #bon-cetak di index.html web.
 const USAHA = {
   nama: 'ATS-TSURAYYA',
-  tagline: 'Pemasok dan Distributor Hasil Bumi',
-  blok: 'BLOK H NO. 54',
+  tagline: 'Supplier dan Distributor Hasil Bumi',
+  blok: 'BLOK H NO.54',
   alamat1: 'Pasar Induk Sayur Mayur Kramat Jati',
   alamat2: 'Jakarta Timur',
   telp: '081285633799',
@@ -142,13 +142,13 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
       <p class="c2">${USAHA.rekening}</p>
     </div></div>
     <div class="garis"></div>
-    <div class="yth"><div class="ythL">Kepada Yth.:</div><div class="ythN">${escapeHtml(kepada || '-')}</div></div>
+    <div class="yth"><div class="ythL">Kepada Yth :</div><div class="ythN">${escapeHtml(kepada || '-')}</div></div>
     <table><colgroup><col style="width:16.5%"><col style="width:16.5%"><col style="width:15.8%"><col style="width:19.5%"><col style="width:31.7%"></colgroup>
     <thead><tr><th>TGL</th><th>Barang</th><th>QTY</th><th>HARGA</th><th>TOTAL HARGA</th></tr></thead>
     <tbody>${body}</tbody>
     <tfoot>${foot}</tfoot></table>
     ${adaLunas ? '<div class="stempel"><span>LUNAS</span></div>' : ''}
-    <div class="foot"><div>☎ ${USAHA.kontak.join('<br>&nbsp;&nbsp; ')}</div><div style="text-align:center">Hormat kami<br><br>Rudi</div></div>
+    <div class="foot"><div>☎ ${USAHA.kontak.join('<br>&nbsp;&nbsp; ')}</div><div style="text-align:center">Hormat Kami<br><br>Rudi</div></div>
   </div></body></html>`;
 }
 
@@ -471,7 +471,7 @@ function BonTagihan({ navigation }: any) {
   const [rentangB, setRentangB] = useState<null | '7H' | '14H'>(null);
   const [bulanPopup, setBulanPopup] = useState(false);
   // Saringan metode pembayaran bon: semua / TF / Cash (11 Des 09:15).
-  const [metodeB, setMetodeB] = useState<'semua' | 'TF' | 'Tunai'>('semua');
+  const [metodeB, setMetodeB] = useState<'semua' | 'TF' | 'Cash'>('semua');
   const [tahunPopup, setTahunPopup] = useState(() => Number(hariIniISO().slice(0, 4)));
   const [cariTunda, setCariTunda] = useState('');
   const [cariBTunda, setCariBTunda] = useState('');
@@ -751,7 +751,7 @@ function BonTagihan({ navigation }: any) {
       {vm && tab === 'belum' ? (
         <>
           <Card style={{ padding: 20 }}>
-            <Text style={s.totalLabel}>Total Belum Bayar (Pengecer &amp; Di Luar)</Text>
+            <Text style={s.totalLabel}>Total Belum Bayar (Pengecer &amp; Diluar)</Text>
             <View style={s.totalRow}>
               {(() => {
                 const teksTotal = formatRupiah(vm.total);
@@ -866,7 +866,7 @@ function BonTagihan({ navigation }: any) {
           </Card>
           {toolbar(modeB, setModeB, urutB, setUrutB, toggleSemuaB, semuaBukaB, cariB, setCariB, vm.namaBayar)}
           <View style={s.metodeRow}>
-            {([['semua', 'Semua'], ['TF', 'TF'], ['Tunai', 'Tunai']] as const).map(([k, lb]) => (
+            {([['semua', 'Semua'], ['TF', 'TF'], ['Cash', 'Cash']] as const).map(([k, lb]) => (
               <TouchableOpacity key={k} activeOpacity={0.8} onPress={() => setMetodeB(k)}
                 style={[s.metodeChip, metodeB === k && s.metodeChipOn]}>
                 <Text style={[s.metodeChipT, metodeB === k && s.metodeChipTOn]}>{lb}</Text>
@@ -886,7 +886,7 @@ function BonTagihan({ navigation }: any) {
                     <View style={{ flex: 1, minWidth: 0 }}>
                       {g.rinci.length ? g.rinci.map((r, j) => (
                         <View key={j} style={s.rinciGrup}>
-                          <Text style={s.rinciTgl}>{r.tanggal}{r.kat === 'Diluar' ? ' · Di Luar' : ''}</Text>
+                          <Text style={s.rinciTgl}>{r.tanggal}{r.kat === 'Diluar' ? ' · Diluar' : ''}</Text>
                           {r.detail.map((d, k) => <Text key={k} style={s.rinciText}>{d}</Text>)}
                         </View>
                       )) : <Text style={s.rinciText}>{g.jenis === 'TU' ? 'Saldo TU, belum dipakai untuk tagihan' : 'Belum terhubung ke transaksi'}</Text>}
@@ -919,7 +919,7 @@ function BonTagihan({ navigation }: any) {
                         <Text style={s.itemNama}>{it.nama}</Text>
                         {it.rinci.map((r, j) => (
                           <View key={j} style={s.rinciGrup}>
-                            <Text style={s.rinciTgl}>{r.tanggal}{r.kat === 'Diluar' ? ' · Di Luar' : ''}</Text>
+                            <Text style={s.rinciTgl}>{r.tanggal}{r.kat === 'Diluar' ? ' · Diluar' : ''}</Text>
                             {r.detail.map((d, k) => <Text key={k} style={s.rinciText}>{d}</Text>)}
                           </View>
                         ))}
@@ -1488,7 +1488,7 @@ function CetakBon({ route, navigation }: any) {
     // yang gagal diberi pesan, bukan diam/diulang sebagai PDF.
     let uriGambar: string | null = null;
     try {
-      if (!(NativeModules as unknown as Record<string, unknown>).RNViewShot) throw new Error('Tangkap layar tidak tersedia');
+      if (!(NativeModules as unknown as Record<string, unknown>).RNViewShot) throw new Error('view-shot tidak tersedia');
       uriGambar = await captureRef(kertasRef, { format: 'png', quality: 1, result: 'tmpfile' });
     } catch {
       uriGambar = null;
@@ -1524,7 +1524,7 @@ function CetakBon({ route, navigation }: any) {
                 <Text style={s.buatBtnText}>Buat Bon</Text>
               </TouchableOpacity>
             </View>
-            <Text style={s.label}>Kepada Yth.</Text>
+            <Text style={s.label}>Kepada Yth</Text>
             <View style={s.kepadaWrap}>
               <TextInput
                 style={s.kepadaInput}
@@ -1685,7 +1685,7 @@ function CetakBon({ route, navigation }: any) {
             <View style={s.editorWrap}>
               <View style={s.editorHead}>
                 <Text style={s.editorLabel}>Transaksi</Text>
-                <TouchableOpacity onPress={() => setKeluar([])} activeOpacity={0.7}><Text style={s.editorReset}>Atur Ulang</Text></TouchableOpacity>
+                <TouchableOpacity onPress={() => setKeluar([])} activeOpacity={0.7}><Text style={s.editorReset}>Reset</Text></TouchableOpacity>
               </View>
               <View style={s.editorGrid}>
                 {rowsMentah.map((r, i) => {
@@ -1719,7 +1719,7 @@ function CetakBon({ route, navigation }: any) {
             </View>
             <View style={s.kopRule} />
             <View style={s.ythRow}>
-              <Text style={[s.ythLabel, { flex: ythLabelFlex, textAlign: 'right', paddingRight: 4 }]}>Kepada Yth.:</Text>
+              <Text style={[s.ythLabel, { flex: ythLabelFlex, textAlign: 'right', paddingRight: 4 }]}>Kepada Yth :</Text>
               <View style={{ flex: ythFlex, borderBottomWidth: 1, borderBottomColor: theme.colors.navy, borderStyle: 'dotted', paddingBottom: 2, overflow: 'hidden' }}>
                 {/* Ukuran nama selalu sama (15,5, dari s.ythNama)
                     dan garis titiknya pas sesudah nama (tataYth),
@@ -1835,7 +1835,7 @@ function CetakBon({ route, navigation }: any) {
                   {USAHA.kontak.map((k) => <Text key={k} style={s.kontakText}>{k}</Text>)}
                 </View>
               </View>
-              <Text style={s.hormat}>Hormat kami{'\n\n'}Rudi</Text>
+              <Text style={s.hormat}>Hormat Kami{'\n\n'}Rudi</Text>
             </View>
           </View>
 

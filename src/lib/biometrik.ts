@@ -27,7 +27,7 @@ export async function mintaSidikJari(pesan: string): Promise<boolean> {
     const r = await LocalAuthentication.authenticateAsync({
       promptMessage: pesan,
       cancelLabel: 'Batal',
-      fallbackLabel: 'Pakai PIN/kata sandi perangkat',
+      fallbackLabel: 'Pakai PIN/password perangkat',
       disableDeviceFallback: false,
     });
     return r.success;

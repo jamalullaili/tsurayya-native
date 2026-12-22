@@ -568,11 +568,11 @@ function FormBarang({ target, onClose, onSaved, onBerubah }: {
       <InputTeks value={nama} onChangeText={setNama} placeholder="Nama barang" refInput={namaRef} onEnter={() => dusRef.current?.focus()} />
       <View style={s.duaKolom}>
         <View style={{ flex: 1 }}>
-          <Label teks="Dus/Koli" />
+          <Label teks="Dus/Coli" />
           <InputAngka value={dus} onChangeText={setDus} placeholder="0" refInput={dusRef} onEnter={() => qtyRef.current?.focus()} />
         </View>
         <View style={{ flex: 1 }}>
-          <Label teks="Jumlah" />
+          <Label teks="Qty" />
           <InputDesimal value={qty} onChangeText={setQty} placeholder="200" refInput={qtyRef} onEnter={() => modalRef.current?.focus()} />
         </View>
       </View>
@@ -710,7 +710,7 @@ function FormPengecer({ target, semua, onClose, onSaved, onBerubah }: {
       </>) : null}
       <View style={s.duaKolom}>
         <View style={{ flex: 1 }}>
-          <Label teks="Jumlah" />
+          <Label teks="Qty" />
           <InputDesimal value={qty} onChangeText={ubahQty} placeholder="0" refInput={qtyRef} onEnter={() => hargaRef.current?.focus()} />
         </View>
         <View style={{ flex: 1 }}>
@@ -832,7 +832,7 @@ function FormDiluar({ target, tanggal, semua, onClose, onSaved, onBerubah }: {
   }) : undefined;
 
   return (
-    <Kerangka judul={d ? 'Edit Di Luar' : 'Tambah Di Luar'} onClose={onClose} onSimpan={simpan} onSimpanLagi={simpanLagi} onHapus={hapus} sibuk={sibuk}>
+    <Kerangka judul={d ? 'Edit Diluar' : 'Tambah Diluar'} onClose={onClose} onSimpan={simpan} onSimpanLagi={simpanLagi} onHapus={hapus} sibuk={sibuk}>
       <Label teks="Nama" />
       <InputTeks value={nama} onChangeText={setNama} placeholder="Ketik nama" refInput={namaRef} onEnter={() => { if (mode === 'Nominal') nominalRef.current?.focus(); else if (items.length) fokusItem(0, 'nama'); else simpan(); }} />
       {saranTampil.length > 0 ? (
@@ -855,7 +855,7 @@ function FormDiluar({ target, tanggal, semua, onClose, onSaved, onBerubah }: {
         <View style={s.itemTabel}>
           <View style={s.tigaKolom}>
             <View style={{ flex: 1.5 }}><Text style={s.itemKolomLabel}>Barang</Text></View>
-            <View style={{ flex: 0.8 }}><Text style={s.itemKolomLabel}>Jumlah</Text></View>
+            <View style={{ flex: 0.8 }}><Text style={s.itemKolomLabel}>Qty</Text></View>
             <View style={{ flex: 1.1 }}><Text style={s.itemKolomLabel}>Harga</Text></View>
             <View style={{ width: 30 }} />
           </View>
@@ -1068,7 +1068,7 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
       if (!a || a.lunas) continue;
       const sisa = sisaDiluar(x, alok);
       if (sisa <= 0 && a.status !== 'TU') continue;
-      const labelBarang = (x.items ?? []).map((i) => i.nama).filter(Boolean).join(', ') || 'Di Luar';
+      const labelBarang = (x.items ?? []).map((i) => i.nama).filter(Boolean).join(', ') || 'Diluar';
       out.push({ key: 'D' + x.id, side: 'D', rid: x.id, hari: x.hari ?? '', sisa, total: totalDiluar(x), status: a.status, label: `${formatTanggal(x.hari)} · ${labelBarang}` });
     }
     const hasil = out.sort((a, b) => (a.hari || '').localeCompare(b.hari || ''));
@@ -1110,7 +1110,7 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
           const x = semua.diluar.find((xx) => xx.id === rid);
           const a = alok.diluar.get(rid);
           if (!x || !a) continue;
-          const labelBarang = (x.items ?? []).map((i) => i.nama).filter(Boolean).join(', ') || 'Di Luar';
+          const labelBarang = (x.items ?? []).map((i) => i.nama).filter(Boolean).join(', ') || 'Diluar';
           milik.push({ key, side, rid, hari: x.hari ?? '', sisa: sisaDiluar(x, alok), total: totalDiluar(x), status: a.lunas ? (a.rincian.some((r) => r.jenis === 'TU') ? 'TU' : 'Belum') : a.status, label: `${formatTanggal(x.hari)} · ${labelBarang}` });
         }
       }
@@ -1498,7 +1498,7 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
             <Text style={s.cekJudul}>Pilih transaksi yang dilunasi</Text>
             <View style={{ flexDirection: 'row', gap: 12 }}>
               <TouchableOpacity onPress={() => setPilih(new Set(items.map((i) => i.key)))} activeOpacity={0.7}><Text style={s.cekLink}>Semua</Text></TouchableOpacity>
-              <TouchableOpacity onPress={() => setPilih(new Set())} activeOpacity={0.7}><Text style={s.cekLink}>Atur Ulang</Text></TouchableOpacity>
+              <TouchableOpacity onPress={() => setPilih(new Set())} activeOpacity={0.7}><Text style={s.cekLink}>Reset</Text></TouchableOpacity>
             </View>
           </View>
           {items.length === 0 ? <Text style={s.cekKosong}>Tidak ada yang belum dibayar.</Text> : items.map((it, idx) => {
@@ -1562,7 +1562,7 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
       <View style={s.duaKolom}>
         <View style={{ flex: 1 }}>
           <Label teks="Metode" />
-          <Pilihan opsi={[{ nilai: 'Cash', label: 'Tunai' }, { nilai: 'Tf', label: 'TF' }]} nilai={metode} onPilih={setMetode} />
+          <Pilihan opsi={[{ nilai: 'Cash', label: 'Cash' }, { nilai: 'Tf', label: 'Tf' }]} nilai={metode} onPilih={setMetode} />
         </View>
         <View style={{ flex: 1 }}>
           <Label teks="Status" />
@@ -1594,7 +1594,7 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
               <View key={g.gk} style={[s.riwayatBaris, sedang ? { backgroundColor: '#eef2ff' } : null]}>
                 <View style={{ flex: 1, minWidth: 0 }}>
                   <Text style={s.riwayatJumlah}>{formatRupiah(g.total)}{sedang ? ' · sedang diedit' : ''}</Text>
-                  <Text style={s.riwayatSub}>{formatTanggal(first.tgl)} · {/^tf$/i.test(String(first.metode || '').trim()) ? 'TF' : 'Tunai'}</Text>
+                  <Text style={s.riwayatSub}>{formatTanggal(first.tgl)} · {/^tf$/i.test(String(first.metode || '').trim()) ? 'Tf' : 'Cash'}</Text>
                 </View>
                 <View style={[s.lencana, first.niat === 'TU' ? s.lencanaTU : s.lencanaLunas]}>
                   <Text style={[s.lencanaTeks, first.niat === 'TU' ? { color: '#9a3412' } : { color: '#065f46' }]}>{first.niat === 'TU' ? 'TU' : 'Lunas'}</Text>

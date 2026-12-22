@@ -346,9 +346,9 @@ export default function DashboardScreen({ navigation }: any) {
   }, [bacaSaja, drive.terhubung, drive.versiToken]);
 
   const onDriveBackup = useCallback(async () => {
-    if (bacaSaja) { Alert.alert('Mode hanya lihat', 'Akun ini hanya bisa melihat data, tidak bisa mencadangkan ke Google Drive.'); return; }
+    if (bacaSaja) { Alert.alert('Mode hanya lihat', 'Akun ini hanya bisa melihat data, tidak bisa backup ke Google Drive.'); return; }
     if (!drive.terhubung) { setDriveStatus('Hubungkan Google Drive dulu.'); return; }
-    setDriveBusy(true); setDriveStatus('Membuat cadangan ke Google Drive…');
+    setDriveBusy(true); setDriveStatus('Membuat backup ke Google Drive...');
     try {
       const data = await kumpulkanCadangan();
       const nama = PREFIX_FILE_APP + new Date().toISOString().replace(/[:.]/g, '-') + '.json';
@@ -364,7 +364,7 @@ export default function DashboardScreen({ navigation }: any) {
   }, [bacaSaja, drive, terapkanDaftarDrive]);
 
   const onDriveList = useCallback(async () => {
-    if (bacaSaja) { Alert.alert('Mode hanya lihat', 'Akun ini hanya bisa melihat data, tidak bisa melihat cadangan Google Drive.'); return; }
+    if (bacaSaja) { Alert.alert('Mode hanya lihat', 'Akun ini hanya bisa melihat data, tidak bisa melihat backup Google Drive.'); return; }
     if (!drive.terhubung) { setDriveStatus('Hubungkan Google Drive dulu.'); return; }
     setDriveBusy(true);
     try {
@@ -381,7 +381,7 @@ export default function DashboardScreen({ navigation }: any) {
     // Pilihan harus benar-benar ada di daftar terakhir.
     if (!drivePilih || !driveFiles.some((f) => f.id === drivePilih)) {
       setDrivePilih('');
-      setDriveStatus('Pilihan cadangan sudah tidak ada di daftar. Tekan Lihat Cadangan lalu pilih lagi.');
+      setDriveStatus('Pilihan cadangan sudah tidak ada di daftar. Tekan Lihat Backup lalu pilih lagi.');
       return;
     }
     setDriveBusy(true);
@@ -445,7 +445,7 @@ export default function DashboardScreen({ navigation }: any) {
           <Image source={LOGO} style={s.kopLogo} resizeMode="contain" />
           <View style={{ flex: 1, minWidth: 0, paddingRight: 16 }}>
             <BarisRataKiriKanan teks="ATS-TSURAYYA" style={s.kopNama} perHuruf />
-            <BarisRataKiriKanan teks="Pemasok dan Distributor Hasil Bumi" style={s.kopTagline} wadahStyle={{ marginTop: 4 }} />
+            <BarisRataKiriKanan teks="Supplier dan Distributor Hasil Bumi" style={s.kopTagline} wadahStyle={{ marginTop: 4 }} />
             <Text style={s.kopBlok}>BLOK H NO. 54</Text>
             <BarisRataKiriKanan teks="Pasar Induk Sayur Mayur Kramat Jati -" style={s.kopAlamat} wadahStyle={{ marginTop: 2 }} />
             <Text style={s.kopAlamatBawah}>Jakarta Timur - DKI Jakarta</Text>
@@ -537,7 +537,7 @@ export default function DashboardScreen({ navigation }: any) {
           <View style={{ flex: 1, minWidth: 0 }}>
             <Text style={s.storeTitle}>{bacaSaja ? 'Penyimpanan & Akun' : 'Penyimpanan & Cadangan'}</Text>
             <Text style={s.storeStatus}>{bacaSaja ? 'Akun hanya lihat — ekspor & cadangan khusus admin.' : pesanBackup(backupTerakhir)}</Text>
-            <Text style={s.storeSub}>{bacaSaja ? 'Lokal · Awan' : 'Lokal · Awan · Google Drive · JSON'}</Text>
+            <Text style={s.storeSub}>{bacaSaja ? 'Lokal · Cloud' : 'Lokal · Cloud · Google Drive · JSON'}</Text>
           </View>
           <Text style={s.storeLink}>{storageOpen ? 'Tutup' : 'Lihat semua'}</Text>
           <FaIcon name="chevron-down" size={15} color={theme.colors.muted} style={{ transform: [{ rotate: storageOpen ? '180deg' : '0deg' }] }} />
@@ -546,18 +546,18 @@ export default function DashboardScreen({ navigation }: any) {
           <View style={{ marginTop: 12, gap: 10 }}>
             <View style={s.storeCard}>
               <View style={s.storeCardHead}>
-                <Text style={s.storeCardTitle}>Penyimpanan &amp; Awan</Text>
+                <Text style={s.storeCardTitle}>Penyimpanan &amp; Cloud</Text>
                 <Text style={s.storeBadge}>Lokal utama</Text>
               </View>
               <View style={s.storeBox}>
-                <Text style={s.storeBoxText}>{session?.user.email ? `Awan: ${session.user.email}` : 'Awan belum terhubung.'}</Text>
+                <Text style={s.storeBoxText}>{session?.user.email ? `Cloud: ${session.user.email}` : 'Cloud belum terhubung.'}</Text>
                 {session?.user.email ? (
                   <Text style={[s.storeBoxText, { marginTop: 4, fontWeight: '700', color: peran === 'admin' ? '#047857' : '#b45309' }]}>
                     {peran === 'admin' ? 'Peran: Admin — bisa tambah, edit, hapus & bayar.' : 'Peran: Hanya lihat — tidak bisa mengubah data.'}
                   </Text>
                 ) : null}
                 {!bacaSaja ? (
-                  <Text style={[s.storeBoxText, { marginTop: 4 }]}>Cadangan awan aplikasi tersimpan sebagai berkas JSON di Google Drive — gunakan bagian Google Drive di bawah, terhubung ke akun Google yang sama.</Text>
+                  <Text style={[s.storeBoxText, { marginTop: 4 }]}>Cadangan cloud aplikasi tersimpan sebagai berkas JSON di Google Drive — gunakan bagian Google Drive di bawah, terhubung ke akun Google yang sama.</Text>
                 ) : null}
                 {session?.user.email ? (
                   <TouchableOpacity style={[s.storeBtn, (keluarBusy || driveBusy || cadBusy !== null) && s.actBtnMati]} activeOpacity={0.8}
@@ -571,20 +571,20 @@ export default function DashboardScreen({ navigation }: any) {
             {!bacaSaja ? (
             <View style={s.storeCard}>
               <View style={s.storeCardHead}>
-                <Text style={s.storeCardTitle}>Google Drive · Cadangan tambahan</Text>
+                <Text style={s.storeCardTitle}>Google Drive · Backup tambahan</Text>
                 <Text style={s.storeBadge}>JSON</Text>
               </View>
-              <Text style={s.storeBoxText}>{driveStatus || 'Belum terhubung. Hubungkan akun Google untuk mengaktifkan cadangan Drive.'}</Text>
+              <Text style={s.storeBoxText}>{driveStatus || 'Belum terhubung. Hubungkan akun Google untuk mengaktifkan backup Drive.'}</Text>
               <TouchableOpacity style={[s.actBtn, s.actBtnLight, { marginTop: 8 }, (hubungBusy || driveBusy || cadBusy !== null) && s.actBtnMati]} activeOpacity={0.8}
                 disabled={hubungBusy || driveBusy || cadBusy !== null} onPress={onHubungkanDrive}>
                 <Text style={s.actBtnTextDark}>{hubungBusy ? 'Menghubungkan…' : drive.terhubung ? 'Perbarui izin Google Drive' : 'Hubungkan Google Drive'}</Text>
               </TouchableOpacity>
               <View style={s.actRow}>
                 <TouchableOpacity style={[s.actBtn, s.actBtnNavy, (!drive.terhubung || driveBusy) && s.actBtnMati]} activeOpacity={0.8} disabled={!drive.terhubung || driveBusy} onPress={onDriveBackup}>
-                  <Text style={s.actBtnText}>Cadangkan Sekarang</Text>
+                  <Text style={s.actBtnText}>Backup Sekarang</Text>
                 </TouchableOpacity>
                 <TouchableOpacity style={[s.actBtn, s.actBtnLight, (!drive.terhubung || driveBusy) && s.actBtnMati]} activeOpacity={0.8} disabled={!drive.terhubung || driveBusy} onPress={onDriveList}>
-                  <Text style={s.actBtnTextDark}>Lihat Cadangan</Text>
+                  <Text style={s.actBtnTextDark}>Lihat Backup</Text>
                 </TouchableOpacity>
               </View>
               {driveFiles.length ? (

@@ -6,7 +6,7 @@ import * as SecureStore from 'expo-secure-store';
 // Aturan baca mengikuti pola buku yang dijelaskan Jamalul 9 Des 2026:
 // - Per hari per pengirim: kepala nama digarisbawahi + "Oks" = ongkos.
 // - Per barang: ringkasan dus + total qty, lalu daftar pembeli
-//   "nama qty @harga"; angka kecil di depan qty = jumlah dus/koli.
+//   "nama qty @harga"; angka kecil di depan qty = jumlah dus/coli.
 // - "Lp" = Lapak; "Du" = UANG LAPAK: total uangnya yang berlaku,
 //   harga menyesuaikan total (bukan qty x harga).
 // - "Ss" bertanggal lain = sisa yang terjual belakangan di tanggal itu.
@@ -70,7 +70,7 @@ const PROMPT = `Kamu membaca foto buku catatan penjualan harian tulisan tangan (
 1. Kepala halaman biasanya berisi hari & tanggal (mis. "Senin 7 Des 26") → keluarkan sebagai "tanggal" format yyyy-mm-dd.
 2. Catatan terkelompok per PENGIRIM: nama pengirim digarisbawahi (contoh: "P. Imam Kbm", "P. Kayun Tmgg", "P. Karmidi Blt") dan di dekatnya ada "Oks: <angka>" = ongkos pengirim itu.
 3. Di bawah pengirim ada kelompok per BARANG (contoh: Ori, Tv, Rm, Asm, Spa, Sp, Chk, Cenk, Tijo). Ringkasan barang kadang ditulis di margin: nama barang + jumlah dus + total qty dalam kurung, mis. "Ori 8d (320)" = barang Ori, 8 dus, total 320 kg.
-4. Di bawah barang ada daftar PEMBELI, satu baris per pembeli: "Nama qty @harga", mis. "H. SK 80 °70" = pembeli H. SK membeli 80 kg @ Rp70.000/kg. Angka kecil terangkat SEBELUM qty (superscript, mis. ²80 atau ⁵150) = jumlah dus/koli pembeli itu → field "dus".
+4. Di bawah barang ada daftar PEMBELI, satu baris per pembeli: "Nama qty @harga", mis. "H. SK 80 °70" = pembeli H. SK membeli 80 kg @ Rp70.000/kg. Angka kecil terangkat SEBELUM qty (superscript, mis. ²80 atau ⁵150) = jumlah dus/coli pembeli itu → field "dus".
 5. Baris "Lp = ..." adalah penjualan LAPAK: "lapak": true, "lapakJenis": "Lapak", "nama": "". Baris "Lp II" sama, tetapi "lapakJenis": "Lapak II". Di dekatnya "Du: <angka>" = total uang lapak (yang berlaku). Untuk Lapak, "totalTertulis" = nilai Du dalam rupiah penuh, dan "harga" = harga per kg yang tertulis bila ada. WAJIB: SETIAP baris Lp pada foto HARUS muncul sebagai pembeli lapak pada barangnya — jangan pernah melewatkan baris Lp, termasuk Lp yang qty-nya ditulis sebagai pecahan/pembagi di bawah nama barang.
 6. Baris bertanda "Ss" dengan tanggal lain (mis. "8/12 Ss: 87 °68") = sisa barang yang terjual pada tanggal lain itu → pembeli dengan "tanggalLain" format yyyy-mm-dd (tahun mengikuti tanggal halaman). WAJIB: bila baris Ss tidak ada nama pembelinya, isi "nama" dengan "Ss" — JANGAN dikosongkan.
 7. UANG: buku memakai singkatan ribuan. Harga seperti "68" berarti Rp68.000; total seperti "7.684" berarti Rp7.684.000; tetapi "66.250" sebagai harga berarti Rp66.250 (bukan ribuan). Gunakan cek silang qty x harga ≈ total untuk memutuskan skala. KELUARKAN SEMUA UANG DALAM RUPIAH PENUH (bilangan bulat, tanpa titik).

@@ -753,7 +753,7 @@ export default function NotaScreen({ route, navigation }: any) {
                       <View>
                         <View style={s.thRow}>
                           <Text style={[s.th, s.cNo]}>No</Text><Text style={[s.th, s.cBarang]}>Barang</Text>
-                          <Text style={[s.th, s.cQty]}>Jml</Text><Text style={[s.th, s.cModalKg]}>Modal / kg</Text>
+                          <Text style={[s.th, s.cQty]}>Qty</Text><Text style={[s.th, s.cModalKg]}>Modal / kg</Text>
                           <Text style={[s.th, s.cModalTot]}>Modal total</Text><Text style={[s.th, s.cJual]}>Hasil penjualan</Text>
                         </View>
                         {rows.length === 0 ? <Text style={s.emptyCell}>Belum ada barang masuk.</Text> : (() => { let no = 0; return rows.map((r, ri) => { if (r.primer) no += 1; return (
@@ -862,7 +862,7 @@ export default function NotaScreen({ route, navigation }: any) {
                               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
                                 {[...new Set(data!.setoran
                                   .filter((x) => x.hari === tanggal && kunciNama(data!.pengirim.find((pp) => pp.id === x.pengirim_id)?.nama) === kunciNama(p.nama))
-                                  .map((x) => (x.metode === 'Cash' ? 'Tunai' : 'TF')))].map((ket) => (
+                                  .map((x) => (x.metode === 'Cash' ? 'Cash' : 'Tf')))].map((ket) => (
                                   <Text key={ket} style={s.ketBadge}>{ket}</Text>
                                 ))}
                               </View>

@@ -356,7 +356,7 @@ export function UangMakanIsi({ header }: { header?: React.ReactNode }) {
                     <PemilihTanggal nilai={form.mulai} onUbah={(iso) => setForm({ ...form, mulai: iso })} kecil />
                   </View>
                   <View style={{ flex: 1, justifyContent: 'flex-end' }}>
-                    <Text style={s.previewTxt}>Untuk periode yang terlewat, mundurkan tanggal ini.</Text>
+                    <Text style={s.previewTxt}>Untuk periode kelewat, mundurkan tanggal ini.</Text>
                   </View>
                 </View>
                 {pv && pv.hari > 0 ? (

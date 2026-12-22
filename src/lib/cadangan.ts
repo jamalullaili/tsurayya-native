@@ -99,7 +99,7 @@ export function pesanBackup(terakhir: number): string {
 async function bagikanFile(nama: string, isi: string, mimeType: string, dialogTitle: string) {
   const uri = `${FileSystem.cacheDirectory}${nama}`;
   await FileSystem.writeAsStringAsync(uri, isi, { encoding: FileSystem.EncodingType.UTF8 });
-  if (!(await Sharing.isAvailableAsync())) throw new Error('Berbagi berkas tidak tersedia di perangkat ini.');
+  if (!(await Sharing.isAvailableAsync())) throw new Error('Berbagi file tidak tersedia di perangkat ini.');
   await Sharing.shareAsync(uri, { mimeType, dialogTitle, UTI: mimeType === 'application/json' ? 'public.json' : 'public.comma-separated-values-text' });
 }
 
@@ -169,7 +169,7 @@ export async function eksporCsvCadangan(): Promise<string> {
   const barangById = new Map(barang.map((b) => [b.id, b]));
   const pengirimById = new Map(pengirim.map((p) => [p.id, p]));
   const esc = (v: unknown) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
-  const head = ['Tanggal', 'Pengirim', 'Barang', 'Jenis', 'Pengecer', 'Jumlah', 'Harga', 'Total', 'Jumlah Bayar', 'Status', 'Tanggal Bayar'];
+  const head = ['Tanggal', 'Pengirim', 'Barang', 'Jenis', 'Pengecer', 'Qty', 'Harga', 'Total', 'Jumlah Bayar', 'Status', 'Tanggal Bayar'];
   // Kolom Tanggal = tanggal barang seperti ekspor web; `hari` transaksi
   // di aplikasi adalah tanggal ambil (hanya untuk Bon/Cetak Bon).
   const hariTrx = (t: TransaksiPengecer) => (t.barang_masuk_id ? barangById.get(t.barang_masuk_id)?.hari : undefined) || t.hari || '';
@@ -199,10 +199,10 @@ export interface RingkasanCadangan { total: number; perTabel: Array<{ tabel: str
 /** Periksa ketat format file cadangan aplikasi ini (siapkanCadangan versi aplikasi). */
 export function validasiCadangan(teks: string): { data: CadanganAts; ringkasan: RingkasanCadangan } {
   let d: any;
-  try { d = JSON.parse(teks); } catch { throw new Error('Berkas bukan JSON yang valid.'); }
-  if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('Berkas bukan objek cadangan yang valid.');
+  try { d = JSON.parse(teks); } catch { throw new Error('File bukan JSON yang valid.'); }
+  if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('File bukan objek cadangan yang valid.');
   if (d.format !== FORMAT_CADANGAN || d.versi !== 1 || !d.tabel || typeof d.tabel !== 'object' || Array.isArray(d.tabel)) {
-    throw new Error('Format cadangan tidak dikenali. Hanya berkas hasil "Simpan JSON" aplikasi ini yang bisa dipulihkan.');
+    throw new Error('Format cadangan tidak dikenali. Hanya file hasil "Simpan JSON" aplikasi ini yang bisa dipulihkan.');
   }
   const perTabel: RingkasanCadangan['perTabel'] = [];
   let total = 0;

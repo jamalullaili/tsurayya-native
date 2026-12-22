@@ -33,7 +33,7 @@ interface Data {
 }
 
 /** Normalisasi metode pembayaran web: 'Tf'/'TF' -> 'TF', selain itu 'Cash'. */
-const normMetode = (m?: string | null) => (/^tf$/i.test(String(m || '').trim()) ? 'TF' : 'Tunai');
+const normMetode = (m?: string | null) => (/^tf$/i.test(String(m || '').trim()) ? 'TF' : 'Cash');
 
 /**
  * Label metode untuk satu baris dari rincian pembayaran yang benar-benar
@@ -433,7 +433,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
         aktif={tabP}
         onPilih={(id) => setTabP(id as 'penjualan' | 'lapak')}
         opsi={[
-          { id: 'penjualan', label: 'Penjualan', sub: 'Per pengirim & Di Luar', icon: <RiIcon name="shopping-cart-2-fill" size={17} color={tabP === 'penjualan' ? '#fff' : '#475569'} /> },
+          { id: 'penjualan', label: 'Penjualan', sub: 'Per pengirim & Diluar', icon: <RiIcon name="shopping-cart-2-fill" size={17} color={tabP === 'penjualan' ? '#fff' : '#475569'} /> },
           { id: 'lapak', label: 'Lapak', sub: 'Transaksi Lapak hari ini', icon: <PhIcon name="receipt" size={17} color={tabP === 'lapak' ? '#fff' : '#475569'} /> },
         ]}
       />
@@ -504,7 +504,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
               <View style={s.stripDivider} />
               <View style={s.stripCell}>
                 <RiIcon name="bar-chart-fill" size={19} color="#b45309" />
-                <Text style={s.stripLabel}>Total Di Luar</Text>
+                <Text style={s.stripLabel}>Total Diluar</Text>
                 <Text style={[s.stripVal, { color: '#b45309', fontSize: ukuranNilaiStrip(vm.diluarTotalHari) }]} numberOfLines={1}>{formatRupiah(vm.diluarTotalHari)}</Text>
               </View>
             </View>
@@ -533,12 +533,12 @@ export default function PenjualanScreen({ route, navigation }: any) {
           {vm.dayDiluar.length > 0 ? (
             <Card style={{ marginBottom: 12 }}>
               <View style={[s.lapakHead, { backgroundColor: '#b45309' }]}>
-                <Text style={s.lapakNama}>Di Luar</Text>
+                <Text style={s.lapakNama}>Diluar</Text>
                 <Text style={[s.lapakNilai, { color: '#ffffff' }]}>{formatRupiah(vm.diluarTotalHari)}</Text>
               </View>
               {vm.dayDiluar.map((x) => (
                 <View key={x.id} style={s.lapakRow}>
-                  <Text style={[s.lapakKet, { flex: 1, minWidth: 0 }]} numberOfLines={1}>{x.nama || 'Di Luar'}</Text>
+                  <Text style={[s.lapakKet, { flex: 1, minWidth: 0 }]} numberOfLines={1}>{x.nama || 'Diluar'}</Text>
                   <Text style={[s.lapakNilai, ]}>{formatRupiah(totalDiluar(x))}</Text>
                 </View>
               ))}
@@ -586,7 +586,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
               })}
               <TouchableOpacity onPress={() => pilihNavigasi('section-diluar')} activeOpacity={0.75}
                 style={[s.navChip, navAktif === 'section-diluar' ? { backgroundColor: '#b45309', borderColor: '#b45309' } : null]}>
-                <Text style={[s.navChipText, { color: navAktif === 'section-diluar' ? '#fff' : '#1e293b' }]} numberOfLines={1}>Di Luar</Text>
+                <Text style={[s.navChipText, { color: navAktif === 'section-diluar' ? '#fff' : '#1e293b' }]} numberOfLines={1}>Diluar</Text>
               </TouchableOpacity>
             </View>
           </Card>
@@ -626,7 +626,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
                 <View>
                   <View style={s.thRow}>
                     <Text numberOfLines={1} style={[s.th, s.bNo]}>No</Text><Text numberOfLines={1} style={[s.th, s.bNama]}>Barang</Text>
-                    <Text numberOfLines={1} style={[s.th, s.bDus]}>d/k</Text><Text numberOfLines={1} style={[s.th, s.bQty]}>Jml</Text>
+                    <Text numberOfLines={1} style={[s.th, s.bDus]}>d/c</Text><Text numberOfLines={1} style={[s.th, s.bQty]}>Qty</Text>
                     <Text numberOfLines={1} style={[s.th, s.bModal]}>Modal / kg</Text><Text numberOfLines={1} style={[s.th, s.bAksi]}>Aksi</Text>
                   </View>
                   {barang.length === 0 ? <Text style={s.emptyCell}>Belum ada barang masuk.</Text> : barang.map((b, i) => (
@@ -682,7 +682,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
                         <View>
                           <View style={s.thRow}>
                             <Text numberOfLines={1} style={[s.th, s.cNo]}>No</Text><Text numberOfLines={1} style={[s.th, s.cNama]}>Nama</Text>
-                            <Text numberOfLines={1} style={[s.th, s.cQty]}>Jml</Text><Text numberOfLines={1} style={[s.th, s.cHarga]}>Harga</Text>
+                            <Text numberOfLines={1} style={[s.th, s.cQty]}>Qty</Text><Text numberOfLines={1} style={[s.th, s.cHarga]}>Harga</Text>
                             <Text numberOfLines={1} style={[s.th, s.cTotal]}>Total</Text><Text numberOfLines={1} style={[s.th, s.cBayar]}>Jumlah bayar</Text>
                             <Text numberOfLines={1} style={[s.th, s.cStatus]}>Bayar</Text><Text numberOfLines={1} style={[s.th, s.cAksi]}>Aksi</Text>
                           </View>
@@ -750,8 +750,8 @@ export default function PenjualanScreen({ route, navigation }: any) {
           <View ref={(r) => { cardRefs.current['section-diluar'] = r; }} onLayout={catatPosisi('section-diluar')} style={s.pengirimCard}>
             <View style={[s.pengirimHead, { backgroundColor: '#92400e' }]}>
               <View style={{ flex: 1 }}>
-                <Text style={s.pengirimNama}>Di Luar</Text>
-                <Text style={s.diluarSub}>Utang di luar pengirim dan pengecer harian</Text>
+                <Text style={s.pengirimNama}>Diluar</Text>
+                <Text style={s.diluarSub}>Hutang di luar pengirim dan pengecer harian</Text>
               </View>
               <TouchableOpacity style={s.btnHeader} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'diluar' })}>
                 <Text style={s.btnHeaderText}>+ Tambah</Text>
@@ -765,7 +765,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
                   <Text numberOfLines={1} style={[s.th, s.cBayar]}>Jumlah bayar</Text><Text numberOfLines={1} style={[s.th, s.cStatus]}>Bayar</Text>
                   <Text numberOfLines={1} style={[s.th, s.cAksi]}>Aksi</Text>
                 </View>
-                {vm.dayDiluar.length === 0 ? <Text style={s.emptyCell}>Belum ada data Di Luar di hari ini.</Text> : vm.dayDiluar.map((x, i) => {
+                {vm.dayDiluar.length === 0 ? <Text style={s.emptyCell}>Belum ada data Diluar di hari ini.</Text> : vm.dayDiluar.map((x, i) => {
                   const a = data!.alok.diluar.get(x.id);
                   const bayar = a?.jumlah ?? 0;
                   const st = statusDiluar(x, data!.alok);

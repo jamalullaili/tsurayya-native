@@ -193,7 +193,7 @@ export function useGoogleDrive(aktif: boolean) {
       setKedaluwarsa(Date.now() + detik * 1000);
       setToken(t);
     } else if (response.type === 'error') {
-      setGalatAuth(response.error?.description || response.params?.error_description || response.params?.error || 'Masuk Google gagal.');
+      setGalatAuth(response.error?.description || response.params?.error_description || response.params?.error || 'Login Google gagal.');
     } else if (response.type === 'dismiss' || response.type === 'cancel') {
       // Sesi browser tertutup bisa berarti token sedang dalam perjalanan
       // lewat tautan dalam dari oauth.html — beri waktu sebentar sebelum
@@ -204,7 +204,7 @@ export function useGoogleDrive(aktif: boolean) {
         const pending = await SecureStore.getItemAsync(KUNCI_STATE).catch(() => null);
         if (!pending) return;
         await SecureStore.deleteItemAsync(KUNCI_STATE).catch(() => {});
-        setGalatAuth('Masuk Google dibatalkan.');
+        setGalatAuth('Login Google dibatalkan.');
       }, 2500);
       return () => clearTimeout(timer);
     }
@@ -213,13 +213,13 @@ export function useGoogleDrive(aktif: boolean) {
   const hubungkan = useCallback(async () => {
     if (!aktifRef.current) { setGalatAuth('Hanya admin yang bisa menghubungkan Google Drive.'); return; }
     setGalatAuth(null);
-    if (!request) { setGalatAuth('Permintaan masuk belum siap, coba lagi sebentar.'); return; }
+    if (!request) { setGalatAuth('Permintaan login belum siap, coba lagi sebentar.'); return; }
     await SecureStore.setItemAsync(KUNCI_STATE, stateLogin).catch(() => {});
     await promptAsync();
   }, [request, promptAsync, stateLogin]);
 
   const driveRequest = useCallback(async (url: string, options: RequestInit = {}): Promise<Response> => {
-    if (!aktifRef.current) throw new Error('Hanya admin yang bisa memakai cadangan Google Drive.');
+    if (!aktifRef.current) throw new Error('Hanya admin yang bisa memakai backup Google Drive.');
     if (!token) throw new Error('Belum terhubung ke Google Drive.');
     const res = await fetch(url, { ...options, headers: { ...(options.headers || {}), Authorization: `Bearer ${token}` } });
     if (!res.ok) {
@@ -242,7 +242,7 @@ export function useGoogleDrive(aktif: boolean) {
         body: JSON.stringify({ name: NAMA_FOLDER, mimeType: 'application/vnd.google-apps.folder' }),
       })).json();
     }
-    if (!folder?.id) throw new Error('Folder cadangan gagal dibuat.');
+    if (!folder?.id) throw new Error('Folder backup gagal dibuat.');
     folderRef.current = folder.id as string;
     return folderRef.current;
   }, [driveRequest]);
@@ -265,10 +265,10 @@ export function useGoogleDrive(aktif: boolean) {
       method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body,
     });
     const file = await res.json();
-    if (!file.id) throw new Error('Drive tidak mengembalikan ID berkas.');
+    if (!file.id) throw new Error('Drive tidak mengembalikan ID file.');
     // Verifikasi seperti web: isi di Drive harus sama dengan yang dikirim.
     const verifikasi = await (await driveRequest(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(file.id)}?alt=media`)).text();
-    if (verifikasi !== json) throw new Error('Verifikasi isi cadangan tidak cocok.');
+    if (verifikasi !== json) throw new Error('Verifikasi isi backup tidak cocok.');
     return file as DriveFile;
   }, [driveRequest, ensureFolder]);
 

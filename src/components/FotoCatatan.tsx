@@ -244,7 +244,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
       for (const b of p.barang) {
         if (!b.nama.trim()) { Alert.alert('Belum lengkap', `Ada nama barang kosong di ${p.nama}.`); return; }
         for (const r of b.pembeli) {
-          if (keDesimal(r.qty) <= 0) { Alert.alert('Belum lengkap', `Jumlah baris "${r.lapak ? r.lapakJenis : r.nama || '?'}" di barang ${b.nama} masih kosong.`); return; }
+          if (keDesimal(r.qty) <= 0) { Alert.alert('Belum lengkap', `Qty baris "${r.lapak ? r.lapakJenis : r.nama || '?'}" di barang ${b.nama} masih kosong.`); return; }
           if (!r.lapak && !r.nama.trim() && !r.tanggalLain) { Alert.alert('Belum lengkap', `Ada nama pembeli kosong di barang ${b.nama}.`); return; }
         }
       }
@@ -330,7 +330,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
         }
         if (!d.nama.trim() || !items.length) {
           if (d.nama.trim() || d.items.some((it) => it.nama.trim() || keDesimal(it.qty) > 0 || keAngka(it.harga) > 0)) {
-            dilewatiSimpan.push(`Di Luar "${d.nama.trim() || '(tanpa nama)'}" (${!d.nama.trim() ? 'nama kosong' : 'tidak ada item dengan jumlah'})`);
+            dilewatiSimpan.push(`Diluar "${d.nama.trim() || '(tanpa nama)'}" (${!d.nama.trim() ? 'nama kosong' : 'tidak ada item ber-qty'})`);
           }
           continue;
         }
@@ -479,12 +479,12 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                             </View>
                             <View style={s.labelKolomRow}>
                               <Text style={[s.labelKolom, { flex: 1 }]}>Dus</Text>
-                              <Text style={[s.labelKolom, { flex: 1 }]}>Jumlah total</Text>
+                              <Text style={[s.labelKolom, { flex: 1 }]}>Qty total</Text>
                               <Text style={[s.labelKolom, { flex: 1.4 }]}>Modal/kg</Text>
                             </View>
                             <View style={s.baris}>
                               <TextInput value={b.dus} onChangeText={(v) => setB(i, k, (x) => ({ ...x, dus: formatKetik(v) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Dus" placeholderTextColor="#94a3b8" keyboardType="numeric" />
-                              <TextInput value={b.qtyTotal} onChangeText={(v) => setB(i, k, (x) => ({ ...x, qtyTotal: formatKetikDesimal(v) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Jumlah" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" />
+                              <TextInput value={b.qtyTotal} onChangeText={(v) => setB(i, k, (x) => ({ ...x, qtyTotal: formatKetikDesimal(v) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" />
                               <TextInput value={b.modal} onChangeText={(v) => setB(i, k, (x) => ({ ...x, modal: formatKetik(v) }))} style={[s.input, { flex: 1.4 }]} placeholder="Modal/kg" placeholderTextColor="#94a3b8" keyboardType="numeric" />
                             </View>
                             {takKlop ? <Text style={s.ingat}>Jumlah pembeli {formatAngka(jumlah)} ≠ total buku {formatAngka(totalBuku)} — periksa lagi</Text> : null}
@@ -513,8 +513,8 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                                     <TouchableOpacity style={s.btnX} onPress={() => setB(i, k, (x) => ({ ...x, pembeli: x.pembeli.filter((_, j) => j !== l) }))}><Text style={s.btnXTeks}>×</Text></TouchableOpacity>
                                   </View>
                                   <View style={s.baris}>
-                                    <Text style={s.kolomLabel}>Jumlah</Text>
-                                    <TextInput value={r.qty} onChangeText={(v) => setBaris(i, k, l, (x) => ({ ...x, qty: formatKetikDesimal(v) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Jumlah" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" />
+                                    <Text style={s.kolomLabel}>Qty</Text>
+                                    <TextInput value={r.qty} onChangeText={(v) => setBaris(i, k, l, (x) => ({ ...x, qty: formatKetikDesimal(v) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" />
                                     <Text style={s.kolomLabel}>Harga</Text>
                                     <TextInput value={r.harga} onChangeText={(v) => setBaris(i, k, l, (x) => {
                                       const hargaBaru = formatKetik(v);
@@ -573,8 +573,8 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                   {diluar.map((d, i) => (
                     <View key={i} style={s.grup}>
                       <View style={s.baris}>
-                        <Text style={s.grupLabel}>Di Luar</Text>
-                        <NamaInput nilai={d.nama} daftar={namaPembeliLama} placeholder="Nama pembeli Di Luar" tebal
+                        <Text style={s.grupLabel}>Diluar</Text>
+                        <NamaInput nilai={d.nama} daftar={namaPembeliLama} placeholder="Nama pembeli Diluar" tebal
                           onUbah={(v) => setD(i, (x) => ({ ...x, nama: v }))} />
                         <TouchableOpacity style={s.btnX} onPress={() => setDiluar((arr) => arr.filter((_, j) => j !== i))}><Text style={s.btnXTeks}>×</Text></TouchableOpacity>
                       </View>
@@ -583,7 +583,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                           {rp(d.items.reduce((a, it) => a + Math.round(keDesimal(it.qty) * keAngka(it.harga)), 0))}
                         </Text>
                       </View>
-                      {d.items.length ? <Text style={[s.labelKolom, { textAlign: 'left', marginTop: 4, marginBottom: 4 }]}>Barang Di Luar</Text> : null}
+                      {d.items.length ? <Text style={[s.labelKolom, { textAlign: 'left', marginTop: 4, marginBottom: 4 }]}>Barang Diluar</Text> : null}
                       {d.items.map((it, k) => (
                         <View key={k}>
                           <View style={s.baris}>
@@ -592,8 +592,8 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                             <TouchableOpacity style={s.btnX} onPress={() => setD(i, (x) => ({ ...x, items: x.items.filter((_, j) => j !== k) }))}><Text style={s.btnXTeks}>×</Text></TouchableOpacity>
                           </View>
                           <View style={s.baris}>
-                            <Text style={s.kolomLabel}>Jumlah</Text>
-                            <TextInput value={it.qty} onChangeText={(v) => setD(i, (x) => ({ ...x, items: x.items.map((y, j) => (j === k ? { ...y, qty: formatKetikDesimal(v) } : y)) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Jumlah" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" />
+                            <Text style={s.kolomLabel}>Qty</Text>
+                            <TextInput value={it.qty} onChangeText={(v) => setD(i, (x) => ({ ...x, items: x.items.map((y, j) => (j === k ? { ...y, qty: formatKetikDesimal(v) } : y)) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" />
                             <Text style={s.kolomLabel}>Harga</Text>
                             <TextInput value={it.harga} onChangeText={(v) => setD(i, (x) => ({ ...x, items: x.items.map((y, j) => (j === k ? { ...y, harga: formatKetik(v) } : y)) }))} style={[s.input, { flex: 1.4 }]} placeholder="Harga" placeholderTextColor="#94a3b8" keyboardType="numeric" />
                           </View>
@@ -601,12 +601,12 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                         </View>
                       ))}
                       <TouchableOpacity style={s.btnMini} onPress={() => setD(i, (x) => ({ ...x, items: [...x.items, { nama: '', qty: '', harga: '' }] }))}>
-                        <Text style={s.btnMiniTeks}>+ Barang Di Luar</Text>
+                        <Text style={s.btnMiniTeks}>+ Barang Diluar</Text>
                       </TouchableOpacity>
                     </View>
                   ))}
                   <TouchableOpacity style={s.btnMini} onPress={() => setDiluar((arr) => [...arr, { nama: '', items: [{ nama: '', qty: '', harga: '' }] }])}>
-                    <Text style={s.btnMiniTeks}>+ Di Luar</Text>
+                    <Text style={s.btnMiniTeks}>+ Diluar</Text>
                   </TouchableOpacity>
                 </>
               ) : null}
