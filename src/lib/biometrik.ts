@@ -35,9 +35,22 @@ export async function mintaSidikJari(pesan: string): Promise<boolean> {
 }
 
 export async function simpanKredensial(email: string, sandi: string): Promise<void> {
-  await SecureStore.setItemAsync(K_EMAIL, email);
-  await SecureStore.setItemAsync(K_SANDI, sandi);
-  await SecureStore.setItemAsync(K_ADA, '1');
+  await SecureStore.setItemAsync(K_EMAIL, email, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
+  // Password diikat biometrik di keystore: membacanya sendiri memicu
+  // prompt sidik jari/PIN perangkat, bukan sekadar gerbang tampilan.
+  await SecureStore.setItemAsync(K_SANDI, sandi, {
+    keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+    requireAuthentication: true,
+    authenticationPrompt: 'Masuk ke ATS-TSURAYYA',
+  });
+  await SecureStore.setItemAsync(K_ADA, '2');
+}
+
+/** True bila password tersimpan sudah terikat biometrik (penanda '2').
+ *  Kredensial lama ('1') belum terikat: layar login meminta sidik
+ *  jari manual dulu, lalu menyimpannya ulang terikat. */
+export async function kredensialTerikatBiometrik(): Promise<boolean> {
+  try { return (await SecureStore.getItemAsync(K_ADA)) === '2'; } catch { return false; }
 }
 
 /** Ada kredensial sidik jari tersimpan? Hanya membaca penanda (dan, untuk
@@ -47,7 +60,7 @@ export async function adaKredensial(): Promise<boolean> {
     if (await SecureStore.getItemAsync(K_ADA)) return true;
     const email = await SecureStore.getItemAsync(K_EMAIL);
     if (!email) return false;
-    await SecureStore.setItemAsync(K_ADA, '1').catch(() => {});
+    await SecureStore.setItemAsync(K_ADA, '1').catch(() => {}); // lama, belum terikat
     return true;
   } catch { return false; }
 }

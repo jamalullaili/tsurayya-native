@@ -3,7 +3,7 @@ import { ActivityIndicator, Image, KeyboardAvoidingView, ScrollView, StyleSheet,
 import { BlurView } from 'expo-blur';
 import { useAuth } from '../context/AuthContext';
 import { PhIcon } from '../components/icons';
-import { adaKredensial, ambilKredensial, emailKredensial, hapusKredensial, mintaSidikJari, sidikJariSiap, simpanKredensial } from '../lib/biometrik';
+import { adaKredensial, ambilKredensial, emailKredensial, hapusKredensial, kredensialTerikatBiometrik, mintaSidikJari, sidikJariSiap, simpanKredensial } from '../lib/biometrik';
 import { theme } from '../theme';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -57,9 +57,18 @@ export default function LoginScreen() {
   const masukSidikJari = async () => {
     if (busy) return;
     setError(null);
-    const ok = await mintaSidikJari('Masuk ke ATS-TSURAYYA');
-    if (!ok) return;
+    // Password terikat biometrik: membacanya memicu prompt sendiri.
+    // Kredensial lama belum terikat: minta sidik jari manual dulu.
+    const terikat = await kredensialTerikatBiometrik();
+    if (!terikat) {
+      const ok = await mintaSidikJari('Masuk ke ATS-TSURAYYA');
+      if (!ok) return;
+    }
     const kred = await ambilKredensial();
+    if (kred && !terikat) {
+      // Naikkan kredensial lama jadi terikat biometrik.
+      await simpanKredensial(kred.email, kred.sandi).catch(() => {});
+    }
     if (!kred) { setAdaKred(false); return; }
     setBusy(true);
     try { await signIn(kred.email, kred.sandi); }

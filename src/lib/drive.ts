@@ -3,6 +3,7 @@ import { Linking } from 'react-native';
 import * as AuthSession from 'expo-auth-session';
 import * as WebBrowser from 'expo-web-browser';
 import * as SecureStore from 'expo-secure-store';
+import * as Crypto from 'expo-crypto';
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -35,7 +36,8 @@ export function uraiUrlOAuth(url: string): { token: string; detik: number; state
   const token = params.get('access_token') || '';
   const error = params.get('error_description') || params.get('error') || '';
   if (!token && !error) return null;
-  return { token, detik: Number(params.get('expires_in')) || 3600, state: params.get('state') || '', error };
+  const detikMentah = Number(params.get('expires_in')) || 3600;
+  return { token, detik: Math.min(7200, Math.max(60, detikMentah)), state: params.get('state') || '', error };
 }
 
 export interface DriveFile { id: string; name: string; createdTime?: string; }
@@ -114,10 +116,14 @@ export function useGoogleDrive(aktif: boolean) {
   // token masuk ke aplikasi; alamat ini harus didaftarkan di Google
   // Cloud Console pada Authorized redirect URIs Client ID web.
   const redirectUri = 'https://jamalullaili.github.io/ATS-TSURAYYA/oauth.html';
+  // State OAuth kriptografis (bukan Math.random). State yang sama
+  // dipakai request AuthSession dan penanda pending di SecureStore;
+  // penanda pending dibuang begitu token diterima, jadi token balik
+  // yang sama tidak bisa diputar ulang.
   const [stateLogin] = useState(() => {
     let diExpoGo = false;
     try { diExpoGo = AuthSession.makeRedirectUri().startsWith('exp://'); } catch { /* aplikasi terpasang */ }
-    return `ats-${diExpoGo ? 'expo' : 'app'}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
+    return `ats-${diExpoGo ? 'expo' : 'app'}-${Crypto.randomUUID()}`;
   });
   const tokenRef = useRef<string | null>(null);
   useEffect(() => { tokenRef.current = token; }, [token]);
@@ -169,7 +175,7 @@ export function useGoogleDrive(aktif: boolean) {
       if (hasil.token) {
         await SecureStore.setItemAsync(KUNCI_TOKEN, JSON.stringify({
           token: hasil.token, kedaluwarsa: Date.now() + hasil.detik * 1000,
-        })).catch(() => {});
+        }), { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY }).catch(() => {});
         setGalatAuth(null);
         setKedaluwarsa(Date.now() + hasil.detik * 1000);
         setToken(hasil.token);
@@ -185,9 +191,15 @@ export function useGoogleDrive(aktif: boolean) {
   useEffect(() => {
     if (!response || !aktifRef.current) return;
     if (response.type === 'success' && response.params?.access_token) {
+      // Jalur AuthSession pun wajib state cocok dengan login yang
+      // dimulai dari sini; token tanpa state yang benar dibuang.
+      if (response.params.state !== stateLogin) {
+        setGalatAuth('Login Google ditolak: state tidak cocok. Hubungkan lagi.');
+        return;
+      }
       const t = response.params.access_token;
-      const detik = Number(response.params.expires_in) || 3600;
-      SecureStore.setItemAsync(KUNCI_TOKEN, JSON.stringify({ token: t, kedaluwarsa: Date.now() + detik * 1000 })).catch(() => {});
+      const detik = Math.min(7200, Math.max(60, Number(response.params.expires_in) || 3600));
+      SecureStore.setItemAsync(KUNCI_TOKEN, JSON.stringify({ token: t, kedaluwarsa: Date.now() + detik * 1000 }), { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY }).catch(() => {});
       SecureStore.deleteItemAsync(KUNCI_STATE).catch(() => {});
       setGalatAuth(null);
       setKedaluwarsa(Date.now() + detik * 1000);
@@ -208,13 +220,13 @@ export function useGoogleDrive(aktif: boolean) {
       }, 2500);
       return () => clearTimeout(timer);
     }
-  }, [response]);
+  }, [response, stateLogin]);
 
   const hubungkan = useCallback(async () => {
     if (!aktifRef.current) { setGalatAuth('Hanya admin yang bisa menghubungkan Google Drive.'); return; }
     setGalatAuth(null);
     if (!request) { setGalatAuth('Permintaan login belum siap, coba lagi sebentar.'); return; }
-    await SecureStore.setItemAsync(KUNCI_STATE, stateLogin).catch(() => {});
+    await SecureStore.setItemAsync(KUNCI_STATE, stateLogin, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY }).catch(() => {});
     await promptAsync();
   }, [request, promptAsync, stateLogin]);
 

@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js';
 import { supabase, tetapkanPemilikCache } from '../lib/supabase';
 import { peranDariEmail, type Peran } from '../lib/peran';
 import { hapusTokenDrive } from '../lib/drive';
+import { hapusKunciGemini } from '../lib/bacaFoto';
 
 interface AuthCtx {
   session: Session | null;
@@ -39,7 +40,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // saat aplikasi dibuka lagi) tokennya tetap.
       const gantiAkun = userIdRef.current !== undefined && userIdRef.current !== idBaru;
       if (gantiAkun || (s && peranDariEmail(s.user.email) !== 'admin')) {
-        await hapusTokenDrive();
+        await Promise.all([hapusTokenDrive(), hapusKunciGemini()]);
       }
       if (userIdRef.current !== idBaru) {
         await tetapkanPemilikCache(idBaru);
@@ -69,7 +70,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       // Apa pun hasil keluarnya, cache akun ini tidak boleh tampil ke
       // akun berikutnya di perangkat yang sama.
       userIdRef.current = null;
-      await hapusTokenDrive();
+      await Promise.all([hapusTokenDrive(), hapusKunciGemini()]);
       await tetapkanPemilikCache(null);
     }
   };

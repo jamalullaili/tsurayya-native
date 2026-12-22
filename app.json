@@ -5,7 +5,8 @@
         "backgroundColor": "#ffffff",
         "foregroundImage": "./assets/adaptive-icon.png"
       },
-      "package": "com.jamalullaili.atstsurayya"
+      "package": "com.jamalullaili.atstsurayya",
+      "allowBackup": false
     },
     "icon": "./assets/icon.png",
     "ios": {

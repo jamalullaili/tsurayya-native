@@ -8,7 +8,7 @@ import { formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
 import { buatAlokasi, buatLapakBayar, hitungLabaPerBulan, hitungSetoranBelum, kunciNama, sisaDiluar, sisaTrx, type HasilSetorBelum } from '../lib/hitung';
 import {
   bacaBackupTerakhir, bacaTeksFile, catatBackupTerakhir, eksporCsvCadangan, kumpulkanCadangan,
-  pesanBackup, pulihkanCadangan, simpanJsonCadangan, teksRingkasan, validasiCadangan,
+  pesanBackup, pulihkanCadangan, simpanJsonCadangan, teksRingkasan, validasiCadangan, verifikasiChecksumCadangan,
 } from '../lib/cadangan';
 import { PREFIX_FILE_APP, useGoogleDrive, type DriveFile } from '../lib/drive';
 import type { BarangMasuk, Diluar, PecahanNota, Pembayaran, PembayaranRincian, Pengirim, SetoranPengirim, TransaksiPengecer, UangMakanAbsen, UangMakanBayar } from '../lib/types';
@@ -242,11 +242,15 @@ export default function DashboardScreen({ navigation }: any) {
   useFocusEffect(useCallback(() => { if (!bacaSaja) bacaBackupTerakhir().then(setBackupTerakhir).catch(() => {}); }, [bacaSaja]));
 
   // ---- Penyimpanan & Cadangan: perangkat ----
-  const terapkanPemulihan = useCallback((teks: string, sumber: string) => {
+  const terapkanPemulihan = useCallback(async (teks: string, sumber: string) => {
     // Akun hanya-lihat tidak boleh memulihkan cadangan (itu menulis data).
     if (bacaSaja) { Alert.alert('Mode hanya lihat', 'Akun ini hanya bisa melihat data, tidak bisa memulihkan cadangan.'); return; }
     let cek;
-    try { cek = validasiCadangan(teks); }
+    let checksumCocok = false;
+    try {
+      cek = validasiCadangan(teks);
+      checksumCocok = await verifikasiChecksumCadangan(cek.data);
+    }
     catch (e: any) { Alert.alert('Cadangan ditolak', `${e?.message ?? 'Format tidak valid'} Data aplikasi tidak diubah.`); return; }
     const tglDibuat = cek.ringkasan.exportedAt ? new Date(cek.ringkasan.exportedAt) : null;
     const dibuat = tglDibuat && !Number.isNaN(tglDibuat.getTime())
@@ -254,7 +258,7 @@ export default function DashboardScreen({ navigation }: any) {
       : (cek.ringkasan.exportedAt ?? 'tidak tercatat');
     Alert.alert(
       'Pulihkan cadangan?',
-      `${teksRingkasan(cek.ringkasan)}\n\nTotal ${cek.ringkasan.total} baris. Sumber: ${sumber}. Dibuat: ${dibuat}.\n\nPemulihan MENIMPA data aplikasi saat ini dengan isi cadangan (baris yang tidak ada di cadangan akan ditandai terhapus; tabel cadangan yang kosong dikosongkan). Lanjutkan?`,
+      `${teksRingkasan(cek.ringkasan)}\n\nTotal ${cek.ringkasan.total} baris. Sumber: ${sumber}. Dibuat: ${dibuat}. ${checksumCocok ? 'Checksum cocok.' : 'Cadangan lama tanpa checksum.'}\n\nPemulihan MENIMPA data aplikasi saat ini dengan isi cadangan (baris yang tidak ada di cadangan akan ditandai terhapus; tabel cadangan yang kosong dikosongkan). Lanjutkan?`,
       [
         { text: 'Batal', style: 'cancel' },
         {
@@ -300,7 +304,7 @@ export default function DashboardScreen({ navigation }: any) {
       const hasil = await DocumentPicker.getDocumentAsync({ type: 'application/json', copyToCacheDirectory: true });
       if (hasil.canceled || !hasil.assets?.length) return;
       const teks = await bacaTeksFile(hasil.assets[0].uri);
-      terapkanPemulihan(teks, 'berkas perangkat');
+      await terapkanPemulihan(teks, 'berkas perangkat');
     } catch (e: any) { Alert.alert('Muat JSON gagal', e?.message ?? 'Berkas tidak bisa dibaca.'); }
   }, [terapkanPemulihan, bacaSaja]);
 
@@ -387,7 +391,7 @@ export default function DashboardScreen({ navigation }: any) {
     setDriveBusy(true);
     try {
       const teks = await drive.downloadText(drivePilih);
-      terapkanPemulihan(teks, 'Google Drive');
+      await terapkanPemulihan(teks, 'Google Drive');
     } catch (e: any) { setDriveStatus(`Pemulihan gagal: ${e?.message ?? e}. Data aplikasi tidak diubah.`); }
     finally { setDriveBusy(false); }
   }, [bacaSaja, drive, drivePilih, driveFiles, terapkanPemulihan]);

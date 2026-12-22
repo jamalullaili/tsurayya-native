@@ -1,6 +1,8 @@
 import 'react-native-url-polyfill/auto';
 import { useSyncExternalStore } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
+import { buatPenyimpananSesiAman } from './keamananData';
 import { createClient } from '@supabase/supabase-js';
 
 // Sama persis dengan supabase-data.js di web publik ATS-TSURAYYA.
@@ -9,9 +11,21 @@ import { createClient } from '@supabase/supabase-js';
 const SUPABASE_URL = 'https://whxvywscqqvahiiszbkh.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_HdqAnyzcioy4VzMH8JDZ-A_6xkCpilT';
 
+// Sesi login di SecureStore terenkripsi (dipecah karena besar),
+// sesi lama AsyncStorage dimigrasi sekali. Cache data bisnis tetap
+// AsyncStorage app-private demi kecepatan; dibuang saat keluar/ganti akun.
+const penyimpananSesi = buatPenyimpananSesiAman(
+  {
+    getItem: (k) => SecureStore.getItemAsync(k),
+    setItem: (k, v) => SecureStore.setItemAsync(k, v, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY }),
+    removeItem: (k) => SecureStore.deleteItemAsync(k),
+  },
+  AsyncStorage,
+);
+
 export const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
-    storage: AsyncStorage,
+    storage: penyimpananSesi,
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,

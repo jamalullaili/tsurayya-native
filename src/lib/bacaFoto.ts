@@ -29,7 +29,7 @@ export async function ambilKunciGemini(): Promise<string> {
 }
 export async function simpanKunciGemini(k: string): Promise<void> {
   const v = k.trim();
-  if (v) await SecureStore.setItemAsync(K_KUNCI, v);
+  if (v) await SecureStore.setItemAsync(K_KUNCI, v, { keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY });
   else await SecureStore.deleteItemAsync(K_KUNCI);
 }
 
@@ -229,4 +229,10 @@ export async function bacaFotoCatatan(
   };
   if (!hasil.pengirim.length && !hasil.diluar.length) throw new Error('Tidak ada catatan penjualan yang terbaca dari foto ini. Coba foto lebih dekat dan tegak.');
   return hasil;
+}
+
+/** Buang kunci Gemini: dipanggil saat keluar, ganti akun, dan akun
+ *  hanya-lihat masuk, sama seperti token Drive. */
+export async function hapusKunciGemini(): Promise<void> {
+  await SecureStore.deleteItemAsync(K_KUNCI).catch(() => {});
 }

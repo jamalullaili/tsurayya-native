@@ -4,6 +4,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ambilTabel, invalidateCache, supabase, TABEL_ATS } from './supabase';
 import { buatAlokasi, statusTrx } from './hitung';
 import { peranDariEmail } from './peran';
+import { periksaStrukturCadangan, selCsv, stringKanonis } from './keamananData';
+import * as Crypto from 'expo-crypto';
 import type { BarangMasuk, Diluar, Pembayaran, Pengirim, TransaksiPengecer } from './types';
 
 // ============================================================================
@@ -28,6 +30,7 @@ export interface CadanganAts {
   format: typeof FORMAT_CADANGAN;
   versi: 1;
   exportedAt: string;
+  checksum?: string;
   tabel: Record<string, Array<Record<string, unknown>>>;
 }
 
@@ -74,11 +77,29 @@ async function pastikanAdminCadangan(): Promise<void> {
   }
 }
 
+async function hitungChecksumCadangan(data: CadanganAts): Promise<string> {
+  const isi = stringKanonis({ app: data.app, format: data.format, versi: data.versi, exportedAt: data.exportedAt, tabel: data.tabel });
+  return Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, isi);
+}
+
+/** Cadangan baru wajib checksum cocok; cadangan lama tanpa checksum
+ *  tetap boleh dipulihkan tetapi dilaporkan apa adanya ke pemanggil. */
+export async function verifikasiChecksumCadangan(data: CadanganAts): Promise<boolean> {
+  if (!data.checksum) return false;
+  const hitung = await hitungChecksumCadangan(data);
+  if (hitung.toLowerCase() !== data.checksum.toLowerCase()) {
+    throw new Error('Checksum cadangan tidak cocok: file berubah atau rusak. Pemulihan dibatalkan, data aplikasi tidak diubah.');
+  }
+  return true;
+}
+
 export async function kumpulkanCadangan(): Promise<CadanganAts> {
   await pastikanAdminCadangan();
   const tabel: CadanganAts['tabel'] = {};
   for (const t of TABEL_ATS) tabel[t] = await ambilSemuaBaris(t);
-  return { app: 'ATS-TSURAYYA', format: FORMAT_CADANGAN, versi: 1, exportedAt: new Date().toISOString(), tabel };
+  const data: CadanganAts = { app: 'ATS-TSURAYYA', format: FORMAT_CADANGAN, versi: 1, exportedAt: new Date().toISOString(), tabel };
+  data.checksum = await hitungChecksumCadangan(data);
+  return data;
 }
 
 export async function catatBackupTerakhir() {
@@ -168,7 +189,7 @@ export async function eksporCsvCadangan(): Promise<string> {
   const alok = buatAlokasi(pembayaran, trx, diluar);
   const barangById = new Map(barang.map((b) => [b.id, b]));
   const pengirimById = new Map(pengirim.map((p) => [p.id, p]));
-  const esc = (v: unknown) => '"' + String(v ?? '').replace(/"/g, '""') + '"';
+  const esc = selCsv;
   const head = ['Tanggal', 'Pengirim', 'Barang', 'Jenis', 'Pengecer', 'Qty', 'Harga', 'Total', 'Jumlah Bayar', 'Status', 'Tanggal Bayar'];
   // Kolom Tanggal = tanggal barang seperti ekspor web; `hari` transaksi
   // di aplikasi adalah tanggal ambil (hanya untuk Bon/Cetak Bon).
@@ -198,36 +219,14 @@ export interface RingkasanCadangan { total: number; perTabel: Array<{ tabel: str
 
 /** Periksa ketat format file cadangan aplikasi ini (siapkanCadangan versi aplikasi). */
 export function validasiCadangan(teks: string): { data: CadanganAts; ringkasan: RingkasanCadangan } {
+  if (teks.length > 50_000_000) throw new Error('File cadangan terlalu besar. Pemulihan dibatalkan untuk melindungi data.');
   let d: any;
   try { d = JSON.parse(teks); } catch { throw new Error('File bukan JSON yang valid.'); }
-  if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('File bukan objek cadangan yang valid.');
-  if (d.format !== FORMAT_CADANGAN || d.versi !== 1 || !d.tabel || typeof d.tabel !== 'object' || Array.isArray(d.tabel)) {
-    throw new Error('Format cadangan tidak dikenali. Hanya file hasil "Simpan JSON" aplikasi ini yang bisa dipulihkan.');
-  }
-  const perTabel: RingkasanCadangan['perTabel'] = [];
-  let total = 0;
-  for (const t of TABEL_ATS) {
-    const rows = d.tabel[t];
-    // Tabel yang ABSEN ditolak: cadangan tidak utuh, memulihkannya
-    // diam-diam membiarkan tabel itu berisi data sekarang. Tabel yang
-    // hadir tapi kosong sah: pemulihan mengosongkan tabel itu, persis
-    // seperti yang dijanjikan dialog konfirmasi.
-    if (rows === undefined) throw new Error(`Cadangan tidak utuh: bagian "${t}" tidak ada. Pemulihan dibatalkan untuk melindungi data.`);
-    if (!Array.isArray(rows)) throw new Error(`Bagian "${t}" pada cadangan tidak valid.`);
-    const idTerlihat = new Set<string>();
-    for (const r of rows) {
-      if (!r || typeof r !== 'object' || Array.isArray(r)
-        || typeof (r as any).id !== 'string' || !(r as any).id.trim()) {
-        throw new Error(`Ada baris "${t}" pada cadangan tanpa id yang valid.`);
-      }
-      if (idTerlihat.has((r as any).id)) throw new Error(`Ada id dobel "${(r as any).id}" pada bagian "${t}" cadangan.`);
-      idTerlihat.add((r as any).id);
-    }
-    perTabel.push({ tabel: t, jumlah: rows.length });
-    total += rows.length;
-  }
-  // Sama seperti web: cadangan kosong ditolak untuk melindungi data.
-  if (total === 0) throw new Error('Cadangan tampak kosong. Pemulihan dibatalkan untuk melindungi data.');
+  // Struktur ketat: tabel/kolom asing, tipe nilai salah, id dobel,
+  // dan tabel hilang semuanya ditolak sebelum restore menulis apa pun.
+  periksaStrukturCadangan(d, FORMAT_CADANGAN);
+  const perTabel = TABEL_ATS.map((t) => ({ tabel: t, jumlah: (d.tabel[t] as unknown[]).length }));
+  const total = perTabel.reduce((a, x) => a + x.jumlah, 0);
   const exportedAt = typeof d.exportedAt === 'string' && d.exportedAt ? d.exportedAt : null;
   return { data: d as CadanganAts, ringkasan: { total, perTabel, exportedAt } };
 }
@@ -248,7 +247,7 @@ const URUTAN_TULIS = [
  * lalu baris aktif yang tidak ada di cadangan ditandai dihapus (soft-delete).
  * Mengembalikan jumlah baris yang ditulis.
  */
-export async function pulihkanCadangan(data: CadanganAts): Promise<number> {
+async function terapkanCadangan(data: CadanganAts): Promise<number> {
   await pastikanAdminCadangan();
   // Periksa kelengkapan SEBELUM menulis apa pun (validasiCadangan sudah
   // melakukannya; penjaga ini untuk pemanggil langsung).
@@ -293,5 +292,31 @@ export async function pulihkanCadangan(data: CadanganAts): Promise<number> {
     // Berhasil maupun gagal sebagian, data sudah berubah: cache lama
     // tidak boleh tampil lagi.
     invalidateCache();
+  }
+}
+
+/**
+ * Pulihkan dengan jaring pengaman: keadaan sekarang dicadangkan dulu
+ * di memori; bila penerapan gagal sebagian, keadaan semula diterapkan
+ * lagi (rollback) agar data tidak tertinggal campuran lama/cadangan.
+ * Checksum cadangan baru diverifikasi sebelum satu baris pun ditulis.
+ */
+export async function pulihkanCadangan(data: CadanganAts): Promise<number> {
+  await pastikanAdminCadangan();
+  periksaStrukturCadangan(data, FORMAT_CADANGAN);
+  await verifikasiChecksumCadangan(data);
+  const semula = await kumpulkanCadangan();
+  try {
+    return await terapkanCadangan(data);
+  } catch (e: any) {
+    try {
+      await terapkanCadangan(semula);
+    } catch (e2: any) {
+      throw new Error(
+        `${e?.message ?? 'Pemulihan gagal.'} Pengembalian ke keadaan semula JUGA gagal: ${e2?.message ?? 'kesalahan tidak dikenal'} `
+        + 'Data bisa campuran; jangan pakai aplikasi dulu, periksa koneksi lalu ulangi pemulihan dari cadangan yang sama.',
+      );
+    }
+    throw new Error(`${e?.message ?? 'Pemulihan gagal.'} Data sudah dikembalikan ke keadaan sebelum pemulihan.`);
   }
 }
