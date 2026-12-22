@@ -504,7 +504,7 @@ export default function DashboardScreen({ navigation }: any) {
                 <View style={[s.calDay, ada && !aktif && s.calDayAda, aktif && s.calDayActive, iniHariIni && !aktif && s.calDayToday]}>
                   {belumLengkapSet.has(iso) ? <Text style={s.calDayWarn}>⚠</Text> : null}
                   <Text style={[s.calDayText, ada && !aktif && s.calDayTextAda, aktif && s.calDayTextActive]}>{d}</Text>
-                  {ada && !aktif ? <View style={s.dot} /> : <View style={s.dotPlaceholder} />}
+                  {ada ? <View style={[s.dot, aktif && s.dotActive]} /> : <View style={s.dotPlaceholder} />}
                 </View>
               </TouchableOpacity>
             );
@@ -800,11 +800,10 @@ const s = StyleSheet.create({
   // Ubin memenuhi sel (width 100%) + padding sel 1 agar jarak antar tanggal
   // mepet, tidak longgar (permintaan Jamalul 7 Des 23:23).
   calDay: { width: '100%', aspectRatio: 1, borderRadius: theme.radius.md, overflow: 'hidden', alignSelf: 'center', alignItems: 'center', justifyContent: 'center' },
-  // Tanggal berisi transaksi: gaya sama ubin menu & kotak ikon database
-  // (Jamalul 22 Des: garisnya terlalu mencolok, tanggal keisi disamakan) —
-  // putih lembut tembus + garis navy sangat tipis senada keduanya, bukan
-  // lagi kotak stone pekat. Teks tetap stone-900.
-  calDayAda: { backgroundColor: 'rgba(255,255,255,0.78)', borderWidth: 1, borderColor: 'rgba(11,47,91,0.07)' },
+  // Tanggal berisi transaksi persis web: bg-stone-100 (#f5f5f4), teks stone-900.
+  // Sempat disamakan gaya ubin menu 22 Des, Jamalul minta dikembalikan
+  // seperti semula hari yang sama — warna ini jangan diubah lagi.
+  calDayAda: { backgroundColor: '#f5f5f4' },
   // Tanggal terpilih persis web: bg-stone-900 (#1c1917), teks putih, tanpa bayangan.
   calDayActive: { backgroundColor: '#334155' },
   calDayText: { fontSize: 12, fontWeight: '600', color: '#78716c' },
@@ -814,12 +813,16 @@ const s = StyleSheet.create({
   // hanya bila hari ini bukan tanggal terpilih (yang terpilih sudah gelap).
   calDayToday: { borderWidth: 2.5, borderColor: '#0b2f5b' },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: '#10b981', marginTop: 2 },
+  // Buletan hijau tetap tampil saat tanggal terpilih berisi (Jamalul 22 Des:
+  // sebelumnya disembunyikan saat aktif jadi tidak kelihatan). Di atas kotak
+  // gelap terpilih hijaunya diterangkan + ring putih tipis agar jelas.
+  dotActive: { backgroundColor: '#34d399', borderWidth: 1, borderColor: 'rgba(255,255,255,0.9)' },
   dotPlaceholder: { width: 6, height: 6, marginTop: 2 },
   storeHead: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   // Kotak ikon database: latar putih 65% tanpa border tenggelam di kartu
   // kaca (keluhan Jamalul 22 Des: kotaknya tidak kelihatan), jadi putih
   // hampir pekat + bayangan lembut; garisnya dilembutkan lagi hari yang
-  // sama (terlalu mencolok) ke navy 7%, senada ubin menu & tanggal keisi.
+  // sama (terlalu mencolok) ke navy 7%, senada ubin menu.
   storeIcon: { width: 40, height: 40, borderRadius: theme.radius.control, backgroundColor: 'rgba(255,255,255,0.92)', borderWidth: 1, borderColor: 'rgba(11,47,91,0.07)', alignItems: 'center', justifyContent: 'center', ...theme.shadowSoft },
   storeTitle: { fontSize: 14, fontWeight: '700', color: '#0f172a' },
   storeStatus: { fontSize: 11, color: '#64748b', marginTop: 1 },
@@ -862,7 +865,7 @@ const s = StyleSheet.create({
   // kurang kelihatan): putih 62% + border putih di atas kartu kaca
   // terlalu samar, kini putih 88%. Garis + bayangannya dilembutkan lagi
   // hari yang sama (terlalu mencolok): garis navy 7% senada kotak ikon
-  // database & tanggal kalender keisi, bayangan lebih tipis. Elevation
+  // database, bayangan lebih tipis. Elevation
   // tetap 0 (artefak persegi Android di kartu tembus).
   menuItem: { flexBasis: '47%', flexGrow: 1, backgroundColor: 'rgba(255,255,255,0.88)', borderWidth: 1, borderColor: 'rgba(11,47,91,0.07)', borderRadius: theme.radius.tile, paddingVertical: 12, paddingHorizontal: 6, alignItems: 'center', shadowColor: '#35507a', shadowOffset: { width: 0, height: 3 }, shadowOpacity: 0.08, shadowRadius: 8, elevation: 0 },
   menuLabel: { fontSize: 13, fontWeight: '800', color: theme.colors.ink, marginTop: 7, textAlign: 'center' },
