@@ -762,7 +762,7 @@ function BonTagihan({ navigation }: any) {
               {/* Tombol Cetak Bon pindah dari menu floating ke sini, di
                   samping nominal Belum Bayar (perintah Jamalul 22 Des 2026). */}
               <TouchableOpacity style={[s.cetakBtn, s.cetakTotalBtn]} activeOpacity={0.8} onPress={() => navigation.navigate('CetakBon')}>
-                <RiIcon name="printer-fill" size={15} color="#ffffff" /><Text style={s.cetakBtnText}>Cetak Bon</Text>
+                <RiIcon name="printer-fill" size={15} color="#ffffff" /><Text style={s.cetakBtnText}>Cetak</Text>
               </TouchableOpacity>
             </View>
             <Text style={s.totalSub}>{vm.pihak} pihak belum lunas</Text>
