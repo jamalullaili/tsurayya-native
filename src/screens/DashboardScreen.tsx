@@ -34,8 +34,8 @@ const HARI_ID = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'];
 // Ikon sama web (remixicon penjualan/nota, phosphor fill laba/bon).
 const MENU: Array<{ target: string; label: string; desc: string; set: 'ri' | 'ph'; icon: RiName | PhName }> = [
   { target: 'Penjualan', label: 'Penjualan', desc: 'Pengecer/Lapak', set: 'ri', icon: 'shopping-cart-2-fill' },
-  { target: 'Nota', label: 'Nota', desc: 'Setoran & Rekap Pengirim', set: 'ri', icon: 'file-edit-fill' },
-  { target: 'Laba', label: 'Laba', desc: 'Omzet, Laba & Uang Makan', set: 'ph', icon: 'chart-line-up' },
+  { target: 'Nota', label: 'Nota', desc: 'Pengirim/Centengan/Rekap', set: 'ri', icon: 'file-edit-fill' },
+  { target: 'Laba', label: 'Laba', desc: 'Omzet/UM/Rekap', set: 'ph', icon: 'chart-line-up' },
   { target: 'Bon', label: 'Bon', desc: 'Belum Bayar/Pembayaran/Cetak', set: 'ph', icon: 'receipt' },
 ];
 
