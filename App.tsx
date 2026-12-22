@@ -45,7 +45,7 @@ function GlassTabBar({ state, navigation }: any) {
   const [lebarPill, setLebarPill] = useState(0);
   const geser = useRef(new Animated.Value(0)).current;
   const posisiAwalSiap = useRef(false);
-  const lebarItem = lebarPill > 0 ? (lebarPill - 14) / ruteTampil.length : 0;
+  const lebarItem = lebarPill > 0 ? (lebarPill - 12) / ruteTampil.length : 0;
   useEffect(() => {
     if (!lebarItem) return;
     // Sliding pill: kapsul aktif meluncur halus mengikuti menu dipilih.
@@ -95,8 +95,8 @@ function GlassTabBar({ state, navigation }: any) {
               <TouchableOpacity key={route.key} onPress={onPress} activeOpacity={0.75}
                 style={bar.item}>
                 {meta.set === 'ri'
-                  ? <RiIcon name={meta.icon as RiName} size={23} color={focused ? '#ffffff' : '#0b2f5b'} />
-                  : <PhIcon name={meta.icon as PhName} size={23} color={focused ? '#ffffff' : '#0b2f5b'} />}
+                  ? <RiIcon name={meta.icon as RiName} size={20} color={focused ? '#ffffff' : '#0b2f5b'} />
+                  : <PhIcon name={meta.icon as PhName} size={20} color={focused ? '#ffffff' : '#0b2f5b'} />}
                 <Text style={[bar.label, focused && bar.labelActive]} numberOfLines={1}>{meta.label}</Text>
               </TouchableOpacity>
             );
@@ -114,12 +114,12 @@ const bar = StyleSheet.create({
     flexDirection: 'row', backgroundColor: kacaNav.latar,
     // Tanpa garis tepi (Jamalul 23 Des 2026); bayangan tetap.
     borderRadius: 999,
-    paddingHorizontal: 7, paddingVertical: 7,
+    paddingHorizontal: 6, paddingVertical: 6,
     ...kacaNav.bayangan,
   },
-  kapsulAktif: { position: 'absolute', top: 7, bottom: 7, left: 7, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: '#041e3f' },
-  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 3, paddingVertical: 9, borderRadius: 999 },
-  label: { fontSize: 11, fontWeight: '600', color: '#0b2f5b', letterSpacing: 0.2 },
+  kapsulAktif: { position: 'absolute', top: 6, bottom: 6, left: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: '#041e3f' },
+  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 7, borderRadius: 999 },
+  label: { fontSize: 10, fontWeight: '600', color: '#0b2f5b', letterSpacing: 0.2 },
   labelActive: { color: '#ffffff', fontWeight: '800' },
 });
 
