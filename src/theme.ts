@@ -99,35 +99,30 @@ export const theme = {
   },
 } as const;
 
-// Satu patokan glassmorphism menu floating + sticky header (Jamalul
-// 23 Des 2026: warnanya harus sama persis). Tint biru-lavender inilah
-// yang membuat kaca terbaca di atas kartu putih; kedua permukaan
-// memakai nilai yang sama dari sini, tidak ditulis ulang sendiri.
+// Patokan persis web (index.html #tema-liquid-glass-iphone, Jamalul
+// 23 Des 2026: glass web floating+header bagus banget):
+//   header, .navkaca {
+//     background: rgba(255,255,255,.42);
+//     backdrop-filter: blur(24px) saturate(180%);
+//     border: 1px solid rgba(255,255,255,.62);
+//     box-shadow: 0 8px 28px rgba(31,41,55,.09),
+//                 inset 0 1px 0 rgba(255,255,255,.82);
+//   }
+// .navkaca web ditimpa lagi .52/radius 28px; Jamalul minta floating
+// dan sticky SAMA, jadi satu nilai .42 dipakai keduanya, radius
+// floating 28 seperti web. Saturate 180% tidak ada di expo-blur;
+// tint light + blur kuat adalah padanan terdekatnya. Blur 24px CSS
+// dipetakan ke intensity 72 (skala expo-blur 0-100).
 export const kacaNav = {
-  blurIntensity: 100,
-  latar: 'rgba(219,234,254,0.34)',
-  blurLatar: 'rgba(226,232,255,0.28)',
-  // Kompensasi latar (Jamalul 23 Des 01:58: sticky harus sama persis
-  // dengan floating): lapisan biru-lavender cukup pekat DI ATAS blur
-  // menelan perbedaan latar belakangnya — floating melayang di atas
-  // kartu putih, sticky di atas gradien biru, tanpa lapisan ini hasil
-  // visualnya tetap beda walau tint/blur-nya sama. Dengan kompensasi
-  // ini pengaruh latar belakang tinggal sisa kecil, dua-duanya tampil
-  // warna yang sama, tetap tembus pandang sedikit.
-  kompensasi: 'rgba(219,234,254,0.52)',
+  blurIntensity: 72,
+  latar: 'rgba(255,255,255,0.42)',
   bayangan: {
-    shadowColor: '#35507a',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.18,
-    shadowRadius: 30,
-    elevation: 10,
+    shadowColor: '#1f2937',
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.09,
+    shadowRadius: 18,
+    elevation: 6,
   },
-  tint: ['rgba(191,219,254,0.44)', 'rgba(221,214,254,0.33)', 'rgba(219,234,254,0.26)'] as const,
-  tintLocations: [0, 0.55, 1] as const,
-  kilau: ['rgba(255,255,255,0.65)', 'rgba(255,255,255,0.18)', 'rgba(255,255,255,0)'] as const,
-  kilauLocations: [0, 0.4, 1] as const,
-  pantulan: ['rgba(255,255,255,0)', 'rgba(255,255,255,0.30)'] as const,
-  tepi: 'rgba(255,255,255,0.85)',
-  cahayaAtas: 'rgba(255,255,255,0.75)',
-  cahayaBawah: 'rgba(255,255,255,0.65)',
+  tepi: 'rgba(255,255,255,0.62)',
+  cahayaAtas: 'rgba(255,255,255,0.82)',
 } as const;
