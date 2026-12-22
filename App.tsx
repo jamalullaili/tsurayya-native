@@ -63,7 +63,7 @@ function GlassTabBar({ state, navigation }: any) {
     }).start();
   }, [idxAktif, lebarItem, geser]);
   return (
-    <View style={[bar.wrap, { paddingBottom: Math.max(12, insets.bottom) }]} pointerEvents="box-none">
+    <View style={[bar.wrap, { paddingBottom: Math.max(16, insets.bottom + 4) }]} pointerEvents="box-none">
       <View style={bar.pill} onLayout={(e) => setLebarPill(e.nativeEvent.layout.width)}>
         <KacaNavLatar radius={999} />
         {/* Sliding pill: kapsul aktif bergeser halus mengikuti menu dipilih. */}
@@ -107,7 +107,7 @@ function GlassTabBar({ state, navigation }: any) {
 }
 
 const bar = StyleSheet.create({
-  wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingBottom: 12 },
+  wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 24, paddingBottom: 16 },
   // Putih padat bayangan kuat, kapsul penuh sempit dari tepi;
   // ikon/teks biru navy kuat, pill aktif navy gelap ikon/teks putih.
   pill: {
