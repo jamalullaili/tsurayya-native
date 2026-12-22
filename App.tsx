@@ -58,18 +58,18 @@ function GlassTabBar({ state, navigation }: any) {
       <View style={bar.pill} onLayout={(e) => setLebarPill(e.nativeEvent.layout.width)}>
         <BlurView
           intensity={95}
-          tint="light"
+          tint="dark"
           experimentalBlurMethod="dimezisBlurView"
           style={[StyleSheet.absoluteFill, bar.pillBlur]}
         />
         {/* Lapisan kaca: kilau atas kuat, pantulan bawah, garis cahaya dalam. */}
-        <LinearGradient colors={['rgba(255,255,255,0.75)', 'rgba(255,255,255,0.18)', 'rgba(255,255,255,0)']} locations={[0, 0.45, 1]} style={bar.pillSheen} pointerEvents="none" />
-        <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.35)']} style={bar.pillPantulan} pointerEvents="none" />
+        <LinearGradient colors={['rgba(255,255,255,0.30)', 'rgba(255,255,255,0.08)', 'rgba(255,255,255,0)']} locations={[0, 0.45, 1]} style={bar.pillSheen} pointerEvents="none" />
+        <LinearGradient colors={['rgba(120,170,255,0)', 'rgba(120,170,255,0.20)']} style={bar.pillPantulan} pointerEvents="none" />
         <View style={bar.pillCahayaDalam} pointerEvents="none" />
         {/* Kapsul aktif bergeser halus mengikuti menu dipilih. */}
         {lebarItem > 0 && (
           <Animated.View pointerEvents="none" style={[bar.kapsulAktif, { width: lebarItem, transform: [{ translateX: geser }] }]}>
-            <LinearGradient colors={['rgba(255,255,255,0.98)', 'rgba(255,255,255,0.72)']} style={StyleSheet.absoluteFill} />
+            <LinearGradient colors={['rgba(255,255,255,0.97)', 'rgba(255,255,255,0.78)']} style={StyleSheet.absoluteFill} />
           </Animated.View>
         )}
         {state.routes
@@ -93,8 +93,8 @@ function GlassTabBar({ state, navigation }: any) {
               <TouchableOpacity key={route.key} onPress={onPress} activeOpacity={0.75}
                 style={bar.item}>
                 {meta.set === 'ri'
-                  ? <RiIcon name={meta.icon as RiName} size={20} color={focused ? '#0b2f5b' : 'rgba(11,47,91,0.72)'} />
-                  : <PhIcon name={meta.icon as PhName} size={20} color={focused ? '#0b2f5b' : 'rgba(11,47,91,0.72)'} />}
+                  ? <RiIcon name={meta.icon as RiName} size={20} color={focused ? '#0b2f5b' : 'rgba(255,255,255,0.82)'} />
+                  : <PhIcon name={meta.icon as PhName} size={20} color={focused ? '#0b2f5b' : 'rgba(255,255,255,0.82)'} />}
                 <Text style={[bar.label, focused && bar.labelActive]} numberOfLines={1}>{meta.label}</Text>
               </TouchableOpacity>
             );
@@ -109,22 +109,22 @@ const bar = StyleSheet.create({
   // .navkaca web: radius 32px, bg rgba(255,255,255,.52), border rgba(255,255,255,.62),
   // padding 6px; item nonaktif warna #0b2f5b opacity .6, label 10px;
   // aktif opacity 1 font-weight 600 dengan pill geser terang di belakangnya.
-  // Liquid glass varian 3 pilihan Jamalul 23 Des 2026: kaca bening nyaris
-  // transparan, hanya blur + bayangan, tanpa tepi tegas. Bentuk kapsul
-  // penuh dan lebih sempit dari tepi layar (rounded tadi dapat, kata Jamalul).
+  // Navy glass pilihan Jamalul 23 Des 2026: latar kaca navy tembus pandang,
+  // ikon/teks putih, kapsul aktif putih lembut gaya iPhone bergeser halus.
+  // Bentuk kapsul penuh dan lebih sempit dari tepi layar.
   pill: {
-    flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.10)',
-    borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.70)',
+    flexDirection: 'row', backgroundColor: 'rgba(8,32,66,0.42)',
+    borderRadius: 999, borderWidth: 1, borderColor: 'rgba(255,255,255,0.28)',
     paddingHorizontal: 6, paddingVertical: 6,
-    shadowColor: '#35507a', shadowOffset: { width: 0, height: 14 }, shadowOpacity: 0.24, shadowRadius: 30, elevation: 12,
+    shadowColor: '#061c3a', shadowOffset: { width: 0, height: 14 }, shadowOpacity: 0.38, shadowRadius: 30, elevation: 12,
   },
-  pillBlur: { borderRadius: 999, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.06)' },
+  pillBlur: { borderRadius: 999, overflow: 'hidden', backgroundColor: 'rgba(8,32,66,0.30)' },
   pillSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 34, borderTopLeftRadius: 999, borderTopRightRadius: 999 },
   pillPantulan: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 22, borderBottomLeftRadius: 999, borderBottomRightRadius: 999 },
-  pillCahayaDalam: { position: 'absolute', top: 1, left: 14, right: 14, height: 1, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.95)' },
+  pillCahayaDalam: { position: 'absolute', top: 1, left: 14, right: 14, height: 1, borderRadius: 999, backgroundColor: 'rgba(255,255,255,0.55)' },
   kapsulAktif: { position: 'absolute', top: 6, bottom: 6, left: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.90)', shadowColor: '#35507a', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.20, shadowRadius: 10, elevation: 3 },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 7, borderRadius: 999 },
-  label: { fontSize: 10, fontWeight: '500', color: 'rgba(11,47,91,0.72)', letterSpacing: 0.2 },
+  label: { fontSize: 10, fontWeight: '500', color: 'rgba(255,255,255,0.82)', letterSpacing: 0.2 },
   labelActive: { color: '#0b2f5b', fontWeight: '700' },
 });
 
