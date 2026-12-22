@@ -459,13 +459,13 @@ export default function PenjualanScreen({ route, navigation }: any) {
             </View>
             <View style={s.stripDivider} />
             <View style={s.stripCell}>
-              <RiIcon name="wallet-fill" size={19} color="#047857" />
+              <PhIcon name="wallet" size={19} color="#047857" />
               <Text style={s.stripLabel}>Sudah Bayar</Text>
               <Text style={[s.stripVal, { color: '#047857', fontSize: ukuranNilaiStrip(vm.ringkasan.bayar) }]} numberOfLines={1}>{formatRupiah(vm.ringkasan.bayar)}</Text>
             </View>
             <View style={s.stripDivider} />
             <TouchableOpacity style={s.stripCell} activeOpacity={0.7} onPress={() => setBelumOpen((o) => !o)}>
-              <RiIcon name="time-fill" size={19} color="#be123c" />
+              <PhIcon name="clock-countdown" size={19} color="#be123c" />
               <Text style={s.stripLabel}>Belum Bayar</Text>
               <Text style={[s.stripVal, { color: '#be123c', fontSize: ukuranNilaiStrip(vm.ringkasan.sisa) }]} numberOfLines={1}>{formatRupiah(vm.ringkasan.sisa)}</Text>
               <FaIcon name="chevron-down" size={11} color="#be123c" style={{ marginTop: 3, transform: [{ rotate: belumOpen ? '180deg' : '0deg' }] }} />
