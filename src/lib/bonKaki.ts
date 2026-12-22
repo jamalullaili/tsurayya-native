@@ -629,14 +629,14 @@ export function potonganTampilKaki(rowsTampil: BarisNota[], cicilan: Cicilan[], 
 /** Kaki bon aturan final Jamalul:
  *  - JUMLAH = total asli baris tampil (hanya bila baris > 1; satu
  *    transaksi tanpa JUMLAH).
- *  - Keterangan pembayaran menurut metodenya, TU maupun Lunas
- *    (Jamalul 22 Des): TF tampil "TF-tanggal", Cash langsung
- *    tanggalnya saja tanpa kata Cash/TU. Pengelompokan nominal TU
- *    dan Lunas tetap terpisah walau keterangannya sama persis.
+ *  - Keterangan pembayaran (Jamalul 22 Des): TF, TU maupun Lunas,
+ *    tampil "TF-tanggal"; TU Cash tampil "TU-tanggal"; Lunas Cash
+ *    langsung tanggalnya saja. Pengelompokan nominal TU dan Lunas
+ *    tetap terpisah walau keterangannya sama persis.
  *  - Baris pembayaran tampil bila cicilan > 1, atau ada tukar, atau
  *    belum lunas / kelebihan bayar; satu cicilan yang melunasi
  *    disembunyikan agar nominalnya tidak dobel dengan LUNAS, tetapi
- *    keterangannya (TF-tanggal / tanggal Cash) tampil kecil hitam
+ *    keterangannya (TF-tanggal / tanggal Lunas Cash) tampil kecil hitam
  *    di bawah kata LUNAS — pelunasan langsung tanpa TU sebelumnya
  *    tidak ada tanggalnya sama sekali di kaki bon (Jamalul 22 Des).
  *    Berlaku juga pelunasan Rp0 (potongan penuh / konversi TU) yang
@@ -689,20 +689,22 @@ export function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: Bari
   if (rowsTampil.length > 1) out.push({ l: 'JUMLAH', v: formatAngka(total), tebal: true });
 
   const dmDari = (tgl: string) => (tgl.length >= 10 ? `${tgl.slice(8, 10)}/${tgl.slice(5, 7)}/${tgl.slice(2, 4)}` : formatTanggal(tgl));
-  // Keterangan hanya menurut metode (Jamalul 22 Des): TF selalu
-  // "TF-tanggal", Cash langsung tanggalnya, TU maupun Lunas.
-  const labelBayar = (metode: string, tgl: string) => {
+  // Keterangan pembayaran (Jamalul 22 Des): TF, TU maupun Lunas,
+  // selalu "TF-tanggal"; TU Cash "TU-tanggal"; Lunas Cash langsung
+  // tanggalnya saja.
+  const labelBayar = (metode: string, tgl: string, jenis: string) => {
     const m = (metode || '').trim().toLowerCase();
     if (m === 'tf') return `TF-${dmDari(tgl)}`;
     if (m === 'tukar') return `TUKAR-${dmDari(tgl)}`;
+    if (jenis !== 'Lunas') return `TU-${dmDari(tgl)}`;
     return dmDari(tgl);
   };
   interface GrupCicilan { jenis: string; metode: string; tgl: string; jumlah: number }
   const grup = new Map<string, GrupCicilan>();
   for (const c of cicilanValid) {
     // Jenis tetap bagian kunci pengelompokan: TU dan Lunas metode+
-    // tanggal sama nominalnya tidak menyatu walau keterangannya kini
-    // sama persis (TF-tanggal / tanggal saja).
+    // tanggal sama nominalnya tidak menyatu (TF sama-sama
+    // TF-tanggal, Cash TU-tanggal vs tanggal Lunas).
     const jenis = c.jenis === 'Lunas' ? 'Lunas' : 'TU';
     const k = jenis + '|' + (c.metode || '').trim().toLowerCase() + '|' + c.tgl;
     const g = grup.get(k);
@@ -711,7 +713,7 @@ export function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: Bari
   }
   // Pelunasan satu grup tidak dobel dengan LUNAS: baris cicilannya
   // disembunyikan, LUNAS saja yang tampil dengan keterangan
-  // TF-tanggal / tanggal Cash kecil di bawahnya. TU dan cicilan
+  // TF-tanggal / tanggal Lunas Cash kecil di bawahnya. TU dan cicilan
   // tanggal/metode berbeda tetap tampil sebagai penjelasan. Dua TU
   // tanggal sama tetap dua cicilan walau tergabung satu baris grup
   // (audit 21 Des).
@@ -721,19 +723,19 @@ export function kakiBon(rowsTampil: BarisNota[], cicilan: Cicilan[], tukar: Bari
       || (grupCicilan.length === 1 && grupCicilan[0].jenis === 'Lunas'));
   if (!sembunyikanCicilan) {
     for (const g of grupCicilan) {
-      out.push({ l: labelBayar(g.metode, g.tgl), v: '- ' + formatAngka(g.jumlah), red: true, kecil: true });
+      out.push({ l: labelBayar(g.metode, g.tgl, g.jenis), v: '- ' + formatAngka(g.jumlah), red: true, kecil: true });
     }
   }
   // Keterangan pelunasan yang belum tampil di baris cicilan mana pun
   // (cicilan tunggal disembunyikan, atau penanda Rp0 konversi TU /
   // potongan penuh): tampil kecil hitam di bawah kata LUNAS saja
   // (Jamalul 22 Des), bukan sebaris LUNAS-tanggal; nominal satu kali.
-  // TF tetap membawa awalan TF-, Cash tanggalnya saja.
+  // TF tetap membawa awalan TF-, Lunas Cash tanggalnya saja.
   const tglCicilanTampil = new Set(sembunyikanCicilan ? []
     : grupCicilan.filter((g) => g.jenis === 'Lunas').map((g) => g.tgl));
   const labelLunasBelumTampil = [...new Map(cicilan
     .filter((c) => c.jenis === 'Lunas' && c.tgl && !tglCicilanTampil.has(c.tgl))
-    .map((c) => [c.tgl + '|' + labelBayar(c.metode, c.tgl), { tgl: c.tgl, label: labelBayar(c.metode, c.tgl) }])).values()]
+    .map((c) => [c.tgl + '|' + labelBayar(c.metode, c.tgl, c.jenis || 'Lunas'), { tgl: c.tgl, label: labelBayar(c.metode, c.tgl, c.jenis || 'Lunas') }])).values()]
     .sort((a, b) => a.tgl.localeCompare(b.tgl) || a.label.localeCompare(b.label));
   const tglLunasDiBawah = labelLunasBelumTampil.length
     ? labelLunasBelumTampil.map((x) => x.label).join(' · ') : undefined;
