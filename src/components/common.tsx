@@ -69,10 +69,12 @@ export function AppHeader({ sticky, tanggal }: { sticky?: boolean; tanggal?: str
   );
   if (!sticky) return <View style={s.header}>{isi}</View>;
   // Sticky: header tetap terlihat saat halaman di-scroll (seperti web).
-  // Liquid glass senada menu floating (Jamalul 22 Des: header kurang
-  // transparan): nilai persis pill tab bar — wadah putih 22%, BlurView
-  // intensitas 65 + putih 14%, kilau gradien di atas, garis bawah putih
-  // terang; konten yang lewat di bawahnya tembus ter-blur.
+  // Liquid glass seperti iPhone, senada persis menu floating (Jamalul
+  // 22 Des: header cuma transparan, kurang terasa kacanya): lapisan
+  // putih tipis wadah 10% + blur 5% dengan intensitas blur 100, konten
+  // yang lewat di bawahnya tembus kuat ter-blur; kilau diagonal penuh,
+  // tepi bawah putih penuh + tepi dalam terang dan bayangan lembut
+  // yang menandai kacanya, bukan sekadar transparan.
   // Padding horizontal 16 konsisten dengan isi screen.
   return (
     <View style={s.headerSticky}>
@@ -80,12 +82,15 @@ export function AppHeader({ sticky, tanggal }: { sticky?: boolean; tanggal?: str
           permintaan Jamalul ("balikin lagi effect kacanya") — efek kaca
           lebih penting baginya daripada penghematan performa 04:19. */}
       <BlurView
-        intensity={65}
+        intensity={100}
         tint="light"
         experimentalBlurMethod="dimezisBlurView"
         style={[StyleSheet.absoluteFill, s.headerStickyBlur]}
       />
-      <LinearGradient colors={['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']} style={s.headerSheen} pointerEvents="none" />
+      {/* Kilau liquid glass diagonal senada pill tab bar. */}
+      <LinearGradient colors={['rgba(255,255,255,0.8)', 'rgba(255,255,255,0.15)', 'rgba(255,255,255,0)']} locations={[0, 0.45, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={s.headerSheen} pointerEvents="none" />
+      <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(53,80,122,0.10)']} style={s.headerShade} pointerEvents="none" />
+      <View style={s.headerEdge} pointerEvents="none" />
       <View style={[s.header, { marginBottom: 0 }]}>{isi}</View>
     </View>
   );
@@ -341,12 +346,17 @@ const s = StyleSheet.create({
   glassBlur: { borderRadius: theme.radius.glass, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.4)' },
   glassSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 88, borderTopLeftRadius: theme.radius.glass, borderTopRightRadius: theme.radius.glass },
   headerSticky: {
-    paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, overflow: 'hidden',
-    backgroundColor: 'rgba(255,255,255,0.22)',
-    borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.9)', zIndex: 10,
+    paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10,
+    backgroundColor: 'rgba(255,255,255,0.10)',
+    borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,1)', zIndex: 10,
+    shadowColor: '#35507a', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.16, shadowRadius: 28, elevation: 10,
   },
-  headerStickyBlur: { backgroundColor: 'rgba(255,255,255,0.14)' },
-  headerSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 30 },
+  headerStickyBlur: { backgroundColor: 'rgba(255,255,255,0.05)' },
+  headerSheen: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  // Tepi dalam terang liquid glass: garis cahaya mengikuti tepi header.
+  headerEdge: { position: 'absolute', top: 1, left: 1, right: 1, bottom: 1, borderWidth: 1, borderColor: 'rgba(255,255,255,0.8)' },
+  // Bayangan dalam bawah liquid glass: kedalaman kaca di tepi bawah.
+  headerShade: { position: 'absolute', left: 0, right: 0, bottom: 0, height: 18 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
   headerLogo: { width: 44, height: 44 },
   // Judul header memakai Playfair Display Black tertanam (pendekatan Georgia webfont);
