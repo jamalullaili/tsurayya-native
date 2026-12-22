@@ -115,8 +115,13 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
     // cicilan tetap kecil seperti semula.
     const cicilanKakiPdf = f.kecil && f.l !== 'POTONGAN';
     const tetapKakiPdf = f.l === 'JUMLAH' || f.l === 'SISA' || cicilanKakiPdf;
+    // Tulisan TF/TU diperbesar sedikit (Jamalul 22 Des):
+    // 7,5pt -> 8,25pt. Di Arial lebar "TF-22/12/26" ±5,39em
+    // = ±59px, masih muat isi kolom HARGA PDF ±61px, jadi
+    // tetap satu baris dan rapi; TUKAR yang lebih panjang
+    // tetap 7,5pt agar tidak terpotong.
     const gayaFontLabelPdf = cicilanKakiPdf
-      ? ';font-size:7.5pt;font-weight:400'
+      ? `;font-size:${f.l.startsWith('TUKAR-') ? '7.5' : '8.25'}pt;font-weight:400;white-space:nowrap`
       : tetapKakiPdf
         ? ';font-size:9px'
         : ';font-size:9px;font-weight:400;font-variant-numeric:tabular-nums';
@@ -133,7 +138,7 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
     // Tanggal pelunasan langsung tanpa TU: kecil hitam di bawah
     // kata LUNAS saja (Jamalul 22 Des), bukan sebaris.
     const label = escapeHtml(f.l) + (f.tglDiBawahLabel
-      ? `<br><span style="font-size:7.5pt;font-weight:400;color:#000">${escapeHtml(f.tglDiBawahLabel)}</span>` : '');
+      ? `<br><span style="font-size:8.25pt;font-weight:400;color:#000;white-space:nowrap">${escapeHtml(f.tglDiBawahLabel)}</span>` : '');
     return `<tr><td></td><td></td><td></td><td style="${gayaL}">${label}</td><td style="${gayaV}">${nilai}</td></tr>`;
   }).join('');
   const adaLunas = footer.some((f) => f.l === 'LUNAS');
@@ -1420,6 +1425,10 @@ function CetakBon({ route, navigation }: any) {
   // (lineHeight di thCell/tdCell) supaya teksnya sejajar rapi
   // dengan kolom lain, bukan cuma satu baris.
   const lebarKolomDesk = Math.max(240, lebarJendela - 56) * 0.165;
+  // Kolom label kaki (HARGA, flex 19,5) untuk ukuran tulisan
+  // TF/TU: diperbesar sedikit, dihitung pas lebar kolomnya
+  // agar tetap satu baris, tidak patah/terpotong, dan rapi.
+  const lebarKolomLabelKaki = Math.max(240, lebarJendela - 56) * 0.195;
   const ukuranKepalaDesk = ukuranDeskripsi('DESK', lebarKolomDesk, 12, 2);
   const rowsMentah: BarisNota[] = manual ?? siklus?.rows ?? (auto && !auto.allLunas ? auto.rows : []);
   const kunciBarisDari = (r: BarisNota, i: number) => r.kunciBaris ?? `manual:${i}:${r.tgl}:${r.desk}`;
@@ -1877,8 +1886,22 @@ function CetakBon({ route, navigation }: any) {
                 const cicilanKaki = f.kecil && f.l !== 'POTONGAN';
                 const tetapKaki = f.l === 'JUMLAH' || f.l === 'SISA' || cicilanKaki;
                 const fsV = 13.5;
+                // Tulisan TF/TU diperbesar sedikit (Jamalul
+                // 22 Des): sebelumnya TF/TU-tanggal 10 tetap.
+                // Sekarang dasar 11, dihitung dari lebar huruf
+                // nyata pas kolom HARGA (bantalan kanan 2,
+                // padding kiri label cicilan dibuang) agar
+                // tetap satu baris dan rapi di lebar HP apa
+                // pun: ±10,5 di HP 393, 11 di HP 412, dan
+                // mengecil pas secukupnya di HP sempit
+                // daripada terpotong. Hanya tulisan TF/TU
+                // yang diubah: tanggal saja (Lunas Cash)
+                // tetap 11,5 dan TUKAR tetap 9,5 seperti
+                // semula.
                 const fsL = cicilanKaki
-                  ? (f.l.length <= 9 ? 11.5 : f.l.length <= 11 ? 10 : 9.5)
+                  ? (f.l.startsWith('TF-') || f.l.startsWith('TU-')
+                    ? ukuranDeskripsi(f.l, lebarKolomLabelKaki, 11, 2)
+                    : f.l.length <= 9 ? 11.5 : 9.5)
                   : 13.5;
                 if (f.baris) {
                 const fsIsiTukar = ukuranDeskripsi(f.baris.desk, lebarKolomDesk, 13.5, 8);
@@ -1903,10 +1926,10 @@ function CetakBon({ route, navigation }: any) {
                     <Text style={[s.footLabel, { color: f.warna, fontSize: fsL }, tetapKaki ? null : { fontFamily: theme.font.sansSemi, lineHeight: 16, fontVariant: ['tabular-nums'] }]} numberOfLines={1} allowFontScaling={tetapKaki ? undefined : false}>{f.l}</Text>
                     {/* Tanggal di bawah kata LUNAS saja: font standar
                         kecil, warna hitam (Jamalul 22 Des). */}
-                    <Text style={{ fontFamily: theme.font.sansSemi, fontSize: 11, color: '#000000', fontVariant: ['tabular-nums'] }} numberOfLines={1}>{f.tglDiBawahLabel}</Text>
+                    <Text style={{ fontFamily: theme.font.sansSemi, fontSize: 11, color: '#000000', fontVariant: ['tabular-nums'] }} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{f.tglDiBawahLabel}</Text>
                   </View>
                   ) : (
-                  <Text style={[s.tdCell, s.footLabel, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, !tetapKaki || f.kecil ? { fontFamily: theme.font.sansSemi } : null, { fontSize: fsL, flex: 19.5 }]} numberOfLines={1} allowFontScaling={cicilanKaki ? undefined : false}>{f.l}</Text>
+                  <Text style={[s.tdCell, s.footLabel, f.warna ? { color: f.warna } : f.red ? { color: '#be123c' } : null, !tetapKaki || f.kecil ? { fontFamily: theme.font.sansSemi } : null, { fontSize: fsL, flex: 19.5 }, cicilanKaki ? { paddingLeft: 0, paddingRight: 2 } : null]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{f.l}</Text>
                   )}
                   {f.lingkaran ? (
                   <View style={[s.tdCell, { flex: 31.7, alignItems: 'flex-end', justifyContent: 'center', paddingRight: 4 }]}>
