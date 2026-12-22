@@ -1865,9 +1865,9 @@ const s = StyleSheet.create({
   tertutupTuTeks: { fontSize: 12, fontWeight: '700', color: '#9a3412', marginTop: 1 },
   totalRow: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 4 },
   cetakBtn: { backgroundColor: theme.colors.navy, borderRadius: theme.radius.sm, paddingHorizontal: 11, paddingVertical: 7, flexDirection: 'row', alignItems: 'center', gap: 6 },
-  // Tombol Cetak Bon di samping nominal total: sedikit lebih tinggi dari
-  // tombol per baris, radius sebanding ukurannya (control).
-  cetakTotalBtn: { borderRadius: theme.radius.control, paddingHorizontal: 13, paddingVertical: 10 },
+  // Tombol Cetak di samping nominal total: teks di bawah ikon (perintah
+  // Jamalul 22 Des 2026), radius sebanding ukurannya (control).
+  cetakTotalBtn: { flexDirection: 'column', justifyContent: 'center', gap: 2, borderRadius: theme.radius.control, paddingHorizontal: 14, paddingVertical: 8 },
   cetakBtnText: { color: '#fff', fontSize: 13, fontWeight: '700' },
   bulanBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 7, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: theme.radius.control, height: 40, paddingHorizontal: 11, ...theme.shadowCard },
   bulanTeks: { fontSize: 13, fontWeight: '600', color: '#334155' },
