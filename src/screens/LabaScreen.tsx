@@ -285,18 +285,25 @@ export default function LabaScreen() {
                 <View style={s.kartuRinci}>
                   {/* 1 baris 2 nominal seperti Penjualan (Jamalul 22 Des):
                       Penjualan|Modal, Ongkos|Uang Makan, Sudah Bayar|
-                      Belum Bayar. Nominal full satu baris, font tetap
-                      tidak mengecil dan tidak patah. */}
+                      Belum Bayar. Keterangan teks + ikon, semuanya satu
+                      set Phosphor yang sama dengan ikon strip/tab lain
+                      (chart-bar Penjualan, wallet Sudah Bayar,
+                      clock-countdown Belum Bayar). Ikon+teks di atas,
+                      nominal full selebar sel di bawahnya satu baris,
+                      font tetap tidak mengecil dan tidak patah. */}
                   {([
-                    [[<PhIcon name="receipt" size={17} color="#64748b" />, 'Penjualan', h.jual], [<PhIcon name="wallet" size={17} color="#64748b" />, 'Modal', h.modal]],
-                    [[<PhIcon name="truck" size={17} color="#64748b" />, 'Ongkos', h.ongkos], [<PhIcon name="fork-knife" size={17} color="#64748b" />, 'Uang Makan', h.makan]],
-                    [[<RiIcon name="hand-coin-fill" size={17} color="#64748b" />, 'Sudah Bayar', h.bayar], [<PhIcon name="clock-countdown" size={17} color="#64748b" />, 'Belum Bayar', h.kurang]],
+                    [[<PhIcon name="chart-bar" size={16} color="#64748b" />, 'Penjualan', h.jual], [<PhIcon name="receipt" size={16} color="#64748b" />, 'Modal', h.modal]],
+                    [[<PhIcon name="truck" size={16} color="#64748b" />, 'Ongkos', h.ongkos], [<PhIcon name="fork-knife" size={16} color="#64748b" />, 'Uang Makan', h.makan]],
+                    [[<PhIcon name="wallet" size={16} color="#64748b" />, 'Sudah Bayar', h.bayar], [<PhIcon name="clock-countdown" size={16} color="#64748b" />, 'Belum Bayar', h.kurang]],
                   ] as const).map((pasangan) => (
                     <View key={pasangan[0][1]} style={s.kartuRow}>
                       {pasangan.map(([ikon, lb, v], i) => (
                         <View key={lb} style={[s.kartuSel, i === 1 && s.kartuSelKanan]} accessibilityLabel={`${lb} ${formatAngka(v)}`}>
-                          {ikon}
-                          <Text numberOfLines={1} style={s.kartuVal}>{formatAngka(v)}</Text>
+                          <View style={s.kartuLabelRow}>
+                            {ikon}
+                            <Text numberOfLines={1} style={s.kartuLabel}>{lb}</Text>
+                          </View>
+                          <Text numberOfLines={1} style={[s.kartuVal, i === 1 && s.kartuValKanan]}>{formatAngka(v)}</Text>
                         </View>
                       ))}
                     </View>
@@ -380,9 +387,12 @@ const s = StyleSheet.create({
   kartuLaba: { textAlign: 'right', fontSize: 17, fontFamily: theme.font.sansBlack, fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
   kartuRinci: { borderTopWidth: 1, borderTopColor: 'rgba(11,47,91,0.08)', marginTop: 10, paddingTop: 10, gap: 10 },
   kartuRow: { flexDirection: 'row', gap: 12 },
-  kartuSel: { flex: 1, minWidth: 0, flexDirection: 'row', alignItems: 'center', gap: 7 },
-  kartuSelKanan: { justifyContent: 'flex-end' },
-  kartuVal: { fontSize: 15.5, fontFamily: theme.font.sansBlack, color: '#1e293b', fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
+  kartuSel: { flex: 1, minWidth: 0, alignItems: 'flex-start', gap: 3 },
+  kartuSelKanan: { alignItems: 'flex-end' },
+  kartuLabelRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  kartuLabel: { fontSize: 11.5, fontWeight: '600', color: '#64748b', lineHeight: 14 },
+  kartuVal: { alignSelf: 'stretch', fontSize: 15.5, fontFamily: theme.font.sansBlack, color: '#1e293b', fontVariant: ['tabular-nums'], letterSpacing: -0.3 },
+  kartuValKanan: { textAlign: 'right' },
   emptyData: { textAlign: 'center', fontStyle: 'italic', color: '#94a3b8', fontSize: 13, paddingVertical: 14 },
   // Popup pemilih bulan-tahun — sama dengan popup Rekap Nota.
   popupLatar: { flex: 1, backgroundColor: 'rgba(15,23,42,0.45)', alignItems: 'center', justifyContent: 'center', padding: 22 },
