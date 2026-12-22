@@ -87,9 +87,15 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
   // berlogo, Yth di kolom TOTAL, tukar berlatar hijau lembut,
   // lingkaran LUNAS gambar coretan asli, stempel LUNAS miring samar,
   // dan tinggi mengalir antar halaman (siklus panjang tidak terpotong).
-  const body = rows.map((r) => `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri">${escapeHtml(r.desk)}</td><td>${escapeHtml(r.qty)}</td><td>${escapeHtml(r.harga)}${r.bayar ? `<sup style="font-size:7pt;color:#047857;font-weight:800"> ${escapeHtml(r.bayar)}</sup>` : ''}</td><td class="kanan"${r.pot ? ' style="color:#be123c;font-weight:800"' : ''}>${escapeHtml(r.total)}${r.totalBayar !== undefined ? `<br><span style="color:#047857;font-weight:400">${escapeHtml(r.totalBayar)}</span>` : ''}</td></tr>`).join('');
+  // Kolom DESKRIPSI PDF: lebar isi ±263pt, kolom 16,5% =
+  // ±57,9px, bantalan padding 1mm kiri-kanan ±7,6px, huruf
+  // dasar tabel 9px. Kepala dan isi yang kepanjangan
+  // dikecilkan sedikit saja agar satu baris, tidak patah.
+  const lebarKolomDeskPdf = 263 * 0.165 / 0.75;
+  const ukuranKepalaDeskPdf = ukuranDeskripsi('DESKRIPSI', lebarKolomDeskPdf, 9, 7.6);
+  const body = rows.map((r) => `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri deskripsi" style="font-size:${ukuranDeskripsi(r.desk, lebarKolomDeskPdf, 9, 7.6)}px">${escapeHtml(r.desk)}</td><td>${escapeHtml(r.qty)}</td><td>${escapeHtml(r.harga)}${r.bayar ? `<sup style="font-size:7pt;color:#047857;font-weight:800"> ${escapeHtml(r.bayar)}</sup>` : ''}</td><td class="kanan"${r.pot ? ' style="color:#be123c;font-weight:800"' : ''}>${escapeHtml(r.total)}${r.totalBayar !== undefined ? `<br><span style="color:#047857;font-weight:400">${escapeHtml(r.totalBayar)}</span>` : ''}</td></tr>`).join('');
   const foot = footer.map((f) => {
-    if (f.baris) return `<tr style="color:${f.warna || '#047857'};background:#ecfdf5"><td>${escapeHtml(f.baris.tgl)}</td><td class="kiri">${escapeHtml(f.baris.desk)}</td><td>${escapeHtml(f.baris.qty)}</td><td>${escapeHtml(f.baris.harga)}</td><td class="kanan">${escapeHtml(f.baris.total)}</td></tr>`;
+    if (f.baris) return `<tr style="color:${f.warna || '#047857'};background:#ecfdf5"><td>${escapeHtml(f.baris.tgl)}</td><td class="kiri deskripsi" style="font-size:${ukuranDeskripsi(f.baris.desk, lebarKolomDeskPdf, 9, 7.6)}px">${escapeHtml(f.baris.desk)}</td><td>${escapeHtml(f.baris.qty)}</td><td>${escapeHtml(f.baris.harga)}</td><td class="kanan">${escapeHtml(f.baris.total)}</td></tr>`;
     const warnaKaki = f.warna || (f.red ? '#be123c' : '');
     const gayaL = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}${f.kecil ? ';font-size:7.5pt;font-weight:400' : ''}`;
     const gayaV = `text-align:right${warnaKaki ? `;color:${warnaKaki}` : ''}${f.kecil ? ';font-size:7.5pt;font-weight:400' : ''}`;
@@ -130,6 +136,7 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
     tr { page-break-inside:avoid; }
     th,td { border:0.25mm solid #555; padding:1mm; text-align:center; } th { background:#4a6a92; color:#fff; }
     td.kiri{text-align:left} td.kanan{text-align:right} tfoot td{font-weight:700}
+    th.deskripsi, td.deskripsi { white-space:nowrap; overflow:hidden; }
     .stempel { position:absolute; top:46%; left:0; right:0; text-align:center; transform:rotate(-14deg); z-index:5; pointer-events:none; }
     .stempel span { display:inline-block; font-size:40pt; font-weight:900; letter-spacing:4pt; color:rgba(4,120,87,0.15); border:1.4mm solid rgba(4,120,87,0.15); border-radius:3mm; padding:1mm 5mm 1mm 8mm; }
     .foot { margin-top:auto; padding-top:4mm; display:flex; justify-content:space-between; align-items:center; font-size:8pt; font-weight:700; }
@@ -144,7 +151,7 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
     <div class="garis"></div>
     <div class="yth"><div class="ythL">Kepada Yth :</div><div class="ythN">${escapeHtml(kepada || '-')}</div></div>
     <table><colgroup><col style="width:16.5%"><col style="width:16.5%"><col style="width:15.8%"><col style="width:19.5%"><col style="width:31.7%"></colgroup>
-    <thead><tr><th>TGL</th><th>DESKRIPSI</th><th>QTY</th><th>HARGA</th><th>TOTAL HARGA</th></tr></thead>
+    <thead><tr><th>TGL</th><th class="deskripsi" style="font-size:${ukuranKepalaDeskPdf}px">DESKRIPSI</th><th>QTY</th><th>HARGA</th><th>TOTAL HARGA</th></tr></thead>
     <tbody>${body}</tbody>
     <tfoot>${foot}</tfoot></table>
     ${adaLunas ? '<div class="stempel"><span>LUNAS</span></div>' : ''}
@@ -1160,6 +1167,29 @@ function tataYth(nama: string, lebarIsi = 304, ukuranFont = 15.5, bantalan = 8):
   return { flex: flexMaks, ukuran };
 }
 
+/** Ukuran huruf isi/kepala kolom DESKRIPSI Cetak Bon agar tetap
+ *  satu baris, tidak patah (Jamalul 22 Des: sesudah kolom
+ *  kembali DESKRIPSI, tulisannya patah karena kolomnya sempit).
+ *  Yang sudah muat tetap ukuran dasar; yang kepanjangan
+ *  dikecilkan sedikit saja, pas secukupnya dari lebar huruf
+ *  nyata + pengaman kecil. Satu patokan
+ *  untuk kertas layar (gambar WA ikut kertas) dan PDF (WA
+ *  jatuh PDF ikut HTML); lebar kolom tidak diubah. */
+function ukuranDeskripsi(teks: string, lebarKolom: number, ukuranDasar: number, bantalan: number): number {
+  const bersih = (teks || '').trim();
+  if (!bersih) return ukuranDasar;
+  let em = 0;
+  for (const c of bersih) {
+    em += LEBAR_HURUF_YTH[c] ?? (c >= '0' && c <= '9' ? 0.586 : 0.72);
+  }
+  // Metrik tabelnya ExtraBold, lebih lebar dari Bold kepala
+  // dan SemiBold isi kolom ini, jadi pengaman 3% saja cukup
+  // dan kecilnya tidak berlebihan.
+  const aman = 1.03;
+  if (em * aman * ukuranDasar + bantalan <= lebarKolom) return ukuranDasar;
+  return Math.max(6, Math.floor((lebarKolom - bantalan) / (em * aman) * 10) / 10);
+}
+
 // Bon per siklus dari tab Pembayaran (Jamalul 17 Des 05:48): hanya
 // lewat menu Bon Pembayaran, menampilkan transaksi siklus pembayaran
 // itu (termasuk yang sudah lunas) agar datanya bisa dilihat/dicetak,
@@ -1355,6 +1385,12 @@ function CetakBon({ route, navigation }: any) {
   // melewati garis titik di lebar HP apa pun.
   const lebarJendela = useWindowDimensions().width;
   const { flex: ythFlex, ukuran: ythUkuran } = tataYth(kepadaLabel, Math.max(240, lebarJendela - 56));
+  // Kolom DESKRIPSI layar selebar flex 16,5 dari isi kertas;
+  // kepala (dasar 12, bantalan 1+1) dan isi (dasar 13,5,
+  // bantalan kiri 5 + kanan 3) dikecilkan sedikit saja bila
+  // kepanjangan agar satu baris, tidak patah.
+  const lebarKolomDesk = Math.max(240, lebarJendela - 56) * 0.165;
+  const ukuranKepalaDesk = ukuranDeskripsi('DESKRIPSI', lebarKolomDesk, 12, 2);
   const rowsMentah: BarisNota[] = manual ?? siklus?.rows ?? (auto && !auto.allLunas ? auto.rows : []);
   const kunciBarisDari = (r: BarisNota, i: number) => r.kunciBaris ?? `manual:${i}:${r.tgl}:${r.desk}`;
   const rowsTampil = rowsMentah.filter((r, i) => !keluar.includes(kunciBarisDari(r, i)));
@@ -1752,7 +1788,7 @@ function CetakBon({ route, navigation }: any) {
             <View style={s.tabel}>
               <View style={[s.tr, s.trHead]}>
                 <Text style={[s.thCell, { flex: 16.5 }]}>TGL</Text>
-                <Text style={[s.thCell, { flex: 16.5 }]}>DESKRIPSI</Text>
+                <Text style={[s.thCell, { flex: 16.5, fontSize: ukuranKepalaDesk, paddingHorizontal: 1 }]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>DESKRIPSI</Text>
                 <Text style={[s.thCell, { flex: 15.8 }]}>QTY</Text>
                 <Text style={[s.thCell, { flex: 19.5 }]}>HARGA</Text>
                 <Text style={[s.thCell, { flex: 31.7 }]}>TOTAL HARGA</Text>
@@ -1764,7 +1800,7 @@ function CetakBon({ route, navigation }: any) {
               {barisKertas.map((r, i) => (
                 <View key={i} style={s.tr}>
                   <Text style={[s.tdCell, { flex: 16.5, textAlign: 'center', fontSize: 11.5 }]} numberOfLines={1}>{r.tgl}</Text>
-                  <Text style={[s.tdCell, { flex: 16.5, paddingLeft: 5 }]} numberOfLines={1}>{r.desk}</Text>
+                  <Text style={[s.tdCell, { flex: 16.5, paddingLeft: 5, fontSize: ukuranDeskripsi(r.desk, lebarKolomDesk, 13.5, 8) }]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{r.desk}</Text>
                   <Text style={[s.tdCell, { flex: 15.8, textAlign: 'center' }]} numberOfLines={1}>{r.qty}</Text>
                   <View style={[s.tdCell, { flex: 19.5, flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start' }]}><Text style={{ fontSize: 13, color: '#0b2f5b' }}>{r.harga}</Text>{r.bayar ? <Text style={{ fontSize: 10, color: '#047857', fontFamily: theme.font.sansBlack, lineHeight: 12, marginLeft: 2, marginTop: 1 }}>{r.bayar}</Text> : null}</View>
                   <View style={[s.tdCell, i === barisKertas.length - 1 && footer[0]?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { flex: 31.7, alignItems: 'flex-end', paddingRight: 10 }]}>
@@ -1797,7 +1833,7 @@ function CetakBon({ route, navigation }: any) {
                 if (f.baris) return (
                 <View key={'f' + i} style={[s.tr, { backgroundColor: '#ecfdf5' }]}>
                   <Text style={[s.tdCell, { flex: 16.5, textAlign: 'center', fontSize: 11.5, color: f.warna }]} numberOfLines={1}>{f.baris.tgl}</Text>
-                  <Text style={[s.tdCell, { flex: 16.5, paddingLeft: 5, color: f.warna }]} numberOfLines={1}>{f.baris.desk}</Text>
+                  <Text style={[s.tdCell, { flex: 16.5, paddingLeft: 5, color: f.warna, fontSize: ukuranDeskripsi(f.baris.desk, lebarKolomDesk, 13.5, 8) }]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{f.baris.desk}</Text>
                   <Text style={[s.tdCell, { flex: 15.8, textAlign: 'center', color: f.warna }]} numberOfLines={1}>{f.baris.qty}</Text>
                   <Text style={[s.tdCell, { flex: 19.5, textAlign: 'center', color: f.warna }]} numberOfLines={1}>{f.baris.harga}</Text>
                   <Text style={[s.tdCell, { flex: 31.7, textAlign: 'right', paddingRight: 10, color: f.warna }]} numberOfLines={1}>{f.baris.total}</Text>
