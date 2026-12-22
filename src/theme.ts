@@ -99,28 +99,38 @@ export const theme = {
   },
 } as const;
 
-// Floating biru navy GLASS (Jamalul 23 Des 2026: bukan navy padat):
-// tembus pandang + blur gelap + kilau, isi di belakangnya tetap
-// samar terlihat. Sticky header TIDAK memakai ini — putih seperti
-// awal (lihat headerSticky di common.tsx).
+// Floating biru muda/lembut GLASS senada gradien latar aplikasi
+// (Jamalul 23 Des 2026: navy glass warnanya jelek). Ikon/teks navy,
+// pill aktif navy ikon putih. Sticky header transparan glass terang
+// memakai kacaSticky di bawah, bentuknya tetap full.
 export const kacaNav = {
-  blurIntensity: 90,
-  latar: 'rgba(11,47,91,0.42)',
-  blurLatar: 'rgba(11,47,91,0.30)',
-  kompensasi: 'rgba(18,63,116,0.34)',
+  blurIntensity: 82,
+  latar: 'rgba(165,198,245,0.36)',
+  blurLatar: 'rgba(194,216,248,0.28)',
+  kompensasi: 'rgba(194,216,248,0.26)',
   bayangan: {
-    shadowColor: '#0b2f5b',
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.28,
-    shadowRadius: 30,
-    elevation: 10,
+    shadowColor: '#35507a',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.18,
+    shadowRadius: 26,
+    elevation: 8,
   },
-  tint: ['rgba(37,99,235,0.34)', 'rgba(18,63,116,0.30)', 'rgba(11,47,91,0.38)'] as const,
+  tint: ['rgba(165,198,245,0.34)', 'rgba(194,216,248,0.26)', 'rgba(221,227,249,0.32)'] as const,
   tintLocations: [0, 0.55, 1] as const,
-  kilau: ['rgba(255,255,255,0.38)', 'rgba(255,255,255,0.10)', 'rgba(255,255,255,0)'] as const,
+  kilau: ['rgba(255,255,255,0.55)', 'rgba(255,255,255,0.16)', 'rgba(255,255,255,0)'] as const,
   kilauLocations: [0, 0.4, 1] as const,
-  pantulan: ['rgba(255,255,255,0)', 'rgba(147,197,253,0.20)'] as const,
-  tepi: 'rgba(255,255,255,0.45)',
-  cahayaAtas: 'rgba(255,255,255,0.55)',
-  cahayaBawah: 'rgba(147,197,253,0.35)',
+  pantulan: ['rgba(255,255,255,0)', 'rgba(255,255,255,0.28)'] as const,
+  tepi: 'rgba(255,255,255,0.72)',
+  cahayaAtas: 'rgba(255,255,255,0.85)',
+  cahayaBawah: 'rgba(165,198,245,0.45)',
+} as const;
+
+// Sticky header full transparan glass terang: isi yang lewat di
+// bawahnya samar terlihat ter-blur, bukan putih padat.
+export const kacaSticky = {
+  blurIntensity: 72,
+  latar: 'rgba(255,255,255,0.26)',
+  blurLatar: 'rgba(255,255,255,0.20)',
+  kilau: ['rgba(255,255,255,0.42)', 'rgba(255,255,255,0)'] as const,
+  tepiBawah: 'rgba(255,255,255,0.55)',
 } as const;

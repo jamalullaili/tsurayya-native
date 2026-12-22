@@ -3,7 +3,7 @@ import { FaIcon, PhIcon } from './icons';
 import { ActivityIndicator, Image, Modal, Pressable, StyleSheet, Text, TouchableOpacity, View, type ViewStyle } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { BlurView } from 'expo-blur';
-import { kacaNav, theme } from '../theme';
+import { kacaNav, kacaSticky, theme } from '../theme';
 import CariGlobal from './CariGlobal';
 import { pakaiTanggalBersama } from '../lib/tanggalBersama';
 
@@ -27,12 +27,9 @@ export function GradientBg() {
 }
 
 /**
- * Lapisan kaca biru navy untuk menu floating saja
- * header (Jamalul 23 Des 01:58: harus sama persis). Urutan lapisan
- * identik di kedua permukaan: blur, kompensasi latar (menelan beda
- * latar belakang kartu putih vs gradien), tint, kilau atas, pantulan
- * bawah, garis cahaya. Jangan menulis ulang lapisan ini di tempat
- * lain; beda satu nilai saja hasilnya terlihat beda di HP.
+ * Lapisan kaca biru muda/lembut untuk menu floating saja, senada
+ * gradien latar aplikasi (Jamalul 23 Des 2026). Sticky header
+ * transparan glass terang memakai kacaSticky, bukan lapisan ini.
  */
 export function KacaNavLatar({ radius = 0 }: { radius?: number }) {
   const penuh = [StyleSheet.absoluteFill, { borderRadius: radius }] as const;
@@ -40,7 +37,7 @@ export function KacaNavLatar({ radius = 0 }: { radius?: number }) {
     <View style={[...penuh, { overflow: 'hidden' }]} pointerEvents="none">
       <BlurView
         intensity={kacaNav.blurIntensity}
-        tint="dark"
+        tint="light"
         experimentalBlurMethod="dimezisBlurView"
         style={[...penuh, { backgroundColor: kacaNav.blurLatar, overflow: 'hidden' }]}
       />
@@ -96,12 +93,21 @@ export function AppHeader({ sticky, tanggal }: { sticky?: boolean; tanggal?: str
     </>
   );
   if (!sticky) return <View style={s.header}>{isi}</View>;
-  // Sticky: header tetap terlihat saat halaman di-scroll (seperti web).
-  // Latar kaca kuat: BlurView intensitas tinggi + putih tembus pandang +
-  // kilau gradien di atas + garis bawah tipis; konten yang lewat di bawahnya
-  // ter-blur. Padding horizontal 16 konsisten dengan isi screen.
+  // Sticky: header tetap terlihat saat halaman di-scroll, bentuk full.
+  // Transparan glass terang (Jamalul 23 Des 2026): blur + putih sangat
+  // tembus pandang + kilau atas + garis bawah tipis; konten yang lewat
+  // di bawahnya samar terlihat. Padding horizontal 16 seperti isi screen.
   return (
     <View style={s.headerSticky}>
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]}>
+        <BlurView
+          intensity={kacaSticky.blurIntensity}
+          tint="light"
+          experimentalBlurMethod="dimezisBlurView"
+          style={[StyleSheet.absoluteFill, { backgroundColor: kacaSticky.blurLatar }]}
+        />
+        <LinearGradient colors={[...kacaSticky.kilau]} style={s.headerStickyKilau} />
+      </View>
       <View style={[s.header, { marginBottom: 0 }]}>{isi}</View>
     </View>
   );
@@ -380,15 +386,15 @@ const s = StyleSheet.create({
   glassIsi: { padding: 20 },
   glassBlur: { backgroundColor: 'rgba(255,255,255,0.4)' },
   glassSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 88 },
-  // Sticky putih seperti awal, full (Jamalul 23 Des 2026); yang biru
-  // navy glass hanya menu floating.
+  // Sticky full transparan glass terang (Jamalul 23 Des 2026).
   headerSticky: {
     paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10,
-    backgroundColor: 'rgba(255,255,255,0.96)',
-    borderBottomWidth: 1, borderBottomColor: 'rgba(11,47,91,0.08)', zIndex: 10,
+    backgroundColor: kacaSticky.latar,
+    borderBottomWidth: 1, borderBottomColor: kacaSticky.tepiBawah, zIndex: 10,
     shadowColor: '#35507a', shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.08, shadowRadius: 12, elevation: 4,
   },
+  headerStickyKilau: { position: 'absolute', top: 0, left: 0, right: 0, height: 34 },
   kacaNavKilau: { position: 'absolute', top: 0, left: 0, right: 0, height: 34 },
   kacaNavPantulan: { position: 'absolute', bottom: 0, left: 0, right: 0, height: 22 },
   kacaNavCahayaAtas: { position: 'absolute', top: 1, left: 14, right: 14, height: 1, borderRadius: 999, backgroundColor: kacaNav.cahayaAtas },

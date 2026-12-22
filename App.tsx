@@ -69,8 +69,8 @@ function GlassTabBar({ state, navigation }: any) {
         {/* Sliding pill: kapsul aktif bergeser halus mengikuti menu dipilih. */}
         {lebarItem > 0 && (
           <Animated.View pointerEvents="none" style={[bar.kapsulAktif, { width: lebarItem, transform: [{ translateX: geser }] }]}>
-            {/* Pill aktif putih di atas floating navy glass, ikon/teks navy. */}
-            <LinearGradient colors={['#ffffff', 'rgba(255,255,255,0.92)']} style={StyleSheet.absoluteFill} />
+            {/* Pill aktif navy di atas floating biru muda glass, ikon/teks putih. */}
+            <LinearGradient colors={['#123a68', '#0b2f5b']} style={StyleSheet.absoluteFill} />
           </Animated.View>
         )}
         {state.routes
@@ -94,8 +94,8 @@ function GlassTabBar({ state, navigation }: any) {
               <TouchableOpacity key={route.key} onPress={onPress} activeOpacity={0.75}
                 style={bar.item}>
                 {meta.set === 'ri'
-                  ? <RiIcon name={meta.icon as RiName} size={20} color={focused ? '#0b2f5b' : 'rgba(255,255,255,0.78)'} />
-                  : <PhIcon name={meta.icon as PhName} size={20} color={focused ? '#0b2f5b' : 'rgba(255,255,255,0.78)'} />}
+                  ? <RiIcon name={meta.icon as RiName} size={20} color={focused ? '#ffffff' : 'rgba(11,47,91,0.68)'} />
+                  : <PhIcon name={meta.icon as PhName} size={20} color={focused ? '#ffffff' : 'rgba(11,47,91,0.68)'} />}
                 <Text style={[bar.label, focused && bar.labelActive]} numberOfLines={1}>{meta.label}</Text>
               </TouchableOpacity>
             );
@@ -118,10 +118,10 @@ const bar = StyleSheet.create({
     paddingHorizontal: 6, paddingVertical: 6,
     ...kacaNav.bayangan,
   },
-  kapsulAktif: { position: 'absolute', top: 6, bottom: 6, left: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.90)', shadowColor: '#35507a', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.20, shadowRadius: 10, elevation: 3 },
+  kapsulAktif: { position: 'absolute', top: 6, bottom: 6, left: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.35)', shadowColor: '#35507a', shadowOffset: { width: 0, height: 4 }, shadowOpacity: 0.20, shadowRadius: 10, elevation: 3 },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 7, borderRadius: 999 },
-  label: { fontSize: 10, fontWeight: '500', color: 'rgba(255,255,255,0.78)', letterSpacing: 0.2 },
-  labelActive: { color: '#0b2f5b', fontWeight: '700' },
+  label: { fontSize: 10, fontWeight: '500', color: 'rgba(11,47,91,0.68)', letterSpacing: 0.2 },
+  labelActive: { color: '#ffffff', fontWeight: '700' },
 });
 
 function MainTabs() {
