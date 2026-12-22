@@ -69,16 +69,18 @@ export function AppHeader({ sticky, tanggal }: { sticky?: boolean; tanggal?: str
   );
   if (!sticky) return <View style={s.header}>{isi}</View>;
   // Sticky: header tetap terlihat saat halaman di-scroll (seperti web).
-  // Latar kaca kuat: BlurView intensitas tinggi + putih tembus pandang +
-  // kilau gradien di atas + garis bawah tipis; konten yang lewat di bawahnya
-  // ter-blur. Padding horizontal 16 konsisten dengan isi screen.
+  // Liquid glass senada menu floating (Jamalul 22 Des: header kurang
+  // transparan): nilai persis pill tab bar — wadah putih 22%, BlurView
+  // intensitas 65 + putih 14%, kilau gradien di atas, garis bawah putih
+  // terang; konten yang lewat di bawahnya tembus ter-blur.
+  // Padding horizontal 16 konsisten dengan isi screen.
   return (
     <View style={s.headerSticky}>
       {/* BlurView dikembalikan untuk semua platform 8 Des 12:47 atas
           permintaan Jamalul ("balikin lagi effect kacanya") — efek kaca
           lebih penting baginya daripada penghematan performa 04:19. */}
       <BlurView
-        intensity={95}
+        intensity={65}
         tint="light"
         experimentalBlurMethod="dimezisBlurView"
         style={[StyleSheet.absoluteFill, s.headerStickyBlur]}
@@ -340,10 +342,10 @@ const s = StyleSheet.create({
   glassSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 88, borderTopLeftRadius: theme.radius.glass, borderTopRightRadius: theme.radius.glass },
   headerSticky: {
     paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10, overflow: 'hidden',
-    backgroundColor: 'rgba(255,255,255,0.38)',
-    borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.75)', zIndex: 10,
+    backgroundColor: 'rgba(255,255,255,0.22)',
+    borderBottomWidth: 1, borderBottomColor: 'rgba(255,255,255,0.9)', zIndex: 10,
   },
-  headerStickyBlur: { backgroundColor: 'rgba(255,255,255,0.32)' },
+  headerStickyBlur: { backgroundColor: 'rgba(255,255,255,0.14)' },
   headerSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 30 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 6 },
   headerLogo: { width: 44, height: 44 },
