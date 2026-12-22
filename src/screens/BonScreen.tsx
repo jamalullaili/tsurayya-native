@@ -951,6 +951,11 @@ function BonTagihan({ navigation }: any) {
         </TouchableOpacity>
       ) : null}
       </ScrollView>
+      {/* Tombol Cetak floating hanya ikon (perintah Jamalul 22 Des 2026),
+          tombol Cetak di atas samping nominal tetap dibiarkan juga. */}
+      <TouchableOpacity style={s.cetakFloatBtn} activeOpacity={0.85} accessibilityLabel="Cetak Bon" onPress={() => navigation.navigate('CetakBon')}>
+        <RiIcon name="printer-fill" size={26} color="#ffffff" />
+      </TouchableOpacity>
       <Modal visible={bulanPopup} transparent animationType="fade" onRequestClose={() => setBulanPopup(false)}>
         <View style={s.popupLatar}>
           <View style={s.popupPanel}>
@@ -1869,6 +1874,9 @@ const s = StyleSheet.create({
   // Jamalul 22 Des 2026), radius sebanding ukurannya (control).
   cetakTotalBtn: { flexDirection: 'column', justifyContent: 'center', gap: 2, borderRadius: theme.radius.control, paddingHorizontal: 14, paddingVertical: 8 },
   cetakBtnText: { color: '#fff', fontSize: 13, fontWeight: '700' },
+  // Floating hanya ikon, lingkaran seperti tombol WA, di atas tab bar
+  // melayang (bottom 100) agar tidak tertutup.
+  cetakFloatBtn: { position: 'absolute', right: 16, bottom: 100, width: 60, height: 60, borderRadius: 30, backgroundColor: theme.colors.navy, alignItems: 'center', justifyContent: 'center', elevation: 6, shadowColor: '#0f172a', shadowOpacity: 0.25, shadowRadius: 8, shadowOffset: { width: 0, height: 3 } },
   bulanBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 7, backgroundColor: theme.colors.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', borderRadius: theme.radius.control, height: 40, paddingHorizontal: 11, ...theme.shadowCard },
   bulanTeks: { fontSize: 13, fontWeight: '600', color: '#334155' },
   bulanChevron: { fontSize: 11, color: '#64748b' },
