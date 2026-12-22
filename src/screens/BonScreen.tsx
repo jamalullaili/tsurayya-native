@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Image, Modal, NativeModules, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, type TextInputInstance, type ViewInstance } from 'react-native';
+import { Alert, Image, Modal, NativeModules, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, useWindowDimensions, type TextInputInstance, type ViewInstance } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import { useFocusEffect } from '@react-navigation/native';
 import { FaIcon, PhIcon, RiIcon } from '../components/icons';
@@ -106,9 +106,10 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
   }).join('');
   const adaLunas = footer.some((f) => f.l === 'LUNAS');
   // Yth PDF mengikuti tataYth layar: ukuran nama tetap sama,
-  // kolomnya saja yang melebar memakai ruang sampai tepi kanan.
+  // garis titiknya pas sesudah nama, tidak memanjang kosong.
   // Lebar isi PDF A6 ±263pt, huruf nama tetap 10,5pt.
-  const ythFlex = tataYth(kepada, 263, 10.5);
+  const ythFlex = tataYth(kepada, 263, 10.5, 7);
+  const ythLabelFlex = ythFlex <= 31.7 ? 68.3 : 100 - ythFlex;
   // Ukuran A6 105x148mm seperti @page di bon-cetak-css web.
   return `<!doctype html><html><head><meta charset="utf-8"><style>
     @page { size: 105mm 148mm; margin: 0; }
@@ -121,7 +122,7 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
     .c { margin:0; font-size:9pt; font-weight:700; } .c2 { margin:0; font-size:8pt; font-weight:700; }
     .garis { height:1.1mm; background:#0b2f5b; margin:2mm 0; }
     .yth { display:flex; align-items:flex-end; margin-bottom:1.5mm; font-weight:800; }
-    .ythL { width:${100 - ythFlex}%; text-align:right; padding-right:1mm; box-sizing:border-box; font-size:10.5pt; }
+    .ythL { width:${ythLabelFlex}%; text-align:right; padding-right:1mm; box-sizing:border-box; font-size:10.5pt; }
     .ythN { width:${ythFlex}%; border-bottom:0.35mm dotted #0b2f5b; padding:0 0.7mm 0.6mm 1mm; box-sizing:border-box; font-size:10.5pt; overflow:hidden; overflow-wrap:anywhere; }
     table { width:100%; border-collapse:collapse; font-size:9px; }
     thead { display:table-header-group; }
@@ -1103,38 +1104,43 @@ function notaAktifBon(data: DataBon, nama: string, entriId?: string): { hasHisto
 
 /** Tata nama "Kepada Yth": ukuran huruf nama SELALU sama
  *  (15,5 layar / 10,5pt PDF), tidak dikecilkan untuk nama panjang
- *  (Jamalul 22 Des). Yang menyesuaikan hanya lebar kolomnya:
- *  nama pendek tetap selebar kolom TOTAL (flex 31,7), nama yang
- *  lebih panjang kolomnya melebar ke kiri memakai ruang kosong
- *  sampai tepi kanan kertas, label "Kepada Yth.:" bergeser
- *  secukupnya. Lebar kolom dihitung dari lebar huruf nyata
- *  Open Sans ExtraBold per karakter + ruang pengaman di kanan,
- *  jadi nama tidak melewati garis titiknya; kolom dibatasi
- *  flex 64 agar label tetap muat — nama yang masih lebih panjang
- *  dari itu patah ke baris kedua di dalam garis titik, bukan
- *  mengecil atau keluar. Satu patokan untuk kertas layar
- *  (gambar WA ikut kertas) dan PDF (WA jatuh PDF ikut HTML). */
-function tataYth(nama: string, lebarIsi = 304, ukuranFont = 15.5): number {
+ *  (Jamalul 22 Des). Garis titiknya PAS sesudah nama, tidak
+ *  memanjang kosong ke kanan (Jamalul 22 Des): lebar kolom =
+ *  lebar huruf nyata Open Sans ExtraBold per karakter (metrik
+ *  berkas font-nya) + bantalan kiri/kanan + pengaman kecil,
+ *  jadi nama tidak melewati garis titiknya dan ruang kosong
+ *  sesudah nama tinggal bantalan itu saja. Nama pendek mulai
+ *  di kolom TOTAL seperti semula (label berakhir flex 68,3)
+ *  dan garis titiknya berhenti pas sesudah nama; nama yang
+ *  lebih panjang dari kolom TOTAL labelnya bergeser ke kiri
+ *  secukupnya. Kolom dibatasi flex 64 agar label tetap muat —
+ *  nama yang masih lebih panjang dari itu patah ke baris kedua
+ *  di dalam garis titik, bukan mengecil atau keluar. Lebar isi
+ *  layar memakai lebar jendela nyata agar pas di HP apa pun.
+ *  Satu patokan untuk kertas layar (gambar WA ikut kertas)
+ *  dan PDF (WA jatuh PDF ikut HTML). Nama kosong: garis titik
+ *  kosong selebar kolom TOTAL seperti semula. */
+const LEBAR_HURUF_YTH: Record<string, number> = {
+  A: 0.726, B: 0.674, C: 0.649, D: 0.734, E: 0.549, F: 0.539, G: 0.74,
+  H: 0.766, I: 0.348, J: 0.352, K: 0.687, L: 0.582, M: 0.967, N: 0.834,
+  O: 0.797, P: 0.632, Q: 0.797, R: 0.677, S: 0.577, T: 0.591, U: 0.757,
+  V: 0.694, W: 1.039, X: 0.723, Y: 0.664, Z: 0.611,
+  a: 0.623, b: 0.643, c: 0.539, d: 0.643, e: 0.618, f: 0.413, g: 0.606,
+  h: 0.67, i: 0.325, j: 0.324, k: 0.659, l: 0.323, m: 1, n: 0.67,
+  o: 0.637, p: 0.643, q: 0.643, r: 0.469, s: 0.517, t: 0.46, u: 0.67,
+  v: 0.611, w: 0.91, x: 0.63, y: 0.61, z: 0.507,
+  ' ': 0.26, '.': 0.289, ',': 0.309, ':': 0.289, ';': 0.297, '/': 0.442,
+  '-': 0.318, '(': 0.359, ')': 0.359, '&': 0.799, "'": 0.29,
+};
+function tataYth(nama: string, lebarIsi = 304, ukuranFont = 15.5, bantalan = 8): number {
+  const bersih = (nama || '').trim();
+  if (!bersih) return 31.7;
   let em = 0;
-  for (const c of (nama || '').trim()) {
-    if (c === ' ') em += 0.26;
-    else if ('.,:;\''.includes(c)) em += 0.3;
-    else if (c === '/') em += 0.45;
-    else if (c === '-') em += 0.32;
-    else if (c === '(' || c === ')') em += 0.36;
-    else if ('ijlI'.includes(c)) em += 0.35;
-    else if ('ftr'.includes(c)) em += 0.47;
-    else if (c === 'm') em += 1;
-    else if (c === 'w') em += 0.91;
-    else if (c === 'M') em += 0.97;
-    else if (c === 'W') em += 1.04;
-    else if (c >= 'A' && c <= 'Z') em += 0.72;
-    else if (c >= 'a' && c <= 'z') em += 0.62;
-    else if (c >= '0' && c <= '9') em += 0.59;
-    else em += 0.65;
+  for (const c of bersih) {
+    em += LEBAR_HURUF_YTH[c] ?? (c >= '0' && c <= '9' ? 0.586 : 0.65);
   }
-  const perlu = ((em * ukuranFont + 10) / lebarIsi) * 100;
-  return Math.min(64, Math.max(31.7, perlu));
+  const perlu = ((em * ukuranFont + bantalan) / lebarIsi) * 100;
+  return Math.min(64, perlu);
 }
 
 // Bon per siklus dari tab Pembayaran (Jamalul 17 Des 05:48): hanya
@@ -1327,7 +1333,13 @@ function CetakBon({ route, navigation }: any) {
   // "Klowor (Hj. Nani)" bonnya atas Hj. Nani (baris tagihan tetap
   // bertanda pengambilnya), sama seperti memilih dari saran.
   const kepadaLabel = namaInduk(kepada.trim());
-  const ythFlex = tataYth(kepadaLabel);
+  // Lebar isi kertas nyata: jendela - padding layar 10x2 -
+  // padding kertas 18x2, agar garis titik pas sesudah nama
+  // di lebar HP apa pun.
+  const lebarJendela = useWindowDimensions().width;
+  const ythFlex = tataYth(kepadaLabel, Math.max(240, lebarJendela - 56));
+  const ythLabelFlex = ythFlex <= 31.7 ? 68.3 : 100 - ythFlex;
+  const ythSisaFlex = Math.max(0, 31.7 - ythFlex);
   const rowsMentah: BarisNota[] = manual ?? siklus?.rows ?? (auto && !auto.allLunas ? auto.rows : []);
   const kunciBarisDari = (r: BarisNota, i: number) => r.kunciBaris ?? `manual:${i}:${r.tgl}:${r.desk}`;
   const rowsTampil = rowsMentah.filter((r, i) => !keluar.includes(kunciBarisDari(r, i)));
@@ -1707,17 +1719,20 @@ function CetakBon({ route, navigation }: any) {
             </View>
             <View style={s.kopRule} />
             <View style={s.ythRow}>
-              <Text style={[s.ythLabel, { flex: 100 - ythFlex, textAlign: 'right', paddingRight: 4 }]}>Kepada Yth.:</Text>
+              <Text style={[s.ythLabel, { flex: ythLabelFlex, textAlign: 'right', paddingRight: 4 }]}>Kepada Yth.:</Text>
               <View style={{ flex: ythFlex, borderBottomWidth: 1, borderBottomColor: theme.colors.navy, borderStyle: 'dotted', paddingBottom: 2, overflow: 'hidden' }}>
-                {/* Ukuran nama selalu sama (15,5, dari s.ythNama):
-                    kolomnya yang melebar memakai ruang kosong sampai
-                    tepi kanan (tataYth), nama tidak melewati garis
-                    titiknya. Nama yang masih kepanjangan patah ke
+                {/* Ukuran nama selalu sama (15,5, dari s.ythNama)
+                    dan garis titiknya pas sesudah nama (tataYth),
+                    tidak memanjang kosong ke kanan dan nama tidak
+                    melewati garis titiknya. Nama pendek mulai di
+                    kolom TOTAL, nama panjang labelnya bergeser ke
+                    kiri secukupnya; yang masih kepanjangan patah ke
                     baris kedua di dalam garis titik, tidak mengecil.
                     adjustsFontSizeToFit tidak dipakai karena di
                     Android bisa menyusut berlebihan/hilang. */}
                 <Text style={[s.ythNama, { paddingLeft: 3, paddingRight: 2 }]} numberOfLines={2}>{kepadaLabel || ''}</Text>
               </View>
+              {ythSisaFlex > 0 ? <View style={{ flex: ythSisaFlex }} /> : null}
             </View>
             <View style={s.tabel}>
               <View style={[s.tr, s.trHead]}>
@@ -1993,13 +2008,13 @@ const s = StyleSheet.create({
   kopLine: { fontFamily: theme.font.sansBold, fontSize: 12.5, color: theme.colors.navy, textAlign: 'center', lineHeight: 16 },
   kopLine2: { fontFamily: theme.font.sansBold, fontSize: 11, color: theme.colors.navy, textAlign: 'center', lineHeight: 14.5 },
   kopRule: { borderBottomWidth: 4, borderBottomColor: theme.colors.navy, marginTop: 10, marginBottom: 12 },
-  // Kepada Yth seperti gambar jadi web: nama besar tebal, garis titik
-  // memanjang sampai tepi kanan.
+  // Kepada Yth: nama besar tebal, garis titik pas sesudah nama
+  // (Jamalul 22 Des), tidak memanjang kosong ke kanan.
   // Nama pendek: label rata kanan berakhir 4px sebelum kolom TOTAL
-  // (flex 68,3), nama mulai 3px sesudahnya selebar kolom TOTAL.
-  // Nama panjang: ukuran huruf tetap sama, kolom nama melebar ke
-  // kiri sampai tepi kanan (tataYth, maks flex 64), garis titik
-  // mengikuti dan nama tidak melewatinya.
+  // (flex 68,3), nama mulai 3px sesudahnya, garis titik berhenti
+  // pas sesudah nama. Nama panjang: ukuran huruf tetap sama,
+  // label bergeser ke kiri secukupnya (tataYth, maks flex 64),
+  // nama tidak melewati garis titiknya.
   ythRow: { flexDirection: 'row', alignItems: 'flex-end', marginBottom: 6 },
   ythLabel: { fontFamily: theme.font.sansBlack, fontSize: 15.5, color: theme.colors.navy, paddingBottom: 2 },
   ythNama: { fontFamily: theme.font.sansBlack, fontSize: 15.5, color: theme.colors.navy },
