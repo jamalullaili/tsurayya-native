@@ -105,7 +105,8 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
   // TOTAL HARGA ada Disc = dua nominal bertumpuk: HARGA
   // vertical-align middle agar di tengah atas-bawahnya,
   // sejajar batas kedua nominal (Jamalul 22 Des), sama layar.
-  const body = rows.map((r) => { const g = gayaIsiPdf(r.desk); return `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri deskripsi" style="${g}">${escapeHtml(r.desk)}</td><td style="${g}">${escapeHtml(r.qty)}</td><td style="${g};vertical-align:middle">${escapeHtml(r.harga)}${r.bayar ? `<sup style="font-size:7pt;color:#047857;font-weight:400"> ${escapeHtml(r.bayar)}</sup>` : ''}</td><td class="kanan" style="${g}${r.pot ? ';color:#be123c' : ''}">${escapeHtml(r.total)}${r.totalBayar !== undefined ? `<br><span style="color:#047857">${escapeHtml(r.totalBayar)}</span>` : ''}</td></tr>`; }).join('');
+  // Total asli warna sama saja, jumlah bayarnya hijau.
+  const body = rows.map((r) => { const g = gayaIsiPdf(r.desk); return `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri deskripsi" style="${g}">${escapeHtml(r.desk)}</td><td style="${g}">${escapeHtml(r.qty)}</td><td style="${g};vertical-align:middle">${escapeHtml(r.harga)}${r.bayar ? `<sup style="font-size:7pt;color:#047857;font-weight:400"> ${escapeHtml(r.bayar)}</sup>` : ''}</td><td class="kanan" style="${g}">${escapeHtml(r.total)}${r.totalBayar !== undefined ? `<br><span style="color:#047857">${escapeHtml(r.totalBayar)}</span>` : ''}</td></tr>`; }).join('');
   const foot = footer.map((f) => {
     // Baris tukar di tfoot: tanpa gaya ini ikut tebal 700 kaki
     // tabel, beda dari isi DESK; samakan persis (tanggal tetap).
@@ -1482,8 +1483,8 @@ function CetakBon({ route, navigation }: any) {
   const footer = kakiBon(rowsTampil, cicilanTampil, tukarTampil);
   // Potongan baris diskalakan ke POTONGAN kaki sebenarnya: data
   // dobel potongan ala Bandi kakinya tanpa POTONGAN (uang dibayar
-  // penuh), jadi barisnya tidak merah dan tanpa jumlah bayar
-  // kedua yang jumlahnya melawan LUNAS.
+  // penuh), jadi barisnya tanpa jumlah bayar kedua yang
+  // jumlahnya melawan LUNAS.
   const potKaki = potonganTampilKaki(rowsTampil, cicilanTampil, tukarTampil);
   const potBarisTotal = rowsTampil.reduce((a, r) => a + (r.potongan || 0), 0);
   const potEfektif = (r: BarisNota) => potKaki === null || potBarisTotal <= 0
@@ -1499,7 +1500,7 @@ function CetakBon({ route, navigation }: any) {
     desk: r.desk,
     qty: r.qty ? formatAngka(r.qty) : '',
     harga: r.harga ? formatAngka(r.harga) : '',
-    total: totalBarisNota(r) ? formatAngka(totalBarisNota(r)) : '', pot: potEfektif(r),
+    total: totalBarisNota(r) ? formatAngka(totalBarisNota(r)) : '',
     bayar: potEfektif(r) > 0 ? hargaBayarPangkat(r) : undefined,
     totalBayar: jumlahBayarBaris({ ...r, potongan: potEfektif(r) }, rowsTampil.length) !== undefined
       ? formatAngka(jumlahBayarBaris({ ...r, potongan: potEfektif(r) }, rowsTampil.length)!) : undefined,
@@ -1868,7 +1869,10 @@ function CetakBon({ route, navigation }: any) {
                       tetap pangkat. Tanpa Disc tidak digeser. */}
                   <View style={[s.tdCell, { flex: 19.5, flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start' }]}><Text style={{ fontSize: fsIsi, lineHeight: 16, color: '#0b2f5b', fontFamily: theme.font.sansSemi, fontVariant: ['tabular-nums'], marginTop: r.totalBayar !== undefined ? 8 : 0 }} allowFontScaling={false}>{r.harga}</Text>{r.bayar ? <Text style={{ fontSize: 10, color: '#047857', fontFamily: theme.font.sansSemi, lineHeight: 12, marginLeft: 2, marginTop: r.totalBayar !== undefined ? 9 : 1 }} allowFontScaling={false}>{r.bayar}</Text> : null}</View>
                   <View style={[s.tdCell, i === barisKertas.length - 1 && footer[0]?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { flex: 31.7, alignItems: 'flex-end', paddingRight: 10 }]}>
-                    <Text style={[{ fontSize: fsIsi, lineHeight: 16, color: '#1e293b', fontFamily: theme.font.sansSemi, fontVariant: ['tabular-nums'] }, r.pot > 0 ? { color: '#be123c' } : null]} numberOfLines={1} allowFontScaling={false}>{r.total}</Text>
+                    {/* TOTAL HARGA warna sama saja walau ada Disc
+                        (Jamalul 22 Des); yang hijau hanya jumlah
+                        bayar di bawahnya. */}
+                    <Text style={{ fontSize: fsIsi, lineHeight: 16, color: '#1e293b', fontFamily: theme.font.sansSemi, fontVariant: ['tabular-nums'] }} numberOfLines={1} allowFontScaling={false}>{r.total}</Text>
                     {r.totalBayar !== undefined ? <Text style={{ fontSize: fsIsi, lineHeight: 16, color: '#047857', fontFamily: theme.font.sansSemi, fontVariant: ['tabular-nums'] }} numberOfLines={1} allowFontScaling={false}>{r.totalBayar}</Text> : null}
                   </View>
                 </View>

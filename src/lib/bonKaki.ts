@@ -16,17 +16,17 @@ export interface BarisNota {
 }
 export interface Cicilan { tgl: string; metode: string; jumlah: number; jenis?: string; payId?: string }
 export interface BarisTukar { desk: string; qty: number; harga: number; hari?: string }
-export interface BarisBonPdf { tgl: string; desk: string; qty: string; harga: string; total: string; pot?: number; bayar?: string; totalBayar?: string }
+export interface BarisBonPdf { tgl: string; desk: string; qty: string; harga: string; total: string; bayar?: string; totalBayar?: string }
 // tglDiBawahLabel: tanggal kecil hitam di bawah kata LUNAS.
 export interface EntriKaki { l: string; tglDiBawahLabel?: string; v: string; red?: boolean; kecil?: boolean; tebal?: boolean; baris?: BarisBonPdf; warna?: string; lingkaran?: boolean }
 
 export const totalBarisNota = (r: BarisNota) => (r.nominal !== undefined ? r.nominal : (r.qty ?? 0) * (r.harga ?? 0));
 
 /** Jumlah bayar satu baris bon bila beda dari total harga aslinya
- *  karena potongan (Jamalul 22 Des: tampilkan juga jumlah bayarnya,
- *  bukan hanya total asli berubah merah). Harga asli tetap tampil,
- *  jumlah bayar di bawahnya tanpa teks label, font standar, beda
- *  warna saja. Bon satu baris/transaksi tidak menampilkannya karena
+ *  karena potongan (Jamalul 22 Des: tampilkan juga jumlah bayarnya).
+ *  Harga asli tetap tampil warna sama saja, jumlah bayar hijau di
+ *  bawahnya tanpa teks label, font standar. Bon satu
+ *  baris/transaksi tidak menampilkannya karena
  *  jumlah bayar yang sama sudah ada di kaki bon. Tanpa potongan
  *  tidak ada baris kedua. Pangkat harga bayar di kolom HARGA tetap
  *  harga per kilo, jumlah bayar ini total barisnya — dua keterangan
