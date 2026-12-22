@@ -630,7 +630,10 @@ function BonTagihan({ navigation }: any) {
     }
     const perOrangB = [...perOrangBRaw.entries()].map(([key, v]) => {
       const items = [...v.items].sort((a, b) => arahB * a.tgl.localeCompare(b.tgl));
-      const { namaSet, ...vv } = v; return { key, ...vv, items, kunci: (arahB === 1 ? items[0]?.tgl : items[items.length - 1]?.tgl) || '' };
+      const { namaSet, ...vv } = v;
+      // Tanda TU di samping nama kepala grup: ada pembayaran TU
+      // di antara pembayaran tampil orang ini (22 Des).
+      return { key, ...vv, items, tu: items.some((g) => g.jenis.split(' & ').includes('TU')), kunci: (arahB === 1 ? items[0]?.tgl : items[items.length - 1]?.tgl) || '' };
     }).sort((a, b) => arahB * a.kunci.localeCompare(b.kunci) || a.nama.localeCompare(b.nama));
     const perTglBRaw = new Map<string, { tgl: string; items: typeof grupBulan; total: number }>();
     for (const g of grupBulan) {
@@ -923,7 +926,7 @@ function BonTagihan({ navigation }: any) {
             const open = !!bukaB[id] || cariBTunda.trim() !== '';
             return (
               <View key={id} style={s.grupCard}>
-                {grupHead(id, o.nama, `${o.items.length} pembayaran`, o.total, '#047857', bukaB, setBukaB, cariBTunda.trim() !== '')}
+                {grupHead(id, o.nama, `${o.items.length} pembayaran`, o.total, '#047857', bukaB, setBukaB, cariBTunda.trim() !== '', o.tu)}
                 {open ? o.items.map((g) => (
                   <View key={g.key} style={s.itemRow}>
                     <View style={{ flex: 1, minWidth: 0 }}>
