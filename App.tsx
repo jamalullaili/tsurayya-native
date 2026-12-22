@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, Easing, StyleSheet, Text, TouchableOpacity, Vibration, View } from 'react-native';
+import { ActivityIndicator, Animated, StyleSheet, Text, TouchableOpacity, Vibration, View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { StatusBar } from 'expo-status-bar';
@@ -45,12 +45,22 @@ function GlassTabBar({ state, navigation }: any) {
   const idxAktif = Math.max(0, ruteTampil.findIndex((route: any) => route.name === namaAktif));
   const [lebarPill, setLebarPill] = useState(0);
   const geser = useRef(new Animated.Value(0)).current;
+  const posisiAwalSiap = useRef(false);
   const lebarItem = lebarPill > 0 ? (lebarPill - 12) / ruteTampil.length : 0;
   useEffect(() => {
     if (!lebarItem) return;
-    Animated.timing(geser, {
-      toValue: idxAktif * lebarItem, duration: 320,
-      easing: Easing.out(Easing.cubic), useNativeDriver: true,
+    // Sliding pill: kapsul aktif meluncur halus mengikuti menu dipilih.
+    // Posisi pertama langsung dipasang tanpa animasi agar tidak melompat
+    // dari menu pertama saat aplikasi baru dibuka di menu lain.
+    if (!posisiAwalSiap.current) {
+      posisiAwalSiap.current = true;
+      geser.setValue(idxAktif * lebarItem);
+      return;
+    }
+    Animated.spring(geser, {
+      toValue: idxAktif * lebarItem,
+      damping: 22, stiffness: 240, mass: 0.8,
+      useNativeDriver: true,
     }).start();
   }, [idxAktif, lebarItem, geser]);
   return (
@@ -70,7 +80,7 @@ function GlassTabBar({ state, navigation }: any) {
         <LinearGradient colors={['rgba(255,255,255,0)', 'rgba(255,255,255,0.30)']} style={bar.pillPantulan} pointerEvents="none" />
         <View style={bar.pillCahayaDalam} pointerEvents="none" />
         <View style={bar.pillCahayaBawah} pointerEvents="none" />
-        {/* Kapsul aktif bergeser halus mengikuti menu dipilih. */}
+        {/* Sliding pill: kapsul aktif bergeser halus mengikuti menu dipilih. */}
         {lebarItem > 0 && (
           <Animated.View pointerEvents="none" style={[bar.kapsulAktif, { width: lebarItem, transform: [{ translateX: geser }] }]}>
             <LinearGradient colors={['rgba(255,255,255,0.88)', 'rgba(219,234,254,0.62)']} style={StyleSheet.absoluteFill} />
