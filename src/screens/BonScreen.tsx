@@ -589,7 +589,9 @@ function BonTagihan({ navigation }: any) {
     }
     const perOrang = [...perOrangMap.entries()].map(([key, o]) => {
       const items = [...o.perHari.entries()].map(([hari, v]) => ({ hari, ...v })).sort((a, b) => arah * a.hari.localeCompare(b.hari));
-      return { key, nama: o.nama, items, total: items.reduce((a, v) => a + v.sisa, 0), kunci: (arah === 1 ? items[0]?.hari : items[items.length - 1]?.hari) || '' };
+      // Tanda TU di samping nama kepala grup: ada TU di transaksi
+      // mana pun milik orang ini, kelihatan tanpa klik (22 Des).
+      return { key, nama: o.nama, items, tu: items.some((v) => v.tu), total: items.reduce((a, v) => a + v.sisa, 0), kunci: (arah === 1 ? items[0]?.hari : items[items.length - 1]?.hari) || '' };
     }).sort((a, b) => arah * a.kunci.localeCompare(b.kunci) || a.nama.localeCompare(b.nama));
     // Pembayaran — total bulan TIDAK tersaring pencarian (web
     // pembayaranBonTotalBulan); urutan grup mengikuti web: orang diurutkan
@@ -756,14 +758,17 @@ function BonTagihan({ navigation }: any) {
     );
   };
 
-  const grupHead = (id: string, judul: string, sub: string, total: number, warna: string, bukaMap: Record<string, boolean>, setBukaMap: (v: any) => void, paksaBuka = false) => {
+  const grupHead = (id: string, judul: string, sub: string, total: number, warna: string, bukaMap: Record<string, boolean>, setBukaMap: (v: any) => void, paksaBuka = false, tandaTu = false) => {
     // Saat pencarian aktif, grup yang cocok tampil terbuka (bukaCocokBon web).
     const open = !!bukaMap[id] || paksaBuka;
     return (
       <TouchableOpacity style={s.grupHead} activeOpacity={0.75} onPress={() => setBukaMap((b: any) => ({ ...b, [id]: !open }))}>
         <Text style={[s.panah, open && { transform: [{ rotate: '90deg' }] }]}>▶</Text>
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={s.grupJudul} numberOfLines={1}>{judul}</Text>
+          <View style={s.grupJudulRow}>
+            <Text style={s.grupJudul} numberOfLines={1}>{judul}</Text>
+            {tandaTu ? <Text style={s.tuBadge}>TU</Text> : null}
+          </View>
           <Text style={s.grupSub}>{sub}</Text>
         </View>
         <Text style={[s.grupTotal, { color: warna }]}>{formatRupiah(total)}</Text>
@@ -846,7 +851,7 @@ function BonTagihan({ navigation }: any) {
             const open = !!buka[id] || cariTunda.trim() !== '';
             return (
               <View key={id} style={s.grupCard}>
-                {grupHead(id, o.nama, `${o.items.length} transaksi belum lunas`, o.total, '#be123c', buka, setBuka, cariTunda.trim() !== '')}
+                {grupHead(id, o.nama, `${o.items.length} transaksi belum lunas`, o.total, '#be123c', buka, setBuka, cariTunda.trim() !== '', o.tu)}
                 {open ? (<>
                   {o.items.map((it, i) => (
                     <View key={i} style={s.itemRow}>
@@ -2006,7 +2011,8 @@ const s = StyleSheet.create({
   grupCard: { backgroundColor: theme.colors.card, borderRadius: theme.radius.card, borderWidth: 1, borderColor: 'rgba(255,255,255,0.95)', marginBottom: 10, overflow: 'hidden', ...theme.shadowCard },
   grupHead: { flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: 'rgba(248,250,252,0.85)', paddingHorizontal: 15, paddingVertical: 11 },
   panah: { fontSize: 13, color: '#64748b' },
-  grupJudul: { fontSize: 16, fontWeight: '800', color: '#0b2f5b' },
+  grupJudulRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  grupJudul: { fontSize: 16, fontWeight: '800', color: '#0b2f5b', flexShrink: 1 },
   grupSub: { fontSize: 13, color: '#64748b', marginTop: 1 },
   grupTotal: { fontFamily: theme.font.sansBlack, fontSize: 17, fontVariant: ['tabular-nums'] },
   grupFooter: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: 'rgba(248,250,252,0.7)', paddingHorizontal: 15, paddingVertical: 9 },
