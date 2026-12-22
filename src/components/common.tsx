@@ -120,7 +120,20 @@ export function GlassCard({ children, style, radius = theme.radius.glass }: { ch
   // lapisan kaca penuh sampai tepi kartu dan terpotong radiusnya.
   const flat = (StyleSheet.flatten(style) ?? {}) as ViewStyle;
   const { padding, paddingHorizontal, paddingVertical, paddingTop, paddingBottom, paddingLeft, paddingRight, ...wadah } = flat;
-  const isi = { padding, paddingHorizontal, paddingVertical, paddingTop, paddingBottom, paddingLeft, paddingRight };
+  // Hanya padding yang benar-benar diisi pemanggil yang diteruskan:
+  // kunci bernilai undefined di style sesudah glassIsi akan menghapus
+  // padding bawaan 20 (isi kartu menempel tepi, Dashboard berantakan
+  // 22 Des 2026). Pemanggil yang hanya mengisi paddingVertical tetap
+  // dapat paddingHorizontal bawaan seperti sebelum perubahan ini.
+  const isi: ViewStyle = {
+    ...(padding !== undefined ? { padding } : null),
+    ...(paddingHorizontal !== undefined ? { paddingHorizontal } : null),
+    ...(paddingVertical !== undefined ? { paddingVertical } : null),
+    ...(paddingTop !== undefined ? { paddingTop } : null),
+    ...(paddingBottom !== undefined ? { paddingBottom } : null),
+    ...(paddingLeft !== undefined ? { paddingLeft } : null),
+    ...(paddingRight !== undefined ? { paddingRight } : null),
+  };
   return (
     <View style={[s.glass, { borderRadius: radius }, wadah]}>
       <View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, overflow: 'hidden' }]}>
