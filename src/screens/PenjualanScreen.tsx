@@ -453,19 +453,19 @@ export default function PenjualanScreen({ route, navigation }: any) {
         <GlassCard style={{ paddingVertical: 14, paddingHorizontal: 4, marginBottom: 16 }}>
           <View style={s.stripRow}>
             <View style={s.stripCell}>
-              <PhIcon name="chart-bar" size={19} color="#0f172a" />
+              <RiIcon name="shopping-cart-2-fill" size={19} color="#0f172a" />
               <Text style={s.stripLabel}>Penjualan Hari Ini</Text>
               <Text style={[s.stripVal, { color: '#0f172a', fontSize: ukuranNilaiStrip(vm.ringkasan.jual) }]} numberOfLines={1}>{formatRupiah(vm.ringkasan.jual)}</Text>
             </View>
             <View style={s.stripDivider} />
             <View style={s.stripCell}>
-              <PhIcon name="wallet" size={19} color="#047857" />
+              <RiIcon name="wallet-fill" size={19} color="#047857" />
               <Text style={s.stripLabel}>Sudah Bayar</Text>
               <Text style={[s.stripVal, { color: '#047857', fontSize: ukuranNilaiStrip(vm.ringkasan.bayar) }]} numberOfLines={1}>{formatRupiah(vm.ringkasan.bayar)}</Text>
             </View>
             <View style={s.stripDivider} />
             <TouchableOpacity style={s.stripCell} activeOpacity={0.7} onPress={() => setBelumOpen((o) => !o)}>
-              <PhIcon name="clock-countdown" size={19} color="#be123c" />
+              <RiIcon name="time-fill" size={19} color="#be123c" />
               <Text style={s.stripLabel}>Belum Bayar</Text>
               <Text style={[s.stripVal, { color: '#be123c', fontSize: ukuranNilaiStrip(vm.ringkasan.sisa) }]} numberOfLines={1}>{formatRupiah(vm.ringkasan.sisa)}</Text>
               <FaIcon name="chevron-down" size={11} color="#be123c" style={{ marginTop: 3, transform: [{ rotate: belumOpen ? '180deg' : '0deg' }] }} />
@@ -491,19 +491,19 @@ export default function PenjualanScreen({ route, navigation }: any) {
           <GlassCard style={{ paddingVertical: 14, paddingHorizontal: 8, marginBottom: 16 }}>
             <View style={s.stripRow}>
               <View style={s.stripCell}>
-                <PhIcon name="receipt" size={19} color="#9d174d" />
+                <RiIcon name="bill-fill" size={19} color="#9d174d" />
                 <Text style={s.stripLabel}>Total Lapak</Text>
                 <Text style={[s.stripVal, { color: '#9d174d', fontSize: ukuranNilaiStrip(vm.lapakTotal) }]} numberOfLines={1}>{formatRupiah(vm.lapakTotal)}</Text>
               </View>
               <View style={s.stripDivider} />
               <View style={s.stripCell}>
-                <PhIcon name="wallet" size={19} color="#0f766e" />
+                <RiIcon name="truck-fill" size={19} color="#0f766e" />
                 <Text style={s.stripLabel}>Ongkos</Text>
                 <Text style={[s.stripVal, { color: '#0f766e', fontSize: ukuranNilaiStrip(vm.lapakOngkos) }]} numberOfLines={1}>{formatRupiah(vm.lapakOngkos)}</Text>
               </View>
               <View style={s.stripDivider} />
               <View style={s.stripCell}>
-                <PhIcon name="chart-bar" size={19} color="#b45309" />
+                <RiIcon name="bar-chart-fill" size={19} color="#b45309" />
                 <Text style={s.stripLabel}>Total Diluar</Text>
                 <Text style={[s.stripVal, { color: '#b45309', fontSize: ukuranNilaiStrip(vm.diluarTotalHari) }]} numberOfLines={1}>{formatRupiah(vm.diluarTotalHari)}</Text>
               </View>

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Alert, Linking, Modal, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
-import { FaIcon, PhIcon } from '../components/icons';
+import { FaIcon, PhIcon, RiIcon } from '../components/icons';
 import { ambilTabel, gantiCacheTabel, pakaiVersiData, supabase } from '../lib/supabase';
 import { PopupBayarSetoran, type TargetBayarSetoran } from '../components/CrudNota';
 import { pakaiTanggalBersama } from '../lib/tanggalBersama';
@@ -625,7 +625,8 @@ export default function NotaScreen({ route, navigation }: any) {
       {tab === 'nota' && vm ? (
         <>
           {/* Ringkasan hari (Opsi D): baris Laba/Omset berikon di atas,
-              lalu strip Penjualan / Modal / Ongkos tanpa ikon. */}
+              lalu strip Penjualan / Modal / Ongkos berikon set floating
+              yang sama dengan rincian Laba (Jamalul 22 Des). */}
           <GlassCard style={{ paddingTop: 12, paddingBottom: 14, paddingHorizontal: 4, marginBottom: 16 }}>
             <View style={s.labaRow}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
@@ -637,16 +638,19 @@ export default function NotaScreen({ route, navigation }: any) {
             <View style={s.stripGarisH} />
             <View style={s.stripRow}>
               <View style={s.stripCell}>
+                <RiIcon name="shopping-cart-2-fill" size={19} color="#0f172a" />
                 <Text style={s.stripLabel}>Penjualan</Text>
                 <Text style={[s.stripVal, { color: '#0f172a', fontSize: ukuranNilaiStrip(vm.jual) }]} numberOfLines={1}>{formatRupiah(vm.jual)}</Text>
               </View>
               <View style={s.stripDivider} />
               <View style={s.stripCell}>
+                <RiIcon name="file-edit-fill" size={19} color="#9d174d" />
                 <Text style={s.stripLabel}>Modal</Text>
                 <Text style={[s.stripVal, { color: '#0f172a', fontSize: ukuranNilaiStrip(vm.modal) }]} numberOfLines={1}>{formatRupiah(vm.modal)}</Text>
               </View>
               <View style={s.stripDivider} />
               <View style={s.stripCell}>
+                <RiIcon name="truck-fill" size={19} color="#0f766e" />
                 <Text style={s.stripLabel}>Ongkos</Text>
                 <Text style={[s.stripVal, { color: '#0f172a', fontSize: ukuranNilaiStrip(vm.ongkos) }]} numberOfLines={1}>{formatRupiah(vm.ongkos)}</Text>
               </View>
