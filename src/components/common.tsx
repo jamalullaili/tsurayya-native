@@ -107,7 +107,7 @@ export function Card({ children, style }: { children: React.ReactNode; style?: o
 }
 
 /**
- * Kartu kaca besar seperti screenshot: putih semi-transparan, radius 24, shadow lembut.
+ * Kartu kaca besar seperti screenshot: putih semi-transparan, radius 32, shadow lembut.
  * Di balik konten ada BlurView (intensity ringan, tint light) meniru backdrop-blur
  * CSS web; backgroundColor semi-transparan pada BlurView sekaligus jadi fallback
  * bila blur native tidak tersedia/bermasalah di perangkat Android tertentu.

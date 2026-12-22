@@ -30,7 +30,7 @@ const TAB_META: Record<string, { label: string; set: 'ri' | 'ph'; icon: RiName |
   Bon: { label: 'Bon', set: 'ph', icon: 'receipt' },
   CetakBon: { label: 'Cetak Bon', set: 'ri', icon: 'printer-fill' },
 };
-/** Tab bar pill kaca melayang seperti screenshot: radius 24, semi-transparan, shadow.
+/** Tab bar pill kaca melayang seperti screenshot: radius 32, semi-transparan, shadow.
  *  BlurView di balik item meniru backdrop-blur web; backgroundColor semi-transparan
  *  pada BlurView = fallback bila blur native bermasalah. */
 function GlassTabBar({ state, navigation }: any) {
@@ -72,7 +72,7 @@ function GlassTabBar({ state, navigation }: any) {
 
 const bar = StyleSheet.create({
   wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 10, paddingBottom: 12 },
-  // .navkaca web: radius 24px, bg rgba(255,255,255,.52), border rgba(255,255,255,.62),
+  // .navkaca web: radius 32px, bg rgba(255,255,255,.52), border rgba(255,255,255,.62),
   // padding 6px; item nonaktif warna #0b2f5b opacity .6, label 10px;
   // aktif opacity 1 font-weight 600 dengan pill geser terang di belakangnya.
   pill: {
@@ -83,7 +83,7 @@ const bar = StyleSheet.create({
   },
   pillBlur: { borderRadius: theme.radius.glass, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.42)' },
   pillSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 30, borderTopLeftRadius: theme.radius.glass, borderTopRightRadius: theme.radius.glass },
-  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 6, borderRadius: 24 },
+  item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 6, borderRadius: theme.radius.glass - 6 },
   // Tab aktif kini pill NAVY PENUH dengan ikon/teks putih: bedanya tegas
   // dari jauh. Cara lama (pill putih 92% di atas kaca 55%) terlalu samar —
   // menu yang sedang tampil tidak kelihatan (keluhan Jamalul 10 Des 10:53).
