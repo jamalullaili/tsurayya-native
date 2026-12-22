@@ -4,6 +4,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { StatusBar } from 'expo-status-bar';
 import { useFonts } from 'expo-font';
 import { BlurView } from 'expo-blur';
+import { LinearGradient } from 'expo-linear-gradient';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AuthProvider, useAuth } from './src/context/AuthContext';
 import { PhIcon, RiIcon, type PhName, type RiName } from './src/components/icons';
@@ -29,7 +30,7 @@ const TAB_META: Record<string, { label: string; set: 'ri' | 'ph'; icon: RiName |
   Bon: { label: 'Bon', set: 'ph', icon: 'receipt' },
   CetakBon: { label: 'Cetak Bon', set: 'ri', icon: 'printer-fill' },
 };
-/** Tab bar pill kaca melayang seperti screenshot: radius 32, semi-transparan, shadow.
+/** Tab bar pill kaca melayang seperti screenshot: radius 21 proporsional, semi-transparan, shadow.
  *  BlurView di balik item meniru backdrop-blur web; backgroundColor semi-transparan
  *  pada BlurView = fallback bila blur native bermasalah. */
 function GlassTabBar({ state, navigation }: any) {
@@ -38,12 +39,13 @@ function GlassTabBar({ state, navigation }: any) {
     <View style={[bar.wrap, { paddingBottom: Math.max(12, insets.bottom) }]} pointerEvents="box-none">
       <View style={bar.pill}>
         <BlurView
-          intensity={55}
+          intensity={92}
           tint="light"
           experimentalBlurMethod="dimezisBlurView"
           style={[StyleSheet.absoluteFill, bar.pillBlur]}
         />
-        <View style={bar.pillEdge} pointerEvents="none" />
+        {/* Kilau liquid glass di tepi atas pill tab bar. */}
+        <LinearGradient colors={['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']} style={bar.pillSheen} pointerEvents="none" />
         {state.routes
           .map((route: any) => {
             const idx = state.routes.findIndex((x: any) => x.key === route.key);
@@ -77,25 +79,14 @@ const bar = StyleSheet.create({
   // .navkaca web: radius 32px, bg rgba(255,255,255,.52), border rgba(255,255,255,.62),
   // padding 6px; item nonaktif warna #0b2f5b opacity .6, label 10px;
   // aktif opacity 1 font-weight 600 dengan pill geser terang di belakangnya.
-  // Kaca bersih lembut (Jamalul 22 Des: liquid glass sebelumnya jelek,
-  // coba bentuk lain): blur sedang 55, putih cukup (pill 42% + blur
-  // 28%) agar ikon/teks tetap jelas, tepi putih halus, tanpa kilau
-  // diagonal keras dan tanpa bayangan dalam.
   pill: {
-    flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.42)',
-    // Radius dikurangi (Jamalul 22 Des: kotak floating terlalu rounded):
-    // glass 32 pada pill setinggi ~53 jadi pil penuh; kini 21 =
-    // radius item md 15 + padding 6, konsentris sebanding ukurannya.
-    borderRadius: 21, borderWidth: 1, borderColor: 'rgba(255,255,255,0.65)',
+    flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.55)',
+    borderRadius: 21, borderWidth: 1, borderColor: 'rgba(255,255,255,0.85)',
     paddingHorizontal: 6, paddingVertical: 6,
-    shadowColor: '#35507a', shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.10, shadowRadius: 18, elevation: 6,
+    shadowColor: '#35507a', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.16, shadowRadius: 28, elevation: 10,
   },
-  pillBlur: { borderRadius: 21, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.28)' },
-  // Tepi dalam halus mengikuti bentuk pill.
-  pillEdge: { position: 'absolute', top: 1, left: 1, right: 1, bottom: 1, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.45)' },
-  // Radius item terpilih dikurangi (Jamalul 22 Des: terlalu rounded):
-  // glass-6 = 26 pada item setinggi ~50 jadi pil penuh; kini md 15,
-  // sebanding ukuran itemnya.
+  pillBlur: { borderRadius: 21, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.42)' },
+  pillSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 30, borderTopLeftRadius: 21, borderTopRightRadius: 21 },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 6, borderRadius: theme.radius.md },
   // Tab aktif kini pill NAVY PENUH dengan ikon/teks putih: bedanya tegas
   // dari jauh. Cara lama (pill putih 92% di atas kaca 55%) terlalu samar —
