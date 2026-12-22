@@ -39,13 +39,14 @@ function GlassTabBar({ state, navigation }: any) {
     <View style={[bar.wrap, { paddingBottom: Math.max(12, insets.bottom) }]} pointerEvents="box-none">
       <View style={bar.pill}>
         <BlurView
-          intensity={65}
+          intensity={90}
           tint="light"
           experimentalBlurMethod="dimezisBlurView"
           style={[StyleSheet.absoluteFill, bar.pillBlur]}
         />
         {/* Kilau liquid glass di tepi atas pill tab bar. */}
-        <LinearGradient colors={['rgba(255,255,255,0.55)', 'rgba(255,255,255,0)']} style={bar.pillSheen} pointerEvents="none" />
+        <LinearGradient colors={['rgba(255,255,255,0.8)', 'rgba(255,255,255,0.15)', 'rgba(255,255,255,0)']} locations={[0, 0.45, 1]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={bar.pillSheen} pointerEvents="none" />
+        <View style={bar.pillEdge} pointerEvents="none" />
         {state.routes
           .map((route: any) => {
             const idx = state.routes.findIndex((x: any) => x.key === route.key);
@@ -79,18 +80,23 @@ const bar = StyleSheet.create({
   // .navkaca web: radius 32px, bg rgba(255,255,255,.52), border rgba(255,255,255,.62),
   // padding 6px; item nonaktif warna #0b2f5b opacity .6, label 10px;
   // aktif opacity 1 font-weight 600 dengan pill geser terang di belakangnya.
-  // Liquid glass (permintaan Jamalul 22 Des: menu floating kurang
-  // transparan): lapisan putih pill 55% + blur 42% bertumpuk jadi
-  // hampir pekat. Kini pill 22% + blur 14% saja, konten di baliknya
-  // tembus ter-blur; tepi putih terang + kilau atas yang menandai kaca.
+  // Liquid glass (Jamalul 22 Des: kurang transparan, lalu kurang
+  // terasa): lapisan putih tipis pill 14% + blur 8% dengan intensitas
+  // blur 90, konten di baliknya tembus kuat ter-blur; kilau diagonal,
+  // tepi luar putih penuh + tepi dalam terang yang menandai kacanya.
   pill: {
-    flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.22)',
-    borderRadius: theme.radius.glass, borderWidth: 1, borderColor: 'rgba(255,255,255,0.9)',
+    flexDirection: 'row', backgroundColor: 'rgba(255,255,255,0.14)',
+    // Radius dikurangi (Jamalul 22 Des: kotak floating terlalu rounded):
+    // glass 32 pada pill setinggi ~53 jadi pil penuh; kini 21 =
+    // radius item md 15 + padding 6, konsentris sebanding ukurannya.
+    borderRadius: 21, borderWidth: 1, borderColor: 'rgba(255,255,255,1)',
     paddingHorizontal: 6, paddingVertical: 6,
     shadowColor: '#35507a', shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.16, shadowRadius: 28, elevation: 10,
   },
-  pillBlur: { borderRadius: theme.radius.glass, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.14)' },
-  pillSheen: { position: 'absolute', top: 0, left: 0, right: 0, height: 30, borderTopLeftRadius: theme.radius.glass, borderTopRightRadius: theme.radius.glass },
+  pillBlur: { borderRadius: 21, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.08)' },
+  pillSheen: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, borderRadius: 21 },
+  // Tepi dalam terang liquid glass: garis cahaya mengikuti bentuk pill.
+  pillEdge: { position: 'absolute', top: 1, left: 1, right: 1, bottom: 1, borderRadius: 20, borderWidth: 1, borderColor: 'rgba(255,255,255,0.65)' },
   // Radius item terpilih dikurangi (Jamalul 22 Des: terlalu rounded):
   // glass-6 = 26 pada item setinggi ~50 jadi pil penuh; kini md 15,
   // sebanding ukuran itemnya.
