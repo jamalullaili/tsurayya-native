@@ -85,7 +85,9 @@ const USAHA = {
 function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gambar?: { logo?: string; coretan?: string }): string {
   // PDF/cetak semirip kertas layar (audit 21 Des temuan 10): kop
   // berlogo, Yth di kolom TOTAL, tukar berlatar hijau lembut,
-  // lingkaran LUNAS gambar coretan asli, stempel LUNAS miring samar,
+  // lingkaran LUNAS gambar coretan hitam agak transparan
+  // (Jamalul 22 Des: hijau menutupi teks LUNAS yang hijau juga),
+  // stempel LUNAS miring samar,
   // dan tinggi mengalir antar halaman (siklus panjang tidak terpotong).
   // Kepala kolom DESK (singkatan DESKRIPSI, Jamalul 22 Des)
   // supaya kolomnya tidak lebar: kembali 16,5% seperti semula,
@@ -146,7 +148,7 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
     const nilai = f.lingkaran
       ? (gambar?.coretan
         ? `<span style="position:relative;display:inline-block;padding:1pt 8pt"><img src="${gambar.coretan}" style="position:absolute;left:-14pt;right:-14pt;top:-9pt;bottom:-9pt;width:calc(100% + 28pt);height:calc(100% + 18pt)">${escapeHtml(f.v)}</span>`
-        : `<span style="position:relative;display:inline-block;padding:1pt 8pt"><svg style="position:absolute;left:-10pt;top:-6pt;width:calc(100% + 20pt);height:calc(100% + 12pt)" viewBox="0 0 120 40" preserveAspectRatio="none"><path d="M62 4 C30 2 6 8 5 19 C4 31 34 38 64 37 C96 36 116 30 115 18 C114 7 88 3 56 5" fill="none" stroke="#047857" stroke-width="2.4" stroke-linecap="round"/></svg>${escapeHtml(f.v)}</span>`)
+        : `<span style="position:relative;display:inline-block;padding:1pt 8pt"><svg style="position:absolute;left:-10pt;top:-6pt;width:calc(100% + 20pt);height:calc(100% + 12pt)" viewBox="0 0 120 40" preserveAspectRatio="none"><path d="M62 4 C30 2 6 8 5 19 C4 31 34 38 64 37 C96 36 116 30 115 18 C114 7 88 3 56 5" fill="none" stroke="rgba(0,0,0,0.7)" stroke-width="2.4" stroke-linecap="round"/></svg>${escapeHtml(f.v)}</span>`)
       : escapeHtml(f.v);
     // Tanggal pelunasan langsung tanpa TU: kecil hitam di bawah
     // kata LUNAS saja (Jamalul 22 Des), bukan sebaris.
