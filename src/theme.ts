@@ -29,18 +29,16 @@ export const theme = {
   // Sebaran stop gradien: biru cepat melunak dari kiri-atas, lavender/pink
   // lembut mendominasi tengah-kanan, mint hanya aksen tipis di ujung bawah.
   gradientLocations: [0, 0.3, 0.55, 0.8, 1] as const,
-  // Skala radius sebanding ukuran elemen (permintaan Jamalul 22 Des 2026):
-  // bukan angka yang sama untuk semua kotak, melainkan kelihatan sama
-  // membulatnya — kotak/tombol kecil radiusnya kecil, yang besar lebih
-  // besar. Patokannya tinggi elemen: lencana/cek ~20px -> micro, tombol
-  // mungil ~26-30px -> xs/sm, tombol kecil ~34-38px -> buttonSm/control,
-  // input & tombol utama ~44-52px -> md, kotak isi/subkartu -> inner,
-  // ubin setengah/sepertiga layar -> tile, kartu selebar layar -> card,
-  // panel/popup & kartu kaca besar -> glass. Pil dan lingkaran penuh
-  // tetap pill, tidak ikut skala ini.
+  // Rounded seragam kelihatan sama (permintaan Jamalul 22 Des 2026):
+  // hanya empat tingkat yang bedanya jelas, bukan tangga halus 1-2px
+  // yang tidak terasa. Lencana/cek ~20px -> micro 6; semua tombol kecil
+  // dan kontrol -> 12; input, tombol utama, dan ubin kalender -> 14;
+  // SEMUA kotak isi, ubin, kartu, panel, popup, dan kartu kaca -> 24,
+  // jadi kotak kecil maupun besar sudutnya sama membulatnya. Pil dan
+  // lingkaran penuh tetap pill, tidak ikut skala ini.
   radius: {
-    micro: 6, xs: 8, sm: 9, buttonSm: 10, control: 12, md: 14,
-    input: 14, button: 14, inner: 16, tile: 18, card: 22, glass: 28, pill: 999,
+    micro: 6, xs: 12, sm: 12, buttonSm: 12, control: 12, md: 14,
+    input: 14, button: 14, inner: 24, tile: 24, card: 24, glass: 24, pill: 999,
   },
   spacing: { xs: 4, sm: 8, md: 12, lg: 16, xl: 24 },
   font: {
