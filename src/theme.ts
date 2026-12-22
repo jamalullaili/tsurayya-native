@@ -99,20 +99,22 @@ export const theme = {
   },
 } as const;
 
-// Floating abu-abu gelap PADAT, sticky putih PADAT (Jamalul 23 Des 2026:
-// "Coba ga usah trnaparang floating dan sticky nya"). Tanpa blur dan
-// tanpa transparansi di keduanya. Ikon/teks floating putih, menu
-// terpilih putih terang, pill aktif transparan tipis sliding.
+// Floating PUTIH PADAT berbayang kuat, sticky putih PADAT (Jamalul
+// 23 Des 2026: "Coba warna putih untuk floating.. tapi kasih bayang
+// biar kelihatan diatas"). Tanpa blur/transparansi; bayangan kuat
+// memisahkan floating putih dari kartu putih di bawahnya. Ikon/teks
+// navy redup, terpilih navy terang tebal, pill aktif abu sangat
+// tipis sliding.
 export const kacaNav = {
-  latar: '#2c2c30',
+  latar: '#ffffff',
   bayangan: {
-    shadowColor: '#1c1c1e',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.28,
-    shadowRadius: 26,
-    elevation: 8,
+    shadowColor: '#1e3a5f',
+    shadowOffset: { width: 0, height: 12 },
+    shadowOpacity: 0.32,
+    shadowRadius: 28,
+    elevation: 14,
   },
-  tepi: '#3a3a40',
+  tepi: '#dbe3ee',
 } as const;
 
 // Sticky header full putih padat, tanpa blur/transparansi.

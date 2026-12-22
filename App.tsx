@@ -34,8 +34,8 @@ const TAB_META: Record<string, { label: string; set: 'ri' | 'ph'; icon: RiName |
   // baris dan Cari Global tetap membuka bon yang sama (ubin Cetak Bon
   // Dashboard dihapus 22 Des 2026).
 };
-/** Tab bar pill melayang abu gelap padat (Jamalul 23 Des 2026):
- *  tanpa blur/transparansi, ikon/teks putih, pill aktif sliding. */
+/** Tab bar pill melayang putih padat berbayang kuat (Jamalul 23 Des
+ *  2026): tanpa blur/transparansi, ikon/teks navy, pill aktif sliding. */
 function GlassTabBar({ state, navigation }: any) {
   const insets = useSafeAreaInsets();
   const ruteTampil = state.routes.filter((route: any) => route.name !== 'CetakBon');
@@ -68,9 +68,9 @@ function GlassTabBar({ state, navigation }: any) {
         {/* Sliding pill: kapsul aktif bergeser halus mengikuti menu dipilih. */}
         {lebarItem > 0 && (
           <Animated.View pointerEvents="none" style={[bar.kapsulAktif, { width: lebarItem, transform: [{ translateX: geser }] }]}>
-            {/* Pill aktif transparan, putih sangat tipis saja; menu
-                terpilih yang kelihatan lebih putih dari yang lain. */}
-            <LinearGradient colors={['rgba(255,255,255,0.26)', 'rgba(255,255,255,0.12)']} style={StyleSheet.absoluteFill} />
+            {/* Pill aktif abu sangat tipis; menu terpilih navy terang
+                tebal, yang lain navy redup. */}
+            <LinearGradient colors={['rgba(11,47,91,0.10)', 'rgba(11,47,91,0.05)']} style={StyleSheet.absoluteFill} />
           </Animated.View>
         )}
         {state.routes
@@ -94,8 +94,8 @@ function GlassTabBar({ state, navigation }: any) {
               <TouchableOpacity key={route.key} onPress={onPress} activeOpacity={0.75}
                 style={bar.item}>
                 {meta.set === 'ri'
-                  ? <RiIcon name={meta.icon as RiName} size={20} color={focused ? '#ffffff' : 'rgba(255,255,255,0.62)'} />
-                  : <PhIcon name={meta.icon as PhName} size={20} color={focused ? '#ffffff' : 'rgba(255,255,255,0.62)'} />}
+                  ? <RiIcon name={meta.icon as RiName} size={20} color={focused ? '#0b2f5b' : 'rgba(11,47,91,0.45)'} />
+                  : <PhIcon name={meta.icon as PhName} size={20} color={focused ? '#0b2f5b' : 'rgba(11,47,91,0.45)'} />}
                 <Text style={[bar.label, focused && bar.labelActive]} numberOfLines={1}>{meta.label}</Text>
               </TouchableOpacity>
             );
@@ -107,18 +107,18 @@ function GlassTabBar({ state, navigation }: any) {
 
 const bar = StyleSheet.create({
   wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 24, paddingBottom: 12 },
-  // Abu gelap padat, kapsul penuh sempit dari tepi; ikon/teks putih,
-  // terpilih putih terang, pill aktif transparan tipis bergeser halus.
+  // Putih padat bayangan kuat, kapsul penuh sempit dari tepi;
+  // ikon/teks navy redup, terpilih navy terang, pill abu tipis.
   pill: {
     flexDirection: 'row', backgroundColor: kacaNav.latar,
     borderRadius: 999, borderWidth: 1, borderColor: kacaNav.tepi,
     paddingHorizontal: 6, paddingVertical: 6,
     ...kacaNav.bayangan,
   },
-  kapsulAktif: { position: 'absolute', top: 6, bottom: 6, left: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(255,255,255,0.45)', shadowColor: '#ffffff', shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.18, shadowRadius: 8, elevation: 2 },
+  kapsulAktif: { position: 'absolute', top: 6, bottom: 6, left: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(11,47,91,0.12)' },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 7, borderRadius: 999 },
-  label: { fontSize: 10, fontWeight: '500', color: 'rgba(255,255,255,0.62)', letterSpacing: 0.2 },
-  labelActive: { color: '#ffffff', fontWeight: '700', textShadowColor: 'rgba(0,0,0,0.35)', textShadowOffset: { width: 0, height: 1 }, textShadowRadius: 3 },
+  label: { fontSize: 10, fontWeight: '500', color: 'rgba(11,47,91,0.45)', letterSpacing: 0.2 },
+  labelActive: { color: '#0b2f5b', fontWeight: '700' },
 });
 
 function MainTabs() {

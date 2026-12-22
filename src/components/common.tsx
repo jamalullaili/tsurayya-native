@@ -27,8 +27,8 @@ export function GradientBg() {
 }
 
 /**
- * Latar abu gelap padat menu floating (Jamalul 23 Des 2026): tanpa
- * blur dan tanpa transparansi. Sticky header putih padat.
+ * Latar putih padat menu floating (Jamalul 23 Des 2026): tanpa blur
+ * dan tanpa transparansi, bayangan kuat di wadahnya. Sticky putih padat.
  */
 export function KacaNavLatar({ radius = 0 }: { radius?: number }) {
   return (
