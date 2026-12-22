@@ -35,8 +35,8 @@ const TAB_META: Record<string, { label: string; set: 'ri' | 'ph'; icon: RiName |
   // Dashboard dihapus 22 Des 2026).
 };
 /** Tab bar pill melayang putih padat berbayang kuat (Jamalul 23 Des
- *  2026): tanpa blur/transparansi, ikon/teks biru navy kuat,
- *  pill aktif navy ikon/teks putih sliding. */
+ *  2026): ikon/teks biru navy kuat, pill aktif navy transparan
+ *  ±35% ikon/teks putih sliding. */
 function GlassTabBar({ state, navigation }: any) {
   const insets = useSafeAreaInsets();
   const ruteTampil = state.routes.filter((route: any) => route.name !== 'CetakBon');
@@ -69,9 +69,9 @@ function GlassTabBar({ state, navigation }: any) {
         {/* Sliding pill: kapsul aktif bergeser halus mengikuti menu dipilih. */}
         {lebarItem > 0 && (
           <Animated.View pointerEvents="none" style={[bar.kapsulAktif, { width: lebarItem, transform: [{ translateX: geser }] }]}>
-            {/* Pill aktif navy; ikon/teks terpilih putih, menu lain
-                biru navy kuat. */}
-            <LinearGradient colors={['#0b2f5b', '#041e3f']} style={StyleSheet.absoluteFill} />
+            {/* Pill aktif navy transparan ±35% (alpha 0,65); ikon/teks
+                terpilih tetap putih terbaca, menu lain biru navy kuat. */}
+            <LinearGradient colors={['rgba(11,47,91,0.65)', 'rgba(4,30,63,0.65)']} style={StyleSheet.absoluteFill} />
           </Animated.View>
         )}
         {state.routes
@@ -109,7 +109,7 @@ function GlassTabBar({ state, navigation }: any) {
 const bar = StyleSheet.create({
   wrap: { position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: 24, paddingBottom: 12 },
   // Putih padat bayangan kuat, kapsul penuh sempit dari tepi;
-  // ikon/teks biru navy kuat, pill aktif navy ikon/teks putih.
+  // ikon/teks biru navy kuat, pill aktif navy transparan ikon/teks putih.
   pill: {
     flexDirection: 'row', backgroundColor: kacaNav.latar,
     // Tanpa garis tepi (Jamalul 23 Des 2026); bayangan tetap.
@@ -117,7 +117,7 @@ const bar = StyleSheet.create({
     paddingHorizontal: 6, paddingVertical: 6,
     ...kacaNav.bayangan,
   },
-  kapsulAktif: { position: 'absolute', top: 6, bottom: 6, left: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: '#041e3f' },
+  kapsulAktif: { position: 'absolute', top: 6, bottom: 6, left: 6, borderRadius: 999, overflow: 'hidden', borderWidth: 1, borderColor: 'rgba(4,30,63,0.65)' },
   item: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: 7, borderRadius: 999 },
   label: { fontSize: 10, fontWeight: '600', color: '#0b2f5b', letterSpacing: 0.2 },
   labelActive: { color: '#ffffff', fontWeight: '800' },
