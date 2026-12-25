@@ -5,7 +5,7 @@ import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-nativ
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../context/AuthContext';
 import type { BarangMasuk, PecahanNota, Pengirim, SetoranPengirim } from '../lib/types';
-import { hitungUnitSetoran, kunciNama, type UnitSetoranInti } from '../lib/hitung';
+import { hitungUnitSetoran, kunciNama, labelSuratMap, targetUnitSetoran, type UnitSetoranInti } from '../lib/hitung';
 import { formatAngka, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
 import {
   Kerangka, Label, PemilihTanggal, Pilihan, formatKetik, idBaru, idLamaBaru,
@@ -20,8 +20,9 @@ import {
  * samakan menu lain).
  *
  * Aturan web yang dipertahankan:
- *  - Tagihan adalah UNIT per nama per hari (id unit = tanggalnya);
- *    daftar centang memuat unit yang belum lunas.
+ *  - Tagihan adalah UNIT per surat (baris pengirim); nama sama dua
+ *    surat hari sama tampil dua item berlabel Romawi, daftar centang
+ *    memuat unit yang belum lunas.
  *  - Simpan = SATU baris setoran_pengirim (bukan pecahan per unit):
  *    jumlah total, niat TU/Lunas, flag potongan, tanggal_tagihan =
  *    hari-hari terpilih (Lunas) / semua unit terbuka (TU).
@@ -38,6 +39,7 @@ import {
 
 export interface TargetBayarSetoran {
   nama: string;
+  label?: string;
   jenis: 'Pengirim' | 'Centengan';
   pengirimId: string;
   hariFokus: string;
@@ -51,18 +53,29 @@ export interface DataSetoran {
 }
 
 interface ItemUnit {
-  id: string; hari: string; sisa: number; total: number; status: 'TU' | 'Belum';
+  id: string; pengirimId: string; hari: string; sisa: number; total: number;
+  status: 'TU' | 'Belum'; label: string;
 }
 
-function buatItems(units: Map<string, UnitSetoranInti> | undefined): ItemUnit[] {
+function buatItems(
+  units: Map<string, UnitSetoranInti> | undefined,
+  labelSurat?: Map<string, string>,
+): ItemUnit[] {
   if (!units) return [];
+  const semua = [...units.values()];
   const out: ItemUnit[] = [];
-  for (const u of [...units.values()].sort((a, b) => a.hari.localeCompare(b.hari))) {
+  for (const u of semua.sort((a, b) => a.hari.localeCompare(b.hari) || a.urutan - b.urutan)) {
     if (u.lunas) continue;
     const sisa = Math.max(0, u.total - u.alloc - u.potongan);
     if (sisa <= 0 && u.alloc <= 0 && !u.aktif) continue;
     // Status persis bayarInfo web: (u.aktif || u.alloc > 0) ? TU : Belum.
-    out.push({ id: u.hari, hari: u.hari, sisa, total: u.total, status: u.aktif || u.alloc > 0 ? 'TU' : 'Belum' });
+    const kembar = semua.some((x) => x !== u && x.hari === u.hari);
+    const roman = (labelSurat?.get(u.pengirimId) ?? '').match(/\((I|II|III|IV|V)\)$/)?.[1];
+    out.push({
+      id: u.id, pengirimId: u.pengirimId, hari: u.hari, sisa, total: u.total,
+      status: u.aktif || u.alloc > 0 ? 'TU' : 'Belum',
+      label: formatTanggal(u.hari) + (kembar && roman ? ` (${roman})` : ''),
+    });
   }
   return out;
 }
@@ -99,6 +112,7 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
     for (const p of data.pengirim) m.set(p.id, kunciNama(p.nama));
     return m;
   }, [data.pengirim]);
+  const labelSurat = useMemo(() => labelSuratMap(data.pengirim), [data.pengirim]);
 
   const [editId, setEditId] = useState<string | null>(null);
   const [jenis, setJenis] = useState('Lunas');
@@ -108,7 +122,7 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
   const [potonganFlag, setPotonganFlag] = useState(false);
   // Centang awal (web openBayar): unit tertutup TU (sisa 0) tercentang.
   const [pilih, setPilih] = useState<Set<string>>(() => new Set(
-    buatItems(hitungUnitSetoran(data.pengirim, data.barang, data.setoran, data.pecahan).unitByNama.get(k))
+    buatItems(hitungUnitSetoran(data.pengirim, data.barang, data.setoran, data.pecahan).unitByNama.get(k), labelSuratMap(data.pengirim))
       .filter((i) => i.sisa <= 0).map((i) => i.id),
   ));
   const { sibuk, jalankan, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah, 'setoran_pengirim');
@@ -121,9 +135,11 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
   // target tanggal_tagihan-nya, unit yang rincian alokasinya memuat
   // pembayaran itu, dan unit yang pembayaran itu penutupnya.
   const unitDisentuh = (row: SetoranPengirim): Set<string> => {
-    const out = new Set<string>((row.tanggal_tagihan ?? []).filter(Boolean));
-    for (const u of hasilPenuh.unitByNama.get(k)?.values() ?? []) {
-      if (u.lunasPayId === row.id || u.rincian.some((r) => r.payId === row.id)) out.add(u.hari);
+    const units = [...(hasilPenuh.unitByNama.get(k)?.values() ?? [])];
+    const out = new Set<string>(targetUnitSetoran(
+      units, (row.tanggal_tagihan ?? []).filter(Boolean), row.pengirim_id));
+    for (const u of units) {
+      if (u.lunasPayId === row.id || u.rincian.some((r) => r.payId === row.id)) out.add(u.id);
     }
     return out;
   };
@@ -135,7 +151,9 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
   // Pembayaran yang memang menyentuh unit itu tetap dihitung.
   const setoranTanpaEdit = (row: SetoranPengirim): SetoranPengirim[] => {
     const subjek = unitDisentuh(row);
-    if (row.niat === 'Lunas' && subjek.size === 0 && row.hari) subjek.add(row.hari);
+    if (row.niat === 'Lunas' && subjek.size === 0 && row.hari) {
+      for (const id of targetUnitSetoran([...(hasilPenuh.unitByNama.get(k)?.values() ?? [])], [row.hari], row.pengirim_id)) subjek.add(id);
+    }
     return data.setoran.filter((s) => {
       if (s.id === row.id) return false;
       if (!row.tanggal || namaDariId.get(s.pengirim_id ?? '') !== k) return true;
@@ -151,7 +169,7 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
       : hasilPenuh;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data.pengirim, data.barang, data.setoran, data.pecahan, editId, hasilPenuh, k, namaDariId]);
-  const items = useMemo(() => buatItems(hasil.unitByNama.get(k)), [hasil, k]);
+  const items = useMemo(() => buatItems(hasil.unitByNama.get(k), labelSurat), [hasil, k, labelSurat]);
 
   const j = keAngka(jumlah);
   const terpilih = items.filter((i) => pilih.has(i.id));
@@ -172,15 +190,19 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
   // dan Lunas bertanggal sebelum unitnya ada (uang menggantung)
   // harus tetap bisa diedit/dihapus, bukan hilang dari riwayat.
   const riwayat = useMemo(() => {
-    const u = hasilPenuh.unitByNama.get(k)?.get(target.hariFokus);
+    const unitsFokus = [...(hasilPenuh.unitByNama.get(k)?.values() ?? [])];
+    const u = unitsFokus.find((x) => x.pengirimId === target.pengirimId && x.hari === target.hariFokus)
+      ?? unitsFokus.find((x) => x.hari === target.hariFokus);
     const pays = hasilPenuh.paysByNama.get(k) ?? [];
     return data.setoran
       .filter((s) => namaDariId.get(s.pengirim_id ?? '') === k)
       .filter((s) => {
         if (s.niat === 'Lunas') {
-          return u?.lunasPayId === s.id
-            || (s.tanggal_tagihan ?? []).includes(target.hariFokus)
-            || (!(s.tanggal_tagihan ?? []).length && s.hari === target.hariFokus);
+          if (!u) return false;
+          return u.lunasPayId === s.id
+            || targetUnitSetoran(unitsFokus, (s.tanggal_tagihan ?? []).filter(Boolean), s.pengirim_id).includes(u.id)
+            || (!(s.tanggal_tagihan ?? []).length && s.hari === target.hariFokus
+              && targetUnitSetoran(unitsFokus, [target.hariFokus], s.pengirim_id).includes(u.id));
         }
         if (!u) return false;
         if (u.rincian.some((r) => r.payId === s.id)) return true;
@@ -191,7 +213,7 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
         return false;
       })
       .sort((a, b) => (b.tanggal || '').localeCompare(a.tanggal || '') || (Number(b.id_lama) || 0) - (Number(a.id_lama) || 0));
-  }, [data.setoran, hasilPenuh, k, target.hariFokus, namaDariId]);
+  }, [data.setoran, hasilPenuh, k, target.hariFokus, target.pengirimId, namaDariId]);
 
   const gantiJenis = (v: string) => {
     setJenis(v);
@@ -213,12 +235,12 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
     setEditId(null);
     setJenis('Lunas'); setTgl(hariIniISO()); setJumlah('');
     setMetode('Cash'); setPotonganFlag(false);
-    setPilih(new Set(buatItems(hasilPenuh.unitByNama.get(k)).filter((i) => i.sisa <= 0).map((i) => i.id)));
+    setPilih(new Set(buatItems(hasilPenuh.unitByNama.get(k), labelSurat).filter((i) => i.sisa <= 0).map((i) => i.id)));
   };
 
   const masukEdit = (row: SetoranPengirim) => {
     const tanpa = hitungUnitSetoran(data.pengirim, data.barang, setoranTanpaEdit(row), data.pecahan);
-    const itemsEdit = buatItems(tanpa.unitByNama.get(k));
+    const itemsEdit = buatItems(tanpa.unitByNama.get(k), labelSurat);
     setEditId(row.id);
     setJenis(row.niat === 'Lunas' ? 'Lunas' : 'TU');
     setTgl(row.tanggal || hariIniISO());
@@ -228,8 +250,7 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
     // Centangan dari tanggal_tagihan; baris warisan tanpa
     // tanggal_tagihan dicentang dari unit yang ditutupnya menurut
     // alokasi penuh (pola grup warisan Penjualan), bukan kosong.
-    const target = (row.tanggal_tagihan ?? []).filter(Boolean);
-    const centang = target.length ? target : [...unitDisentuh(row)];
+    const centang = [...unitDisentuh(row)];
     setPilih(row.niat === 'Lunas'
       ? new Set(centang.filter((h) => itemsEdit.some((i) => i.id === h)))
       : new Set());
@@ -238,25 +259,58 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
   const simpan = jalankan(async () => {
     if (!st.ok) return;
     const pakai = jenis === 'Lunas' ? terpilih : items;
-    const tt = pakai.map((i) => i.id);
-    const baris = {
-      id: idBaru(), id_lama: idLamaBaru(), pengirim_id: target.pengirimId,
-      hari: tt[0] ?? tgl, tanggal: tgl, jumlah: j,
+    // tanggal_tagihan tetap array tanggal (format lama): tanggal
+    // dobel = kedua surat hari itu; tanggal sekali + pengirim_id
+    // baris ini menunjuk surat mana yang dilunasi.
+    const tt = pakai.map((i) => i.hari);
+    const buatBaris = (pengirimId: string, hari: string, jumlah: number, tanggalTagihan: string[], potongan: boolean) => ({
+      id: idBaru(), id_lama: idLamaBaru(), pengirim_id: pengirimId,
+      hari, tanggal: tgl, jumlah,
       metode: target.jenis === 'Centengan' ? metode : 'Tf',
-      niat: jenis, potongan: jenis === 'Lunas' && st.lunas && st.selisih > 0,
-      tanggal_tagihan: tt.length ? tt : [tgl], dihapus: false,
-    };
+      niat: jenis, potongan,
+      tanggal_tagihan: tanggalTagihan.length ? tanggalTagihan : [tgl], dihapus: false,
+    });
+    // Ambigu: surat terpilih yang kembarannya hari itu tidak ikut
+    // terpilih. Satu tanggal ambigu cukup ditunjuk pengirim_id;
+    // ambigu di dua tanggal berbeda tidak bisa ditunjuk satu
+    // pengirim_id, jadi disimpan satu baris per unit terpilih.
+    const semuaUnit = [...(hasil.unitByNama.get(k)?.values() ?? [])];
+    const tanggalAmbigu = new Set(terpilih
+      .filter((i) => semuaUnit.some((u) => u.hari === i.hari && u.id !== i.id)
+        && !terpilih.some((x) => x.hari === i.hari && x.id !== i.id))
+      .map((i) => i.hari));
+    const potonganAda = jenis === 'Lunas' && st.lunas && st.selisih > 0;
+    let daftarBaris: ReturnType<typeof buatBaris>[];
+    if (jenis === 'Lunas' && tanggalAmbigu.size > 1) {
+      daftarBaris = terpilih.map((i, idx) => buatBaris(
+        i.pengirimId, i.hari,
+        i.sisa - (potonganAda && idx === terpilih.length - 1 ? st.selisih : 0),
+        [i.hari],
+        potonganAda && idx === terpilih.length - 1,
+      ));
+    } else {
+      const barisEdit = editId ? data.setoran.find((x) => x.id === editId) : undefined;
+      const penunjuk = jenis === 'Lunas' && tanggalAmbigu.size === 1
+        ? terpilih.find((i) => tanggalAmbigu.has(i.hari))!.pengirimId
+        // Edit mempertahankan jangkar surat baris lama, tidak pindah
+        // ke kartu surat sebelah tempat popup dibuka.
+        : (barisEdit?.pengirim_id || target.pengirimId);
+      daftarBaris = [buatBaris(penunjuk, tt[0] ?? tgl, j, tt, potonganAda)];
+    }
     // Tulis baris baru dulu, hapus baris lama sesudahnya (pelajaran
     // insiden Lipi: kegagalan di tengah tidak mengotori data). Bila
     // hapus baris lama gagal, baris baru dibersihkan lagi (rollback
     // lunak) agar tidak ada setoran dobel.
     try {
-      await lemparBilaGagal(supabase.from('setoran_pengirim').insert(baris));
+      await lemparBilaGagal(supabase.from('setoran_pengirim').insert(daftarBaris));
       if (editId) {
         await lemparBilaGagal(supabase.from('setoran_pengirim').update({ dihapus: true }).eq('id', editId));
       }
     } catch (e) {
-      try { await supabase.from('setoran_pengirim').update({ dihapus: true }).eq('id', baris.id); } catch { /* best effort */ }
+      try {
+        await supabase.from('setoran_pengirim').update({ dihapus: true })
+          .in('id', daftarBaris.map((b) => b.id));
+      } catch { /* best effort */ }
       throw e;
     }
   });
@@ -276,7 +330,7 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
 
   return (
     <Kerangka
-      judul={editId ? `Edit pembayaran - ${target.nama}` : `Pembayaran - ${target.nama}`}
+      judul={editId ? `Edit pembayaran - ${target.label ?? target.nama}` : `Pembayaran - ${target.label ?? target.nama}`}
       onClose={onClose} onSimpan={simpan} simpanDisabled={!st.ok} sibuk={sibuk}
       onBatalEdit={editId ? resetForm : undefined}
       onHapus={editRow ? () => hapusBaris(editRow) : undefined}
@@ -311,7 +365,7 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
               <View key={it.id} style={idx > 0 ? s.cekBarisGaris : null}>
                 <TouchableOpacity style={s.cekBaris} activeOpacity={0.7} onPress={() => togglePilih(it.id)}>
                   <View style={[s.cekKotak, on ? s.cekKotakOn : null]}>{on ? <Text style={s.cekCentang}>✓</Text> : null}</View>
-                  <Text style={s.cekLabel}>{formatTanggal(it.hari)}</Text>
+                  <Text style={s.cekLabel}>{it.label}</Text>
                   <View style={[s.lencana, it.status === 'TU' ? s.lencanaTU : s.lencanaBelum]}>
                     <Text style={[s.lencanaTeks, { color: it.status === 'TU' ? '#9a3412' : '#9f1239' }]}>{it.status === 'TU' ? 'KU' : it.status}</Text>
                   </View>

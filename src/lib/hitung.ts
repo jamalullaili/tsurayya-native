@@ -68,6 +68,37 @@ export const barisHidup = <T extends { dihapus?: boolean | null }>(rows: T[]): T
 
 export const kunciNama = (n: string | null | undefined) => (n || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
 
+const ROMAWI = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
+/**
+ * Label tampil surat pengirim/centengan: bila nama yang sama punya
+ * lebih dari satu surat di hari yang sama, tiap surat diberi tanda
+ * Romawi dalam kurung menurut urutan masuknya — "Nama (I)",
+ * "Nama (II)" (Jamalul 24 Des 21:53). Nama tersimpan tetap nama
+ * asli yang sama; tanda ini HANYA tampilan, tidak pernah disimpan
+ * atau dipakai sebagai kunci. Satu surat = tanpa tanda; tersisa
+ * satu sesudah penghapusan = tanda hilang sendiri.
+ */
+export function labelSuratMap(
+  daftar: Array<{ id: string; nama?: string | null; hari?: string | null; id_lama?: string | null }>,
+): Map<string, string> {
+  const grup = new Map<string, typeof daftar>();
+  daftar.forEach((p, i) => {
+    const k = `${p.hari ?? ''}|${kunciNama(p.nama)}`;
+    if (!grup.has(k)) grup.set(k, []);
+    grup.get(k)!.push({ ...p, _i: i } as any);
+  });
+  const out = new Map<string, string>();
+  for (const rows of grup.values()) {
+    const urut = [...rows].sort((a: any, b: any) =>
+      (Number(a.id_lama) || a._i + 1) - (Number(b.id_lama) || b._i + 1) || a._i - b._i);
+    urut.forEach((p, i) => {
+      const nama = (p.nama || '').trim();
+      out.set(p.id, rows.length > 1 ? `${nama} (${ROMAWI[i] ?? i + 1})` : nama);
+    });
+  }
+  return out;
+}
+
 /** Nama induk bon: "Klowor (Hj. NN)" dan "Tibi (Hj. NN)" satu bon
  *  dengan "Hj. NN" (Jamalul 18 Des; kurung, bukan garis miring, karena
  *  ada nama asli bergaris miring seperti "B. Mar / P. De").
@@ -954,6 +985,10 @@ export function warnaPengirim(p: Pengirim, _semua: Pengirim[]): string {
 // ============================================================================
 
 export interface UnitSetoranInti {
+  // Id unit = pengirim_id + hari: satu SURAT. Nama sama di hari yang
+  // sama bisa dua surat (Jamalul 24 Des 21:51) dan tagihannya tidak
+  // boleh digabung; peta unitByNama dikunci id ini, bukan tanggal.
+  id: string; pengirimId: string; urutan: number;
   hari: string; total: number; alloc: number; potongan: number;
   lunas: boolean; lunasTgl: string | null;
   // Untuk popup Bayar Setoran (riwayat per unit persis relevan() web +
@@ -970,6 +1005,7 @@ export interface HasilUnitSetoran {
 
 interface PayInti {
   id: string; idNum: number; tgl: string; jumlah: number;
+  pengirimId: string;
   niat: 'TU' | 'Lunas'; potongan: boolean; targetIds: string[];
   // Target eksplisit dari tanggal_tagihan (bukan fallback [hari
   // setoran]): hanya pelunasan begini yang boleh menutup unit yang
@@ -979,10 +1015,42 @@ interface PayInti {
   ids: string[]; siklusNos: number[];
 }
 interface UnitInti {
-  id: string; hari: string; total: number; alloc: number; potongan: number;
+  id: string; pengirimId: string; urutan: number;
+  hari: string; total: number; alloc: number; potongan: number;
   lunas: boolean; lunasPay: PayInti | null; lastPay: PayInti | null;
   siklusNo: number | null; siklusTU: boolean;
   rincianBayar: Array<{ payId: string; tgl: string; jumlah: number; jenis: string }>;
+}
+
+/**
+ * Pecahkan tanggal_tagihan (array tanggal, format lama/web) menjadi
+ * id unit surat. Tanggal yang muncul dua kali = kedua surat hari itu
+ * ditargetkan; tanggal sekali padahal ada dua surat = surat milik
+ * pengirim_id baris setoran itu (kartu yang diketuk saat membayar);
+ * tanpa petunjuk itu surat tertua hari itu (data warisan). Begitu
+ * dua surat nama sama satu hari bisa dilunasi sendiri-sendiri tanpa
+ * mengubah skema/kolom tanggal_tagihan.
+ */
+export function targetUnitSetoran(
+  units: Array<{ id: string; pengirimId: string; hari: string; urutan: number }>,
+  tanggalTagihan: string[],
+  pengirimId?: string | null,
+): string[] {
+  const hitung = new Map<string, number>();
+  for (const h of tanggalTagihan) if (h) hitung.set(h, (hitung.get(h) ?? 0) + 1);
+  const out: string[] = [];
+  for (const [hari, n] of hitung) {
+    const calon = units.filter((u) => u.hari === hari)
+      .sort((a, b) => a.urutan - b.urutan || a.id.localeCompare(b.id));
+    if (!calon.length) continue;
+    if (n >= calon.length) { out.push(...calon.map((u) => u.id)); continue; }
+    if (n === 1 && pengirimId) {
+      const milik = calon.find((u) => u.pengirimId === pengirimId);
+      if (milik) { out.push(milik.id); continue; }
+    }
+    out.push(...calon.slice(0, n).map((u) => u.id));
+  }
+  return out;
 }
 
 export function hitungUnitSetoran(
@@ -1012,18 +1080,27 @@ export function hitungUnitSetoran(
     return (Number(b.qty) || 0) * (Number(b.modal) || 0);
   };
 
-  // Unit tagihan per nama per hari (unitsPengirim web, id unit = hari).
+  // Unit tagihan per SURAT (baris pengirim) per hari barangnya.
+  // Dulu per nama per hari seperti web; sejak Jamalul menegaskan ada
+  // hari pengirim sama dengan 2 surat, dua baris pengirim nama+tanggal
+  // sama adalah dua unit terpisah, tidak digabung.
+  const urutanPengirim = new Map(pengirim.map((p, i) => [p.id, Number(p.id_lama) || i + 1]));
   const unitByNama = new Map<string, Map<string, UnitInti>>();
   for (const b of barang) {
-    if (!b.hari) continue;
+    if (!b.hari || !b.pengirim_id) continue;
     const k = namaDariId(b.pengirim_id);
     if (!k) continue;
     if (!unitByNama.has(k)) unitByNama.set(k, new Map());
-    const perHari = unitByNama.get(k)!;
-    let u = perHari.get(b.hari);
+    const perUnit = unitByNama.get(k)!;
+    const idUnit = `${b.pengirim_id}|${b.hari}`;
+    let u = perUnit.get(idUnit);
     if (!u) {
-      u = { id: b.hari, hari: b.hari, total: 0, alloc: 0, potongan: 0, lunas: false, lunasPay: null, lastPay: null, siklusNo: null, siklusTU: false, rincianBayar: [] };
-      perHari.set(b.hari, u);
+      u = {
+        id: idUnit, pengirimId: b.pengirim_id, urutan: urutanPengirim.get(b.pengirim_id) ?? 0,
+        hari: b.hari, total: 0, alloc: 0, potongan: 0, lunas: false, lunasPay: null, lastPay: null,
+        siklusNo: null, siklusTU: false, rincianBayar: [],
+      };
+      perUnit.set(idUnit, u);
     }
     u.total += totalBarang(b);
   }
@@ -1046,6 +1123,7 @@ export function hitungUnitSetoran(
     if (!paysByNama.has(k)) paysByNama.set(k, []);
     paysByNama.get(k)!.push({
       id: s.id, idNum: Number(s.id_lama) || i + 1, tgl: s.tanggal || '', jumlah,
+      pengirimId: s.pengirim_id ?? '',
       niat, potongan: !!s.potongan, targetIds, targetEksplisit, ids: [], siklusNos: [],
     });
   });
@@ -1055,6 +1133,11 @@ export function hitungUnitSetoran(
 
   // alokasiInti() web, khusus daftar unit satu nama.
   const alokasiInti = (units: UnitInti[], pays: PayInti[]) => {
+    // Target tanggal -> id unit surat (dua surat hari sama dibedakan
+    // lewat tanggal dobel / pengirim_id baris setoran).
+    for (const c of pays) {
+      if (c.niat === 'Lunas') c.targetIds = targetUnitSetoran(units, c.targetIds, c.pengirimId);
+    }
     const lots: Array<{ c: PayInti; sisa: number }> = [];
     type Siklus = { no: number; trxIds: string[]; hasTU: boolean };
     const siklus: Siklus[] = [];
@@ -1070,10 +1153,14 @@ export function hitungUnitSetoran(
       t.lastPay = c;
     };
     const sisaOf = (t: UnitInti) => Math.max(0, t.total - t.alloc);
-    const pakaiLot = (t: UnitInti) => {
+    const pakaiLot = (t: UnitInti, hanyaLot?: { c: PayInti; sisa: number }) => {
       if (t.siklusNo == null || t.lunas) return;
       let butuh = sisaOf(t);
-      for (const l of lots) {
+      // Lot KU dari kartu surat tertentu mendahulukan suratnya
+      // sendiri; sisanya tetap saldo nama itu untuk unit berikutnya.
+      const urutLot = hanyaLot ? [hanyaLot]
+        : [...lots].sort((a, b) => Number(b.c.pengirimId === t.pengirimId) - Number(a.c.pengirimId === t.pengirimId));
+      for (const l of urutLot) {
         if (butuh <= 0) break;
         if (l.sisa <= 0) continue;
         const p = Math.min(l.sisa, butuh);
@@ -1084,7 +1171,14 @@ export function hitungUnitSetoran(
       }
     };
     const bagiSaldoKeOpen = () => {
-      units.filter((t) => !t.lunas && dibuat.has(String(t.id))).forEach(pakaiLot);
+      const terbuka = units.filter((t) => !t.lunas && dibuat.has(String(t.id)));
+      for (const l of lots) {
+        if (l.sisa <= 0) continue;
+        [...terbuka]
+          .sort((a, b) => Number(b.pengirimId === l.c.pengirimId) - Number(a.pengirimId === l.c.pengirimId)
+            || a.hari.localeCompare(b.hari) || a.urutan - b.urutan)
+          .forEach((t) => pakaiLot(t, l));
+      }
     };
     type Ev = { k: string; tipe: 0 | 1; t?: UnitInti; c?: PayInti };
     const kejadian: Ev[] = [
@@ -1139,7 +1233,13 @@ export function hitungUnitSetoran(
         (!hasTarget || c.targetIds.some((id) => String(id) === String(t.id))));
       if (pool.length === 0) continue;
       const need = pool.reduce((s, t) => s + sisaOf(t), 0);
-      const saldoTotal = lots.reduce((s, l) => s + l.sisa, 0);
+      // Saldo KU milik surat kembaran hari yang sama yang tidak ikut
+      // dilunasi tidak boleh dipakai menutup surat ini.
+      const lotTerkunci = (l: { c: PayInti; sisa: number }) => !!l.c.pengirimId
+        && !pool.some((t) => t.pengirimId === l.c.pengirimId)
+        && units.some((u) => u.pengirimId === l.c.pengirimId && !u.lunas && sisaOf(u) > 0
+          && pool.some((t) => t.hari === u.hari));
+      const saldoTotal = lots.filter((l) => !lotTerkunci(l)).reduce((s, l) => s + l.sisa, 0);
       let uang = c.jumlah;
       const available = saldoTotal + uang;
       // Potongan Nota memakai aturan web < Rp50.000 (popup Bayar
@@ -1155,9 +1255,11 @@ export function hitungUnitSetoran(
           if (t.siklusNo != null && !pay.siklusNos.includes(t.siklusNo)) pay.siklusNos.push(t.siklusNo);
         };
         let butuh = sisaOf(t);
-        for (const l of lots) {
+        const urutLot = [...lots].sort((a, b) =>
+          Number(b.c.pengirimId === t.pengirimId) - Number(a.c.pengirimId === t.pengirimId));
+        for (const l of urutLot) {
           if (butuh <= 0) break;
-          if (l.sisa <= 0) continue;
+          if (l.sisa <= 0 || lotTerkunci(l)) continue;
           const p = Math.min(l.sisa, butuh);
           l.sisa -= p; butuh -= p; t.alloc += p;
           t.rincianBayar.push({ payId: l.c.id, tgl: l.c.tgl, jumlah: p, jenis: l.c.niat });
@@ -1209,24 +1311,28 @@ export function hitungUnitSetoran(
     }
     // Status TU unit mengikuti siklusnya (u.aktif web): satu TU
     // menandai seluruh unit di siklus itu, walau alokasinya Rp0.
+    // Pengecualian dua surat hari sama: surat yang tidak tersentuh
+    // KU sama sekali tidak ikut berstatus KU hanya karena kembarannya.
     for (const t of units) {
       const sc = siklus.find((x) => x.no === t.siklusNo);
-      t.siklusTU = !!(sc && sc.hasTU);
+      const adaKembaran = units.some((u) => u !== t && u.hari === t.hari);
+      t.siklusTU = !!(sc && sc.hasTU) && !(adaKembaran && t.alloc <= 0 && !t.rincianBayar.length);
     }
   };
 
-  for (const [k, perHari] of unitByNama) {
-    const units = [...perHari.values()]
+  for (const [k, perUnit] of unitByNama) {
+    const units = [...perUnit.values()]
       .filter((u) => u.total > 0)
-      .sort((a, b) => a.hari.localeCompare(b.hari));
+      .sort((a, b) => a.hari.localeCompare(b.hari) || a.urutan - b.urutan);
     alokasiInti(units, paysByNama.get(k) ?? []);
   }
 
   const outUnit = new Map<string, Map<string, UnitSetoranInti>>();
-  for (const [k, perHari] of unitByNama) {
+  for (const [k, perUnit] of unitByNama) {
     const m = new Map<string, UnitSetoranInti>();
-    for (const u of perHari.values()) {
-      m.set(u.hari, {
+    for (const u of perUnit.values()) {
+      m.set(u.id, {
+        id: u.id, pengirimId: u.pengirimId, urutan: u.urutan,
         hari: u.hari, total: u.total, alloc: u.alloc, potongan: u.potongan,
         lunas: u.lunas, lunasTgl: u.lunasPay ? u.lunasPay.tgl : null,
         lunasPayId: u.lunasPay ? u.lunasPay.id : null, siklusNo: u.siklusNo, aktif: u.siklusTU,
@@ -1252,12 +1358,13 @@ export function hitungUnitSetoran(
 
 export interface SetorBarisBelum {
   hari: string; nama: string; pId: string; ket: string;
+  daftarBarang: string[]; // satu barang satu baris di Dashboard Centengan
   modalKosong?: boolean; // ada barang tapi modalnya kosong semua
   tagihan: number; alloc: number;
   tu: Array<{ tgl: string; jumlah: number; jenis: string }>;
   sisa: number;
 }
-export interface SetorBayarBelum { id: string; tanggal: string; jumlah: number; jenis: string; }
+export interface SetorBayarBelum { id: string; tanggal: string; jumlah: number; jenis: string; nama?: string; }
 export interface SetorKartuPengirim {
   nama: string; warna: string;
   rows: SetorBarisBelum[]; payments: SetorBayarBelum[];
@@ -1265,7 +1372,7 @@ export interface SetorKartuPengirim {
 }
 export interface HasilSetorBelum {
   pengirimCards: SetorKartuPengirim[];
-  centenganCard: { rows: SetorBarisBelum[]; totalTagihan: number; sisa: number } | null;
+  centenganCard: { rows: SetorBarisBelum[]; payments: SetorBayarBelum[]; totalTagihan: number; sisa: number } | null;
 }
 
 export function hitungSetoranBelum(
@@ -1278,79 +1385,87 @@ export function hitungSetoranBelum(
   const barang = barisHidup(barangMentah);
   const setoran = barisHidup(setoranMentah);
   const pecahan = barisHidup(pecahanMentah);
-  // supplierMap web: satu entri per nama (huruf kecil), jenis naik ke
-  // 'Centengan' bila ada satu baris pun berjenis Centengan.
-  const infoByKey = new Map<string, { nama: string; jenis: string }>();
+  // Satu entri per nama+jenis: surat Centengan se-nama tidak lagi
+  // menaikkan surat Pengirim-nya jadi Centengan (dua surat hari sama
+  // bisa beda jenis). Dashboard memakai nama asli tanpa Romawi
+  // (Jamalul 25 Des 01:48), tetapi surat kembar tetap terpisah.
+  const infoByKey = new Map<string, { nama: string; jenis: string; kunci: string }>();
   for (const p of pengirim) {
     const nm = (p.nama || '').trim();
     if (!nm) continue;
-    const k = kunciNama(nm);
-    if (!infoByKey.has(k)) infoByKey.set(k, { nama: nm, jenis: p.jenis || 'Pengirim' });
-    else if (p.jenis === 'Centengan') infoByKey.get(k)!.jenis = 'Centengan';
+    const jenis = p.jenis === 'Centengan' ? 'Centengan' : 'Pengirim';
+    const kk = `${kunciNama(nm)}|${jenis}`;
+    if (!infoByKey.has(kk)) infoByKey.set(kk, { nama: nm, jenis, kunci: kunciNama(nm) });
   }
-  const namaDariId = (id?: string | null) => {
-    const p = pengirim.find((x) => x.id === id);
-    return p ? kunciNama(p.nama) : '';
-  };
+  const pengirimById = new Map(pengirim.map((p) => [p.id, p]));
   const { unitByNama, paysByNama } = hitungUnitSetoran(pengirim, barang, setoran, pecahan);
 
   const pengirimCards: SetorKartuPengirim[] = [];
   const cenRows: SetorBarisBelum[] = [];
+  const cenPayments: SetorBayarBelum[] = [];
   let cenTotal = 0;
   let cenSisa = 0;
-  for (const [k, info] of infoByKey) {
-    const perHari = unitByNama.get(k);
-    if (!perHari) continue;
-    // Ada barang tetapi modalnya kosong SEMUA pada hari itu: tagihannya
-    // Rp0 sehingga barisnya dulu hilang dari ringkasan — kini tetap
-    // tampil berperingatan (permintaan Jamalul 12 Des 01:10). Barang
+  for (const info of infoByKey.values()) {
+    const k = info.kunci;
+    const perUnit = unitByNama.get(k);
+    if (!perUnit) continue;
+    const unitJenisIni = [...perUnit.values()]
+      .filter((u) => (pengirimById.get(u.pengirimId)?.jenis === 'Centengan' ? 'Centengan' : 'Pengirim') === info.jenis);
+    if (!unitJenisIni.length) continue;
+    // Ada barang tetapi modalnya kosong SEMUA pada surat itu:
+    // tagihannya Rp0 sehingga barisnya dulu hilang dari ringkasan —
+    // kini tetap tampil berperingatan (Jamalul 12 Des 01:10). Barang
     // terpecah nota dihitung terisi bila ada pecahannya bermodal.
-    const modalKosongSemua = (hari: string) => {
-      const bs = barang.filter((b) => b.hari === hari && namaDariId(b.pengirim_id) === k && (Number(b.qty) || 0) > 0);
+    const modalKosongSemua = (u: UnitSetoranInti) => {
+      const bs = barang.filter((b) => b.hari === u.hari && b.pengirim_id === u.pengirimId && (Number(b.qty) || 0) > 0);
       return bs.length > 0 && bs.every((b) => (Number(b.modal) || 0) <= 0
         && !pecahan.some((pc) => pc.barang_masuk_id === b.id && (Number(pc.modal) || 0) > 0));
     };
     // Hanya unit yang belum lunas yang tampil, seperti web (!u.lunas),
     // ditambah unit modal kosong di atas.
-    const buka = [...perHari.values()]
-      .filter((u) => (u.total > 0 && !u.lunas) || modalKosongSemua(u.hari))
-      .sort((a, b) => a.hari.localeCompare(b.hari));
+    const buka = unitJenisIni
+      .filter((u) => (u.total > 0 && !u.lunas) || modalKosongSemua(u))
+      .sort((a, b) => a.hari.localeCompare(b.hari) || a.urutan - b.urutan);
     if (!buka.length) continue;
     const rows: SetorBarisBelum[] = buka.map((u) => ({
-      hari: u.hari, nama: info.nama, modalKosong: modalKosongSemua(u.hari),
-      pId: pengirim.find((p) => p.hari === u.hari && kunciNama(p.nama) === k)?.id ?? '',
+      hari: u.hari, nama: info.nama, modalKosong: modalKosongSemua(u),
+      pId: u.pengirimId,
       ket: barang
-        .filter((b) => b.hari === u.hari && namaDariId(b.pengirim_id) === k)
+        .filter((b) => b.hari === u.hari && b.pengirim_id === u.pengirimId)
         .map((b) => (b.nama || '-') + (b.qty ? ` ${formatAngka(b.qty)}kg` : '') + (b.modal != null ? ` × ${formatRupiah(b.modal)}` : ''))
         .join(', '),
+      daftarBarang: barang
+        .filter((b) => b.hari === u.hari && b.pengirim_id === u.pengirimId)
+        .map((b) => (b.nama || '-') + (b.qty ? ` ${formatAngka(b.qty)}kg` : '') + (b.modal != null ? ` × ${formatRupiah(b.modal)}` : '')),
       tagihan: u.total, alloc: u.alloc,
       tu: u.rincian.map((r) => ({ tgl: r.tgl, jumlah: r.jumlah, jenis: r.jenis })),
       sisa: Math.max(0, u.total - u.alloc - u.potongan),
     }));
-    // Baris pembayaran di footer kartu: hanya porsi setoran yang benar-benar
-    // masuk ke unit yang MASIH terbuka (persis setorBelumGrouped web).
+    const totalTagihan = rows.reduce((s, r) => s + r.tagihan, 0);
+    const sisa = rows.reduce((s, r) => s + r.sisa, 0);
+    // Baris KU di kaki kartu: hanya porsi setoran yang masuk unit
+    // yang masih terbuka, satu baris per pembayaran/surat.
     const payments: SetorBayarBelum[] = [];
     for (const c of paysByNama.get(k) ?? []) {
       const jumlah = buka.reduce(
         (s, u) => s + u.rincian.filter((r) => r.payId === c.id).reduce((x, r) => x + r.jumlah, 0),
         0,
       );
-      if (jumlah > 0) payments.push({ id: c.id, tanggal: c.tgl, jumlah, jenis: c.niat });
+      if (jumlah > 0) payments.push({ id: c.id, tanggal: c.tgl, jumlah, jenis: c.niat, nama: info.nama });
     }
-    const totalTagihan = rows.reduce((s, r) => s + r.tagihan, 0);
-    const sisa = rows.reduce((s, r) => s + r.sisa, 0);
     if (info.jenis === 'Centengan') {
       cenRows.push(...rows);
+      cenPayments.push(...payments);
       cenTotal += totalTagihan;
       cenSisa += sisa;
     } else {
       // warnaNama() web: warna dari baris pengirim bernama itu (fallback navy).
-      const pRow = pengirim.find((x) => kunciNama(x.nama) === k);
-      pengirimCards.push({
-        nama: info.nama,
-        warna: pRow ? warnaPengirim(pRow, pengirim) : '#0b2f5b',
-        rows, payments, totalTagihan, sisa,
-      });
+      const pRow = pengirim.find((x) => kunciNama(x.nama) === k && x.jenis !== 'Centengan');
+      const warna = pRow ? warnaPengirim(pRow, pengirim) : '#0b2f5b';
+      // Dashboard satu kartu nama asli (Jamalul 25 Des 01:49):
+      // dua surat hari sama tetap dua baris tagihan terpisah di
+      // kartu yang sama; layar mengelompokkan tanggalnya sekali.
+      pengirimCards.push({ nama: info.nama, warna, rows, payments, totalTagihan, sisa });
     }
   }
   pengirimCards.sort((a, b) => b.sisa - a.sisa);
@@ -1358,6 +1473,6 @@ export function hitungSetoranBelum(
   // Kartu Centengan tampil selama ada baris belum lunas, walau
   // sisanya Rp0 karena tertutup KU penuh — sama seperti kartu
   // pengirim di atas yang tampil dari baris terbukanya, bukan sisa.
-  const centenganCard = cenRows.length ? { rows: cenRows, totalTagihan: cenTotal, sisa: cenSisa } : null;
+  const centenganCard = cenRows.length ? { rows: cenRows, payments: cenPayments, totalTagihan: cenTotal, sisa: cenSisa } : null;
   return { pengirimCards, centenganCard };
 }

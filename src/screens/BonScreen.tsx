@@ -10,7 +10,7 @@ import * as Sharing from 'expo-sharing';
 import { ambilTabel, pakaiVersiData } from '../lib/supabase';
 import type { BarangMasuk, Diluar, Pembayaran, Pengirim, TransaksiPengecer } from '../lib/types';
 import { escapeHtml, formatAngka, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
-import { barisHidup, buatAlokasi, isLapak, kunciGrup, kunciNama, namaInduk, sisaDiluar, sisaTrx, totalDiluar, type HasilAlokasi } from '../lib/hitung';
+import { barisHidup, buatAlokasi, isLapak, kunciGrup, kunciNama, labelSuratMap, namaInduk, sisaDiluar, sisaTrx, totalDiluar, type HasilAlokasi } from '../lib/hitung';
 import { buatBarisDiluar, cicilanBonDariPembayaran, cicilanDariBarisTampil, hargaBayarPangkat, idBarisUangPembayaran, jumlahBayarBaris, potonganGrupPembayaran, potonganTampilKaki, uangTunaiBarisLunas, kakiBon, nilaiTampilBelumBayar, totalBarisNota, type BarisBonPdf, type BarisNota, type BarisTukar, type Cicilan, type EntriKaki } from '../lib/bonKaki';
 import { AppHeader, Card, StateView, TabKartuDua, screenStyles } from '../components/common';
 import { theme } from '../theme';
@@ -41,13 +41,17 @@ const gabungNama = (daftar: Iterable<string>) => {
 // mana pun, jadi Cetak Bon kosong dan tombol Bayar tidak menemukan
 // transaksinya (audit jalur sama, 20 Des sesudah kasus TU H. SK).
 const namaBonDariTampil = (nama: string) => namaInduk((nama || '').split(' · ')[0]);
-const tandaPengambil = (nama: string | null | undefined, desk: string) => {
+const namaPengambil = (nama: string | null | undefined) => {
   const t = (nama || '').trim();
   const m = t.match(/\(([^()]+)\)\s*$/);
-  const pengambil = m ? t.slice(0, m.index).trim() : '';
+  return m ? t.slice(0, m.index).trim() : '';
+};
+// Rinci daftar Belum Bayar/Pembayaran tetap satu baris teks
+// "anak · barang"; kertas bon memakai data pengambil terpisah.
+const tandaPengambil = (nama: string | null | undefined, desk: string) => {
+  const pengambil = namaPengambil(nama);
   return pengambil ? (desk ? `${pengambil} · ${desk}` : pengambil) : desk;
 };
-const awalanPengambil = (nama: string | null | undefined) => tandaPengambil(nama, '');
 // Angka baris Belum Bayar: total transaksi + keterangan tertutup TU /
 // sisa di bawahnya (pola daftar centang Bayar) — dipakai per tanggal,
 // per orang, dan pemilih Kontanan agar tidak beda-beda.
@@ -98,22 +102,39 @@ function bonHtml(kepada: string, rows: BarisBonPdf[], footer: EntriKaki[], gamba
   // tengah) supaya sejajar rapi dengan kolom lain.
   const lebarKolomDeskPdf = 263 * 0.165 / 0.75;
   const ukuranKepalaDeskPdf = ukuranDeskripsi('DESK', lebarKolomDeskPdf, 9, 7.6);
-  // Isi selain tanggal sama persis isi DESK PDF (JUMLAH/TU/SISA
-  // ukurannya saja yang disamakan, ketebalannya tetap): satu
-  // ukuran per baris mengikuti isi DESK (DESK panjang
-  // mengecil, sebaris ikut mengecil), berat normal, angka
-  // tabular; pangkat harga bayar tetap kecil.
-  const gayaIsiPdf = (desk: string) => `font-size:${ukuranDeskripsi(desk, lebarKolomDeskPdf, 9, 7.6)}px;font-weight:400;font-variant-numeric:tabular-nums`;
+  // Isi selain tanggal ukuran dasarnya sama isi DESK PDF
+  // (9px), tetapi pengecilan HANYA untuk kolom DESK yang
+  // kepanjangan (Jamalul 24 Des: 'Ori (petik)' membuat QTY/
+  // HARGA/TOTAL sebaris ikut kecil). Kolom angka tetap 9px
+  // sama baris lain; pangkat harga bayar tetap kecil.
+  const gayaDeskPdf = (desk: string) => `font-size:${ukuranDeskripsi(desk, lebarKolomDeskPdf, 9, 7.6)}px;font-weight:400;font-variant-numeric:tabular-nums`;
+  const gayaAngkaPdf = 'font-size:9px;font-weight:400;font-variant-numeric:tabular-nums';
   // TOTAL HARGA ada Disc = dua nominal bertumpuk: HARGA
   // vertical-align middle agar di tengah atas-bawahnya,
   // sejajar batas kedua nominal (Jamalul 22 Des), sama layar.
   // Total asli warna sama saja, jumlah bayarnya hijau dan
   // miring; Disc• di kaki juga miring (Jamalul 22 Des).
-  const body = rows.map((r) => { const g = gayaIsiPdf(r.desk); return `<tr><td>${escapeHtml(r.tgl)}</td><td class="kiri deskripsi" style="${g}">${escapeHtml(r.desk)}</td><td style="${g}">${escapeHtml(r.qty)}</td><td style="${g};vertical-align:middle">${escapeHtml(r.harga)}${r.bayar ? `<sup style="font-size:7pt;color:#047857;font-weight:400"> ${escapeHtml(r.bayar)}</sup>` : ''}</td><td class="kanan" style="${g}">${escapeHtml(r.total)}${r.totalBayar !== undefined ? `<br><span style="color:#047857;font-style:italic;padding-right:1.6mm;margin-right:-1.6mm">${escapeHtml(r.totalBayar)}</span>` : ''}</td></tr>`; }).join('');
+  const body = rows.map((r) => {
+    const g = gayaDeskPdf(r.desk);
+    // Pilihan C Jamalul 25 Des: nama anak buah kecil abu di ATAS
+    // barang; hanya nama kecil itu yang mengecil bila panjang,
+    // barang/angka tidak ikut. Angka digeser turun setinggi baris
+    // nama kecil (7,5px × 1,2 = 9px) agar sejajar baris barang;
+    // HARGA ber-Disc tetap di tengah dua nominal TOTAL.
+    const fsAmbilPdf = r.pengambil ? ukuranDeskripsi(r.pengambil, lebarKolomDeskPdf, 7.5, 7.6) : 7.5;
+    const deskPdf = r.pengambil
+      ? `<div style="font-size:${fsAmbilPdf}px;line-height:1.2;color:#64748b;font-weight:400">${escapeHtml(r.pengambil)}</div><div>${escapeHtml(r.desk)}</div>`
+      : escapeHtml(r.desk);
+    const geserPdf = r.pengambil ? ';vertical-align:top;padding-top:calc(1mm + 9px)' : '';
+    const geserHargaPdf = r.pengambil
+      ? `;vertical-align:top;padding-top:calc(1mm + ${r.totalBayar !== undefined ? 15 : 9}px)`
+      : ';vertical-align:middle';
+    return `<tr><td style="${geserPdf}">${escapeHtml(r.tgl)}</td><td class="kiri deskripsi" style="${g}">${deskPdf}</td><td style="${gayaAngkaPdf}${geserPdf}">${escapeHtml(r.qty)}</td><td style="${gayaAngkaPdf}${geserHargaPdf}">${escapeHtml(r.harga)}${r.bayar ? `<sup style="font-size:7pt;color:#047857;font-weight:400"> ${escapeHtml(r.bayar)}</sup>` : ''}</td><td class="kanan" style="${gayaAngkaPdf}${geserPdf}">${escapeHtml(r.total)}${r.totalBayar !== undefined ? `<br><span style="color:#047857;font-style:italic;padding-right:1.6mm;margin-right:-1.6mm">${escapeHtml(r.totalBayar)}</span>` : ''}</td></tr>`;
+  }).join('');
   const foot = footer.map((f) => {
     // Baris tukar di tfoot: tanpa gaya ini ikut tebal 700 kaki
     // tabel, beda dari isi DESK; samakan persis (tanggal tetap).
-    if (f.baris) { const g = gayaIsiPdf(f.baris.desk); return `<tr style="color:${f.warna || '#047857'};background:#ecfdf5"><td>${escapeHtml(f.baris.tgl)}</td><td class="kiri deskripsi" style="${g}">${escapeHtml(f.baris.desk)}</td><td style="${g}">${escapeHtml(f.baris.qty)}</td><td style="${g}">${escapeHtml(f.baris.harga)}</td><td class="kanan" style="${g}">${escapeHtml(f.baris.total)}</td></tr>`; }
+    if (f.baris) { const g = gayaDeskPdf(f.baris.desk); return `<tr style="color:${f.warna || '#047857'};background:#ecfdf5"><td>${escapeHtml(f.baris.tgl)}</td><td class="kiri deskripsi" style="${g}">${escapeHtml(f.baris.desk)}</td><td style="${gayaAngkaPdf}">${escapeHtml(f.baris.qty)}</td><td style="${gayaAngkaPdf}">${escapeHtml(f.baris.harga)}</td><td class="kanan" style="${gayaAngkaPdf}">${escapeHtml(f.baris.total)}</td></tr>`; }
     const warnaKaki = f.warna || (f.red ? '#be123c' : '');
     // Ukuran JUMLAH, cicilan TU, dan SISA disamakan sekalian
     // dengan isi DESK PDF (9px), hanya ukurannya: ketebalannya
@@ -252,7 +273,7 @@ interface DataBon {
   pembayaran: Pembayaran[];
   namaBarang: Map<string, string>; // id transaksi → nama barang
   // Barang masuk per pengirim/centengan untuk pilihan Tukar Barang.
-  barangPengirim: Array<{ id: string; pengirim: string; hari: string; nama: string; qty: number; modal: number }>;
+  barangPengirim: Array<{ id: string; pengirim: string; label: string; hari: string; nama: string; qty: number; modal: number }>;
 }
 
 let bonCache: { refs: unknown[]; hasil: DataBon } | null = null;
@@ -489,9 +510,11 @@ async function muatDataBon(paksa = false): Promise<DataBon> {
   }));
   const namaBarangByTrx = new Map(trx.map((t) => [t.id, namaBarang(t)]));
   const namaPengirimById = new Map(pengirim.map((x) => [x.id, x.nama || '']));
+  const labelSurat = labelSuratMap(pengirim);
   const barangPengirim = barang
     .map((b) => ({
       id: b.id, pengirim: namaPengirimById.get(b.pengirim_id ?? '') || '',
+      label: labelSurat.get(b.pengirim_id ?? '') || '',
       hari: b.hari || '', nama: b.nama || 'Barang',
       qty: Number(b.qty) || 0, modal: Number(b.modal) || 0,
     }))
@@ -1149,11 +1172,11 @@ function notaAktifBon(data: DataBon, nama: string, entriId?: string): { hasHisto
     if (it.kind === 'P') {
       const t = trxById.get(it.id);
       if (!t) continue;
-      rows.push({ tgl: it.hari, desk: tandaPengambil(t.pengecer, data.namaBarang.get(it.id) || ''), qty: Number(t.qty) || 0, harga: Number(t.harga) || 0, potongan: alok.trx.get(it.id)?.potongan ?? 0, kunciItem: 'P:' + it.id, kunciBaris: 'P:' + it.id, potonganPerBaris: true, lunas: alok.trx.get(it.id)?.lunas ?? false });
+      rows.push({ tgl: it.hari, desk: data.namaBarang.get(it.id) || '', pengambil: namaPengambil(t.pengecer) || undefined, qty: Number(t.qty) || 0, harga: Number(t.harga) || 0, potongan: alok.trx.get(it.id)?.potongan ?? 0, kunciItem: 'P:' + it.id, kunciBaris: 'P:' + it.id, potonganPerBaris: true, lunas: alok.trx.get(it.id)?.lunas ?? false });
     } else {
       const x = dilById.get(it.id);
       if (!x) continue;
-      rows.push(...buatBarisDiluar(x, alok.diluar.get(it.id)?.potongan ?? 0, awalanPengambil(x.nama), alok.diluar.get(it.id)?.lunas ?? false));
+      rows.push(...buatBarisDiluar(x, alok.diluar.get(it.id)?.potongan ?? 0, namaPengambil(x.nama), alok.diluar.get(it.id)?.lunas ?? false));
     }
   }
   // Cicilan bon = uang pembayaran ASLI grup yang menyentuh item
@@ -1368,11 +1391,11 @@ function bonSiklus(data: DataBon, nama: string, payIds: string[], entriId?: stri
   for (const it of items) {
     if (it.kind === 'P') {
       const t = trxById.get(it.id);
-      if (t) rows.push({ tgl: it.hari, desk: tandaPengambil(t.pengecer, data.namaBarang.get(it.id) || ''), qty: Number(t.qty) || 0, harga: Number(t.harga) || 0, potongan: alok.trx.get(it.id)?.potongan ?? 0, kunciItem: 'P:' + it.id, kunciBaris: 'P:' + it.id, potonganPerBaris: true, lunas: alok.trx.get(it.id)?.lunas ?? false });
+      if (t) rows.push({ tgl: it.hari, desk: data.namaBarang.get(it.id) || '', pengambil: namaPengambil(t.pengecer) || undefined, qty: Number(t.qty) || 0, harga: Number(t.harga) || 0, potongan: alok.trx.get(it.id)?.potongan ?? 0, kunciItem: 'P:' + it.id, kunciBaris: 'P:' + it.id, potonganPerBaris: true, lunas: alok.trx.get(it.id)?.lunas ?? false });
     } else {
       const x = dilById.get(it.id);
       if (!x) continue;
-      rows.push(...buatBarisDiluar(x, alok.diluar.get(it.id)?.potongan ?? 0, awalanPengambil(x.nama), alok.diluar.get(it.id)?.lunas ?? false));
+      rows.push(...buatBarisDiluar(x, alok.diluar.get(it.id)?.potongan ?? 0, namaPengambil(x.nama), alok.diluar.get(it.id)?.lunas ?? false));
     }
   }
   // Cicilan = uang pembayaran ASLI grup siklus ini (TU/CASH tidak
@@ -1512,7 +1535,10 @@ function CetakBon({ route, navigation }: any) {
     // Jamalul 9 Des 20:39, membatalkan penyingkatan DD/MM 18:58;
     // kolom TGL diperlebar sedikit agar muat).
     tgl: i === 0 || rowsTampil[i - 1].tgl !== r.tgl ? (r.tgl.length >= 10 ? `${r.tgl.slice(8, 10)}/${r.tgl.slice(5, 7)}/${r.tgl.slice(2, 4)}` : formatTanggal(r.tgl)) : '',
-    desk: r.desk,
+    // Tanpa nama barang, nama anak buah jadi DESK-nya sendiri
+    // (tidak ada barang untuk ditumpangi baris kecil).
+    desk: r.desk || r.pengambil || '',
+    pengambil: r.desk ? r.pengambil : undefined,
     qty: r.qty ? formatAngka(r.qty) : '',
     harga: r.harga ? formatAngka(r.harga) : '',
     total: totalBarisNota(r) ? formatAngka(totalBarisNota(r)) : '',
@@ -1740,8 +1766,8 @@ function CetakBon({ route, navigation }: any) {
                               : [...arr, b.id])}>
                             <Text style={[s.editorChipTeks, sudah ? null : s.editorChipTeksOut]} numberOfLines={1}>
                               {bisa
-                                ? `${formatTanggal(b.hari)} · ${b.nama} · ${formatRupiah(Math.round(b.qty * b.modal))}`
-                                : `${formatTanggal(b.hari)} · ${b.nama} · modal kosong`}
+                                ? `${formatTanggal(b.hari)}${b.label.match(/\((I|II|III|IV|V)\)$/) ? ` (${b.label.match(/\((I|II|III|IV|V)\)$/)![1]})` : ''} · ${b.nama} · ${formatRupiah(Math.round(b.qty * b.modal))}`
+                                : `${formatTanggal(b.hari)}${b.label.match(/\((I|II|III|IV|V)\)$/) ? ` (${b.label.match(/\((I|II|III|IV|V)\)$/)![1]})` : ''} · ${b.nama} · modal kosong`}
                             </Text>
                             <Text style={[s.editorChipMark, { color: sudah ? '#047857' : '#059669' }]}>{sudah ? '✓' : '+'}</Text>
                           </TouchableOpacity>
@@ -1809,7 +1835,7 @@ function CetakBon({ route, navigation }: any) {
                     <TouchableOpacity key={kb} style={[s.editorChip, out ? s.editorChipOut : null]} activeOpacity={0.8}
                       onPress={() => setKeluar((arr) => (out ? arr.filter((x) => x !== kb) : [...arr, kb]))}>
                       <Text style={[s.editorChipTeks, out ? s.editorChipTeksOut : null]} numberOfLines={1}>
-                        {`${formatTanggal(r.tgl)} · ${r.desk || '-'} · ${formatRupiah(totalBarisNota(r))}`}
+                        {`${formatTanggal(r.tgl)} · ${r.pengambil ? r.pengambil + ' · ' : ''}${r.desk || '-'} · ${formatRupiah(totalBarisNota(r))}`}
                       </Text>
                       <Text style={[s.editorChipMark, { color: out ? '#059669' : '#e11d48' }]}>{out ? '+' : '×'}</Text>
                     </TouchableOpacity>
@@ -1861,20 +1887,35 @@ function CetakBon({ route, navigation }: any) {
                 <View pointerEvents="none" style={[s.garisVHead, { right: 0 }]} />
               </View>
               {barisKertas.map((r, i) => {
-                // Isi selain tanggal sama persis isi DESK layar:
-                // SemiBold satu ukuran per baris mengikuti isi
-                // DESK (DESK panjang mengecil, sebaris ikut),
-                // angka tabular, dan skala font HP dikunci di
-                // semua isi seperti DESK — sebelumnya hanya DESK
-                // yang dikunci, jadi di HP berskala font besar
-                // kolom lain membesar sendiri dan kelihatan beda.
-                // Pangkat harga bayar tetap kecil.
-                const fsIsi = ukuranDeskripsi(r.desk, lebarKolomDesk, 13.5, 8);
+                // Isi selain tanggal ukuran dasarnya sama isi
+                // DESK layar (13,5 SemiBold), tetapi pengecilan
+                // HANYA kolom DESK yang kepanjangan (Jamalul
+                // 24 Des: 'Ori (petik)' membuat QTY/HARGA/TOTAL
+                // sebaris ikut kecil). Kolom angka tetap 13,5
+                // sama baris lain, skala font HP tetap dikunci,
+                // pangkat harga bayar tetap kecil.
+                const fsDesk = ukuranDeskripsi(r.desk, lebarKolomDesk, 13.5, 8);
+                const fsIsi = 13.5;
+                // Pilihan C Jamalul 25 Des: nama anak buah kecil
+                // abu di ATAS barang, hanya nama kecil itu yang
+                // mengecil bila panjang; barang/angka tetap
+                // normal dan angka digeser turun setinggi baris
+                // nama kecil (12) agar sejajar baris barang.
+                // Tanpa anak buah baris persis seperti semula.
+                const fsAmbil = r.pengambil ? ukuranDeskripsi(r.pengambil, lebarKolomDesk, 10.5, 8) : 10.5;
+                const geserIsi = r.pengambil ? 12 : 0;
                 return (
                 <View key={i} style={s.tr}>
-                  <Text style={[s.tdCell, { flex: 16.5, textAlign: 'center', fontSize: 11.5 }]} numberOfLines={1}>{r.tgl}</Text>
-                  <Text style={[s.tdCell, { flex: 16.5, paddingLeft: 5, paddingRight: 3, fontSize: fsIsi }]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{r.desk}</Text>
-                  <Text style={[s.tdCell, { flex: 15.8, textAlign: 'center', fontSize: fsIsi }]} numberOfLines={1} allowFontScaling={false}>{r.qty}</Text>
+                  <Text style={[s.tdCell, { flex: 16.5, textAlign: 'center', fontSize: 11.5, paddingTop: 5 + geserIsi }]} numberOfLines={1}>{r.tgl}</Text>
+                  {r.pengambil ? (
+                  <View style={[s.tdCell, { flex: 16.5, paddingLeft: 5, paddingRight: 3 }]}>
+                    <Text style={{ fontSize: fsAmbil, lineHeight: 12, color: '#64748b', fontFamily: theme.font.sansSemi }} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{r.pengambil}</Text>
+                    <Text style={{ fontSize: fsDesk, lineHeight: 16, color: '#1e293b', fontFamily: theme.font.sansSemi, fontVariant: ['tabular-nums'] }} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{r.desk}</Text>
+                  </View>
+                  ) : (
+                  <Text style={[s.tdCell, { flex: 16.5, paddingLeft: 5, paddingRight: 3, fontSize: fsDesk }]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{r.desk}</Text>
+                  )}
+                  <Text style={[s.tdCell, { flex: 15.8, textAlign: 'center', fontSize: fsIsi, paddingTop: 5 + geserIsi }]} numberOfLines={1} allowFontScaling={false}>{r.qty}</Text>
                   {/* TOTAL HARGA ada Disc = dua nominal bertumpuk
                       (asli di atas, bayar di bawah): HARGA dibuat
                       di tengah atas-bawahnya (Jamalul 22 Des),
@@ -1882,8 +1923,8 @@ function CetakBon({ route, navigation }: any) {
                       lineHeight 16) agar pusatnya sejajar batas
                       kedua nominal; pangkat ikut geser sama agar
                       tetap pangkat. Tanpa Disc tidak digeser. */}
-                  <View style={[s.tdCell, { flex: 19.5, flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start' }]}><Text style={{ fontSize: fsIsi, lineHeight: 16, color: '#0b2f5b', fontFamily: theme.font.sansSemi, fontVariant: ['tabular-nums'], marginTop: r.totalBayar !== undefined ? 8 : 0 }} allowFontScaling={false}>{r.harga}</Text>{r.bayar ? <Text style={{ fontSize: 10, color: '#047857', fontFamily: theme.font.sansSemi, lineHeight: 12, marginLeft: 2, marginTop: r.totalBayar !== undefined ? 9 : 1 }} allowFontScaling={false}>{r.bayar}</Text> : null}</View>
-                  <View style={[s.tdCell, i === barisKertas.length - 1 && footer[0]?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { flex: 31.7, alignItems: 'flex-end', paddingRight: 10 }]}>
+                  <View style={[s.tdCell, { flex: 19.5, flexDirection: 'row', justifyContent: 'center', alignItems: 'flex-start' }]}><Text style={{ fontSize: fsIsi, lineHeight: 16, color: '#0b2f5b', fontFamily: theme.font.sansSemi, fontVariant: ['tabular-nums'], marginTop: geserIsi + (r.totalBayar !== undefined ? 8 : 0) }} allowFontScaling={false}>{r.harga}</Text>{r.bayar ? <Text style={{ fontSize: 10, color: '#047857', fontFamily: theme.font.sansSemi, lineHeight: 12, marginLeft: 2, marginTop: geserIsi + (r.totalBayar !== undefined ? 9 : 1) }} allowFontScaling={false}>{r.bayar}</Text> : null}</View>
+                  <View style={[s.tdCell, i === barisKertas.length - 1 && footer[0]?.tebal ? { borderBottomWidth: 2.5, borderBottomColor: '#333333' } : null, { flex: 31.7, alignItems: 'flex-end', paddingRight: 10, paddingTop: 5 + geserIsi }]}>
                     {/* TOTAL HARGA warna sama saja walau ada Disc
                         (Jamalul 22 Des); yang hijau hanya jumlah
                         bayar di bawahnya dan miring (Jamalul
@@ -1949,11 +1990,12 @@ function CetakBon({ route, navigation }: any) {
                     : f.l.length <= 9 ? 11.5 : 9.5)
                   : 13.5;
                 if (f.baris) {
-                const fsIsiTukar = ukuranDeskripsi(f.baris.desk, lebarKolomDesk, 13.5, 8);
+                const fsDeskTukar = ukuranDeskripsi(f.baris.desk, lebarKolomDesk, 13.5, 8);
+                const fsIsiTukar = 13.5;
                 return (
                 <View key={'f' + i} style={[s.tr, { backgroundColor: '#ecfdf5' }]}>
                   <Text style={[s.tdCell, { flex: 16.5, textAlign: 'center', fontSize: 11.5, color: f.warna }]} numberOfLines={1}>{f.baris.tgl}</Text>
-                  <Text style={[s.tdCell, { flex: 16.5, paddingLeft: 5, paddingRight: 3, color: f.warna, fontSize: fsIsiTukar }]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{f.baris.desk}</Text>
+                  <Text style={[s.tdCell, { flex: 16.5, paddingLeft: 5, paddingRight: 3, color: f.warna, fontSize: fsDeskTukar }]} numberOfLines={1} ellipsizeMode="clip" allowFontScaling={false}>{f.baris.desk}</Text>
                   <Text style={[s.tdCell, { flex: 15.8, textAlign: 'center', color: f.warna, fontSize: fsIsiTukar }]} numberOfLines={1} allowFontScaling={false}>{f.baris.qty}</Text>
                   <Text style={[s.tdCell, { flex: 19.5, textAlign: 'center', color: f.warna, fontSize: fsIsiTukar }]} numberOfLines={1} allowFontScaling={false}>{f.baris.harga}</Text>
                   <Text style={[s.tdCell, { flex: 31.7, textAlign: 'right', paddingRight: 10, color: f.warna, fontSize: fsIsiTukar }]} numberOfLines={1} allowFontScaling={false}>{f.baris.total}</Text>

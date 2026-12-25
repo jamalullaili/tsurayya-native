@@ -1,4 +1,5 @@
 import { formatAngka } from './format';
+import { labelSuratMap } from './hitung';
 import type { BarangMasuk, Diluar, PecahanNota, Pengirim, TransaksiPengecer } from './types';
 
 // Penanda data belum lengkap per tanggal (permintaan Jamalul
@@ -34,6 +35,7 @@ export function hitungBelumLengkap(
     if (!daftar.includes(teks)) daftar.push(teks);
   };
   const pengirimById = new Map(pengirim.map((p) => [p.id, p]));
+  const labelSurat = labelSuratMap(pengirim);
   const barangById = new Map(barang.map((b) => [b.id, b]));
   const terjualByBarang = new Map<string, number>();
   for (const t of trx) {
@@ -51,7 +53,7 @@ export function hitungBelumLengkap(
     const qty = Number(b.qty) || 0;
     if (!b.hari) continue;
     const nama = (b.nama || 'Barang').trim();
-    const namaPengirim = (pengirimById.get(b.pengirim_id ?? '')?.nama || '').trim();
+    const namaPengirim = (labelSurat.get(b.pengirim_id ?? '') || pengirimById.get(b.pengirim_id ?? '')?.nama || '').trim();
     const label = namaPengirim ? `${nama} (${namaPengirim})` : nama;
     const terjual = terjualByBarang.get(b.id) ?? 0;
     // Barang qty 0 yang ternyata ada penjualannya tetap ditandai;

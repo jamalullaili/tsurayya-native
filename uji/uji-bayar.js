@@ -8,7 +8,7 @@
 //     --outDir /tmp/ujibayar --module commonjs --target es2020 --skipLibCheck
 //   cp uji/uji-bayar.js /tmp/ujibayar/uji.js && node /tmp/ujibayar/uji.js
 const { barisHidup, buatAlokasi, sisaTrx, sisaDiluar, totalDiluar, kunciNama, namaInduk, kunciGrup, kunciItemGrup, discGrup, pembayaranTanpaGrupEdit, riwayatGrupIds, kunciTerbuka, batasTanggalBayar, idSaldoTuGrup, warnaPengirim, PALET_PENGIRIM } = require('./hitung.js');
-const { buatBarisDiluar, cicilanBonDariPembayaran, cicilanDariBarisTampil, idBarisUangPembayaran, kakiBon, hargaBayarPangkat, jumlahBayarBaris, nilaiTampilBelumBayar, potonganGrupPembayaran, potonganTampilKaki, uangTunaiBarisLunas } = require('./bonKaki.js');
+const { buatBarisDiluar, cicilanBonDariPembayaran, cicilanDariBarisTampil, idBarisUangPembayaran, kakiBon, hargaBayarPangkat, tandaHargaBayar, jumlahBayarBaris, nilaiTampilBelumBayar, potonganGrupPembayaran, potonganTampilKaki, uangTunaiBarisLunas } = require('./bonKaki.js');
 
 let gagal = 0;
 const cek = (label, aktual, harap) => {
@@ -1093,6 +1093,24 @@ console.log('=== Skenario AI: jumlah bayar baris bon tampil (Jamalul 22 Des) ===
   const nasikin = { tgl: '', desk: 'Ori', qty: 80, harga: 69000, potongan: 90000, potonganPerBaris: true };
   cek('AI Nasikin pangkat tetap 68', hargaBayarPangkat(nasikin), '68');
   cek('AI Nasikin jumlah bayar total baris', jumlahBayarBaris(nasikin, 2), 5430000);
+  // Penjualan memakai derivasi yang sama persis (Jamalul 25 Des):
+  // angka pangkat Penjualan = angka pangkat bon untuk baris sama.
+  const kasusPangkat = [
+    ['pas 1rb/kg', 60, 85000, 60000, true, '84'],
+    ['campuran Nasikin', 80, 69000, 90000, true, '68'],
+    ['di bawah 1rb/kg', 80, 69000, 10000, true, undefined],
+    ['kurang Rp1 dari 1rb/kg', 60, 85000, 59999, true, undefined],
+    ['harga bayar desimal', 60, 85500, 60000, true, undefined],
+    ['qty berkoma pas', 12.3, 70000, 12300, true, '69'],
+    ['Diluar banyak item', 80, 69000, 90000, false, undefined],
+    ['tanpa potongan', 60, 85000, 0, true, undefined],
+  ];
+  for (const [nama, qty, harga, potongan, perBaris, harap] of kasusPangkat) {
+    cek('AI Penjualan pangkat ' + nama, tandaHargaBayar(qty, harga, potongan, perBaris), harap);
+    cek('AI bon=Penjualan pangkat ' + nama,
+      hargaBayarPangkat({ tgl: '', desk: '', qty, harga, potongan, potonganPerBaris: perBaris }),
+      tandaHargaBayar(qty, harga, potongan, perBaris));
+  }
 }
 
 console.log('=== Skenario AJ: lunas langsung tanpa TU ada tanggalnya (Jamalul 22 Des) ===');

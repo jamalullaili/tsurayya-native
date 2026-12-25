@@ -5,7 +5,8 @@
 //   npx tsc src/lib/hitung.ts src/lib/format.ts src/lib/bonKaki.ts \
 //     --outDir /tmp/ujibayar --module commonjs --target es2020 --skipLibCheck
 //   cp uji/uji-nota.js /tmp/ujibayar/uji-nota.js && node /tmp/ujibayar/uji-nota.js
-const { hitungUnitSetoran, kunciNama, buatAlokasi, buatLapakBayar, hitungLabaPerBulan, hitungSetoranBelum } = require('./hitung');
+const { hitungUnitSetoran, kunciNama, labelSuratMap, targetUnitSetoran, buatAlokasi, buatLapakBayar, hitungLabaPerBulan, hitungSetoranBelum } = require('./hitung');
+const unitHari = (h, nama, hari, pengirimId) => [...(h.unitByNama.get(kunciNama(nama))?.values() ?? [])].find((u) => u.hari === hari && (!pengirimId || u.pengirimId === pengirimId));
 let gagal = 0;
 const cek = (label, aktual, harap) => {
   const ok = JSON.stringify(aktual) === JSON.stringify(harap);
@@ -23,7 +24,7 @@ function buatItems(units) {
     if (u.lunas) continue;
     const sisa = Math.max(0, u.total - u.alloc - u.potongan);
     if (sisa <= 0 && u.alloc <= 0 && !u.aktif) continue;
-    out.push({ id: u.hari, sisa, total: u.total, status: u.aktif || u.alloc > 0 ? 'TU' : 'Belum' });
+    out.push({ id: u.hari, pengirimId: u.pengirimId, sisa, total: u.total, status: u.aktif || u.alloc > 0 ? 'TU' : 'Belum' });
   }
   return out;
 }
@@ -46,7 +47,7 @@ function statusSetoran(jenis, j, target, adaPilihan, potonganFlag) {
 function riwayatRelevan(hasil, setoran, pengirim, nama, hariFokus) {
   const k = kunciNama(nama);
   const namaDariId = new Map(pengirim.map((p) => [p.id, kunciNama(p.nama)]));
-  const u = hasil.unitByNama.get(k)?.get(hariFokus);
+  const u = [...(hasil.unitByNama.get(k)?.values() ?? [])].find((x) => x.hari === hariFokus);
   if (!u) return [];
   const pays = hasil.paysByNama.get(k) ?? [];
   return setoran.filter((s) => namaDariId.get(s.pengirim_id ?? '') === k).filter((s) => {
@@ -67,8 +68,8 @@ console.log('=== S1: TU setoran sebagian ===');
   const tu = S('s1', 'p1', '2026-12-03', 1500000, 'TU');
   const h = hitungUnitSetoran(pengirim, barang, [tu], []);
   const items = buatItems(h.unitByNama.get(kunciNama('P. Imam Kbm')));
-  cek('Unit 01/12 teralokasi TU 1,5jt, sisa 500rb', items[0], { id: '2026-12-01', sisa: 500000, total: 2000000, status: 'TU' });
-  cek('Unit 02/12 alokasi 0 tapi sesiklus TU: status TU', items[1], { id: '2026-12-02', sisa: 1000000, total: 1000000, status: 'TU' });
+  cek('Unit 01/12 teralokasi TU 1,5jt, sisa 500rb', items[0], { id: '2026-12-01', pengirimId: 'p1', sisa: 500000, total: 2000000, status: 'TU' });
+  cek('Unit 02/12 alokasi 0 tapi sesiklus TU: status TU', items[1], { id: '2026-12-02', pengirimId: 'p1', sisa: 1000000, total: 1000000, status: 'TU' });
   cek('Riwayat unit 01/12 memuat TU', riwayatRelevan(h, [tu], pengirim, 'P. Imam Kbm', '2026-12-01'), ['s1']);
 }
 console.log('=== S2: Lunas dua hari + potongan kecil (aturan web) ===');
@@ -77,8 +78,8 @@ console.log('=== S2: Lunas dua hari + potongan kecil (aturan web) ===');
   const barang = [B('b1', 'p1', '2026-12-01', 100, 20000), B('b2', 'p1', '2026-12-02', 50, 20000)];
   const lun = S('s2', 'p1', '2026-12-03', 2975000, 'Lunas', { potongan: true, tanggal_tagihan: ['2026-12-01', '2026-12-02'] });
   const h = hitungUnitSetoran(pengirim, barang, [lun], []);
-  const u1 = h.unitByNama.get(kunciNama('P. Imam Kbm')).get('2026-12-01');
-  const u2 = h.unitByNama.get(kunciNama('P. Imam Kbm')).get('2026-12-02');
+  const u1 = unitHari(h, 'P. Imam Kbm', '2026-12-01');
+  const u2 = unitHari(h, 'P. Imam Kbm', '2026-12-02');
   cek('Hari 1 lunas', u1.lunas, true);
   cek('Hari 2 lunas', u2.lunas, true);
   cek('Potongan 25rb tercatat', u1.potongan + u2.potongan, 25000);
@@ -92,7 +93,7 @@ console.log('=== S3: edit — tanpa pembayaran itu unit terbuka lagi ===');
   const lun = S('s3', 'p1', '2026-12-02', 2000000, 'Lunas', { tanggal_tagihan: ['2026-12-01'] });
   const tanpa = hitungUnitSetoran(pengirim, barang, [], []);
   const items = buatItems(tanpa.unitByNama.get(kunciNama('P. Imam Kbm')));
-  cek('Item edit muncul lagi', items, [{ id: '2026-12-01', sisa: 2000000, total: 2000000, status: 'Belum' }]);
+  cek('Item edit muncul lagi', items, [{ id: '2026-12-01', pengirimId: 'p1', sisa: 2000000, total: 2000000, status: 'Belum' }]);
 }
 console.log('=== S4: statusSetoran aturan web ===');
 {
@@ -113,7 +114,7 @@ console.log('=== S5: pecahan nota menentukan total unit ===');
     { id: 'pc2', barang_masuk_id: 'b1', urutan: 2, qty: 40, modal: 21000 },
   ];
   const h = hitungUnitSetoran(pengirim, barang, [], pecahan);
-  cek('Total unit dari pecahan (60x19rb + 40x21rb)', h.unitByNama.get(kunciNama('P. Imam Kbm')).get('2026-12-01').total, 1980000);
+  cek('Total unit dari pecahan (60x19rb + 40x21rb)', unitHari(h, 'P. Imam Kbm', '2026-12-01').total, 1980000);
 }
 console.log('=== S6: Centengan per nama ===');
 {
@@ -121,7 +122,7 @@ console.log('=== S6: Centengan per nama ===');
   const barang = [B('b1', 'c1', '2026-12-01', 10, 30000)];
   const tu = S('s6', 'c1', '2026-12-02', 300000, 'TU', { metode: 'Cash' });
   const h = hitungUnitSetoran(pengirim, barang, [tu], []);
-  const u = h.unitByNama.get(kunciNama('H. Rudi')).get('2026-12-01');
+  const u = unitHari(h, 'H. Rudi', '2026-12-01');
   cek('Unit centengan tertutup TU', [u.alloc, u.lunas], [300000, false]);
   cek('Riwayat centengan memuat TU', riwayatRelevan(h, [tu], pengirim, 'H. Rudi', '2026-12-01'), ['s6']);
 }
@@ -131,7 +132,7 @@ console.log('=== S7: TU sebelum ada tagihan, tagihan menyusul ===');
   const barang = [B('b1', 'p1', '2026-12-05', 100, 20000)];
   const tu = S('s7', 'p1', '2026-12-03', 2500000, 'TU');
   const h = hitungUnitSetoran(pengirim, barang, [tu], []);
-  const u = h.unitByNama.get(kunciNama('P. Imam Kbm')).get('2026-12-05');
+  const u = unitHari(h, 'P. Imam Kbm', '2026-12-05');
   cek('Tagihan 05/12 tertutup saldo TU', [u.alloc, Math.max(0, u.total - u.alloc - u.potongan)], [2000000, 0]);
   cek('Riwayat unit 05/12 memuat TU 03/12', riwayatRelevan(h, [tu], pengirim, 'P. Imam Kbm', '2026-12-05'), ['s7']);
 }
@@ -158,7 +159,7 @@ console.log('=== S9: Lunas Rp0 bertarget menutup unit tertutup KU ===');
   const ku = S('s9ku', 'p1', '2026-12-02', 2000000, 'TU');
   const konv = S('s9lun', 'p1', '2026-12-03', 0, 'Lunas', { tanggal_tagihan: ['2026-12-01'] });
   const h = hitungUnitSetoran(pengirim, barang, [ku, konv], []);
-  const u = h.unitByNama.get(kunciNama('P. Imam Kbm')).get('2026-12-01');
+  const u = unitHari(h, 'P. Imam Kbm', '2026-12-01');
   cek('Unit tertutup KU + Lunas Rp0 bertarget: lunas', u.lunas, true);
   cek('Penutupnya pembayaran Rp0 itu', u.lunasPayId, 's9lun');
   cek('Alokasi tetap uang KU penuh', u.alloc, 2000000);
@@ -167,19 +168,18 @@ console.log('=== S9: Lunas Rp0 bertarget menutup unit tertutup KU ===');
   // Rp0 tanpa target eksplisit bukan konversi.
   const tanpaTarget = S('s9x', 'p1', '2026-12-03', 0, 'Lunas');
   const h2 = hitungUnitSetoran(pengirim, barang, [ku, tanpaTarget], []);
-  cek('Lunas Rp0 tanpa target: belum lunas', h2.unitByNama.get(kunciNama('P. Imam Kbm')).get('2026-12-01').lunas, false);
+  cek('Lunas Rp0 tanpa target: belum lunas', unitHari(h2, 'P. Imam Kbm', '2026-12-01').lunas, false);
   // Rp0 bertarget unit yang belum tertutup KU dan tanpa potongan:
   // tidak melunasi apa-apa.
   const h3 = hitungUnitSetoran(pengirim, barang, [konv], []);
-  const u3 = h3.unitByNama.get(kunciNama('P. Imam Kbm')).get('2026-12-01');
+  const u3 = unitHari(h3, 'P. Imam Kbm', '2026-12-01');
   cek('Lunas Rp0 bertarget tanpa KU: belum lunas', [u3.lunas, u3.alloc], [false, 0]);
 }
 console.log('=== S10: cap potongan Nota < Rp50.000 di mesin ===');
 {
   const pengirim = [P('p1', 'P. Imam Kbm')];
   const barang = [B('b1', 'p1', '2026-12-01', 100, 30000)]; // tagihan 3jt
-  const unit = (setoran) => hitungUnitSetoran(pengirim, barang, setoran, [])
-    .unitByNama.get(kunciNama('P. Imam Kbm')).get('2026-12-01');
+  const unit = (setoran) => unitHari(hitungUnitSetoran(pengirim, barang, setoran, []), 'P. Imam Kbm', '2026-12-01');
   const selisih60 = unit([S('s10a', 'p1', '2026-12-02', 2940000, 'Lunas', { potongan: true, tanggal_tagihan: ['2026-12-01'] })]);
   cek('Selisih 60rb: tidak lunas walau flag potongan', selisih60.lunas, false);
   cek('Selisih 60rb: potongan tidak tercatat', selisih60.potongan, 0);
@@ -200,7 +200,7 @@ console.log('=== S10: cap potongan Nota < Rp50.000 di mesin ===');
 console.log('=== S11: Lunas sebelum tagihan, target eksplisit ===');
 {
   const pengirim = [P('p1', 'P. Imam Kbm')];
-  const unit = (h, hari) => h.unitByNama.get(kunciNama('P. Imam Kbm')).get(hari);
+  const unit = (h, hari) => unitHari(h, 'P. Imam Kbm', hari);
   // a) Bayar penuh sebelum hari tagihan: uang tidak hilang.
   const barangA = [B('b1', 'p1', '2026-12-10', 100, 20000), B('b2', 'p1', '2026-12-11', 50, 20000)];
   const lunAwal = S('s11a', 'p1', '2026-12-05', 2000000, 'Lunas', { tanggal_tagihan: ['2026-12-10'] });
@@ -298,6 +298,123 @@ console.log('=== S14: kartu Centengan tampil walau sisa 0 belum lunas ===');
   const konvC = S('s14lunC', 'c1', '2026-12-03', 0, 'Lunas', { tanggal_tagihan: ['2026-12-01'] });
   const h2 = hitungSetoranBelum(pengirim, barang, [kuC, konvC], []);
   cek('Centengan lunas penuh: kartu hilang', h2.centenganCard, null);
+}
+console.log('=== S15: dua surat nama sama satu hari ===');
+{
+  // Surat I ongkos 300rb barang Ori 2jt; surat II ongkos 500rb Rm 1jt.
+  const pengirim = [
+    { id: 'p1', nama: 'P. Imam Kbm', jenis: 'Pengirim', hari: '2026-12-01', ongkos: 300000, id_lama: '1' },
+    { id: 'p2', nama: 'P. Imam Kbm', jenis: 'Pengirim', hari: '2026-12-01', ongkos: 500000, id_lama: '2' },
+  ];
+  const barang = [B('b1', 'p1', '2026-12-01', 100, 20000, 'Ori'), B('b2', 'p2', '2026-12-01', 50, 20000, 'Rm')];
+  const label = labelSuratMap(pengirim);
+  cek('Label Romawi I dan II, nama tersimpan sama', [label.get('p1'), label.get('p2')], ['P. Imam Kbm (I)', 'P. Imam Kbm (II)']);
+  cek('Satu surat tanpa tanda', labelSuratMap([pengirim[0]]).get('p1'), 'P. Imam Kbm');
+  cek('Sisa satu sesudah hapus: tanda hilang', labelSuratMap([pengirim[1]]).get('p2'), 'P. Imam Kbm');
+  const h0 = hitungUnitSetoran(pengirim, barang, [], []);
+  const units0 = [...h0.unitByNama.get(kunciNama('P. Imam Kbm')).values()];
+  cek('Dua unit terpisah, total sendiri-sendiri', units0.map((u) => [u.pengirimId, u.total]), [['p1', 2000000], ['p2', 1000000]]);
+  cek('Target tanggal dobel = kedua surat',
+    targetUnitSetoran(units0, ['2026-12-01', '2026-12-01'], 'p1').sort(),
+    units0.map((u) => u.id).sort());
+  cek('Target tanggal sekali + pengirim_id = surat II',
+    targetUnitSetoran(units0, ['2026-12-01'], 'p2'), [units0[1].id]);
+  // Lunas surat II saja (pengirim_id p2, tanggal sekali).
+  const lun2 = S('s15a', 'p2', '2026-12-02', 1000000, 'Lunas', { tanggal_tagihan: ['2026-12-01'] });
+  const h1 = hitungUnitSetoran(pengirim, barang, [lun2], []);
+  cek('Lunas surat II tidak melunasi surat I',
+    [unitHari(h1, 'P. Imam Kbm', '2026-12-01', 'p1').lunas, unitHari(h1, 'P. Imam Kbm', '2026-12-01', 'p2').lunas],
+    [false, true]);
+  cek('Sisa surat I utuh', unitHari(h1, 'P. Imam Kbm', '2026-12-01', 'p1').alloc, 0);
+  // KU dari kartu surat II menutup surat II dulu, bukan surat I.
+  const ku2 = S('s15ku', 'p2', '2026-12-02', 1000000, 'TU');
+  const h2 = hitungUnitSetoran(pengirim, barang, [ku2], []);
+  cek('KU surat II mengalir ke surat II',
+    [unitHari(h2, 'P. Imam Kbm', '2026-12-01', 'p1').alloc, unitHari(h2, 'P. Imam Kbm', '2026-12-01', 'p2').alloc],
+    [0, 1000000]);
+  cek('Surat I tidak berstatus KU karena kembarannya',
+    [unitHari(h2, 'P. Imam Kbm', '2026-12-01', 'p1').aktif, unitHari(h2, 'P. Imam Kbm', '2026-12-01', 'p2').aktif],
+    [false, true]);
+  // KU surat II tidak dipakai melunasi surat I.
+  const lun1 = S('s15b', 'p1', '2026-12-03', 2000000, 'Lunas', { tanggal_tagihan: ['2026-12-01'] });
+  const h3 = hitungUnitSetoran(pengirim, barang, [ku2, lun1], []);
+  cek('Lunas surat I pakai uangnya, KU surat II tetap di surat II',
+    [unitHari(h3, 'P. Imam Kbm', '2026-12-01', 'p1').lunas,
+     unitHari(h3, 'P. Imam Kbm', '2026-12-01', 'p2').alloc,
+     unitHari(h3, 'P. Imam Kbm', '2026-12-01', 'p2').lunas],
+    [true, 1000000, false]);
+  // Lunas keduanya: tanggal dobel.
+  const lunDua = S('s15c', 'p1', '2026-12-02', 3000000, 'Lunas', { tanggal_tagihan: ['2026-12-01', '2026-12-01'] });
+  const h4 = hitungUnitSetoran(pengirim, barang, [lunDua], []);
+  cek('Tanggal dobel melunasi kedua surat',
+    [unitHari(h4, 'P. Imam Kbm', '2026-12-01', 'p1').lunas, unitHari(h4, 'P. Imam Kbm', '2026-12-01', 'p2').lunas],
+    [true, true]);
+  // Dashboard: nama asli tanpa Romawi, kartu surat tetap terpisah.
+  const dash = hitungSetoranBelum(pengirim, barang, [lun2], []);
+  cek('Dashboard kartu surat I sendiri, sisa surat I saja',
+    [dash.pengirimCards.length, dash.pengirimCards[0].nama, dash.pengirimCards[0].rows.map((r) => [r.nama, r.pId, r.sisa]), dash.pengirimCards[0].sisa],
+    [1, 'P. Imam Kbm', [['P. Imam Kbm', 'p1', 2000000]], 2000000]);
+  const dash0 = hitungSetoranBelum(pengirim, barang, [], []);
+  cek('Dashboard satu kartu nama asli, tanggal sama dua tagihan terpisah',
+    [dash0.pengirimCards.length, dash0.pengirimCards[0].nama,
+     dash0.pengirimCards[0].rows.map((r) => [r.hari, r.pId, r.tagihan, r.sisa, r.ket.includes('Ori'), r.ket.includes('Rm')]),
+     dash0.pengirimCards[0].totalTagihan, dash0.pengirimCards[0].sisa],
+    [1, 'P. Imam Kbm',
+     [['2026-12-01', 'p1', 2000000, 2000000, true, false], ['2026-12-01', 'p2', 1000000, 1000000, false, true]],
+     3000000, 3000000]);
+  const dashKu = hitungSetoranBelum(pengirim, barang, [ku2], []);
+  cek('Dashboard KU/sisa hanya di tagihan surat II',
+    dashKu.pengirimCards[0].rows.map((r) => [r.pId, r.tu.map((t) => t.jumlah), r.sisa]),
+    [['p1', [], 2000000], ['p2', [1000000], 0]]);
+  cek('Dashboard KU pengirim satu baris kaki, sisa kaki benar',
+    [dashKu.pengirimCards[0].payments.map((x) => [x.id, x.tanggal, x.jumlah, x.jenis]), dashKu.pengirimCards[0].sisa],
+    [[['s15ku', '2026-12-02', 1000000, 'TU']], 2000000]);
+  const ku1 = S('s15ku1', 'p1', '2026-12-02', 500000, 'TU');
+  const dashKuDua = hitungSetoranBelum(pengirim, barang, [ku1, ku2], []);
+  cek('Dashboard dua KU pengirim dua baris kaki terpisah, sisa per surat utuh',
+    [dashKuDua.pengirimCards[0].payments.map((x) => [x.id, x.jumlah]),
+     dashKuDua.pengirimCards[0].rows.map((r) => [r.pId, r.sisa]), dashKuDua.pengirimCards[0].sisa],
+    [[['s15ku1', 500000], ['s15ku', 1000000]], [['p1', 1500000], ['p2', 0]], 1500000]);
+  // Laba: ongkos kedua surat terjumlah.
+  const namaBulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+  const laba = hitungLabaPerBulan({
+    trx: [], barang, pengirim, diluar: [], makan: [], absen: [], alok: buatAlokasi([], [], []),
+  }, namaBulan, '2026-12-31');
+  cek('Laba: modal 3jt + ongkos 800rb kedua surat', laba[0].untung, -3800000);
+  // Centengan kembar: kartu gabungan dua baris nama asli.
+  const cen = [
+    { id: 'c1', nama: 'H. Rudi', jenis: 'Centengan', hari: '2026-12-01', ongkos: 0, id_lama: '1' },
+    { id: 'c2', nama: 'H. Rudi', jenis: 'Centengan', hari: '2026-12-01', ongkos: 0, id_lama: '2' },
+  ];
+  const barangCen = [B('bc1', 'c1', '2026-12-01', 10, 30000), B('bc2', 'c2', '2026-12-01', 20, 30000)];
+  const dashCen = hitungSetoranBelum(cen, barangCen, [], []);
+  cek('Centengan dua surat: tanggal sama dua tagihan nama asli total 900rb',
+    [dashCen.centenganCard.rows.map((r) => [r.hari, r.nama, r.pId, r.tagihan]), dashCen.centenganCard.totalTagihan],
+    [[['2026-12-01', 'H. Rudi', 'c1', 300000], ['2026-12-01', 'H. Rudi', 'c2', 600000]], 900000]);
+  // Centengan banyak barang: daftar per barang per surat, nominal
+  // tagihan tetap per surat (tidak dipecah/digabung per barang).
+  const barangCenBanyak = [
+    B('bc3', 'c1', '2026-12-01', 10, 30000, 'Ori'), B('bc4', 'c1', '2026-12-01', 5, 20000, 'Rm'),
+    B('bc5', 'c1', '2026-12-01', 2, 10000, 'Tv'), B('bc6', 'c2', '2026-12-01', 20, 30000, 'Ori'),
+    B('bc7', 'c2', '2026-12-01', 4, 25000, 'Asm'),
+  ];
+  const dashCenBanyak = hitungSetoranBelum(cen, barangCenBanyak, [], []);
+  cek('Centengan satu barang satu baris, surat berikutnya di bawahnya',
+    dashCenBanyak.centenganCard.rows.map((r) => [r.pId, r.daftarBarang, r.tagihan]),
+    [['c1', ['Ori 10kg × Rp 30.000', 'Rm 5kg × Rp 20.000', 'Tv 2kg × Rp 10.000'], 420000],
+     ['c2', ['Ori 20kg × Rp 30.000', 'Asm 4kg × Rp 25.000'], 700000]]);
+  const kuC1 = S('s15kuC1', 'c1', '2026-12-02', 100000, 'TU', { metode: 'Cash' });
+  const kuC2 = S('s15kuC2', 'c2', '2026-12-03', 200000, 'TU', { metode: 'Cash' });
+  const dashCenKu = hitungSetoranBelum(cen, barangCen, [kuC1, kuC2], []);
+  cek('Dashboard dua KU Centengan dua baris kaki nama asli, sisa per surat utuh',
+    [dashCenKu.centenganCard.payments.map((x) => [x.id, x.nama, x.tanggal, x.jumlah]),
+     dashCenKu.centenganCard.rows.map((r) => [r.pId, r.sisa]), dashCenKu.centenganCard.sisa],
+    [[['s15kuC1', 'H. Rudi', '2026-12-02', 100000], ['s15kuC2', 'H. Rudi', '2026-12-03', 200000]],
+     [['c1', 200000], ['c2', 400000]], 600000]);
+  const dashCenKuSatu = hitungSetoranBelum([cen[0]], [barangCen[0]], [kuC1], []);
+  cek('Dashboard KU Centengan satu surat satu baris kaki',
+    [dashCenKuSatu.centenganCard.payments.map((x) => [x.id, x.jumlah]), dashCenKuSatu.centenganCard.sisa],
+    [[['s15kuC1', 100000]], 200000]);
 }
 console.log(gagal ? '\nHASIL: ' + gagal + ' GAGAL' : '\nHASIL: SEMUA LULUS');
 process.exit(gagal ? 1 : 0);

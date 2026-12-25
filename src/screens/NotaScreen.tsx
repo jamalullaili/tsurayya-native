@@ -8,7 +8,7 @@ import { pakaiTanggalBersama } from '../lib/tanggalBersama';
 import { formatKetikDesimal, idBaru } from '../components/CrudPenjualan';
 import type { BarangMasuk, Diluar, PecahanNota, Pembayaran, PembayaranRincian, Pengirim, SetoranPengirim, TransaksiPengecer } from '../lib/types';
 import { formatAngka, formatModalSingkat, formatRupiah, formatTanggal } from '../lib/format';
-import { bayarTrx, buatAlokasi, buatLapakBayar, hitungUnitSetoran, kunciNama, sisaTrx, warnaPengirim, type HasilAlokasi } from '../lib/hitung';
+import { bayarTrx, buatAlokasi, buatLapakBayar, hitungUnitSetoran, kunciNama, labelSuratMap, sisaTrx, warnaPengirim, type HasilAlokasi } from '../lib/hitung';
 import { AppHeader, BannerTanggal, Card, GlassCard, StateView, TabKartuDua, screenStyles } from '../components/common';
 import { useAuth } from '../context/AuthContext';
 import { theme } from '../theme';
@@ -47,6 +47,7 @@ function InputModal({ nilai, onSimpan, kunci, refInput, onEnter, terakhir }: {
 const NAMA_BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
 
 interface UnitSetoran {
+  id: string; pengirimId: string; urutan: number; label: string; jenis: string;
   hari: string; total: number; alloc: number; potongan: number; aktif: boolean;
   bayar: Array<{ tgl: string; jumlah: number; jenis: string }>;
   lunas: boolean; lunasTgl: string | null;
@@ -59,7 +60,7 @@ interface Data {
   // Unit setoran per nama pengirim (kunci nama lowercase), mengikuti hitungPengirim() web:
   // tagihan unit = modalP hari itu; setoran dialokasikan waterfall kronologis.
   unitByNama: Map<string, Map<string, UnitSetoran>>;
-  namaJenis: Map<string, { nama: string; jenis: string }>;
+  namaJenis: Map<string, { nama: string; jenis: string; kunci: string }>;
 }
 
 /**
@@ -79,17 +80,16 @@ interface Data {
 // langsung berubah di layar seperti web, tanpa memuat ulang dari jaringan.
 function bangunUnitNota(pengirim: Pengirim[], barang: BarangMasuk[], setoran: SetoranPengirim[], pecahan: PecahanNota[]) {
   // Kelompokkan pengirim per nama (web mengelompokkan per nama, bukan per baris).
-  const namaJenis = new Map<string, { nama: string; jenis: string }>();
+  const namaJenis = new Map<string, { nama: string; jenis: string; kunci: string }>();
   for (const p of pengirim) {
     const k = kunciNama(p.nama);
     if (!k) continue;
-    if (!namaJenis.has(k)) namaJenis.set(k, { nama: (p.nama || '').trim(), jenis: 'Pengirim' });
-    if (p.jenis === 'Centengan') namaJenis.get(k)!.jenis = 'Centengan';
+    const jenis = p.jenis === 'Centengan' ? 'Centengan' : 'Pengirim';
+    const kk = `${k}|${jenis}`;
+    if (!namaJenis.has(kk)) namaJenis.set(kk, { nama: (p.nama || '').trim(), jenis, kunci: k });
   }
-  const barangNama = (b: BarangMasuk) => {
-    const p = pengirim.find((x) => x.id === b.pengirim_id);
-    return kunciNama(p?.nama);
-  };
+  const jenisDariId = new Map(pengirim.map((p) => [p.id, p.jenis === 'Centengan' ? 'Centengan' : 'Pengirim']));
+  const labelSurat = labelSuratMap(pengirim);
   // Unit setoran dari inti bersama (port alokasiInti web): status Lunas
   // hanya dari pembayaran berniat 'Lunas' (+ potongan), pembayaran TU
   // menjadi saldo yang menutup tagihan tetapi statusnya tetap TU.
@@ -99,7 +99,9 @@ function bangunUnitNota(pengirim: Pengirim[], barang: BarangMasuk[], setoran: Se
     const m = new Map<string, UnitSetoran>();
     for (const u of perHari.values()) {
       if (u.total <= 0) continue;
-      m.set(u.hari, {
+      m.set(u.id, {
+        id: u.id, pengirimId: u.pengirimId, urutan: u.urutan,
+        label: labelSurat.get(u.pengirimId) ?? '', jenis: jenisDariId.get(u.pengirimId) ?? 'Pengirim',
         hari: u.hari, total: u.total, alloc: u.alloc, potongan: u.potongan, aktif: u.aktif,
         bayar: u.rincian.map((r) => ({ tgl: r.tgl, jumlah: r.jumlah, jenis: r.jenis })),
         lunas: u.lunas, lunasTgl: u.lunasTgl, items: [],
@@ -115,8 +117,9 @@ function bangunUnitNota(pengirim: Pengirim[], barang: BarangMasuk[], setoran: Se
     pecahByBarang.get(pc.barang_masuk_id)!.push(pc);
   }
   for (const b of barang) {
-    if (!b.hari) continue;
-    const u = unitByNama.get(barangNama(b))?.get(b.hari);
+    if (!b.hari || !b.pengirim_id) continue;
+    const u = [...unitByNama.values()].flatMap((m) => [...m.values()])
+      .find((x) => x.pengirimId === b.pengirim_id && x.hari === b.hari);
     if (!u) continue;
     const pcs = pecahByBarang.get(b.id);
     if (pcs && pcs.length) {
@@ -141,6 +144,7 @@ export default function NotaScreen({ route, navigation }: any) {
   const [tab, setTab] = useState('nota');
   const [tanggal, setTanggal] = pakaiTanggalBersama();
   const nonceParam: number | undefined = route?.params?.nonce;
+  const pengirimIdParam: string | undefined = route?.params?.pengirimId;
   useEffect(() => { if (tanggalParam) { setTanggal(tanggalParam); navigation?.setParams?.({ tanggal: undefined, nonce: undefined }); } }, [tanggalParam, nonceParam]);
   const [data, setData] = useState<Data | null>(null);
   const [loading, setLoading] = useState(true);
@@ -166,6 +170,14 @@ export default function NotaScreen({ route, navigation }: any) {
   const pecahRefs = useRef(new Map<string, TextInputInstance | null>());
   const [sorot, setSorot] = useState<{ kuncis: string[]; id: number } | null>(null);
   const [sorotNyala, setSorotNyala] = useState<string[]>([]);
+  // Ketuk tagihan Dashboard membuka Nota surat itu sendiri,
+  // bukan surat kembarannya di tanggal yang sama.
+  useEffect(() => {
+    if (!pengirimIdParam) return;
+    setTab('nota');
+    setSorot({ kuncis: [pengirimIdParam], id: Date.now() });
+    navigation?.setParams?.({ pengirimId: undefined });
+  }, [pengirimIdParam, nonceParam]);
   const [buka, setBuka] = useState<Record<string, boolean>>({});
   const [bayarTarget, setBayarTarget] = useState<TargetBayarSetoran | null>(null);
   // Akun hanya-lihat: bayar setoran, edit modal, dan pisah nota dikunci.
@@ -248,20 +260,21 @@ export default function NotaScreen({ route, navigation }: any) {
     const ongkos = data.pengirim.filter((p) => p.hari === tanggal && p.jenis !== 'Centengan').reduce((a, p) => a + (Number(p.ongkos) || 0), 0);
     const semuaLunas = trxHari.length > 0 && trxHari.every((t) => sisaTrx(t, data.alok) <= 0);
     const laba = (semuaLunas ? bayar : jual) - modal - ongkos;
-    const unitHari = (p: Pengirim) => data.unitByNama.get(kunciNama(p.nama))?.get(tanggal);
+    const labelSurat = labelSuratMap(dayPengirim);
+    const unitHari = (p: Pengirim) => [...(data.unitByNama.get(kunciNama(p.nama))?.values() ?? [])]
+      .find((u) => u.pengirimId === p.id && u.hari === tanggal);
     const modalNolNama = [...new Set(dayPengirim.flatMap((p) => rekapB(p)).filter((r) => r.masuk > 0 && (Number(r.modalKg) || 0) <= 0).map((r) => r.nama))];
-    return { dayPengirim, dayBarang, rekapB, modalP, jualP, jual, modal, ongkos, laba, semuaLunas, modalNolNama, unitHari };
+    return { dayPengirim, labelSurat, dayBarang, rekapB, modalP, jualP, jual, modal, ongkos, laba, semuaLunas, modalNolNama, unitHari };
   }, [data, tanggal]);
 
   const rekap = useMemo(() => {
     if (!data) return null;
     const dalamBulan = (u: UnitSetoran) => rekapBulan === '' || u.hari.startsWith(rekapBulan);
     let total = 0; const orang = new Set<string>(); let tglCount = 0;
-    for (const [k, perHari] of data.unitByNama) {
-      // Total mengikuti saringan jenis yang sedang dipilih, bukan
-      // gabungan Pengirim + Centengan.
-      if (data.namaJenis.get(k)?.jenis !== rekapJenis) continue;
-      for (const u of perHari.values()) {
+    for (const [k, perUnit] of data.unitByNama) {
+      for (const u of perUnit.values()) {
+        // Total mengikuti jenis suratnya, bukan gabungan nama.
+        if (u.jenis !== rekapJenis) continue;
         if (!dalamBulan(u) || u.lunas) continue;
         total += Math.max(0, u.total - u.alloc - u.potongan);
         orang.add(k); tglCount++;
@@ -273,19 +286,19 @@ export default function NotaScreen({ route, navigation }: any) {
       .sort((a, b) => a.localeCompare(b));
     const unitsAktif = rekapAktif
       ? [...(data.unitByNama.get(kunciNama(rekapAktif))?.values() ?? [])]
-        .filter((u) => dalamBulan(u) && (rekapLunas || !u.lunas))
-        .sort((a, b) => (rekapUrut === 'lama' ? a.hari.localeCompare(b.hari) : b.hari.localeCompare(a.hari)))
+        .filter((u) => u.jenis === rekapJenis && dalamBulan(u) && (rekapLunas || !u.lunas))
+        .sort((a, b) => (rekapUrut === 'lama' ? a.hari.localeCompare(b.hari) || a.urutan - b.urutan : b.hari.localeCompare(a.hari) || a.urutan - b.urutan))
       : [];
     // Mode Centengan: kelompokkan unit semua nama centengan per tanggal.
     const perTanggal = new Map<string, Array<{ nama: string; u: UnitSetoran }>>();
     if (rekapJenis === 'Centengan') {
-      for (const [k, v] of data.namaJenis) {
+      for (const v of data.namaJenis.values()) {
         if (v.jenis !== 'Centengan') continue;
-        for (const u of data.unitByNama.get(k)?.values() ?? []) {
-          if (!dalamBulan(u)) continue;
+        for (const u of data.unitByNama.get(v.kunci)?.values() ?? []) {
+          if (u.jenis !== 'Centengan' || !dalamBulan(u)) continue;
           if (!rekapLunas && u.lunas) continue;
           if (!perTanggal.has(u.hari)) perTanggal.set(u.hari, []);
-          perTanggal.get(u.hari)!.push({ nama: v.nama, u });
+          perTanggal.get(u.hari)!.push({ nama: u.label || v.nama, u });
         }
       }
     }
@@ -488,9 +501,9 @@ export default function NotaScreen({ route, navigation }: any) {
     setTahunPopup(rekapBulan ? Number(rekapBulan.slice(0, 4)) : (daftarBulan.length ? Number(daftarBulan[daftarBulan.length - 1].slice(0, 4)) : new Date().getFullYear()));
     setBulanPopup(true);
   };
-  const lompatKeNota = (hari: string, namas: string[]) => {
+  const lompatKeNota = (hari: string, namas: string[], pengirimId?: string) => {
     setTanggal(hari);
-    setSorot({ kuncis: namas.map(kunciNama), id: Date.now() });
+    setSorot({ kuncis: pengirimId ? [pengirimId] : namas.map(kunciNama), id: Date.now() });
     setTab('nota');
   };
   useEffect(() => {
@@ -527,12 +540,13 @@ export default function NotaScreen({ route, navigation }: any) {
       const perHari = data.unitByNama.get(kunciNama(nama));
       if (!perHari) continue;
       const belum = [...perHari.values()]
-        .filter((u) => dalam(u) && !u.lunas)
-        .sort((a, b) => a.hari.localeCompare(b.hari));
+        .filter((u) => u.jenis === rekapJenis && dalam(u) && !u.lunas)
+        .sort((a, b) => a.hari.localeCompare(b.hari) || a.urutan - b.urutan);
       if (!belum.length) continue;
       const baris = [`*${nama}*`, ''];
       for (const u of belum) {
-        baris.push(ddmmyy(u.hari));
+        const romanWA = u.label.match(/\((I|II|III|IV|V)\)$/)?.[1];
+        baris.push(ddmmyy(u.hari) + (romanWA ? ` (${romanWA})` : ''));
         for (const b of u.items) baris.push(`${b.nama} ${formatAngka(b.qty)} × ${formatAngka(b.harga)} = ${formatAngka(b.total)}`);
         baris.push(' '.repeat(21) + '= ' + formatAngka(u.total), '');
       }
@@ -549,7 +563,7 @@ export default function NotaScreen({ route, navigation }: any) {
       .catch(() => Alert.alert('Gagal membuka WhatsApp', 'WhatsApp tidak bisa dibuka dari perangkat ini.'));
   };
   const idTerlihat = rekap
-    ? (rekapJenis === 'Pengirim' ? rekap.unitsAktif.map((u) => 'u-' + u.hari) : rekap.grupTanggal.map((g) => 'ct-' + g.hari))
+    ? (rekapJenis === 'Pengirim' ? rekap.unitsAktif.map((u) => 'u-' + u.id) : rekap.grupTanggal.map((g) => 'ct-' + g.hari))
     : [];
   const semuaTerbuka = idTerlihat.length > 0 && idTerlihat.every((id) => buka[id]);
   const toggleSemua = () => setBuka((b) => {
@@ -561,7 +575,7 @@ export default function NotaScreen({ route, navigation }: any) {
   const statusColor = (u: UnitSetoran) => (u.lunas ? '#047857' : u.alloc > 0 ? '#b45309' : '#be123c');
 
   const renderUnit = (u: UnitSetoran, keyPrefix: string) => {
-    const id = keyPrefix + u.hari;
+    const id = keyPrefix + u.id;
     const open = !!buka[id];
     const sisa = Math.max(0, u.total - u.alloc - u.potongan);
     return (
@@ -569,7 +583,7 @@ export default function NotaScreen({ route, navigation }: any) {
         <TouchableOpacity style={s.unitHead} activeOpacity={0.75} onPress={() => setBuka((b) => ({ ...b, [id]: !open }))}>
           <Text style={[s.unitPanah, open && { transform: [{ rotate: '90deg' }] }]}>▶</Text>
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={s.unitTgl}>{formatTanggal(u.hari)}</Text>
+            <Text style={s.unitTgl}>{formatTanggal(u.hari)}{u.label.match(/\((I|II|III|IV|V)\)$/) ? ` (${u.label.match(/\((I|II|III|IV|V)\)$/)![1]})` : ''}</Text>
             <Text style={[s.unitStatus, { color: statusColor(u) }]}>{statusUnit(u)}{u.alloc > 0 && sisa > 0 ? ` · sisa ${formatRupiah(sisa)}` : ''}</Text>
           </View>
           <Text style={s.unitTotal}>{formatRupiah(u.total)}</Text>
@@ -589,7 +603,7 @@ export default function NotaScreen({ route, navigation }: any) {
               </View>
             ))}
             {!u.lunas ? (
-              <TouchableOpacity style={s.lompatBtn} activeOpacity={0.75} onPress={() => lompatKeNota(u.hari, rekapAktif ? [rekapAktif] : [])}>
+              <TouchableOpacity style={s.lompatBtn} activeOpacity={0.75} onPress={() => lompatKeNota(u.hari, rekapAktif ? [rekapAktif] : [], u.pengirimId)}>
                 <Text style={s.lompatBtnT}>Buka di tab Nota untuk membayar →</Text>
               </TouchableOpacity>
             ) : null}
@@ -724,11 +738,11 @@ export default function NotaScreen({ route, navigation }: any) {
                 const boxBg = stTagihan === 'Lunas' ? ['#ecfdf5', '#6ee7b7'] : stTagihan === 'TU' ? ['#fff7ed', '#fdba74'] : stTagihan === 'Belum' ? ['#fff1f2', '#fda4af'] : ['#fafaf9', '#e7e5e4'];
                 const badgeBg = stTagihan === 'Lunas' ? ['#d1fae5', '#065f46'] : stTagihan === 'TU' ? ['#ffedd5', '#9a3412'] : stTagihan === 'Belum' ? ['#ffe4e6', '#9f1239'] : ['#f5f5f4', '#78716c'];
                 return (
-                  <View key={p.id} style={[s.pengirimCard, sorotNyala.includes(kunciNama(p.nama)) && s.kartuSorot]}
-                    ref={(r) => { if (r) cardRefs.current.set(kunciNama(p.nama), r); }}>
+                  <View key={p.id} style={[s.pengirimCard, (sorotNyala.includes(p.id) || sorotNyala.includes(kunciNama(p.nama))) && s.kartuSorot]}
+                    ref={(r) => { if (r) { cardRefs.current.set(p.id, r); if (!cardRefs.current.has(kunciNama(p.nama))) cardRefs.current.set(kunciNama(p.nama), r); } }}>
                     <View style={[s.pengirimHead, { backgroundColor: warna }]}>
                       <View style={{ flex: 1, minWidth: 0 }}>
-                        <Text style={s.pengirimNama} numberOfLines={1}>{p.nama}</Text>
+                        <Text style={s.pengirimNama} numberOfLines={1}>{vm.labelSurat.get(p.id) ?? p.nama}</Text>
                         {p.jenis === 'Centengan'
                           ? <Text style={s.centenganBadge}>CENTENGAN</Text>
                           : (<>
@@ -861,7 +875,7 @@ export default function NotaScreen({ route, navigation }: any) {
                             {p.jenis === 'Centengan' ? (
                               <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
                                 {[...new Set(data!.setoran
-                                  .filter((x) => x.hari === tanggal && kunciNama(data!.pengirim.find((pp) => pp.id === x.pengirim_id)?.nama) === kunciNama(p.nama))
+                                  .filter((x) => x.hari === tanggal && x.pengirim_id === p.id)
                                   .map((x) => (x.metode === 'Cash' ? 'Cash' : 'Tf')))].map((ket) => (
                                   <Text key={ket} style={s.ketBadge}>{ket}</Text>
                                 ))}
@@ -875,7 +889,7 @@ export default function NotaScreen({ route, navigation }: any) {
                         </View>
                         {!bacaSaja ? (
                           <TouchableOpacity style={s.btnBayarNota} activeOpacity={0.85}
-                            onPress={() => setBayarTarget({ nama: p.nama || '', jenis: p.jenis === 'Centengan' ? 'Centengan' : 'Pengirim', pengirimId: p.id, hariFokus: tanggal })}>
+                            onPress={() => setBayarTarget({ nama: p.nama || '', label: vm.labelSurat.get(p.id), jenis: p.jenis === 'Centengan' ? 'Centengan' : 'Pengirim', pengirimId: p.id, hariFokus: tanggal })}>
                             <Text style={s.btnBayarNotaTeks}>+ Bayar</Text>
                           </TouchableOpacity>
                         ) : null}
@@ -992,7 +1006,7 @@ export default function NotaScreen({ route, navigation }: any) {
                         <Text style={[s.unitPanah, open && { transform: [{ rotate: '90deg' }] }]}>▶</Text>
                         <View style={{ flex: 1 }}>
                           <Text style={s.unitTgl}>{formatTanggal(g.hari)}</Text>
-                          <Text style={s.unitStatus2}>{g.entries.length} nama{allocG > 0 && sisaG > 0 ? ` · sisa ${formatRupiah(sisaG)}` : ''}</Text>
+                          <Text style={s.unitStatus2}>{new Set(g.entries.map((e) => kunciNama(e.nama))).size} nama{allocG > 0 && sisaG > 0 ? ` · sisa ${formatRupiah(sisaG)}` : ''}</Text>
                         </View>
                         <Text style={[s.unitTotal, { color: adaBelumLunas ? '#be123c' : '#047857' }]}>{formatRupiah(g.total)}</Text>
                       </TouchableOpacity>

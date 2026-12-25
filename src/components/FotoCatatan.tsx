@@ -268,9 +268,14 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
       const seragamPengirim = buatPenyeragam(namaPengirimLama);
       const seragamBarang = buatPenyeragam(namaBarangLama);
       const seragamPembeli = buatPenyeragam(namaPembeliLama);
+      // Satu baris pengirim hanya diklaim satu grup dalam impor ini:
+      // grup kedua se-nama di hari yang sama adalah surat kedua
+      // (ongkos/jenis sendiri), bukan menempel ke surat pertama.
+      const diklaim = new Set<string>();
       for (const p of pengirim) {
         const namaP = seragamPengirim(p.nama);
-        let barisP = semuaPengirim.find((x) => x.hari === tanggal && kunciNama(String(x.nama || '')) === kunciNama(namaP));
+        let barisP = semuaPengirim.find((x) => !diklaim.has(x.id) && x.hari === tanggal && kunciNama(String(x.nama || '')) === kunciNama(namaP));
+        if (barisP) diklaim.add(barisP.id);
         if (!barisP) {
           const contoh = semuaPengirim.find((x) => kunciNama(String(x.nama || '')) === kunciNama(namaP));
           barisP = {
@@ -279,6 +284,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
           };
           pengirimBaru.push(barisP);
           semuaPengirim.push(barisP);
+          diklaim.add(barisP.id);
         } else if (!(Number(barisP.ongkos) > 0) && keAngka(p.ongkos) > 0) {
           const pending = pengirimBaru.find((x) => x.id === barisP.id);
           if (pending) pending.ongkos = keAngka(p.ongkos);
@@ -432,7 +438,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
               {langkah === 'proses' ? (
                 <View style={{ alignItems: 'center', paddingVertical: 34 }}>
                   <ActivityIndicator size="large" color="#0b2f5b" />
-                  <Text style={[s.teks, { marginTop: 14, textAlign: 'center' }]}>{statusBaca || 'Sedang membaca tulisan tanganmu…'}{'\n'}Biasanya 10–30 detik.</Text>
+                  <Text style={[s.teks, { marginTop: 14, textAlign: 'center' }]}>{statusBaca || 'Sedang membaca tulisan tanganmu…'}{'\n'}Biasanya di bawah 30 detik.</Text>
                 </View>
               ) : null}
 
@@ -446,6 +452,12 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                       <View style={s.baris}>
                         <NamaInput nilai={p.nama} daftar={namaPengirimLama} placeholder="Nama pengirim" tebal
                           onUbah={(v) => setP(i, (x) => ({ ...x, nama: v, jenis: jenisPengirimLama[kunciNama(v)] || x.jenis }))} />
+                        {(() => {
+                          const kembar = pengirim.filter((x) => kunciNama(x.nama) === kunciNama(p.nama) && kunciNama(p.nama));
+                          if (kembar.length < 2) return null;
+                          const urut = kembar.indexOf(p);
+                          return <Text style={s.grupTotal}>({['I', 'II', 'III', 'IV', 'V'][urut] ?? urut + 1})</Text>;
+                        })()}
                         <TouchableOpacity style={s.btnX} onPress={() => setPengirim((arr) => arr.filter((_, j) => j !== i))}><Text style={s.btnXTeks}>×</Text></TouchableOpacity>
                       </View>
                       {p.jenis !== 'Centengan' ? (

@@ -5,10 +5,11 @@ import { FaIcon, PhIcon, RiIcon } from '../components/icons';
 import { ambilTabel, pakaiVersiData } from '../lib/supabase';
 import type { BarangMasuk, Diluar, PecahanNota, Pembayaran, PembayaranRincian, Pengirim, TransaksiPengecer } from '../lib/types';
 import { hitungBelumLengkap } from '../lib/belumLengkap';
+import { tandaHargaBayar } from '../lib/bonKaki';
 import { formatAngka, formatModalSingkat, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
 import {
   bayarTrx, buatAlokasi, buatLapakBayar, isLapak, rincianDiluar, sisaDiluar, sisaTrx, statusDiluar, statusTrx,
-  kunciGrup, totalDiluar, warnaPengirim, type Alokasi, type HasilAlokasi,
+  kunciGrup, labelSuratMap, totalDiluar, warnaPengirim, type Alokasi, type HasilAlokasi,
 } from '../lib/hitung';
 import { AppHeader, BannerTanggal, Card, GlassCard, StateView, TabKartuDua, screenStyles } from '../components/common';
 import { PenjualanCrudModal, type CrudTarget } from '../components/CrudPenjualan';
@@ -297,6 +298,8 @@ export default function PenjualanScreen({ route, navigation }: any) {
     const dayPengirim = data.pengirim
       .filter((p) => p.hari === tanggal)
       .sort((a, b) => Number(a.jenis === 'Centengan') - Number(b.jenis === 'Centengan'));
+    // Label tampil surat: nama sama dua surat hari ini -> (I)/(II).
+    const labelSurat = labelSuratMap(dayPengirim);
     const dayBarang = (p: Pengirim) => data.barang.filter((b) => b.hari === tanggal && b.pengirim_id === p.id);
     // Transaksi mengikuti tanggal BARANG-nya, bukan tanggal transaksinya
     // sendiri: baris "Ss" hasil Foto Catatan bertanggal jual lain (sisa
@@ -407,7 +410,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
       if (hari !== tanggal) continue;
       const peng = pengirimById.get(b?.pengirim_id ?? '');
       const kunci = peng?.id ?? 'tanpa';
-      if (!lapakMap.has(kunci)) lapakMap.set(kunci, { nama: peng?.nama ?? 'Pengirim', centengan: peng?.jenis === 'Centengan', peng, rows: [] });
+      if (!lapakMap.has(kunci)) lapakMap.set(kunci, { nama: (peng && labelSurat.get(peng.id)) ?? peng?.nama ?? 'Pengirim', centengan: peng?.jenis === 'Centengan', peng, rows: [] });
       lapakMap.get(kunci)!.rows.push({ t, b });
     }
     const lapakGrup = [...lapakMap.values()]
@@ -418,7 +421,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
     // tetap tampil sendiri di kotak tengah strip.
     const lapakTotal = lapakGrup.reduce((a, g) => a + g.total, 0);
     const diluarTotalHari = dayDiluar.reduce((a, x) => a + totalDiluar(x), 0);
-    return { dayPengirim, dayBarang, dayTrx, dayDiluar, chips: [...chipMap.values()], ringkasan: { jual, bayar, sisa }, belumLengkap, belumModal, belumJual, pengirimWarn, lapakGrup, lapakTotal, lapakOngkos, diluarTotalHari };
+    return { dayPengirim, labelSurat, dayBarang, dayTrx, dayDiluar, chips: [...chipMap.values()], ringkasan: { jual, bayar, sisa }, belumLengkap, belumModal, belumJual, pengirimWarn, lapakGrup, lapakTotal, lapakOngkos, diluarTotalHari };
   }, [data, tanggal]);
 
   return (
@@ -512,7 +515,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
           {vm.lapakGrup.length === 0 ? (
             <Card><Text style={s.kosong}>Tidak ada transaksi Lapak di tanggal ini.</Text></Card>
           ) : vm.lapakGrup.map((g) => (
-            <Card key={g.nama} style={{ marginBottom: 12 }}>
+            <Card key={g.peng?.id ?? g.nama} style={{ marginBottom: 12 }}>
               <View style={[s.lapakHead, { backgroundColor: g.peng ? warnaPengirim(g.peng, data!.pengirim) : '#475569' }]}>
                 <Text style={s.lapakNama} numberOfLines={1}>{g.nama}</Text>
                 <Text style={[s.lapakNilai, { color: '#ffffff' }]}>{formatRupiah(g.total)}</Text>
@@ -580,7 +583,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
                 return (
                   <TouchableOpacity key={p.id} onPress={() => pilihNavigasi(id)} activeOpacity={0.75}
                     style={[s.navChip, on ? { backgroundColor: warna, borderColor: warna } : null]}>
-                    <Text style={[s.navChipText, { color: on ? '#fff' : '#1e293b' }]} numberOfLines={1}>{p.nama}</Text>
+                    <Text style={[s.navChipText, { color: on ? '#fff' : '#1e293b' }]} numberOfLines={1}>{vm.labelSurat.get(p.id) ?? p.nama}</Text>
                   </TouchableOpacity>
                 );
               })}
@@ -601,7 +604,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
               <View key={p.id} ref={(r) => { cardRefs.current['pengirim-' + p.id] = r; }} onLayout={catatPosisi('pengirim-' + p.id)} style={s.pengirimCard}>
                 <View style={[s.pengirimHead, { backgroundColor: warna }]}>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={s.pengirimNama} numberOfLines={1}>{p.nama}{vm.pengirimWarn.has(p.id) ? ' ⚠' : ''}</Text>
+                    <Text style={s.pengirimNama} numberOfLines={1}>{vm.labelSurat.get(p.id) ?? p.nama}{vm.pengirimWarn.has(p.id) ? ' ⚠' : ''}</Text>
                     {p.jenis === 'Centengan'
                       ? <Text style={s.centenganBadge}>CENTENGAN</Text>
                       : (<>
@@ -609,14 +612,14 @@ export default function PenjualanScreen({ route, navigation }: any) {
                         <Text style={s.ongkosLine}><Text style={s.ongkosVal}>{formatRupiah(Math.round(ongkosKg))}</Text> /kg</Text>
                       </>)}
                   </View>
-                  <TouchableOpacity style={s.btnHeader} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'pengirim', data: p })}>
+                  <TouchableOpacity style={s.btnHeader} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'pengirim', data: p, label: vm.labelSurat.get(p.id) })}>
                     <FaIcon name="pen" size={13} color="#ffffff" />
                   </TouchableOpacity>
                 </View>
 
                 <View style={s.subHeadRow}>
                   <Text style={s.subHeadText}>Barang masuk</Text>
-                  <TouchableOpacity style={s.btnTambahKecil} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'barang', pengirim: p })}>
+                  <TouchableOpacity style={s.btnTambahKecil} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'barang', pengirim: p, label: vm.labelSurat.get(p.id) })}>
                     <Text style={s.btnTambahKecilText}>+ Tambah barang</Text>
                   </TouchableOpacity>
                 </View>
@@ -644,7 +647,7 @@ export default function PenjualanScreen({ route, navigation }: any) {
                       <Text style={[s.td, s.bQty]}>{formatAngka(b.qty)}</Text>
                       <Text style={[s.td, s.bModal]}>{formatRupiah(b.modal)}</Text>
                       <View style={[s.bAksi, s.aksiRow]}>
-                        <TouchableOpacity style={s.aksiEdit} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'barang', pengirim: p, data: b })}><FaIcon name="pen" size={12} color="#0b2f5b" /></TouchableOpacity>
+                        <TouchableOpacity style={s.aksiEdit} activeOpacity={0.8} onPress={() => bukaCrud({ jenis: 'barang', pengirim: p, data: b, label: vm.labelSurat.get(p.id) })}><FaIcon name="pen" size={12} color="#0b2f5b" /></TouchableOpacity>
                       </View>
                     </View>
                   ))}
@@ -693,6 +696,12 @@ export default function PenjualanScreen({ route, navigation }: any) {
                             const bayar = bayarTrx(t, data!.alok, data!.lapakBayar);
                             const st = statusTrx(t, data!.alok);
                             const met = labelMetode(a, data!.metodeByPay);
+                            // Tanda harga bayar pangkat sama seperti bon
+                            // (Jamalul 25 Des: munculkan juga di
+                            // Penjualan) — derivasi bersama bonKaki,
+                            // potongan alokasi baris ini. Lapak tidak
+                            // punya potongan alokasi, jadi tidak bertanda.
+                            const tandaBayar = tandaHargaBayar(Number(t.qty) || 0, Number(t.harga) || 0, a?.potongan ?? 0);
                             // Warna baris persis web (rowClass): Lunas hijau
                             // muda #f0fdf4, TU oranye muda #fff7ed, Lapak
                             // pink muda #fdf2f8 — permintaan Jamalul 8 Des 02:27.
@@ -703,7 +712,10 @@ export default function PenjualanScreen({ route, navigation }: any) {
                                 <Text style={[s.td, s.cNo, s.tdNo]}>{i + 1}</Text>
                                 <Text style={[s.td, s.cNama, { fontWeight: '600' }]}>{isLapak(t) ? t.jenis : (t.pengecer || '-')}</Text>
                                 <Text style={[s.td, s.cQty]}>{formatAngka(t.qty)}</Text>
-                                <Text style={[s.td, s.cHarga]} numberOfLines={1}>{formatRupiah(t.harga)}</Text>
+                                <View style={[s.cHarga, s.hargaPangkatRow]}>
+                                  <Text style={s.td} numberOfLines={1}>{formatRupiah(t.harga)}</Text>
+                                  {tandaBayar ? <Text style={s.hargaBayarPangkat} numberOfLines={1}>{tandaBayar}</Text> : null}
+                                </View>
                                 <Text style={[s.td, s.cTotal, { fontWeight: '600' }]} numberOfLines={1}>{formatRupiah(t.total)}</Text>
                                 <View style={s.cBayar}>
                                   {bayar > 0 ? (<>
@@ -785,9 +797,21 @@ export default function PenjualanScreen({ route, navigation }: any) {
                       <Text style={[s.td, s.cNama, { fontWeight: '600' }]}>{x.nama}</Text>
                       {punyaItem ? (
                         <View style={s.cRinci}>
-                          {x.items!.map((it, k) => (
-                            <Text key={k} style={s.rinciBaris} numberOfLines={1}>{`${it.nama ? it.nama + ' ' : ''}${(Number(it.berat ?? it.qty) || 0).toLocaleString('id-ID')} kg × Rp ${(Number(it.harga) || 0).toLocaleString('id-ID')}`}</Text>
-                          ))}
+                          {x.items!.map((it, k) => {
+                            // Diluar satu item: tanda harga bayar sama
+                            // seperti bon. Banyak item potongannya
+                            // milik entri, tidak melahirkan tanda.
+                            const tandaBayar = tandaHargaBayar(
+                              Number(it.berat ?? it.qty) || 0, Number(it.harga) || 0,
+                              a?.potongan ?? 0, x.items!.length === 1,
+                            );
+                            return (
+                              <View key={k} style={s.rinciPangkatRow}>
+                                <Text style={[s.rinciBaris, { flexShrink: 1 }]} numberOfLines={1}>{`${it.nama ? it.nama + ' ' : ''}${(Number(it.berat ?? it.qty) || 0).toLocaleString('id-ID')} kg × Rp ${(Number(it.harga) || 0).toLocaleString('id-ID')}`}</Text>
+                                {tandaBayar ? <Text style={s.hargaBayarPangkat} numberOfLines={1}>{tandaBayar}</Text> : null}
+                              </View>
+                            );
+                          })}
                         </View>
                       ) : (
                         <Text style={[s.td, s.cRinci, { color: '#475569' }]}>{rincianDiluar(x)}</Text>
@@ -951,7 +975,12 @@ const s = StyleSheet.create({
   // ("Kebalik") dan dikembalikan.
   cNama: { width: 110 },
   cQty: { width: 46 },
-  cHarga: { width: 84 },
+  // Dilebarkan 84→100 agar pangkat harga bayar hijau kecil di samping
+  // harga muat tanpa mengecilkan nominal harga itu sendiri.
+  cHarga: { width: 100 },
+  hargaPangkatRow: { flexDirection: 'row', alignItems: 'flex-start' },
+  hargaBayarPangkat: { fontSize: 10, fontWeight: '700', color: '#047857', lineHeight: 12, marginLeft: 2, marginTop: 1 },
+  rinciPangkatRow: { flexDirection: 'row', alignItems: 'flex-start' },
   cTotal: { width: 104 },
   cBayar: { width: 118 },
   // Kolom Bayar: tombol dan teks tanggal+metode di bawahnya sama-sama

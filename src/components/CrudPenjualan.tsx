@@ -41,8 +41,8 @@ import { PopupKalender } from './common';
  * id, hapus lunak dihapus=true dari dalam popup edit).
  */
 export type CrudTarget =
-  | { jenis: 'pengirim'; data?: Pengirim }
-  | { jenis: 'barang'; pengirim: Pengirim; data?: BarangMasuk }
+  | { jenis: 'pengirim'; data?: Pengirim; label?: string }
+  | { jenis: 'barang'; pengirim: Pengirim; data?: BarangMasuk; label?: string }
   | { jenis: 'pengecer'; barang: BarangMasuk; data?: TransaksiPengecer }
   | { jenis: 'diluar'; data?: Diluar }
   | { jenis: 'bayar'; nama: string; editGrup?: string; fokus?: { side: 'P' | 'D'; id: string } };
@@ -459,26 +459,16 @@ function FormPengirim({ target, tanggal, onClose, onSaved, onBerubah }: {
     if (!nama.trim()) throw new Error('Nama pengirim belum diisi.');
     const hari = d?.hari ?? tanggal;
     const nilai = { nama: ejaanNama(nama, [...PENGIRIM_TETAP, ...pengirimLama]), jenis, ongkos: jenis === 'Centengan' ? 0 : keAngka(ongkos) };
-    // Pengirim dobel nama+tanggal dicegah: cek data segar hari itu
-    // (beda kapital/spasi/titik dianggap nama yang sama). Tambah baru
-    // yang ternyata sudah ada digabung ke baris lama dengan ejaan
-    // lamanya; edit yang menabrak baris lain diblokir agar barang dua
-    // baris tidak tercampur diam-diam.
-    const { data: seHari, error: errCek } = await supabase.from('pengirim')
-      .select('*').eq('hari', hari).eq('dihapus', false);
-    if (errCek) throw new Error(errCek.message);
-    const dobel = (seHari ?? []).find((x: any) => x.id !== d?.id && kunciNama(String(x.nama || '')) === kunciNama(nilai.nama));
-    if (dobel) {
-      if (d) throw new Error(`Pengirim "${dobel.nama}" sudah ada di tanggal ini.`);
-      await lemparBilaGagal(supabase.from('pengirim')
-        .update({ nama: String(dobel.nama || nilai.nama), jenis, ongkos: nilai.ongkos > 0 ? nilai.ongkos : (Number(dobel.ongkos) || 0) }).eq('id', dobel.id));
-      return;
-    }
+    // Nama sama di hari yang sama BOLEH dua surat (Jamalul 24 Des
+    // 21:51): tambah baru selalu baris surat baru dengan ongkosnya
+    // sendiri, tidak digabung ke surat lama; edit (termasuk cuma
+    // ganti ongkos) hanya mengubah baris itu sendiri dan tidak
+    // ditolak sebagai dobel. Ejaan tetap diseragamkan ke ejaan lama.
     if (d) await lemparBilaGagal(supabase.from('pengirim').update(nilai).eq('id', d.id));
     else await lemparBilaGagal(supabase.from('pengirim').insert({ id: idBaru(), id_lama: idLamaBaru(), hari, ...nilai, dihapus: false }));
   });
 
-  const hapus = d ? () => konfirmasiHapus(`Hapus pengirim "${d.nama}" beserta barang & transaksinya di hari ini?`, async () => {
+  const hapus = d ? () => konfirmasiHapus(`Hapus pengirim "${target.label ?? d.nama}" beserta barang & transaksinya di hari ini?`, async () => {
     const { data: bs, error: errBarang } = await supabase.from('barang_masuk').select('id').eq('pengirim_id', d.id).eq('hari', d.hari ?? tanggal);
     // Error query barang tidak boleh ditelan: tanpa daftar barangnya,
     // pengirim terhapus tetapi barang/transaksinya tertinggal yatim.
@@ -562,7 +552,7 @@ function FormBarang({ target, onClose, onSaved, onBerubah }: {
 
   return (
     <Kerangka judul={d ? 'Edit Barang' : 'Tambah Barang'} onClose={onClose} onSimpan={simpan} onSimpanLagi={simpanLagi} onHapus={hapus} sibuk={sibuk}>
-      <Text style={s.konteks}>Pengirim: {target.pengirim.nama}</Text>
+      <Text style={s.konteks}>Pengirim: {target.label ?? target.pengirim.nama}</Text>
       <Label teks="Nama barang" />
       <SaranNama daftar={BARANG_CEPAT} nilai={nama} onPilih={setNama} atas grid />
       <InputTeks value={nama} onChangeText={setNama} placeholder="Nama barang" refInput={namaRef} onEnter={() => dusRef.current?.focus()} />

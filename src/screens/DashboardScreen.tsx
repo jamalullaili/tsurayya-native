@@ -5,7 +5,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import { ambilTabel, pakaiVersiData } from '../lib/supabase';
 import { hitungBelumLengkap } from '../lib/belumLengkap';
 import { formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
-import { buatAlokasi, buatLapakBayar, hitungLabaPerBulan, hitungSetoranBelum, kunciNama, sisaDiluar, sisaTrx, type HasilSetorBelum } from '../lib/hitung';
+import { buatAlokasi, buatLapakBayar, hitungLabaPerBulan, hitungSetoranBelum, sisaDiluar, sisaTrx, type HasilSetorBelum } from '../lib/hitung';
 import {
   bacaBackupTerakhir, bacaTeksFile, catatBackupTerakhir, eksporCsvCadangan, kumpulkanCadangan,
   pesanBackup, pulihkanCadangan, simpanJsonCadangan, teksRingkasan, validasiCadangan, verifikasiChecksumCadangan,
@@ -114,7 +114,7 @@ export default function DashboardScreen({ navigation }: any) {
   const [hubungBusy, setHubungBusy] = useState(false);
   // Baris centengan modal-kosong-semua: kartu gabungan hitungSetoranBelum
   // hanya lahir bila sisa > 0, jadi baris Rp0 ini ditampilkan sendiri.
-  const [centenganKosong, setCentenganKosong] = useState<Array<{ nama: string; hari: string; pId: string; ket: string }>>([]);
+  const [centenganKosong, setCentenganKosong] = useState<Array<{ nama: string; hari: string; pId: string; ket: string; daftarBarang: string[] }>>([]);
   const [storageOpen, setStorageOpen] = useState(false);
   // Keadaan akordeon Penyimpanan & Cadangan (tombol-tombol web yang berfungsi).
   const [backupTerakhir, setBackupTerakhir] = useState(0);
@@ -202,15 +202,14 @@ export default function DashboardScreen({ navigation }: any) {
       // Centengan yang barangnya modal kosong SEMUA pada hari itu
       // (predikat sama dengan hitungSetoranBelum): tetap ditampilkan
       // walau kartu gabungannya tidak lahir karena sisa Rp0.
-      const namaCentengan = new Set(pengirim.filter((pg) => pg.jenis === 'Centengan').map((pg) => kunciNama(pg.nama)));
       setCentenganKosong(pengirim
-        .filter((pg) => namaCentengan.has(kunciNama(pg.nama)))
+        .filter((pg) => pg.jenis === 'Centengan')
         .flatMap((pg) => {
           const bs = barang.filter((b) => b.pengirim_id === pg.id && (Number(b.qty) || 0) > 0);
           const kosongSemua = bs.length > 0 && bs.every((b) => (Number(b.modal) || 0) <= 0
             && !pecahan.some((pc) => pc.barang_masuk_id === b.id && (Number(pc.modal) || 0) > 0));
           return kosongSemua && pg.hari
-            ? [{ nama: pg.nama || '-', hari: pg.hari, pId: pg.id, ket: bs.map((b) => b.nama || '-').join(', ') }]
+            ? [{ nama: pg.nama ?? '-', hari: pg.hari, pId: pg.id, ket: bs.map((b) => b.nama || '-').join(', '), daftarBarang: bs.map((b) => b.nama || '-') }]
             : [];
         }));
     } catch (e: any) { if (urutan === urutanLoadRef.current) setError(e?.message ?? 'Gagal memuat data'); }
@@ -436,6 +435,21 @@ export default function DashboardScreen({ navigation }: any) {
     ...Array.from({ length: jumlahHari }, (_, i) => i + 1),
   ];
   while (sel.length % 7) sel.push(null);
+
+  // Dua surat nama sama satu hari: tanggal (dan nama Centengan)
+  // tampil sekali, nominal tagihannya tetap terpisah per surat
+  // menurut urutan masuknya (Jamalul 25 Des 01:49).
+  const grupTanggal = (rows: any[], pakaiNama = false) => {
+    const out: Array<{ hari: string; nama: string; rows: any[] }> = [];
+    for (const r of rows) {
+      const kunci = r.hari + '|' + (pakaiNama ? String(r.nama || '').toLowerCase() : '');
+      const g = out.find((x) => x.hari + '|' + (pakaiNama ? x.nama.toLowerCase() : '') === kunci);
+      if (g) g.rows.push(r);
+      else out.push({ hari: r.hari, nama: r.nama || '', rows: [r] });
+    }
+    return out;
+  };
+  const bukaNotaSurat = (r: any) => navigation.navigate('Nota', { tanggal: r.hari, pengirimId: r.pId, nonce: Date.now() });
 
   return (
     <View style={screenStyles.root}>
@@ -675,7 +689,7 @@ export default function DashboardScreen({ navigation }: any) {
         || centenganKosong.length > 0 ? (
         <View>
           {(setorBelum?.pengirimCards ?? []).map((card) => (
-            <View key={card.nama} style={s.setorCard}>
+            <View key={card.nama + '|' + card.rows.map((r) => r.hari + r.pId).join(',')} style={s.setorCard}>
               <View style={[s.setorHead, { backgroundColor: card.warna }]}>
                 <Text style={s.setorHeadLabel}>Setoran Pengirim</Text>
                 <Text style={s.setorHeadNama}>{card.nama}</Text>
@@ -684,26 +698,26 @@ export default function DashboardScreen({ navigation }: any) {
                 <Text style={[s.th, { width: 86 }]}>Tanggal</Text>
                 <Text style={[s.th, { flex: 1, textAlign: 'right' }]}>Tagihan</Text>
               </View>
-              {card.rows.map((r) => {
-                // Teks "Sisa" tampil bila baris ini sudah punya alokasi
-                // pembayaran apa pun (TU/Cash/TF/potongan), bukan hanya TU.
-                const adaAlokasi = r.alloc > 0 || r.tu.length > 0;
-                return (
-                  <TouchableOpacity key={r.hari + '-' + r.pId} style={s.setorRow} activeOpacity={0.7}
-                    onPress={() => navigation.navigate('Nota', { tanggal: r.hari, nonce: Date.now() })}>
-                    <View style={{ width: 86, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                      <Text style={s.setorTgl}>{formatTanggal(r.hari)}</Text>
-                      {modalKosongSet.has(r.pId) ? <Text style={s.calWarn}>⚠</Text> : null}
-                    </View>
-                    <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                      {r.modalKosong
-                        ? <Text style={s.setorModalKosong}>⚠ Modal kosong</Text>
-                        : <Text style={s.setorNominal}>{formatRupiah(r.tagihan)}</Text>}
-                      {adaAlokasi ? <Text style={s.setorSisaTxt}>Sisa {formatRupiah(r.sisa)}</Text> : null}
-                    </View>
-                  </TouchableOpacity>
-                );
-              })}
+              {grupTanggal(card.rows).map((g) => (
+                <View key={g.hari} style={s.setorRow}>
+                  <View style={{ width: 86 }}>
+                    <Text style={s.setorTgl}>{formatTanggal(g.hari)}</Text>
+                  </View>
+                  <View style={[s.setorTagihanGrup, { flex: 1 }]}>
+                    {g.rows.map((r) => {
+                      return (
+                        <TouchableOpacity key={r.pId} style={s.setorTagihanItem} activeOpacity={0.7}
+                          onPress={() => bukaNotaSurat(r)}>
+                          {r.modalKosong
+                            ? <Text style={s.setorModalKosong}>⚠ Modal kosong</Text>
+                            : <Text style={s.setorNominal}>{modalKosongSet.has(r.pId) ? '⚠ ' : ''}{formatRupiah(r.tagihan)}</Text>}
+                          {(r.alloc > 0 || r.tu.length > 0) ? <Text style={s.setorSisaTxt}>Sisa {formatRupiah(r.sisa)}</Text> : null}
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </View>
+                </View>
+              ))}
               <View style={s.setorFootTotal}>
                 <Text style={s.setorFootLabel}>Jumlah Tagihan</Text>
                 <Text style={s.setorFootVal}>{formatRupiah(card.totalTagihan)}</Text>
@@ -734,31 +748,43 @@ export default function DashboardScreen({ navigation }: any) {
                 <Text style={[s.th, { flex: 1 }]}>Nama Centengan</Text>
                 <Text style={[s.th, { textAlign: 'right' }]}>Tagihan</Text>
               </View>
-              {setorBelum.centenganCard.rows.map((r) => (
-                <TouchableOpacity key={r.nama + '-' + r.hari + '-' + r.pId} style={s.setorRow} activeOpacity={0.7}
-                  onPress={() => navigation.navigate('Nota', { tanggal: r.hari, nonce: Date.now() })}>
+              {grupTanggal(setorBelum.centenganCard.rows, true).map((g) => (
+                <View key={g.hari + '-' + g.nama} style={s.setorRow}>
                   <View style={{ width: 78 }}>
-                    <Text style={s.setorTgl}>{formatTanggal(r.hari)}</Text>
+                    <Text style={s.setorTgl}>{formatTanggal(g.hari)}</Text>
                   </View>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={s.setorNama}>{r.nama}{modalKosongSet.has(r.pId) ? <Text style={s.calWarn}> ⚠</Text> : null}</Text>
-                    {r.ket ? <Text style={s.setorKet}>{r.ket}</Text> : null}
-                  </View>
-                  <View style={{ flex: 1, alignItems: 'flex-end' }}>
-                    {r.modalKosong
-                      ? <Text style={s.setorModalKosong}>⚠ Modal kosong</Text>
-                      : <Text style={s.setorNominal}>{formatRupiah(r.tagihan)}</Text>}
-                    {r.tu.map((t, i) => (
-                      <Text key={t.tgl + '-' + i} style={s.setorTuTxt}>{t.jenis === 'TU' ? 'KU' : t.jenis} - {formatTanggal(t.tgl)} · {formatRupiah(t.jumlah)}</Text>
+                    <Text style={s.setorNama}>{g.nama}</Text>
+                    {g.rows.map((r, idxSurat) => (
+                      <View key={r.pId} style={[s.setorSuratCentengan, idxSurat > 0 && s.setorSuratCentenganBerikut]}>
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          {(r.daftarBarang?.length ? r.daftarBarang : r.ket ? [r.ket] : []).map((barang: string, idxBarang: number, semua: string[]) => (
+                            <Text key={idxBarang} style={s.setorKet}>{barang}{idxBarang === semua.length - 1 && modalKosongSet.has(r.pId) ? ' ⚠' : ''}</Text>
+                          ))}
+                          {!r.daftarBarang?.length && !r.ket && modalKosongSet.has(r.pId) ? <Text style={s.setorKet}>⚠</Text> : null}
+                        </View>
+                        <TouchableOpacity style={s.setorTagihanItem} activeOpacity={0.7}
+                          onPress={() => bukaNotaSurat(r)}>
+                          {r.modalKosong
+                            ? <Text style={s.setorModalKosong}>⚠ Modal kosong</Text>
+                            : <Text style={s.setorNominal}>{formatRupiah(r.tagihan)}</Text>}
+                          {(r.alloc > 0 || r.tu.length > 0) ? <Text style={s.setorSisaAbu}>sisa {formatRupiah(r.sisa)}</Text> : null}
+                        </TouchableOpacity>
+                      </View>
                     ))}
-                    {(r.alloc > 0 || r.tu.length > 0) ? <Text style={s.setorSisaAbu}>sisa {formatRupiah(r.sisa)}</Text> : null}
                   </View>
-                </TouchableOpacity>
+                </View>
               ))}
               <View style={s.setorFootTotal}>
                 <Text style={s.setorFootLabel}>Jumlah Tagihan</Text>
                 <Text style={s.setorFootVal}>{formatRupiah(setorBelum.centenganCard.totalTagihan)}</Text>
               </View>
+              {setorBelum.centenganCard.payments.map((p) => (
+                <View key={p.id} style={s.setorFootTu}>
+                  <Text style={s.setorFootTuLabel}>{p.nama ? p.nama + ' · ' : ''}{p.jenis === 'TU' ? 'KU - ' : ''}{formatTanggal(p.tanggal)}</Text>
+                  <Text style={s.setorFootTuVal}>{formatRupiah(p.jumlah)}</Text>
+                </View>
+              ))}
               {setorBelum.centenganCard.rows.some((r) => r.alloc > 0 || r.tu.length > 0) ? (
                 <View style={s.setorFootSisa}>
                   <Text style={s.setorFootLabelRose}>Sisa Tagihan</Text>
@@ -774,18 +800,28 @@ export default function DashboardScreen({ navigation }: any) {
                 <Text style={[s.setorHeadLabel, { color: '#fde68a' }]}>Setoran Gabungan</Text>
                 <Text style={s.setorHeadNama}>Centengan Belum Lunas</Text>
               </View>
-              {centenganKosong.map((r) => (
-                <TouchableOpacity key={r.nama + '-' + r.hari + '-' + r.pId} style={s.setorRow} activeOpacity={0.7}
-                  onPress={() => navigation.navigate('Nota', { tanggal: r.hari, nonce: Date.now() })}>
+              {grupTanggal(centenganKosong, true).map((g) => (
+                <View key={g.hari + '-' + g.nama} style={s.setorRow}>
                   <View style={{ width: 78 }}>
-                    <Text style={s.setorTgl}>{formatTanggal(r.hari)}</Text>
+                    <Text style={s.setorTgl}>{formatTanggal(g.hari)}</Text>
                   </View>
                   <View style={{ flex: 1, minWidth: 0 }}>
-                    <Text style={s.setorNama}>{r.nama}</Text>
-                    {r.ket ? <Text style={s.setorKet}>{r.ket}</Text> : null}
+                    <Text style={s.setorNama}>{g.nama}</Text>
+                    {g.rows.map((r, idxSurat) => (
+                      <View key={r.pId} style={[s.setorSuratCentengan, idxSurat > 0 && s.setorSuratCentenganBerikut]}>
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          {(r.daftarBarang?.length ? r.daftarBarang : r.ket ? [r.ket] : []).map((barang: string, idxBarang: number) => (
+                            <Text key={idxBarang} style={s.setorKet}>{barang}</Text>
+                          ))}
+                        </View>
+                        <TouchableOpacity style={s.setorTagihanItem} activeOpacity={0.7}
+                          onPress={() => bukaNotaSurat(r)}>
+                          <Text style={s.setorModalKosong}>⚠ Modal kosong</Text>
+                        </TouchableOpacity>
+                      </View>
+                    ))}
                   </View>
-                  <Text style={s.setorModalKosong}>⚠ Modal kosong</Text>
-                </TouchableOpacity>
+                </View>
               ))}
             </View>
           ) : null}
@@ -926,18 +962,22 @@ const s = StyleSheet.create({
   // Kolom tanggal lebar tetap 86 (web: td tanggal tidak memakan ruang
   // fleksibel); kolom Tagihan mengisi sisa ruang dan rata kanan penuh.
   // (Di kartu Centengan lebar tanggal ditimpa 62 lewat style tambahan.)
+  setorTagihanGrup: { gap: 8 },
+  // Centengan: satu barang satu baris ke bawah; blok surat berikutnya
+  // di bawahnya. Sisa kecil per tagihan tetap di bawah nominalnya
+  // seperti asal; KU di kaki kartu, bukan di bawah tanggal.
+  setorSuratCentengan: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+  setorSuratCentenganBerikut: { marginTop: 8 },
+  setorTagihanItem: { alignItems: 'flex-end' },
   setorTgl: { width: 86, fontSize: 14, fontWeight: '500', color: '#334155', fontVariant: ['tabular-nums'], paddingTop: 1 },
   // Nominal tagihan dibuat ekstra tebal (900) + lebih besar agar jelas
   // terbaca (permintaan Jamalul 7 Des 23:22, ditebalkan lagi 23:31).
   setorNominal: { fontSize: 18, fontWeight: '900', color: '#0f172a', textAlign: 'right', fontVariant: ['tabular-nums'] },
   setorModalKosong: { fontSize: 13.5, fontWeight: '800', color: '#b45309' },
   setorSisaTxt: { fontSize: 11, fontWeight: '600', color: '#be123c', textAlign: 'right', marginTop: 1 },
+  setorSisaAbu: { fontSize: 11, fontWeight: '500', color: '#64748b', textAlign: 'right', marginTop: 1, fontVariant: ['tabular-nums'] },
   setorNama: { fontSize: 14, fontWeight: '600', color: '#1e293b' },
   setorKet: { fontSize: 12, color: '#64748b', marginTop: 1, lineHeight: 16 },
-  // Teks KU sama besar teks utama barisnya (tanggal/nama 14), bukan
-  // keterangan kecil 11 (Jamalul 22 Des: kekecilan).
-  setorTuTxt: { fontSize: 14, fontWeight: '600', color: '#047857', textAlign: 'right', marginTop: 1, fontVariant: ['tabular-nums'] },
-  setorSisaAbu: { fontSize: 11, fontWeight: '500', color: '#64748b', textAlign: 'right', marginTop: 1, fontVariant: ['tabular-nums'] },
   // Footer tabel: Jumlah Tagihan (navy, latar slate-50, garis atas 2px),
   // baris TU (latar emerald tipis), Sisa Tagihan (rose, latar rose tipis).
   setorFootTotal: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 9, backgroundColor: 'rgba(248,250,252,0.85)', borderTopWidth: 2, borderTopColor: '#cbd5e1' },

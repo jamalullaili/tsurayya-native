@@ -7,7 +7,7 @@ import type { Diluar, Pembayaran } from './types';
 // aslinya, bukan replika (audit 21 Des: harness tertinggal dari aturan).
 
 export interface BarisNota {
-  tgl: string; desk: string; qty: number | null; harga: number | null;
+  tgl: string; desk: string; pengambil?: string; qty: number | null; harga: number | null;
   nominal?: number; potongan: number;
   kunciItem?: string; // 'P:<id>' / 'D:<id>' — item sumber baris ini
   kunciBaris?: string; // identitas stabil per baris (editor Transaksi)
@@ -16,7 +16,7 @@ export interface BarisNota {
 }
 export interface Cicilan { tgl: string; metode: string; jumlah: number; jenis?: string; payId?: string }
 export interface BarisTukar { desk: string; qty: number; harga: number; hari?: string }
-export interface BarisBonPdf { tgl: string; desk: string; qty: string; harga: string; total: string; bayar?: string; totalBayar?: string }
+export interface BarisBonPdf { tgl: string; desk: string; pengambil?: string; qty: string; harga: string; total: string; bayar?: string; totalBayar?: string }
 // tglDiBawahLabel: tanggal kecil hitam di bawah kata LUNAS.
 export interface EntriKaki { l: string; tglDiBawahLabel?: string; v: string; red?: boolean; kecil?: boolean; tebal?: boolean; baris?: BarisBonPdf; warna?: string; lingkaran?: boolean }
 
@@ -58,12 +58,16 @@ export function nilaiTampilBelumBayar(total: number, sisa: number, tu: boolean):
  *  tiap sub-baris — dulu hanya item pertama yang berkunci, jadi
  *  mengeluarkan satu sub-baris lewat editor Transaksi membuat kaki
  *  bon melawan cicilan/potongan item penuh (audit 21 Des temuan 6). */
-export function buatBarisDiluar(x: Diluar, potongan: number, awalanDesk: string, lunas = false): BarisNota[] {
-  const desk = (sub: string) => (awalanDesk ? (sub ? `${awalanDesk} · ${sub}` : awalanDesk) : sub);
+export function buatBarisDiluar(x: Diluar, potongan: number, pengambil: string, lunas = false): BarisNota[] {
+  // Pengambil (anak buah satu bos) data sendiri, bukan ditempel ke
+  // DESK: kertas bon menampilkannya kecil di atas nama barang
+  // (pilihan C Jamalul 25 Des), jadi barang panjang/nama anak
+  // panjang masing-masing hanya mengecilkan barisnya sendiri.
+  const ambil = pengambil || undefined;
   const items = x.items ?? [];
   if (x.mode === 'nominal' || !items.length) {
     return [{
-      tgl: x.hari || '', desk: desk(''), qty: null, harga: null,
+      tgl: x.hari || '', desk: '', pengambil: ambil, qty: null, harga: null,
       nominal: Number(x.nominal) || 0, potongan,
       kunciItem: 'D:' + x.id, kunciBaris: 'D:' + x.id + ':0', potonganPerBaris: true, lunas,
     }];
@@ -78,7 +82,7 @@ export function buatBarisDiluar(x: Diluar, potongan: number, awalanDesk: string,
       : (idx === 0 ? potongan : 0);
     potTerbagi += pot;
     return {
-      tgl: x.hari || '', desk: desk(sub.nama || ''),
+      tgl: x.hari || '', desk: sub.nama || '', pengambil: ambil,
       qty: Number(sub.berat ?? sub.qty) || 0, harga: Number(sub.harga) || 0,
       potongan: pot, kunciItem: 'D:' + x.id, kunciBaris: 'D:' + x.id + ':' + idx,
       potonganPerBaris: items.length === 1 ? true : false, lunas,
@@ -591,7 +595,17 @@ export function cicilanDariBarisTampil(
 // kelipatan Rp1.000, jadi tampilannya tidak pernah desimal (mis. harga
 // 85.500 dipotong 1.000/kg = 84.500 tidak ditandai). Potongan Diluar
 // banyak item bukan potongan per baris, jadi tidak melahirkan tanda.
-export function hargaBayarPangkat(r: BarisNota): string | undefined {
+/** Derivasi bersama bon + Penjualan (Jamalul 25 Des minta tanda yang
+ *  sama muncul juga di Penjualan): satu fungsi agar angka pangkat di
+ *  kedua menu tidak pernah beda. potonganPerBaris=false untuk Diluar
+ *  banyak item — potongannya milik entri, bukan satu item. */
+export function tandaHargaBayar(
+  qty: number | null | undefined,
+  harga: number | null | undefined,
+  potongan: number,
+  potonganPerBaris = true,
+): string | undefined {
+  const r = { qty, harga, potongan, potonganPerBaris };
   if (!r.potonganPerBaris || !(r.potongan > 0) || !r.qty || !r.harga) return undefined;
   // Potongan bisa campuran: kelipatan 1rb/kg ditambah potongan biasa
   // (Nasikin 20 Des: motong 1rb/kg + 10rb biasa) — pangkatnya harga
@@ -604,6 +618,10 @@ export function hargaBayarPangkat(r: BarisNota): string | undefined {
   const bayar = r.harga - perKiloBulat;
   if (bayar <= 0 || bayar % 1000 !== 0) return undefined;
   return formatModalSingkat(bayar);
+}
+
+export function hargaBayarPangkat(r: BarisNota): string | undefined {
+  return tandaHargaBayar(r.qty, r.harga, r.potongan, !!r.potonganPerBaris);
 }
 
 /** POTONGAN yang tampil di kaki bon untuk baris/cicilan/tukar ini
