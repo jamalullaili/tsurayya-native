@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { theme } from '../theme';
 import { FaIcon } from './icons';
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
@@ -8,9 +8,49 @@ import type { BarangMasuk, PecahanNota, Pengirim, SetoranPengirim } from '../lib
 import { hitungUnitSetoran, kunciNama, labelSuratMap, targetUnitSetoran, type UnitSetoranInti } from '../lib/hitung';
 import { formatAngka, formatRupiah, formatTanggal, hariIniISO } from '../lib/format';
 import {
-  Kerangka, Label, PemilihTanggal, Pilihan, formatKetik, idBaru, idLamaBaru,
-  keAngka, lemparBilaGagal, pakaiSimpan,
+  Kerangka, Label, PemilihTanggal, Pilihan, daftarFlushInput, formatKetik, idBaru, idLamaBaru,
+  keAngka, lemparBilaGagal, lemparBilaGagalInsert, pakaiSimpan,
 } from './CrudPenjualan';
+
+/** Kolom Jumlah lokal: ketikan tampil seketika di kolom ini, induk
+ *  (status + daftar tagihan) diperbarui dengan jeda 60ms agar mengetik
+ *  tidak me-render ulang seluruh popup tiap huruf. Simpan meng-flush
+ *  ketikan terakhir dulu lewat daftarFlushInput. */
+function InputJumlahSetoran({ nilai, onUbah, onEnter }: {
+  nilai: string; onUbah: (v: string) => void; onEnter: () => void;
+}) {
+  const [lokal, setLokal] = useState(nilai);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const terkirim = useRef(nilai);
+  useEffect(() => {
+    if (nilai !== terkirim.current) {
+      terkirim.current = nilai;
+      if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+      setLokal(nilai);
+    }
+  }, [nilai]);
+  const kirim = (v: string) => { const f = formatKetik(v); terkirim.current = f; onUbah(f); };
+  const flushRef = useRef<() => void>(() => {});
+  flushRef.current = () => {
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    if (formatKetik(lokal) !== terkirim.current) kirim(lokal);
+  };
+  useEffect(() => daftarFlushInput(() => flushRef.current()), []);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  return (
+    <TextInput
+      style={s.input} value={lokal} placeholder="Rp 0" placeholderTextColor="#94a3b8"
+      keyboardType="number-pad"
+      onChangeText={(v) => {
+        setLokal(formatKetik(v));
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(() => { timer.current = null; kirim(v); }, 60);
+      }}
+      onBlur={() => flushRef.current()}
+      returnKeyType="done" onSubmitEditing={() => { flushRef.current(); setTimeout(onEnter, 0); }}
+    />
+  );
+}
 
 /**
  * Popup Bayar Setoran (menu Nota) — logika PERSIS web (modal kind
@@ -125,7 +165,7 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
     buatItems(hitungUnitSetoran(data.pengirim, data.barang, data.setoran, data.pecahan).unitByNama.get(k), labelSuratMap(data.pengirim))
       .filter((i) => i.sisa <= 0).map((i) => i.id),
   ));
-  const { sibuk, jalankan, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah, 'setoran_pengirim');
+  const { sibuk, jalankan, tutup, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah, 'setoran_pengirim');
 
   const hasilPenuh = useMemo(
     () => hitungUnitSetoran(data.pengirim, data.barang, data.setoran, data.pecahan),
@@ -256,8 +296,8 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
       : new Set());
   };
 
-  const simpan = jalankan(async () => {
-    if (!st.ok) return;
+  const simpan = jalankan(() => {
+    if (!st.ok) throw new Error(`Belum bisa disimpan — status: ${st.teks}.`);
     const pakai = jenis === 'Lunas' ? terpilih : items;
     // tanggal_tagihan tetap array tanggal (format lama): tanggal
     // dobel = kedua surat hari itu; tanggal sekali + pengirim_id
@@ -297,27 +337,33 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
         : (barisEdit?.pengirim_id || target.pengirimId);
       daftarBaris = [buatBaris(penunjuk, tt[0] ?? tgl, j, tt, potonganAda)];
     }
-    // Tulis baris baru dulu, hapus baris lama sesudahnya (pelajaran
-    // insiden Lipi: kegagalan di tengah tidak mengotori data). Bila
-    // hapus baris lama gagal, baris baru dibersihkan lagi (rollback
-    // lunak) agar tidak ada setoran dobel.
-    try {
-      await lemparBilaGagal(supabase.from('setoran_pengirim').insert(daftarBaris));
-      if (editId) {
-        await lemparBilaGagal(supabase.from('setoran_pengirim').update({ dihapus: true }).eq('id', editId));
-      }
-    } catch (e) {
+    const editIdSnapshot = editId;
+    return async () => {
+      // Tulis baris baru dulu, hapus baris lama sesudahnya (pelajaran
+      // insiden Lipi: kegagalan di tengah tidak mengotori data). Bila
+      // hapus baris lama gagal, baris baru dibersihkan lagi (rollback
+      // lunak) agar tidak ada setoran dobel. Coba lagi memakai id yang
+      // sama: baris yang sempat dibersihkan dihidupkan lagi dulu.
       try {
-        await supabase.from('setoran_pengirim').update({ dihapus: true })
+        await supabase.from('setoran_pengirim').update({ dihapus: false })
           .in('id', daftarBaris.map((b) => b.id));
-      } catch { /* best effort */ }
-      throw e;
-    }
+        await lemparBilaGagalInsert(supabase.from('setoran_pengirim').insert(daftarBaris));
+        if (editIdSnapshot) {
+          await lemparBilaGagal(supabase.from('setoran_pengirim').update({ dihapus: true }).eq('id', editIdSnapshot));
+        }
+      } catch (e) {
+        try {
+          await supabase.from('setoran_pengirim').update({ dihapus: true })
+            .in('id', daftarBaris.map((b) => b.id));
+        } catch { /* best effort */ }
+        throw e;
+      }
+    };
   });
 
   const hapusBaris = (row: SetoranPengirim) => konfirmasiHapus(
     `Hapus pembayaran ${formatRupiah(Number(row.jumlah) || 0)} (${row.niat === 'Lunas' ? 'Lunas' : 'KU'})? Tagihannya akan terbuka lagi.`,
-    async () => {
+    () => async () => {
       await lemparBilaGagal(supabase.from('setoran_pengirim').update({ dihapus: true }).eq('id', row.id));
     },
   );
@@ -331,7 +377,7 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
   return (
     <Kerangka
       judul={editId ? `Edit pembayaran - ${target.label ?? target.nama}` : `Pembayaran - ${target.label ?? target.nama}`}
-      onClose={onClose} onSimpan={simpan} simpanDisabled={!st.ok} sibuk={sibuk}
+      onClose={tutup(onClose)} onSimpan={simpan} simpanDisabled={!st.ok} sibuk={sibuk}
       onBatalEdit={editId ? resetForm : undefined}
       onHapus={editRow ? () => hapusBaris(editRow) : undefined}
     >
@@ -396,11 +442,7 @@ export function PopupBayarSetoran({ target, data, onClose, onSaved, onBerubah }:
               <Text style={s.isiSisa}>Isi sisa</Text>
             </TouchableOpacity>
           </View>
-          <TextInput
-            style={s.input} value={jumlah} placeholder="Rp 0" placeholderTextColor="#94a3b8"
-            keyboardType="number-pad" onChangeText={(v) => setJumlah(formatKetik(v))}
-            returnKeyType="done" onSubmitEditing={() => { if (st.ok) simpan(); }}
-          />
+          <InputJumlahSetoran nilai={jumlah} onUbah={setJumlah} onEnter={() => { if (st.ok) simpan(); }} />
         </View>
       </View>
 

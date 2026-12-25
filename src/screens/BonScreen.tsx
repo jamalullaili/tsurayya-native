@@ -1406,6 +1406,103 @@ function bonSiklus(data: DataBon, nama: string, payIds: string[], entriId?: stri
   return { rows, cicilan };
 }
 
+/** Kolom ketik Cetak Bon lokal: huruf tampil seketika, derivasi
+ *  bon/saran/filter di induk baru jalan 150ms sesudah berhenti
+ *  mengetik — ketik nama tidak memindai seluruh data dan tidak
+ *  me-render kertas bon tiap huruf. */
+function InputTundaBon({ nilai, onUbahTunda, style, placeholder, denganHapus }: {
+  nilai: string; onUbahTunda: (v: string) => void; style: any; placeholder: string; denganHapus?: boolean;
+}) {
+  const [lokal, setLokal] = useState(nilai);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const terkirim = useRef(nilai);
+  React.useEffect(() => {
+    if (nilai !== terkirim.current) {
+      terkirim.current = nilai;
+      if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+      setLokal(nilai);
+    }
+  }, [nilai]);
+  React.useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  const kirim = (v: string) => { terkirim.current = v; onUbahTunda(v); };
+  return (<>
+    <TextInput style={style} value={lokal} placeholder={placeholder} placeholderTextColor="#94a3b8"
+      onChangeText={(v) => {
+        setLokal(v);
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(() => { timer.current = null; kirim(v); }, 150);
+      }} />
+    {denganHapus && lokal ? (
+      <TouchableOpacity style={s.kepadaX} activeOpacity={0.7} onPress={() => {
+        if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+        setLokal(''); kirim('');
+      }}>
+        <Text style={s.kepadaXTeks}>×</Text>
+      </TouchableOpacity>
+    ) : null}
+  </>);
+}
+
+/** Panel Buat Bon manual lokal: ketik nama/barang/qty/harga hanya
+ *  me-render panel ini, bukan kertas bon besar di belakangnya. */
+function PanelBuatBon({ onTutup, onBuat }: {
+  onTutup: () => void;
+  onBuat: (nama: string, tanggal: string, items: Array<{ deskripsi: string; qty: string; harga: string }>) => void;
+}) {
+  const [namaLangsung, setNamaLangsung] = useState('');
+  const [tanggal, setTanggal] = useState(hariIniISO());
+  const [items, setItems] = useState<Array<{ deskripsi: string; qty: string; harga: string }>>([{ deskripsi: '', qty: '', harga: '' }]);
+  const inputRefs = useRef(new Map<string, TextInputInstance>());
+  const daftarRef = (kunci: string) => (el: TextInputInstance | null) => {
+    if (el) inputRefs.current.set(kunci, el); else inputRefs.current.delete(kunci);
+  };
+  const urutanKolom = ['nama', ...items.flatMap((_, i) => [`desk-${i}`, `qty-${i}`, `harga-${i}`])];
+  const enterBerikut = (kunci: string) => {
+    const idx = urutanKolom.indexOf(kunci);
+    const berikut = urutanKolom[idx + 1];
+    if (berikut) inputRefs.current.get(berikut)?.focus();
+    else onBuat(namaLangsung, tanggal, items);
+  };
+  const labelKolom = { fontSize: 11.5, fontWeight: '600' as const, color: '#475569' };
+  return (
+    <View style={s.panel}>
+      <View style={s.cetakHead}>
+        <Text style={s.panelTitle}>Buat Bon Pembelian Langsung</Text>
+        <TouchableOpacity onPress={onTutup} activeOpacity={0.7}><Text style={s.panelClose}>×</Text></TouchableOpacity>
+      </View>
+      <Text style={s.label}>Nama Pembeli</Text>
+      <TextInput ref={daftarRef('nama')} style={s.input} value={namaLangsung} onChangeText={setNamaLangsung} placeholder="Nama pembeli" placeholderTextColor="#94a3b8" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => enterBerikut('nama')} autoFocus />
+      <Text style={s.label}>Tanggal</Text>
+      <PemilihTanggal nilai={tanggal} onUbah={setTanggal} />
+      <View style={{ flexDirection: 'row', gap: 6, marginTop: 12 }}>
+        <View style={{ flex: 5 }}><Text style={labelKolom}>Nama Barang</Text></View>
+        <View style={{ flex: 2 }}><Text style={labelKolom}>Qty</Text></View>
+        <View style={{ flex: 4 }}><Text style={labelKolom}>Harga</Text></View>
+        <View style={{ width: 30 }} />
+      </View>
+      {items.map((r, i) => (
+        <View key={i} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 8 }}>
+          <TextInput ref={daftarRef(`desk-${i}`)} style={[s.input, { flex: 5 }]} value={r.deskripsi} onChangeText={(t) => setItems((arr) => arr.map((x, j) => (j === i ? { ...x, deskripsi: t } : x)))} placeholder="Nama barang" placeholderTextColor="#94a3b8" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => enterBerikut(`desk-${i}`)} />
+          <TextInput ref={daftarRef(`qty-${i}`)} style={[s.input, { flex: 2, textAlign: 'center' }]} value={r.qty} onChangeText={(t) => setItems((arr) => arr.map((x, j) => (j === i ? { ...x, qty: formatKetikDesimal(t) } : x)))} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => enterBerikut(`qty-${i}`)} />
+          <TextInput ref={daftarRef(`harga-${i}`)} style={[s.input, { flex: 4 }]} value={r.harga ? formatKetik(r.harga) : ''} onChangeText={(t) => setItems((arr) => arr.map((x, j) => (j === i ? { ...x, harga: t.replace(/[^\d]/g, '') } : x)))} placeholder="Harga" placeholderTextColor="#94a3b8" keyboardType="numeric" returnKeyType={i === items.length - 1 ? 'done' : 'next'} blurOnSubmit={false} onSubmitEditing={() => enterBerikut(`harga-${i}`)} />
+          {items.length > 1 ? (
+            <TouchableOpacity style={s.hapusBtn} onPress={() => setItems((arr) => arr.filter((_, j) => j !== i))} activeOpacity={0.7}><Text style={s.hapusText}>×</Text></TouchableOpacity>
+          ) : <View style={{ width: 30 }} />}
+        </View>
+      ))}
+      <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
+        <TouchableOpacity style={s.addBtn} activeOpacity={0.85} onPress={() => setItems((arr) => [...arr, { deskripsi: '', qty: '', harga: '' }])}>
+          <Text style={s.addText}>+ Tambah Barang</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={s.panelBuat} activeOpacity={0.85} onPress={() => onBuat(namaLangsung, tanggal, items)}>
+          <Text style={s.panelBuatText}>Buat Bon</Text>
+        </TouchableOpacity>
+      </View>
+      <Text style={s.notePanel}>Bukti ini hanya untuk dicetak/dikirim. Tidak membuat tagihan atau mengubah status pembayaran.</Text>
+    </View>
+  );
+}
+
 function CetakBon({ route, navigation }: any) {
   const kepadaParam: string | undefined = route?.params?.kepada;
   const entriParam: string | undefined = route?.params?.entriId;
@@ -1416,9 +1513,6 @@ function CetakBon({ route, navigation }: any) {
   const [data, setData] = useState<DataBon | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [panelOpen, setPanelOpen] = useState(false);
-  const [namaLangsung, setNamaLangsung] = useState('');
-  const [tanggal, setTanggal] = useState(hariIniISO());
-  const [items, setItems] = useState<Array<{ deskripsi: string; qty: string; harga: string }>>([{ deskripsi: '', qty: '', harga: '' }]);
   // Mode 'langsung' web: baris hasil panel Buat Bon (menimpa baris tagihan).
   const [manual, setManual] = useState<BarisNota[] | null>(null);
   // Kunci baris yang dikeluarkan dari bon (editor Transaksi web).
@@ -1569,24 +1663,7 @@ function CetakBon({ route, navigation }: any) {
       .map((v) => ({ bos: v.bos, label: gabungNama(v.label) }));
   }, [data, kepada]);
 
-  // Alur Enter panel Buat Bon (perintah Jamalul 9 Des 20:51, pola yang
-  // sama dengan popup CRUD): Enter pindah ke kolom berikutnya
-  // (Nama Pembeli → Nama Barang → Qty → Harga → baris berikutnya),
-  // Enter di kolom terakhir langsung membuat bon (validasi di
-  // buatBonLangsung).
-  const inputRefs = useRef(new Map<string, TextInputInstance>());
-  const daftarRef = (kunci: string) => (el: TextInputInstance | null) => {
-    if (el) inputRefs.current.set(kunci, el); else inputRefs.current.delete(kunci);
-  };
-  const urutanKolom = ['nama', ...items.flatMap((_, i) => [`desk-${i}`, `qty-${i}`, `harga-${i}`])];
-  const enterBerikut = (kunci: string) => {
-    const idx = urutanKolom.indexOf(kunci);
-    const berikut = urutanKolom[idx + 1];
-    if (berikut) inputRefs.current.get(berikut)?.focus();
-    else buatBonLangsung();
-  };
-
-  const buatBonLangsung = () => {
+  const buatBonLangsung = (namaLangsung: string, tanggal: string, items: Array<{ deskripsi: string; qty: string; harga: string }>) => {
     const nama = namaLangsung.trim();
     const valid = items.filter((r) => r.deskripsi.trim() && (keDesimal(r.qty) > 0 || (Number(r.harga) || 0) > 0));
     if (!nama || valid.length === 0) { Alert.alert('Buat Bon', 'Isi nama pembeli dan minimal satu barang.'); return; }
@@ -1666,18 +1743,8 @@ function CetakBon({ route, navigation }: any) {
             </View>
             <Text style={s.label}>Kepada Yth</Text>
             <View style={s.kepadaWrap}>
-              <TextInput
-                style={s.kepadaInput}
-                value={kepada}
-                onChangeText={(t) => { setKepada(t); setKontananId(undefined); setManual(null); setKeluar([]); setTukarIds([]); setTukarOpen(false); setTukarCari(''); setSiklusPayIds(undefined); }}
-                placeholder="Ketik nama pembeli"
-                placeholderTextColor="#94a3b8"
-              />
-              {kepada ? (
-                <TouchableOpacity style={s.kepadaX} activeOpacity={0.7} onPress={() => { setKepada(''); setKontananId(undefined); setManual(null); setKeluar([]); setTukarIds([]); setTukarOpen(false); setTukarCari(''); setSiklusPayIds(undefined); }}>
-                  <Text style={s.kepadaXTeks}>×</Text>
-                </TouchableOpacity>
-              ) : null}
+              <InputTundaBon nilai={kepada} style={s.kepadaInput} placeholder="Ketik nama pembeli" denganHapus
+                onUbahTunda={(t) => { setKepada(t); setKontananId(undefined); setManual(null); setKeluar([]); setTukarIds([]); setTukarOpen(false); setTukarCari(''); setSiklusPayIds(undefined); }} />
             </View>
             {saranNama.length > 0 ? (
               <View style={s.saranRow}>
@@ -1742,13 +1809,8 @@ function CetakBon({ route, navigation }: any) {
               <View style={s.panel}>
                 <Text style={s.panelTitle}>Pilih Centengan {namaInduk(kepada.trim())}</Text>
                 <Text style={s.notePanel}>Ketuk untuk memilih.</Text>
-                <TextInput
-                  style={[s.input, { marginTop: 8 }]}
-                  value={tukarCari}
-                  onChangeText={setTukarCari}
-                  placeholder="Cari barang / tanggal..."
-                  placeholderTextColor="#94a3b8"
-                />
+                <InputTundaBon nilai={tukarCari} onUbahTunda={setTukarCari}
+                  style={[s.input, { marginTop: 8 }]} placeholder="Cari barang / tanggal..." />
                 <View style={[s.editorGrid, { marginTop: 10 }]}>
                   {(() => {
                     const q = kunciNama(tukarCari);
@@ -1783,41 +1845,7 @@ function CetakBon({ route, navigation }: any) {
             ) : null}
 
             {panelOpen ? (
-              <View style={s.panel}>
-                <View style={s.cetakHead}>
-                  <Text style={s.panelTitle}>Buat Bon Pembelian Langsung</Text>
-                  <TouchableOpacity onPress={() => setPanelOpen(false)} activeOpacity={0.7}><Text style={s.panelClose}>×</Text></TouchableOpacity>
-                </View>
-                <Text style={s.label}>Nama Pembeli</Text>
-                <TextInput ref={daftarRef('nama')} style={s.input} value={namaLangsung} onChangeText={setNamaLangsung} placeholder="Nama pembeli" placeholderTextColor="#94a3b8" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => enterBerikut('nama')} />
-                <Text style={s.label}>Tanggal</Text>
-                <PemilihTanggal nilai={tanggal} onUbah={setTanggal} />
-                <View style={{ flexDirection: 'row', gap: 6, marginTop: 12 }}>
-                  <View style={{ flex: 5 }}><Text style={labelKolom}>Nama Barang</Text></View>
-                  <View style={{ flex: 2 }}><Text style={labelKolom}>Qty</Text></View>
-                  <View style={{ flex: 4 }}><Text style={labelKolom}>Harga</Text></View>
-                  <View style={{ width: 30 }} />
-                </View>
-                {items.map((r, i) => (
-                  <View key={i} style={{ flexDirection: 'row', gap: 6, alignItems: 'center', marginTop: 8 }}>
-                    <TextInput ref={daftarRef(`desk-${i}`)} style={[s.input, { flex: 5 }]} value={r.deskripsi} onChangeText={(t) => setItems((arr) => arr.map((x, j) => (j === i ? { ...x, deskripsi: t } : x)))} placeholder="Nama barang" placeholderTextColor="#94a3b8" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => enterBerikut(`desk-${i}`)} />
-                    <TextInput ref={daftarRef(`qty-${i}`)} style={[s.input, { flex: 2, textAlign: 'center' }]} value={r.qty} onChangeText={(t) => setItems((arr) => arr.map((x, j) => (j === i ? { ...x, qty: formatKetikDesimal(t) } : x)))} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => enterBerikut(`qty-${i}`)} />
-                    <TextInput ref={daftarRef(`harga-${i}`)} style={[s.input, { flex: 4 }]} value={r.harga ? formatKetik(r.harga) : ''} onChangeText={(t) => setItems((arr) => arr.map((x, j) => (j === i ? { ...x, harga: t.replace(/[^\d]/g, '') } : x)))} placeholder="Harga" placeholderTextColor="#94a3b8" keyboardType="numeric" returnKeyType={i === items.length - 1 ? 'done' : 'next'} blurOnSubmit={false} onSubmitEditing={() => enterBerikut(`harga-${i}`)} />
-                    {items.length > 1 ? (
-                      <TouchableOpacity style={s.hapusBtn} onPress={() => setItems((arr) => arr.filter((_, j) => j !== i))} activeOpacity={0.7}><Text style={s.hapusText}>×</Text></TouchableOpacity>
-                    ) : <View style={{ width: 30 }} />}
-                  </View>
-                ))}
-                <View style={{ flexDirection: 'row', gap: 8, marginTop: 12 }}>
-                  <TouchableOpacity style={s.addBtn} activeOpacity={0.85} onPress={() => setItems((arr) => [...arr, { deskripsi: '', qty: '', harga: '' }])}>
-                    <Text style={s.addText}>+ Tambah Barang</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity style={s.panelBuat} activeOpacity={0.85} onPress={buatBonLangsung}>
-                    <Text style={s.panelBuatText}>Buat Bon</Text>
-                  </TouchableOpacity>
-                </View>
-                <Text style={s.notePanel}>Bukti ini hanya untuk dicetak/dikirim. Tidak membuat tagihan atau mengubah status pembayaran.</Text>
-              </View>
+              <PanelBuatBon onTutup={() => setPanelOpen(false)} onBuat={buatBonLangsung} />
             ) : null}
           </View>
 

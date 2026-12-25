@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { theme } from '../theme';
 import {
   ActivityIndicator, Alert, Image, Linking, Modal, ScrollView, StyleSheet,
@@ -8,7 +8,8 @@ import * as ImagePicker from 'expo-image-picker';
 import { supabase, ambilTabel, invalidateCache } from '../lib/supabase';
 import { formatAngka } from '../lib/format';
 import { ambilKunciGemini, simpanKunciGemini, bacaFotoCatatan } from '../lib/bacaFoto';
-import { idBaru, idLamaBaru, keAngka, keDesimal, formatKetik, formatKetikDesimal, lemparBilaGagal, PemilihTanggal } from './CrudPenjualan';
+import { daftarFlushInput, flushSemuaInput, idBaru, idLamaBaru, keAngka, keDesimal, formatKetik, formatKetikDesimal, lemparBilaGagal, lemparBilaGagalInsert, PemilihTanggal } from './CrudPenjualan';
+import { antreSimpan, type TugasSimpan } from '../lib/antreSimpan';
 
 // FITUR FOTO CATATAN (permintaan Jamalul 9 Des 23:30 WIB): foto buku
 // catatan harian → dibaca AI (Gemini, kunci milik pengguna) → layar
@@ -66,29 +67,59 @@ const totalBarisFoto = (r: BarisE) =>
 function NamaInput({ nilai, onUbah, daftar, placeholder, tebal }: {
   nilai: string; onUbah: (v: string) => void; daftar: string[]; placeholder: string; tebal?: boolean;
 }) {
-  const kurung = nilai.match(/^(.+?)\s*\(([^()]*)$/);
-  const q = kunciNama(kurung ? kurung[2] : nilai);
+  // Ketikan lokal dulu, induk (seluruh pohon Periksa) diperbarui
+  // dengan jeda 80ms: mengetik di satu baris tidak me-render ulang
+  // semua pengirim/barang/pembeli tiap huruf. Simpan meng-flush
+  // ketikan terakhir dulu.
+  const [lokal, setLokal] = useState(nilai);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const terkirim = useRef(nilai);
+  useEffect(() => {
+    if (nilai !== terkirim.current) {
+      terkirim.current = nilai;
+      if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+      setLokal(nilai);
+    }
+  }, [nilai]);
+  const kirim = (v: string) => { terkirim.current = v; onUbah(v); };
+  const flushRef = useRef<() => void>(() => {});
+  flushRef.current = () => {
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    if (lokal !== terkirim.current) kirim(lokal);
+  };
+  useEffect(() => daftarFlushInput(() => flushRef.current()), []);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  const daftarBos = useMemo(() => [...new Map(daftar.map((n) => {
+    const m = n.match(/\(([^()]+)\)\s*$/);
+    const bos = m && n.slice(0, m.index).trim() ? m[1].trim() : n;
+    return [kunciNama(bos), bos] as const;
+  })).values()], [daftar]);
+  const kurung = lokal.match(/^(.+?)\s*\(([^()]*)$/);
+  const q = kunciNama(kurung ? kurung[2] : lokal);
   // Saran bos baru sesudah ada huruf di dalam kurung.
   const saran = kurung && !/[A-Za-z]/.test(kurung[2]) ? [] : kurung
-    ? [...new Map(daftar.map((n) => {
-        const m = n.match(/\(([^()]+)\)\s*$/);
-        const bos = m && n.slice(0, m.index).trim() ? m[1].trim() : n;
-        return [kunciNama(bos), bos] as const;
-      })).values()]
+    ? daftarBos
       .filter((bos) => !q || kunciNama(bos).includes(q))
       .map((bos) => `${kurung[1].trim()} (${bos})`)
-      .filter((n) => n !== nilai).slice(0, 6)
+      .filter((n) => n !== lokal).slice(0, 6)
     : q
-      ? daftar.filter((n) => kunciNama(n).includes(q) && n !== nilai).slice(0, 6)
+      ? daftar.filter((n) => kunciNama(n).includes(q) && n !== lokal).slice(0, 6)
       : [];
   return (
     <View style={{ flex: 1, minWidth: 0 }}>
-      <TextInput value={nilai} onChangeText={onUbah} style={[s.input, tebal ? { fontWeight: '800' } : null]}
+      <TextInput value={lokal}
+        onChangeText={(v) => {
+          setLokal(v);
+          if (timer.current) clearTimeout(timer.current);
+          timer.current = setTimeout(() => { timer.current = null; kirim(v); }, 80);
+        }}
+        onBlur={() => flushRef.current()}
+        style={[s.input, tebal ? { fontWeight: '800' } : null]}
         placeholder={placeholder} placeholderTextColor="#94a3b8" />
       {saran.length ? (
         <View style={s.saranRow}>
           {saran.map((n) => (
-            <TouchableOpacity key={n} style={s.saranChip} activeOpacity={0.75} onPress={() => onUbah(n)}>
+            <TouchableOpacity key={n} style={s.saranChip} activeOpacity={0.75} onPress={() => { setLokal(n); kirim(n); }}>
               <Text style={s.saranChipTeks}>{n}</Text>
             </TouchableOpacity>
           ))}
@@ -98,16 +129,51 @@ function NamaInput({ nilai, onUbah, daftar, placeholder, tebal }: {
   );
 }
 
+/** Kolom angka Periksa lokal berdebounce, pola sama NamaInput. */
+function InputFotoLokal({ nilai, onUbah, format, style, placeholder, keyboardType }: {
+  nilai: string; onUbah: (v: string) => void; format: (v: string) => string;
+  style: any; placeholder: string; keyboardType: 'numeric' | 'decimal-pad';
+}) {
+  const [lokal, setLokal] = useState(nilai);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const terkirim = useRef(nilai);
+  useEffect(() => {
+    if (nilai !== terkirim.current) {
+      terkirim.current = nilai;
+      if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+      setLokal(nilai);
+    }
+  }, [nilai]);
+  const kirim = (v: string) => { terkirim.current = v; onUbah(v); };
+  const flushRef = useRef<() => void>(() => {});
+  flushRef.current = () => {
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    if (lokal !== terkirim.current) kirim(lokal);
+  };
+  useEffect(() => daftarFlushInput(() => flushRef.current()), []);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  return (
+    <TextInput value={lokal}
+      onChangeText={(v) => {
+        const f = format(v);
+        setLokal(f);
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(() => { timer.current = null; kirim(f); }, 80);
+      }}
+      onBlur={() => flushRef.current()}
+      style={style} placeholder={placeholder} placeholderTextColor="#94a3b8" keyboardType={keyboardType} />
+  );
+}
+
 const tglSingkat = (iso: string) => { const [, m, d] = iso.split('-'); return `${d}/${m}`; };
 
-export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
-  tanggalAwal: string; onClose: () => void; onSaved: () => void;
+export function FotoCatatanModal({ tanggalAwal, onClose, onSaved, onBerubah }: {
+  tanggalAwal: string; onClose: () => void; onSaved: () => void; onBerubah?: () => void;
 }) {
   const [langkah, setLangkah] = useState<'kunci' | 'pilih' | 'proses' | 'periksa'>('pilih');
   const [kunci, setKunci] = useState('');
   const [kunciIsi, setKunciIsi] = useState('');
   const [foto, setFoto] = useState<FotoPilih[]>([]);
-  const [sibuk, setSibuk] = useState(false);
   const [statusBaca, setStatusBaca] = useState('');
   const [tanggal, setTanggal] = useState(tanggalAwal);
   const [pengirim, setPengirim] = useState<PengirimE[]>([]);
@@ -143,9 +209,14 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
     } catch { /* saran nama hanya bantuan; gagal muat tidak menghalangi */ }
   })(); }, []);
 
-  const simpanKunci = async () => {
+  const simpanKunci = () => {
     if (kunciIsi.trim().length < 20) { Alert.alert('Kunci belum benar', 'Tempel kunci API dari Google AI Studio dulu.'); return; }
-    await simpanKunciGemini(kunciIsi); setKunci(kunciIsi.trim()); setKunciIsi(''); setLangkah('pilih');
+    const isi = kunciIsi;
+    setKunci(isi.trim()); setKunciIsi(''); setLangkah('pilih');
+    antreSimpan({
+      jalan: async () => { await simpanKunciGemini(isi); },
+      gagal: (e: any) => Alert.alert('Gagal menyimpan kunci', e?.message ?? 'Terjadi kesalahan'),
+    });
   };
 
   const tambahFoto = async (dari: 'kamera' | 'galeri') => {
@@ -197,11 +268,11 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
           jenis: jenisPengirimLama[kunciNama(namaP)] || jenisPengirimLama[kunciNama(p.nama)] || 'Pengirim',
           ongkos: p.ongkos ? formatAngka(p.ongkos) : '',
           barang: p.barang.map((b) => ({
-            nama: seragamBarang(b.nama), dus: b.dus ? String(b.dus) : '', qtyTotal: b.qtyTotal ? formatAngka(b.qtyTotal) : '', modal: '',
+            nama: seragamBarang(b.nama), dus: b.dus ? formatAngka(b.dus) : '', qtyTotal: b.qtyTotal ? formatAngka(b.qtyTotal) : '', modal: '',
             pembeli: b.pembeli.map((x) => ({
               nama: x.lapak ? '' : seragamPembeli(x.nama), lapak: x.lapak,
               lapakJenis: x.lapakJenis === 'Lapak II' ? 'Lapak II' as const : 'Lapak' as const,
-              dus: x.dus ? String(x.dus) : '',
+              dus: x.dus ? formatAngka(x.dus) : '',
               qty: x.qty ? formatAngka(x.qty) : '', harga: x.harga ? formatAngka(x.harga) : '',
               totalTertulis: x.totalTertulis,
               du: x.lapak && x.totalTertulis ? formatAngka(x.totalTertulis) : '',
@@ -235,22 +306,32 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
     + diluar.reduce((a, d) => a + d.items.length, 0);
   const bisaSimpan = pengirim.length > 0 || diluar.length > 0;
 
-  const sibukRef = useRef(false);
-  const simpanSemua = async () => {
-    if (sibukRef.current) return;
+  const snapshotRef = useRef({ pengirim, diluar, tanggal, namaPengirimLama, namaBarangLama, namaPembeliLama });
+  snapshotRef.current = { pengirim, diluar, tanggal, namaPengirimLama, namaBarangLama, namaPembeliLama };
+  const kunciSimpanRef = useRef(0);
+  const simpanSemua = () => {
+    const kini = Date.now();
+    if (kini - kunciSimpanRef.current < 400) return;
+    kunciSimpanRef.current = kini;
+    // Kirim ketikan lokal yang masih tertunda, snapshot satu tick
+    // kemudian, lalu modal langsung tertutup: impornya jalan di
+    // antrean simpan bersama, tidak menunggu jaringan di sini.
+    flushSemuaInput();
+    setTimeout(() => simpanSnapshot(), 0);
+  };
+  const simpanSnapshot = () => {
+    const { pengirim, diluar, tanggal, namaPengirimLama, namaBarangLama, namaPembeliLama } = snapshotRef.current;
     // Validasi ringan; baris kosong total dibuang, sisanya wajib lengkap.
     for (const p of pengirim) {
-      if (!p.nama.trim()) { Alert.alert('Belum lengkap', 'Ada nama pengirim yang masih kosong.'); return; }
+      if (!p.nama.trim()) { kunciSimpanRef.current = 0; Alert.alert('Belum lengkap', 'Ada nama pengirim yang masih kosong.'); return; }
       for (const b of p.barang) {
-        if (!b.nama.trim()) { Alert.alert('Belum lengkap', `Ada nama barang kosong di ${p.nama}.`); return; }
+        if (!b.nama.trim()) { kunciSimpanRef.current = 0; Alert.alert('Belum lengkap', `Ada nama barang kosong di ${p.nama}.`); return; }
         for (const r of b.pembeli) {
-          if (keDesimal(r.qty) <= 0) { Alert.alert('Belum lengkap', `Qty baris "${r.lapak ? r.lapakJenis : r.nama || '?'}" di barang ${b.nama} masih kosong.`); return; }
-          if (!r.lapak && !r.nama.trim() && !r.tanggalLain) { Alert.alert('Belum lengkap', `Ada nama pembeli kosong di barang ${b.nama}.`); return; }
+          if (keDesimal(r.qty) <= 0) { kunciSimpanRef.current = 0; Alert.alert('Belum lengkap', `Qty baris "${r.lapak ? r.lapakJenis : r.nama || '?'}" di barang ${b.nama} masih kosong.`); return; }
+          if (!r.lapak && !r.nama.trim() && !r.tanggalLain) { kunciSimpanRef.current = 0; Alert.alert('Belum lengkap', `Ada nama pembeli kosong di barang ${b.nama}.`); return; }
         }
       }
     }
-    sibukRef.current = true;
-    setSibuk(true);
     // Semua baris direncanakan dulu, lalu ditulis batch per tabel
     // (satu request per tabel). Bila ada langkah gagal, baris yang
     // sudah terlanjur masuk dibersihkan lagi (rollback lunak:
@@ -263,6 +344,41 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
     const diluarBaru: any[] = [];
     const ongkosRencana: Array<{ id: string; ongkos: number; lama: number }> = [];
     const ongkosTerubah: Array<{ id: string; lama: number }> = [];
+    let hasilSimpan = '';
+    let rencanaSebelumnya: {
+      pengirimBaru: any[]; barangBaru: any[]; trxBaru: any[]; diluarBaru: any[];
+      ongkosTerubah: Array<{ id: string; lama: number }>;
+    } | null = null;
+    const tugas: TugasSimpan = {
+      jalan: async () => {
+    // Coba lagi: bersihkan dulu rencana percobaan sebelumnya (baris
+    // yang sempat masuk + ongkos yang sempat berubah) sebelum
+    // merencanakan ulang dengan id baru, agar tidak dobel. Bila
+    // pembersihan gagal, berhenti dan beri tahu — jangan menumpuk.
+    if (rencanaSebelumnya) {
+      const lama = rencanaSebelumnya;
+      let bersihGagal = false;
+      const bersihkanLama = async (tabel: string, rows: any[]) => {
+        if (!rows.length) return;
+        const { error } = await supabase.from(tabel).update({ dihapus: true }).in('id', rows.map((r) => r.id));
+        if (error) bersihGagal = true;
+      };
+      await bersihkanLama('transaksi_pengecer', lama.trxBaru);
+      await bersihkanLama('diluar', lama.diluarBaru);
+      await bersihkanLama('barang_masuk', lama.barangBaru);
+      for (const u of lama.ongkosTerubah) {
+        const { error } = await supabase.from('pengirim').update({ ongkos: u.lama }).eq('id', u.id);
+        if (error) bersihGagal = true;
+      }
+      await bersihkanLama('pengirim', lama.pengirimBaru);
+      if (bersihGagal) {
+        throw new Error('Pembersihan data percobaan sebelumnya gagal — periksa Penjualan tanggal ini sebelum mencoba lagi agar tidak dobel.');
+      }
+      rencanaSebelumnya = null;
+      pengirimBaru.length = 0; barangBaru.length = 0; trxBaru.length = 0;
+      diluarBaru.length = 0; ongkosRencana.length = 0; ongkosTerubah.length = 0;
+      dilewatiSimpan.length = 0;
+    }
     try {
       const semuaPengirim: any[] = await ambilTabel('pengirim', undefined, { segar: true });
       const seragamPengirim = buatPenyeragam(namaPengirimLama);
@@ -300,7 +416,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
           const idB = idBaru();
           barangBaru.push({
             id: idB, id_lama: idLamaBaru(), pengirim_id: barisP.id, hari: tanggal,
-            nama: seragamBarang(b.nama), dus: keAngka(b.dus), qty: qtyBarang, modal: keAngka(b.modal), modal_awal: keAngka(b.modal) > 0 ? keAngka(b.modal) : null, dihapus: false,
+            nama: seragamBarang(b.nama), dus: keDesimal(b.dus), qty: qtyBarang, modal: keAngka(b.modal), modal_awal: keAngka(b.modal) > 0 ? keAngka(b.modal) : null, dihapus: false,
           });
           for (const r of b.pembeli) {
             const qty = keDesimal(r.qty);
@@ -345,19 +461,18 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
           mode: 'rincian', nominal: 0, items, dihapus: false,
         });
       }
-      if (pengirimBaru.length) await lemparBilaGagal(supabase.from('pengirim').insert(pengirimBaru));
+      rencanaSebelumnya = { pengirimBaru, barangBaru, trxBaru, diluarBaru, ongkosTerubah };
+      if (pengirimBaru.length) await lemparBilaGagalInsert(supabase.from('pengirim').insert(pengirimBaru));
       for (const u of ongkosRencana) {
         await lemparBilaGagal(supabase.from('pengirim').update({ ongkos: u.ongkos }).eq('id', u.id));
         ongkosTerubah.push({ id: u.id, lama: u.lama });
       }
-      if (barangBaru.length) await lemparBilaGagal(supabase.from('barang_masuk').insert(barangBaru));
-      if (trxBaru.length) await lemparBilaGagal(supabase.from('transaksi_pengecer').insert(trxBaru));
-      if (diluarBaru.length) await lemparBilaGagal(supabase.from('diluar').insert(diluarBaru));
-      invalidateCache(['pengirim', 'barang_masuk', 'transaksi_pengecer', 'diluar']);
-      Alert.alert('Tersimpan',
-        `${barangBaru.length} barang masuk, ${trxBaru.length} baris penjualan, ${diluarBaru.length} Diluar untuk ${tanggal.split('-').reverse().join('/')} sudah masuk.`
-        + (dilewatiSimpan.length ? `\n\nDilewati: ${dilewatiSimpan.join('; ')}.` : ''));
-      onSaved();
+      if (barangBaru.length) await lemparBilaGagalInsert(supabase.from('barang_masuk').insert(barangBaru));
+      if (trxBaru.length) await lemparBilaGagalInsert(supabase.from('transaksi_pengecer').insert(trxBaru));
+      if (diluarBaru.length) await lemparBilaGagalInsert(supabase.from('diluar').insert(diluarBaru));
+      rencanaSebelumnya = null;
+      hasilSimpan = `${barangBaru.length} barang masuk, ${trxBaru.length} baris penjualan, ${diluarBaru.length} Diluar untuk ${tanggal.split('-').reverse().join('/')} sudah masuk.`
+        + (dilewatiSimpan.length ? `\n\nDilewati: ${dilewatiSimpan.join('; ')}.` : '');
     } catch (e: any) {
       // Rollback lunak sebisa kode: bersihkan batch yang sudah masuk
       // (urutan terbalik) dan kembalikan ongkos yang sempat diubah.
@@ -375,24 +490,41 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
         if (error) rollbackGagal = true;
       }
       await bersihkan('pengirim', pengirimBaru);
-      invalidateCache(['pengirim', 'barang_masuk', 'transaksi_pengecer', 'diluar']);
-      Alert.alert('Gagal menyimpan',
-        (e?.message ?? 'Terjadi kesalahan')
+      throw new Error((e?.message ?? 'Terjadi kesalahan')
         + (rollbackGagal
           ? '\n\nPembersihan data sebagian gagal — periksa Penjualan tanggal ini sebelum mencoba lagi agar tidak dobel.'
           : '\n\nData yang sempat masuk sudah dibersihkan lagi; aman dicoba ulang.'));
-    } finally { sibukRef.current = false; setSibuk(false); }
+    }
+      },
+      berhasil: () => {
+        invalidateCache(['pengirim', 'barang_masuk', 'transaksi_pengecer', 'diluar']);
+        onBerubah?.();
+        Alert.alert('Tersimpan', hasilSimpan);
+      },
+      gagal: (e: any) => {
+        invalidateCache(['pengirim', 'barang_masuk', 'transaksi_pengecer', 'diluar']);
+        onBerubah?.();
+        Alert.alert('Gagal menyimpan',
+          `${e?.message ?? 'Terjadi kesalahan'}\n\nIsianmu tidak hilang. Ketuk Coba lagi untuk mengirim ulang yang sama.`,
+          [
+            { text: 'Tutup', style: 'cancel' },
+            { text: 'Coba lagi', onPress: () => antreSimpan(tugas) },
+          ]);
+      },
+    };
+    antreSimpan(tugas);
+    onSaved();
   };
 
   const judul = langkah === 'kunci' ? 'Kunci Pembaca Foto' : langkah === 'periksa' ? 'Periksa Hasil Bacaan' : 'Foto Catatan';
 
   return (
-    <Modal transparent animationType="fade" onRequestClose={() => { if (!sibuk && langkah !== 'proses') onClose(); }}>
+    <Modal transparent animationType="fade" onRequestClose={() => { if (langkah !== 'proses') onClose(); }}>
       <View style={s.latar}>
         <View style={s.kartu}>
           <View style={s.kepala}>
             <Text style={s.judul}>{judul}</Text>
-            <TouchableOpacity onPress={onClose} activeOpacity={0.7} style={[s.tutup, sibuk || langkah === 'proses' ? { opacity: 0.35 } : null]} disabled={sibuk || langkah === 'proses'}><Text style={s.tutupTeks}>×</Text></TouchableOpacity>
+            <TouchableOpacity onPress={onClose} activeOpacity={0.7} style={[s.tutup, langkah === 'proses' ? { opacity: 0.35 } : null]} disabled={langkah === 'proses'}><Text style={s.tutupTeks}>×</Text></TouchableOpacity>
           </View>
           <ScrollView style={{ flexShrink: 1 }} keyboardShouldPersistTaps="handled">
             <View style={s.isi}>
@@ -463,7 +595,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                       {p.jenis !== 'Centengan' ? (
                         <View style={s.baris}>
                           <Text style={s.kolomLabel}>Ongkos</Text>
-                          <TextInput value={p.ongkos} onChangeText={(v) => setP(i, (x) => ({ ...x, ongkos: formatKetik(v) }))} style={[s.input, { flex: 1 }]} placeholder="Ongkos" placeholderTextColor="#94a3b8" keyboardType="numeric" />
+                          <InputFotoLokal nilai={p.ongkos} onUbah={(v) => setP(i, (x) => ({ ...x, ongkos: v }))} format={formatKetik} style={[s.input, { flex: 1 }]} placeholder="Ongkos" keyboardType="numeric" />
                         </View>
                       ) : null}
                       <View style={s.jenisRow}>
@@ -495,9 +627,9 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                               <Text style={[s.labelKolom, { flex: 1.4 }]}>Modal/kg</Text>
                             </View>
                             <View style={s.baris}>
-                              <TextInput value={b.dus} onChangeText={(v) => setB(i, k, (x) => ({ ...x, dus: formatKetik(v) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Dus" placeholderTextColor="#94a3b8" keyboardType="numeric" />
-                              <TextInput value={b.qtyTotal} onChangeText={(v) => setB(i, k, (x) => ({ ...x, qtyTotal: formatKetikDesimal(v) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" />
-                              <TextInput value={b.modal} onChangeText={(v) => setB(i, k, (x) => ({ ...x, modal: formatKetik(v) }))} style={[s.input, { flex: 1.4 }]} placeholder="Modal/kg" placeholderTextColor="#94a3b8" keyboardType="numeric" />
+                              <InputFotoLokal nilai={b.dus} onUbah={(v) => setB(i, k, (x) => ({ ...x, dus: v }))} format={formatKetikDesimal} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Dus" keyboardType="decimal-pad" />
+                              <InputFotoLokal nilai={b.qtyTotal} onUbah={(v) => setB(i, k, (x) => ({ ...x, qtyTotal: v }))} format={formatKetikDesimal} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Qty" keyboardType="decimal-pad" />
+                              <InputFotoLokal nilai={b.modal} onUbah={(v) => setB(i, k, (x) => ({ ...x, modal: v }))} format={formatKetik} style={[s.input, { flex: 1.4 }]} placeholder="Modal/kg" keyboardType="numeric" />
                             </View>
                             {takKlop ? <Text style={s.ingat}>Jumlah pembeli {formatAngka(jumlah)} ≠ total buku {formatAngka(totalBuku)} — periksa lagi</Text> : null}
                             {b.pembeli.length ? <Text style={[s.labelKolom, { textAlign: 'left', marginTop: 4, marginBottom: 4 }]}>Pembeli</Text> : null}
@@ -526,10 +658,10 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                                   </View>
                                   <View style={s.baris}>
                                     <Text style={s.kolomLabel}>Qty</Text>
-                                    <TextInput value={r.qty} onChangeText={(v) => setBaris(i, k, l, (x) => ({ ...x, qty: formatKetikDesimal(v) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" />
+                                    <InputFotoLokal nilai={r.qty} onUbah={(v) => setBaris(i, k, l, (x) => ({ ...x, qty: v }))} format={formatKetikDesimal} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Qty" keyboardType="decimal-pad" />
                                     <Text style={s.kolomLabel}>Harga</Text>
-                                    <TextInput value={r.harga} onChangeText={(v) => setBaris(i, k, l, (x) => {
-                                      const hargaBaru = formatKetik(v);
+                                    <InputFotoLokal nilai={r.harga} format={formatKetik} onUbah={(v) => setBaris(i, k, l, (x) => {
+                                      const hargaBaru = v;
                                       // Harga Lapak diedit: Du ikut total baru,
                                       // tidak menahan total lama diam-diam.
                                       if (x.lapak && keAngka(x.du) > 0) {
@@ -537,13 +669,13 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                                         return { ...x, harga: hargaBaru, du: duBaru ? formatAngka(duBaru) : '', totalTertulis: duBaru || null };
                                       }
                                       return { ...x, harga: hargaBaru };
-                                    })} style={[s.input, { flex: 1.4 }]} placeholder="Harga" placeholderTextColor="#94a3b8" keyboardType="numeric" />
+                                    })} style={[s.input, { flex: 1.4 }]} placeholder="Harga" keyboardType="numeric" />
                                   </View>
                                   {r.lapak ? (
                                     <View style={s.baris}>
                                       <Text style={s.kolomLabel}>Du</Text>
-                                      <TextInput value={r.du} onChangeText={(v) => setBaris(i, k, l, (x) => ({ ...x, du: formatKetik(v), totalTertulis: keAngka(v) || null }))}
-                                        style={[s.input, { flex: 1 }]} placeholder="Total uang Lapak (Du) — kosongkan bila tidak ada" placeholderTextColor="#94a3b8" keyboardType="numeric" />
+                                      <InputFotoLokal nilai={r.du} format={formatKetik} onUbah={(v) => setBaris(i, k, l, (x) => ({ ...x, du: v, totalTertulis: keAngka(v) || null }))}
+                                        style={[s.input, { flex: 1 }]} placeholder="Total uang Lapak (Du) — kosongkan bila tidak ada" keyboardType="numeric" />
                                       {r.du ? (
                                         <TouchableOpacity style={s.btnX} onPress={() => setBaris(i, k, l, (x) => ({ ...x, du: '', totalTertulis: null }))}><Text style={s.btnXTeks}>×</Text></TouchableOpacity>
                                       ) : null}
@@ -605,9 +737,9 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
                           </View>
                           <View style={s.baris}>
                             <Text style={s.kolomLabel}>Qty</Text>
-                            <TextInput value={it.qty} onChangeText={(v) => setD(i, (x) => ({ ...x, items: x.items.map((y, j) => (j === k ? { ...y, qty: formatKetikDesimal(v) } : y)) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Qty" placeholderTextColor="#94a3b8" keyboardType="decimal-pad" />
+                            <InputFotoLokal nilai={it.qty} format={formatKetikDesimal} onUbah={(v) => setD(i, (x) => ({ ...x, items: x.items.map((y, j) => (j === k ? { ...y, qty: v } : y)) }))} style={[s.input, { flex: 1, textAlign: 'center' }]} placeholder="Qty" keyboardType="decimal-pad" />
                             <Text style={s.kolomLabel}>Harga</Text>
-                            <TextInput value={it.harga} onChangeText={(v) => setD(i, (x) => ({ ...x, items: x.items.map((y, j) => (j === k ? { ...y, harga: formatKetik(v) } : y)) }))} style={[s.input, { flex: 1.4 }]} placeholder="Harga" placeholderTextColor="#94a3b8" keyboardType="numeric" />
+                            <InputFotoLokal nilai={it.harga} format={formatKetik} onUbah={(v) => setD(i, (x) => ({ ...x, items: x.items.map((y, j) => (j === k ? { ...y, harga: v } : y)) }))} style={[s.input, { flex: 1.4 }]} placeholder="Harga" keyboardType="numeric" />
                           </View>
                           <Text style={s.barisInfo}>= {rp(Math.round(keDesimal(it.qty) * keAngka(it.harga)))}</Text>
                         </View>
@@ -625,7 +757,7 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
             </View>
           </ScrollView>
           <View style={s.kaki}>
-            <TouchableOpacity style={s.btnBatal} activeOpacity={0.8} onPress={onClose} disabled={sibuk || langkah === 'proses'}>
+            <TouchableOpacity style={s.btnBatal} activeOpacity={0.8} onPress={onClose} disabled={langkah === 'proses'}>
               <Text style={s.btnBatalTeks}>Batal</Text>
             </TouchableOpacity>
             {langkah === 'kunci' ? (
@@ -639,8 +771,8 @@ export function FotoCatatanModal({ tanggalAwal, onClose, onSaved }: {
               </TouchableOpacity>
             ) : null}
             {langkah === 'periksa' ? (
-              <TouchableOpacity style={[s.btnSimpan, !bisaSimpan || sibuk ? { opacity: 0.45 } : null]} activeOpacity={0.8} onPress={simpanSemua} disabled={!bisaSimpan || sibuk}>
-                <Text style={s.btnSimpanTeks}>{sibuk ? 'Menyimpan…' : `Simpan Semua (${jumlahBaris})`}</Text>
+              <TouchableOpacity style={[s.btnSimpan, !bisaSimpan ? { opacity: 0.45 } : null]} activeOpacity={0.8} onPress={simpanSemua} disabled={!bisaSimpan}>
+                <Text style={s.btnSimpanTeks}>{`Simpan Semua (${jumlahBaris})`}</Text>
               </TouchableOpacity>
             ) : null}
             {langkah === 'proses' ? (

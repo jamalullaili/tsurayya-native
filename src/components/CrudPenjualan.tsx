@@ -4,6 +4,7 @@ import { FaIcon } from './icons';
 import { Alert, KeyboardAvoidingView, Modal, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, type TextInputInstance } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { ambilTabel, invalidateCache, supabase } from '../lib/supabase';
+import { antreSimpan, type TugasSimpan } from '../lib/antreSimpan';
 import { rpcHapusGrupPembayaran, rpcSimpanGrupPembayaran } from '../lib/rpcPembayaran';
 import { useAuth } from '../context/AuthContext';
 import type { BarangMasuk, Diluar, Pembayaran, Pengirim, TransaksiPengecer } from '../lib/types';
@@ -99,6 +100,31 @@ export async function lemparBilaGagal(p: PromiseLike<{ error: { message: string 
   if (error) throw new Error(error.message);
 }
 
+/** Insert yang id barisnya sudah tetap dari snapshot: bila jawaban
+ *  server hilang di jalan padahal barisnya sudah masuk, coba lagi
+ *  menabrak kunci utama yang sama — itu berarti sudah tersimpan,
+ *  bukan gagal, dan tidak boleh melahirkan baris dobel. */
+export async function lemparBilaGagalInsert(p: PromiseLike<{ error: { message: string } | null }>) {
+  const { error } = await p;
+  if (error && !/duplicate key|already exists|unique constraint/i.test(error.message)) {
+    throw new Error(error.message);
+  }
+}
+
+// Kolom angka mengirim ketikan ke induk dengan jeda singkat agar
+// mengetik tidak me-render ulang form/layar besar tiap huruf. Saat
+// Simpan diketuk, semua ketikan yang masih tertunda dikirim DULU
+// (flush) agar snapshot simpan membaca angka terakhir, bukan angka
+// sebelum ketikan terakhir.
+const flushInputTerdaftar = new Set<() => void>();
+export function daftarFlushInput(fn: () => void): () => void {
+  flushInputTerdaftar.add(fn);
+  return () => { flushInputTerdaftar.delete(fn); };
+}
+export function flushSemuaInput() {
+  for (const fn of [...flushInputTerdaftar]) fn();
+}
+
 // ---------- Komponen isian ----------
 
 export function Label({ teks }: { teks: string }) {
@@ -114,13 +140,13 @@ export function Label({ teks }: { teks: string }) {
 type IsiProps = {
   value: string; onChangeText: (v: string) => void; placeholder?: string;
   refInput?: React.Ref<TextInputInstance>;
-  onEnter?: () => void; enterTerakhir?: boolean;
+  onEnter?: () => void; enterTerakhir?: boolean; autoFocus?: boolean;
 };
 
-function InputTeks({ value, onChangeText, placeholder, refInput, onEnter, enterTerakhir }: IsiProps) {
+function InputTeks({ value, onChangeText, placeholder, refInput, onEnter, enterTerakhir, autoFocus }: IsiProps) {
   return (
     <TextInput
-      ref={refInput} style={s.input} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#94a3b8"
+      ref={refInput} autoFocus={autoFocus} style={s.input} value={value} onChangeText={onChangeText} placeholder={placeholder} placeholderTextColor="#94a3b8"
       returnKeyType={onEnter ? (enterTerakhir ? 'done' : 'next') : undefined}
       onSubmitEditing={onEnter} blurOnSubmit={!onEnter || !!enterTerakhir}
     />
@@ -148,6 +174,12 @@ function InputAngka({ value, onChangeText, placeholder, refInput, onEnter, enter
   }, [value]);
   // Cleanup: timer kiriman tertunda mati saat popup ditutup/unmount.
   React.useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  const flushRef = React.useRef<() => void>(() => {});
+  flushRef.current = () => {
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    if (formatKetik(lokal) !== terkirim.current) kirim(lokal);
+  };
+  React.useEffect(() => daftarFlushInput(() => flushRef.current()), []);
   const kirim = (teks: string) => { const f = formatKetik(teks); terkirim.current = f; onChangeText(f); };
   const flush = () => {
     if (timer.current) { clearTimeout(timer.current); timer.current = null; }
@@ -162,7 +194,7 @@ function InputAngka({ value, onChangeText, placeholder, refInput, onEnter, enter
       onChangeText={(v) => {
         setLokal(formatKetik(v));
         if (timer.current) clearTimeout(timer.current);
-        timer.current = setTimeout(() => { timer.current = null; kirim(v); }, 250);
+        timer.current = setTimeout(() => { timer.current = null; kirim(v); }, 60);
       }}
       returnKeyType={onEnter ? (enterTerakhir ? 'done' : 'next') : undefined}
       // Enter: kirim ketikan terakhir DULU (flush), baru aksi Enter —
@@ -192,22 +224,28 @@ function InputDisc({ value, onChangeText }: { value: string; onChangeText: (v: s
   }, [value]);
   React.useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
   const kirim = (t: string) => { const f = formatKetik(t); terkirim.current = f; onChangeText(f); };
+  const flushRef = React.useRef<() => void>(() => {});
+  flushRef.current = () => {
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    if (formatKetik(lokal) !== terkirim.current) kirim(lokal);
+  };
+  React.useEffect(() => daftarFlushInput(() => flushRef.current()), []);
   return (
     <TextInput value={lokal}
       onBlur={() => { if (timer.current) { clearTimeout(timer.current); timer.current = null; } if (formatKetik(lokal) !== terkirim.current) kirim(lokal); }}
       onChangeText={(t) => {
         setLokal(formatKetik(t));
         if (timer.current) clearTimeout(timer.current);
-        timer.current = setTimeout(() => { timer.current = null; kirim(t); }, 250);
+        timer.current = setTimeout(() => { timer.current = null; kirim(t); }, 120);
       }}
       placeholder="Rp 0" placeholderTextColor="#a8a29e" keyboardType="number-pad" style={s.discInput} />
   );
 }
 
-function InputDesimal({ value, onChangeText, placeholder, refInput, onEnter, enterTerakhir }: IsiProps) {
+function InputDesimal({ value, onChangeText, placeholder, refInput, onEnter, enterTerakhir, autoFocus }: IsiProps) {
   return (
     <TextInput
-      ref={refInput}
+      ref={refInput} autoFocus={autoFocus}
       style={s.input} value={value} placeholder={placeholder} placeholderTextColor="#94a3b8"
       keyboardType="decimal-pad" onChangeText={(v) => onChangeText(formatKetikDesimal(v))}
       returnKeyType={onEnter ? (enterTerakhir ? 'done' : 'next') : undefined}
@@ -385,37 +423,135 @@ export function Kerangka({ judul, onClose, onSimpan, onSimpanLagi, onHapus, onBa
   );
 }
 
+/**
+ * Simpan satset (keluhan Jamalul 25 Des 21:35): snapshot isian diambil
+ * seketika, form langsung kosong/fokus lagi ("Simpan & tambah lagi")
+ * atau tertutup ("Simpan"), dan tulisannya jalan berurutan di latar
+ * lewat antreSimpan — tidak menunggu jaringan dan tidak menunggu
+ * layar besar di belakang render ulang.
+ *
+ * `siapkan` berjalan seketika saat Simpan diketuk: validasi di sini
+ * (gagal = popup tetap terbuka, isian utuh), lalu kembalikan fungsi
+ * tulisannya dengan snapshot + id baris yang sudah tetap. Bila
+ * tulisan di latar gagal, muncul peringatan dengan tombol Coba lagi
+ * yang mengirim ulang snapshot yang sama persis (id sama, tidak
+ * dobel); isian tidak hilang diam-diam.
+ *
+ * Penyegaran layar sesudah "Simpan & tambah lagi" ditahan selama
+ * popup masih terbuka (layar di belakang tidak kelihatan, render
+ * ulangnya hanya membuat ketikan berikutnya tersendat) dan dijalankan
+ * saat popup ditutup; sesudah "Simpan" biasa penyegaran jalan begitu
+ * tulisan berhasil.
+ */
+export type SiapkanSimpan = () => () => Promise<void>;
+
 export function pakaiSimpan(onSaved: () => void, onBerubah: () => void, tabelBerubah?: string | string[]) {
-  const [sibuk, setSibuk] = useState(false);
-  // Penjaga anti-dobel pakai ref: state `sibuk` belum tentu ter-render
-  // saat ketukan kedua (Simpan/Enter) masuk, ref berubah seketika.
-  const sibukRef = useRef(false);
-  const jalankan = (fn: () => Promise<void>) => async () => {
-    if (sibukRef.current) return;
-    sibukRef.current = true;
-    setSibuk(true);
-    // Hanya tabel yang berubah yang dibuang dari cache (15 Des): membuang
-    // semua tabel membuat setiap simpan memuat ulang seluruh riwayat.
-    try { await fn(); invalidateCache(tabelBerubah); onSaved(); }
-    catch (e: any) { Alert.alert('Gagal menyimpan', e?.message ?? 'Terjadi kesalahan'); }
-    finally { sibukRef.current = false; setSibuk(false); }
+  // sibuk tidak lagi menahan form: tombol tetap hidup, penjaga
+  // anti-ketuk-dobel di bawah yang bekerja (ref, berubah seketika).
+  const sibuk = false;
+  const kunciRef = useRef(0);
+  const popupTerbukaRef = useRef(true);
+  const segarTertundaRef = useRef(false);
+  const cbRef = useRef({ onSaved, onBerubah, tabelBerubah });
+  cbRef.current = { onSaved, onBerubah, tabelBerubah };
+  const siapkanJalankanRef = useRef<SiapkanSimpan | null>(null);
+  const siapkanLanjutRef = useRef<SiapkanSimpan | null>(null);
+  const sesudahLanjutRef = useRef<(() => void) | undefined>(undefined);
+
+  const antrekan = (tulis: () => Promise<void>, tahanSegar: boolean) => {
+    const tugas: TugasSimpan = {
+      jalan: tulis,
+      berhasil: () => {
+        // Hanya tabel yang berubah yang dibuang dari cache: membuang
+        // semua tabel membuat setiap simpan memuat ulang riwayat.
+        invalidateCache(cbRef.current.tabelBerubah);
+        if (tahanSegar && popupTerbukaRef.current) segarTertundaRef.current = true;
+        else cbRef.current.onBerubah();
+      },
+      gagal: (e: any) => {
+        // Segarkan layar juga saat gagal: bila jawaban server hilang
+        // padahal tulisan sebenarnya sudah masuk, yang tampil adalah
+        // keadaan sebenarnya, bukan data lama yang mengundang dobel.
+        invalidateCache(cbRef.current.tabelBerubah);
+        if (!popupTerbukaRef.current) cbRef.current.onBerubah();
+        Alert.alert('Gagal menyimpan',
+          `${e?.message ?? 'Terjadi kesalahan'}\n\nIsianmu tidak hilang. Ketuk Coba lagi untuk mengirim ulang yang sama.`,
+          [
+            { text: 'Tutup', style: 'cancel' },
+            { text: 'Coba lagi', onPress: () => antreSimpan(tugas) },
+          ]);
+      },
+    };
+    antreSimpan(tugas);
   };
-  /** Simpan tanpa menutup popup (untuk "Simpan & tambah lagi"). */
-  const lanjut = (fn: () => Promise<void>) => async () => {
-    if (sibukRef.current) return;
-    sibukRef.current = true;
-    setSibuk(true);
-    try { await fn(); invalidateCache(tabelBerubah); onBerubah(); }
-    catch (e: any) { Alert.alert('Gagal menyimpan', e?.message ?? 'Terjadi kesalahan'); }
-    finally { sibukRef.current = false; setSibuk(false); }
+
+  // Ketukan Simpan: kirim dulu ketikan angka yang masih tertunda,
+  // tunggu satu tick agar state induk ter-commit, baru snapshot dari
+  // siapkan TERBARU (ref diperbarui tiap render) — angka terakhir
+  // tidak tertinggal, dan form siap lagi dalam sekejap.
+  const ketuk = (ambil: () => { siapkan: SiapkanSimpan; sesudah: () => void; tahanSegar: boolean }) => () => {
+    const kini = Date.now();
+    if (kini - kunciRef.current < 400) return;
+    kunciRef.current = kini;
+    flushSemuaInput();
+    setTimeout(() => {
+      try {
+        const { siapkan, sesudah, tahanSegar } = ambil();
+        const tulis = siapkan();
+        antrekan(tulis, tahanSegar);
+        sesudah();
+      } catch (e: any) {
+        kunciRef.current = 0;
+        Alert.alert('Gagal menyimpan', e?.message ?? 'Terjadi kesalahan');
+      }
+    }, 0);
   };
-  const konfirmasiHapus = (pesan: string, fn: () => Promise<void>) => {
+
+  /** Simpan lalu tutup popup seketika; tulisan menyusul di antrean. */
+  const jalankan = (siapkan: SiapkanSimpan) => {
+    siapkanJalankanRef.current = siapkan;
+    return ketuk(() => ({
+      siapkan: siapkanJalankanRef.current!,
+      sesudah: () => { popupTerbukaRef.current = false; cbRef.current.onSaved(); },
+      tahanSegar: false,
+    }));
+  };
+  /** "Simpan & tambah lagi": form dikosongkan + fokus lagi seketika
+   *  lewat `sesudah`, tulisan menyusul di antrean. */
+  const lanjut = (siapkan: SiapkanSimpan, sesudah?: () => void) => {
+    siapkanLanjutRef.current = siapkan;
+    sesudahLanjutRef.current = sesudah;
+    return ketuk(() => ({
+      siapkan: siapkanLanjutRef.current!,
+      sesudah: () => sesudahLanjutRef.current?.(),
+      tahanSegar: true,
+    }));
+  };
+  /** Tutup popup (Batal/×): jalankan penyegaran yang ditahan selama
+   *  popup terbuka. Tulisan yang masih di antrean menyegarkan sendiri
+   *  begitu berhasil, karena popupnya sudah tertutup. */
+  const tutup = (onClose: () => void) => () => {
+    popupTerbukaRef.current = false;
+    if (segarTertundaRef.current) {
+      segarTertundaRef.current = false;
+      cbRef.current.onBerubah();
+    }
+    onClose();
+  };
+  const konfirmasiHapus = (pesan: string, siapkan: SiapkanSimpan) => {
     Alert.alert('Hapus data', pesan, [
       { text: 'Batal', style: 'cancel' },
-      { text: 'Hapus', style: 'destructive', onPress: jalankan(fn) },
+      {
+        text: 'Hapus', style: 'destructive',
+        onPress: ketuk(() => ({
+          siapkan,
+          sesudah: () => { popupTerbukaRef.current = false; cbRef.current.onSaved(); },
+          tahanSegar: false,
+        })),
+      },
     ]);
   };
-  return { sibuk, jalankan, lanjut, konfirmasiHapus };
+  return { sibuk, jalankan, lanjut, tutup, konfirmasiHapus, antrekan };
 }
 
 // ---------- Form Pengirim (web type 'nota') ----------
@@ -451,24 +587,27 @@ function FormPengirim({ target, tanggal, onClose, onSaved, onBerubah }: {
   const saranCentengan = useMemo(() => {
     const q = kunciNama(nama);
     if (!q) return [];
-    return centenganLama.filter((nm) => kunciNama(nm).includes(q) && nm !== nama);
+    return centenganLama.filter((nm) => kunciNama(nm).includes(q) && nm !== nama).slice(0, 18);
   }, [centenganLama, nama]);
-  const { sibuk, jalankan, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah, ['pengirim', 'barang_masuk', 'transaksi_pengecer']);
+  const { sibuk, jalankan, tutup, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah, ['pengirim', 'barang_masuk', 'transaksi_pengecer']);
 
-  const simpan = jalankan(async () => {
+  const simpan = jalankan(() => {
     if (!nama.trim()) throw new Error('Nama pengirim belum diisi.');
     const hari = d?.hari ?? tanggal;
     const nilai = { nama: ejaanNama(nama, [...PENGIRIM_TETAP, ...pengirimLama]), jenis, ongkos: jenis === 'Centengan' ? 0 : keAngka(ongkos) };
+    const idBaris = idBaru(); const idLama = idLamaBaru();
     // Nama sama di hari yang sama BOLEH dua surat (Jamalul 24 Des
     // 21:51): tambah baru selalu baris surat baru dengan ongkosnya
     // sendiri, tidak digabung ke surat lama; edit (termasuk cuma
     // ganti ongkos) hanya mengubah baris itu sendiri dan tidak
     // ditolak sebagai dobel. Ejaan tetap diseragamkan ke ejaan lama.
-    if (d) await lemparBilaGagal(supabase.from('pengirim').update(nilai).eq('id', d.id));
-    else await lemparBilaGagal(supabase.from('pengirim').insert({ id: idBaru(), id_lama: idLamaBaru(), hari, ...nilai, dihapus: false }));
+    return async () => {
+      if (d) await lemparBilaGagal(supabase.from('pengirim').update(nilai).eq('id', d.id));
+      else await lemparBilaGagalInsert(supabase.from('pengirim').insert({ id: idBaris, id_lama: idLama, hari, ...nilai, dihapus: false }));
+    };
   });
 
-  const hapus = d ? () => konfirmasiHapus(`Hapus pengirim "${target.label ?? d.nama}" beserta barang & transaksinya di hari ini?`, async () => {
+  const hapus = d ? () => konfirmasiHapus(`Hapus pengirim "${target.label ?? d.nama}" beserta barang & transaksinya di hari ini?`, () => async () => {
     const { data: bs, error: errBarang } = await supabase.from('barang_masuk').select('id').eq('pengirim_id', d.id).eq('hari', d.hari ?? tanggal);
     // Error query barang tidak boleh ditelan: tanpa daftar barangnya,
     // pengirim terhapus tetapi barang/transaksinya tertinggal yatim.
@@ -482,14 +621,14 @@ function FormPengirim({ target, tanggal, onClose, onSaved, onBerubah }: {
   }) : undefined;
 
   return (
-    <Kerangka judul={d ? 'Edit pengirim / centengan' : 'Tambah pengirim / centengan'} onClose={onClose} onSimpan={simpan} onHapus={hapus} sibuk={sibuk}>
+    <Kerangka judul={d ? 'Edit pengirim / centengan' : 'Tambah pengirim / centengan'} onClose={tutup(onClose)} onSimpan={simpan} onHapus={hapus} sibuk={sibuk}>
       <Label teks="Jenis" />
       <Pilihan
         opsi={[{ nilai: 'Pengirim', label: 'Pengirim' }, { nilai: 'Centengan', label: 'Centengan' }]}
         nilai={jenis} onPilih={setJenis}
       />
       <Label teks="Nama" />
-      <InputTeks value={nama} onChangeText={setNama} placeholder="Contoh: P. Imam Kbm" refInput={namaRef} enterTerakhir={jenis === 'Centengan'} onEnter={() => { if (jenis === 'Centengan') simpan(); else ongkosRef.current?.focus(); }} />
+      <InputTeks autoFocus value={nama} onChangeText={setNama} placeholder="Contoh: P. Imam Kbm" refInput={namaRef} enterTerakhir={jenis === 'Centengan'} onEnter={() => { if (jenis === 'Centengan') simpan(); else ongkosRef.current?.focus(); }} />
       {jenis !== 'Centengan' ? <SaranNama daftar={PENGIRIM_TETAP} nilai={nama} onPilih={setNama} rata /> : saranCentengan.length ? <SaranNama daftar={saranCentengan} nilai={nama} onPilih={setNama} grid kolom={3} /> : null}
       {jenis !== 'Centengan' ? (<>
         <Label teks="Ongkos (Rp)" />
@@ -507,19 +646,19 @@ function FormBarang({ target, onClose, onSaved, onBerubah }: {
 }) {
   const d = target.data;
   const [nama, setNama] = useState(d?.nama ?? '');
-  const [dus, setDus] = useState(d ? String(Number(d.dus) || 0) : '');
+  const [dus, setDus] = useState(d ? formatAngka(Number(d.dus) || 0) : '');
   const [qty, setQty] = useState(d ? formatAngka(Number(d.qty) || 0) : '');
   const [modal, setModal] = useState(d ? formatAngka(Number(d.modal) || 0) : '');
   const namaRef = useRef<TextInputInstance>(null);
   const dusRef = useRef<TextInputInstance>(null);
   const qtyRef = useRef<TextInputInstance>(null);
   const modalRef = useRef<TextInputInstance>(null);
-  const { sibuk, jalankan, lanjut, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah, ['barang_masuk', 'transaksi_pengecer']);
+  const { sibuk, jalankan, lanjut, tutup, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah, ['barang_masuk', 'transaksi_pengecer']);
 
-  const simpanInti = async () => {
+  const simpanSiap = () => {
     if (!nama.trim()) throw new Error('Nama barang belum diisi.');
     const modalBaru = keAngka(modal);
-    const nilai: Record<string, unknown> = { nama: nama.trim(), dus: keAngka(dus), qty: keDesimal(qty), modal: modalBaru };
+    const nilai: Record<string, unknown> = { nama: nama.trim(), dus: keDesimal(dus), qty: keDesimal(qty), modal: modalBaru };
     // Modal awal (Jamalul 15 Des 23:52, ditegaskan 16 Des 00:07):
     // harga di Penjualan adalah modal awalnya, jadi popup ini hanya
     // SATU kolom modal. Modal awal terisi dari modal pertama yang
@@ -530,36 +669,47 @@ function FormBarang({ target, onClose, onSaved, onBerubah }: {
     if (modalBaru > 0 && (!d || !awalLama || (Number(d.modal) || 0) === awalLama)) {
       nilai.modal_awal = modalBaru;
     }
-    const tulis = async (isi: Record<string, unknown>) => {
-      if (d) return supabase.from('barang_masuk').update(isi).eq('id', d.id);
-      return supabase.from('barang_masuk').insert({ id: idBaru(), id_lama: idLamaBaru(), pengirim_id: target.pengirim.id, hari: target.pengirim.hari ?? undefined, ...isi, dihapus: false });
+    const idBaris = idBaru(); const idLama = idLamaBaru();
+    const pengirimId = target.pengirim.id; const hari = target.pengirim.hari ?? undefined;
+    return async () => {
+      const tulis = async (isi: Record<string, unknown>) => {
+        if (d) return supabase.from('barang_masuk').update(isi).eq('id', d.id);
+        return supabase.from('barang_masuk').insert({ id: idBaris, id_lama: idLama, pengirim_id: pengirimId, hari, ...isi, dihapus: false });
+      };
+      let hasil = await tulis(nilai);
+      if (hasil.error && /modal_awal/.test(hasil.error.message)) {
+        // Kolom modal_awal belum ada di server: simpan tanpa itu dulu.
+        const { modal_awal, ...tanpaAwal } = nilai;
+        hasil = await tulis(tanpaAwal);
+      }
+      if (hasil.error && !(!d && /duplicate key|already exists|unique constraint/i.test(hasil.error.message))) {
+        throw new Error(hasil.error.message);
+      }
     };
-    let hasil = await tulis(nilai);
-    if (hasil.error && /modal_awal/.test(hasil.error.message)) {
-      // Kolom modal_awal belum ada di server: simpan tanpa itu dulu.
-      const { modal_awal, ...tanpaAwal } = nilai;
-      hasil = await tulis(tanpaAwal);
-    }
-    if (hasil.error) throw new Error(hasil.error.message);
   };
-  const simpan = jalankan(simpanInti);
-  const simpanLagi = !d ? lanjut(async () => { await simpanInti(); setNama(''); setDus(''); setQty(''); setModal(''); }) : undefined;
+  const simpan = jalankan(simpanSiap);
+  const simpanLagi = !d ? lanjut(simpanSiap, () => {
+    setNama(''); setDus(''); setQty(''); setModal('');
+    // Langsung siap isi barang berikutnya: fokus kembali ke nama,
+    // keyboard tidak ditutup-buka, tanpa menunggu jaringan.
+    requestAnimationFrame(() => namaRef.current?.focus());
+  }) : undefined;
 
-  const hapus = d ? () => konfirmasiHapus(`Hapus barang "${d.nama}" beserta semua pengecernya?`, async () => {
+  const hapus = d ? () => konfirmasiHapus(`Hapus barang "${d.nama}" beserta semua pengecernya?`, () => async () => {
     await lemparBilaGagal(supabase.from('transaksi_pengecer').update({ dihapus: true }).eq('barang_masuk_id', d.id));
     await lemparBilaGagal(supabase.from('barang_masuk').update({ dihapus: true }).eq('id', d.id));
   }) : undefined;
 
   return (
-    <Kerangka judul={d ? 'Edit Barang' : 'Tambah Barang'} onClose={onClose} onSimpan={simpan} onSimpanLagi={simpanLagi} onHapus={hapus} sibuk={sibuk}>
+    <Kerangka judul={d ? 'Edit Barang' : 'Tambah Barang'} onClose={tutup(onClose)} onSimpan={simpan} onSimpanLagi={simpanLagi} onHapus={hapus} sibuk={sibuk}>
       <Text style={s.konteks}>Pengirim: {target.label ?? target.pengirim.nama}</Text>
       <Label teks="Nama barang" />
       <SaranNama daftar={BARANG_CEPAT} nilai={nama} onPilih={setNama} atas grid />
-      <InputTeks value={nama} onChangeText={setNama} placeholder="Nama barang" refInput={namaRef} onEnter={() => dusRef.current?.focus()} />
+      <InputTeks autoFocus value={nama} onChangeText={setNama} placeholder="Nama barang" refInput={namaRef} onEnter={() => dusRef.current?.focus()} />
       <View style={s.duaKolom}>
         <View style={{ flex: 1 }}>
           <Label teks="Dus/Coli" />
-          <InputAngka value={dus} onChangeText={setDus} placeholder="0" refInput={dusRef} onEnter={() => qtyRef.current?.focus()} />
+          <InputDesimal value={dus} onChangeText={setDus} placeholder="0" refInput={dusRef} onEnter={() => qtyRef.current?.focus()} />
         </View>
         <View style={{ flex: 1 }}>
           <Label teks="Qty" />
@@ -596,14 +746,15 @@ function FormPengecer({ target, semua, onClose, onSaved, onBerubah }: {
   const qtyRef = useRef<TextInputInstance>(null);
   const hargaRef = useRef<TextInputInstance>(null);
   const totalRef = useRef<TextInputInstance>(null);
-  const { sibuk, jalankan, lanjut, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah, 'transaksi_pengecer');
+  const { sibuk, jalankan, lanjut, tutup, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah, 'transaksi_pengecer');
   const lapak = jenisTrx.startsWith('Lapak');
 
   // Sisa qty barang: total qty barang dikurangi yang sudah diambil
   // pengecer lain di barang ini (baris yang sedang diedit tidak dihitung).
+  const [qtySesi, setQtySesi] = useState(0);
   const terambil = semua.trx
     .filter((t) => t.barang_masuk_id === b.id && t.id !== d?.id)
-    .reduce((a, t) => a + (Number(t.qty) || 0), 0);
+    .reduce((a, t) => a + (Number(t.qty) || 0), 0) + qtySesi;
   const sisaQty = (Number(b.qty) || 0) - terambil;
   const qtyIsi = keDesimal(qty);
   const lewatSisa = qtyIsi > sisaQty;
@@ -624,6 +775,11 @@ function FormPengecer({ target, semua, onClose, onSaved, onBerubah }: {
     }
     return [...set.values()].sort((a, c) => a.localeCompare(c));
   }, [semua]);
+  // Kunci nama/bos dihitung sekali per daftar, bukan tiap ketikan:
+  // mengetik nama tidak memindai+menormalkan ratusan nama berulang.
+  const saranKunci = useMemo(() => saranNama.map((nm) => ({
+    nm, kunci: kunciNama(nm), bos: namaInduk(nm), bosKunci: kunciNama(namaInduk(nm)),
+  })), [saranNama]);
 
   // Saran nama DISARING dari ketikan, seperti datalist web (penjelasan
   // Jamalul 8 Des 14:10): saat mengetik, hanya nama lama yang cocok yang
@@ -640,19 +796,17 @@ function FormPengecer({ target, semua, onClose, onSaved, onBerubah }: {
     if (kurung) {
       const q = kunciNama(kurung[2]);
       const bosSet = new Map<string, string>();
-      for (const nm of saranNama) {
-        const bos = namaInduk(nm);
-        if (!bosSet.has(kunciNama(bos))) bosSet.set(kunciNama(bos), bos);
-      }
-      return [...bosSet.values()]
-        .filter((bos) => !q || kunciNama(bos).includes(q))
-        .map((bos) => `${kurung[1].trim()} (${bos})`)
-        .filter((nm) => nm !== nama);
+      for (const x of saranKunci) if (!bosSet.has(x.bosKunci)) bosSet.set(x.bosKunci, x.bos);
+      return [...bosSet.entries()]
+        .filter(([bosKunci]) => !q || bosKunci.includes(q))
+        .map(([, bos]) => `${kurung[1].trim()} (${bos})`)
+        .filter((nm) => nm !== nama)
+        .slice(0, 18);
     }
     const q = kunciNama(nama);
     if (!q) return [];
-    return saranNama.filter((nm) => kunciNama(nm).includes(q) && nm !== nama);
-  }, [saranNama, nama]);
+    return saranKunci.filter((x) => x.kunci.includes(q) && x.nm !== nama).slice(0, 18).map((x) => x.nm);
+  }, [saranKunci, nama]);
 
   const ubahQty = (v: string) => { setQty(v); setTotal(formatKetik(String(Math.round(keDesimal(v) * keAngka(harga))))); };
   const ubahHarga = (v: string) => { setHarga(v); setTotal(formatKetik(String(Math.round(keDesimal(qty) * keAngka(v))))); };
@@ -662,25 +816,32 @@ function FormPengecer({ target, semua, onClose, onSaved, onBerubah }: {
     if (q > 0) setHarga(formatKetik(String(Math.round(keAngka(v) / q))));
   };
 
-  const simpanInti = async () => {
+  const simpanSiap = () => {
     if (!lapak && !nama.trim()) throw new Error('Nama pengecer belum diisi.');
     const nilai = {
       jenis: lapak ? jenisTrx : 'Lain', pengecer: lapak ? '' : ejaanNama(nama, saranNama),
       qty: keDesimal(qty), harga: keAngka(harga), total: keAngka(total),
       hari: tanggalAmbil || b.hari || undefined,
     };
-    if (d) await lemparBilaGagal(supabase.from('transaksi_pengecer').update(nilai).eq('id', d.id));
-    else await lemparBilaGagal(supabase.from('transaksi_pengecer').insert({ id: idBaru(), id_lama: idLamaBaru(), barang_masuk_id: b.id, ...nilai, dihapus: false }));
+    const idBaris = idBaru(); const idLama = idLamaBaru(); const barangId = b.id;
+    return async () => {
+      if (d) await lemparBilaGagal(supabase.from('transaksi_pengecer').update(nilai).eq('id', d.id));
+      else await lemparBilaGagalInsert(supabase.from('transaksi_pengecer').insert({ id: idBaris, id_lama: idLama, barang_masuk_id: barangId, ...nilai, dihapus: false }));
+    };
   };
-  const simpan = jalankan(simpanInti);
-  const simpanLagi = !d ? lanjut(async () => { await simpanInti(); setNama(''); setQty(''); setHarga(''); setTotal(''); }) : undefined;
+  const simpan = jalankan(simpanSiap);
+  const simpanLagi = !d ? lanjut(simpanSiap, () => {
+    setQtySesi((q) => q + keDesimal(qty));
+    setNama(''); setQty(''); setHarga(''); setTotal('');
+    requestAnimationFrame(() => (lapak ? qtyRef : namaRef).current?.focus());
+  }) : undefined;
 
-  const hapus = d ? () => konfirmasiHapus(`Hapus baris ${jenisAwal === 'Pengecer' ? (d.pengecer || '') : d.jenis} ini?`, async () => {
+  const hapus = d ? () => konfirmasiHapus(`Hapus baris ${jenisAwal === 'Pengecer' ? (d.pengecer || '') : d.jenis} ini?`, () => async () => {
     await lemparBilaGagal(supabase.from('transaksi_pengecer').update({ dihapus: true }).eq('id', d.id));
   }) : undefined;
 
   return (
-    <Kerangka judul={`${d ? 'Edit Pengecer' : 'Tambah Pengecer'} · ${b.nama}`} onClose={onClose} onSimpan={simpan} onSimpanLagi={simpanLagi} onHapus={hapus} sibuk={sibuk}>
+    <Kerangka judul={`${d ? 'Edit Pengecer' : 'Tambah Pengecer'} · ${b.nama}`} onClose={tutup(onClose)} onSimpan={simpan} onSimpanLagi={simpanLagi} onHapus={hapus} sibuk={sibuk}>
       {/* Tanpa label "Jenis" — langsung pilihan (permintaan Jamalul
           8 Des 14:20, biar enak). */}
       <View style={{ marginTop: 8 }}>
@@ -691,7 +852,7 @@ function FormPengecer({ target, semua, onClose, onSaved, onBerubah }: {
       </View>
       {!lapak ? (<>
         <Label teks="Nama pengecer" />
-        <InputTeks value={nama} onChangeText={setNama} placeholder="Nama pengecer" refInput={namaRef} onEnter={() => qtyRef.current?.focus()} />
+        <InputTeks autoFocus value={nama} onChangeText={setNama} placeholder="Nama pengecer" refInput={namaRef} onEnter={() => qtyRef.current?.focus()} />
         {saranTampil.length > 0 ? (
           <ScrollView style={{ maxHeight: 96 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
             <SaranNama daftar={saranTampil} nilai={nama} onPilih={setNama} grid kolom={3} />
@@ -701,7 +862,7 @@ function FormPengecer({ target, semua, onClose, onSaved, onBerubah }: {
       <View style={s.duaKolom}>
         <View style={{ flex: 1 }}>
           <Label teks="Qty" />
-          <InputDesimal value={qty} onChangeText={ubahQty} placeholder="0" refInput={qtyRef} onEnter={() => hargaRef.current?.focus()} />
+          <InputDesimal autoFocus={lapak} value={qty} onChangeText={ubahQty} placeholder="0" refInput={qtyRef} onEnter={() => hargaRef.current?.focus()} />
         </View>
         <View style={{ flex: 1 }}>
           <Label teks="Harga satuan (Rp)" />
@@ -753,7 +914,7 @@ function FormDiluar({ target, tanggal, semua, onClose, onSaved, onBerubah }: {
       // simpanInti), jadi aman.
       : [{ nama: '', berat: '', harga: '' }, { nama: '', berat: '', harga: '' }],
   );
-  const { sibuk, jalankan, lanjut, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah, 'diluar');
+  const { sibuk, jalankan, lanjut, tutup, konfirmasiHapus } = pakaiSimpan(onSaved, onBerubah, 'diluar');
   const namaRef = useRef<TextInputInstance>(null);
   const nominalRef = useRef<TextInputInstance>(null);
   const itemRef = useRef<Record<string, TextInputInstance | null>>({});
@@ -772,6 +933,9 @@ function FormDiluar({ target, tanggal, semua, onClose, onSaved, onBerubah }: {
     }
     return [...set.values()].sort((a, c) => a.localeCompare(c));
   }, [semua]);
+  const saranKunci = useMemo(() => saranNama.map((nm) => ({
+    nm, kunci: kunciNama(nm), bos: namaInduk(nm), bosKunci: kunciNama(namaInduk(nm)),
+  })), [saranNama]);
 
   // Sama seperti popup Pengecer: saran disaring dari ketikan (datalist web).
   const saranTampil = useMemo(() => {
@@ -784,25 +948,23 @@ function FormDiluar({ target, tanggal, semua, onClose, onSaved, onBerubah }: {
     if (kurung) {
       const q = kunciNama(kurung[2]);
       const bosSet = new Map<string, string>();
-      for (const nm of saranNama) {
-        const bos = namaInduk(nm);
-        if (!bosSet.has(kunciNama(bos))) bosSet.set(kunciNama(bos), bos);
-      }
-      return [...bosSet.values()]
-        .filter((bos) => !q || kunciNama(bos).includes(q))
-        .map((bos) => `${kurung[1].trim()} (${bos})`)
-        .filter((nm) => nm !== nama);
+      for (const x of saranKunci) if (!bosSet.has(x.bosKunci)) bosSet.set(x.bosKunci, x.bos);
+      return [...bosSet.entries()]
+        .filter(([bosKunci]) => !q || bosKunci.includes(q))
+        .map(([, bos]) => `${kurung[1].trim()} (${bos})`)
+        .filter((nm) => nm !== nama)
+        .slice(0, 18);
     }
     const q = kunciNama(nama);
     if (!q) return [];
-    return saranNama.filter((nm) => kunciNama(nm).includes(q) && nm !== nama);
-  }, [saranNama, nama]);
+    return saranKunci.filter((x) => x.kunci.includes(q) && x.nm !== nama).slice(0, 18).map((x) => x.nm);
+  }, [saranKunci, nama]);
 
   const ubahItem = (i: number, k: keyof ItemForm, v: string) =>
     setItems((arr) => arr.map((it, j) => (j === i ? { ...it, [k]: k === 'nama' ? v : k === 'berat' ? formatKetikDesimal(v) : formatKetik(v) } : it)));
   const totalRincian = Math.round(items.reduce((a, it) => a + (keDesimal(it.berat) * keAngka(it.harga)), 0));
 
-  const simpanInti = async () => {
+  const simpanSiap = () => {
     if (!nama.trim()) throw new Error('Nama belum diisi.');
     const nilai = mode === 'Nominal'
       ? { nama: ejaanNama(nama, saranNama), mode: 'nominal', nominal: keAngka(nominal), items: [] as any[] }
@@ -811,20 +973,26 @@ function FormDiluar({ target, tanggal, semua, onClose, onSaved, onBerubah }: {
           items: items.filter((it) => it.nama.trim() || keDesimal(it.berat) > 0 || keAngka(it.harga) > 0).map((it) => ({ nama: it.nama.trim(), berat: keDesimal(it.berat), harga: keAngka(it.harga) })),
         };
     if (nilai.mode === 'rincian' && !nilai.items.length) throw new Error('Isi minimal satu barang rincian.');
-    if (d) await lemparBilaGagal(supabase.from('diluar').update(nilai).eq('id', d.id));
-    else await lemparBilaGagal(supabase.from('diluar').insert({ id: idBaru(), id_lama: idLamaBaru(), hari: tanggal, ...nilai, dihapus: false }));
+    const idBaris = idBaru(); const idLama = idLamaBaru();
+    return async () => {
+      if (d) await lemparBilaGagal(supabase.from('diluar').update(nilai).eq('id', d.id));
+      else await lemparBilaGagalInsert(supabase.from('diluar').insert({ id: idBaris, id_lama: idLama, hari: tanggal, ...nilai, dihapus: false }));
+    };
   };
-  const simpan = jalankan(simpanInti);
-  const simpanLagi = !d ? lanjut(async () => { await simpanInti(); setNama(''); setNominal(''); setItems([{ nama: '', berat: '', harga: '' }, { nama: '', berat: '', harga: '' }]); }) : undefined;
+  const simpan = jalankan(simpanSiap);
+  const simpanLagi = !d ? lanjut(simpanSiap, () => {
+    setNama(''); setNominal(''); setItems([{ nama: '', berat: '', harga: '' }, { nama: '', berat: '', harga: '' }]);
+    requestAnimationFrame(() => namaRef.current?.focus());
+  }) : undefined;
 
-  const hapus = d ? () => konfirmasiHapus(`Hapus entri Diluar "${d.nama}" ini?`, async () => {
+  const hapus = d ? () => konfirmasiHapus(`Hapus entri Diluar "${d.nama}" ini?`, () => async () => {
     await lemparBilaGagal(supabase.from('diluar').update({ dihapus: true }).eq('id', d.id));
   }) : undefined;
 
   return (
-    <Kerangka judul={d ? 'Edit Diluar' : 'Tambah Diluar'} onClose={onClose} onSimpan={simpan} onSimpanLagi={simpanLagi} onHapus={hapus} sibuk={sibuk}>
+    <Kerangka judul={d ? 'Edit Diluar' : 'Tambah Diluar'} onClose={tutup(onClose)} onSimpan={simpan} onSimpanLagi={simpanLagi} onHapus={hapus} sibuk={sibuk}>
       <Label teks="Nama" />
-      <InputTeks value={nama} onChangeText={setNama} placeholder="Ketik nama" refInput={namaRef} onEnter={() => { if (mode === 'Nominal') nominalRef.current?.focus(); else if (items.length) fokusItem(0, 'nama'); else simpan(); }} />
+      <InputTeks autoFocus value={nama} onChangeText={setNama} placeholder="Ketik nama" refInput={namaRef} onEnter={() => { if (mode === 'Nominal') nominalRef.current?.focus(); else if (items.length) fokusItem(0, 'nama'); else simpan(); }} />
       {saranTampil.length > 0 ? (
         <ScrollView style={{ maxHeight: 96 }} nestedScrollEnabled keyboardShouldPersistTaps="handled">
           <SaranNama daftar={saranTampil} nilai={nama} onPilih={setNama} grid kolom={3} />
@@ -938,7 +1106,7 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
 }) {
   const nama = namaInduk(target.nama);
   const k = kunciGrup(nama);
-  const { sibuk, jalankan, lanjut } = pakaiSimpan(onSaved, onBerubah, ['pembayaran', 'pembayaran_rincian']);
+  const { sibuk, jalankan, lanjut, tutup } = pakaiSimpan(onSaved, onBerubah, ['pembayaran', 'pembayaran_rincian']);
 
   const [editIds, setEditIds] = useState<string[] | null>(null);
   const [tgl, setTgl] = useState(hariIniISO());
@@ -1313,20 +1481,18 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
       { text: 'Batal', style: 'cancel' },
       {
         text: 'Hapus', style: 'destructive',
-        onPress: lanjut(async () => {
-          const ids = rows.map((r) => r.id);
-          await hapusGrupTulis(ids);
-          // Hapus riwayat mana pun (termasuk grup lain saat form sedang
-          // terisi/mengedit) me-reset form Bayar ke tagihan terbuka
-          // sebenarnya, agar centang/disc/Jumlah lama tidak menempel
-          // ke keadaan sesudah penghapusan.
-          resetForm(ids);
-        }),
+        // Form langsung reset ke tagihan terbuka sebenarnya; hapus
+        // grupnya jalan di antrean. Centang/disc/Jumlah lama tidak
+        // menempel ke keadaan sesudah penghapusan.
+        onPress: lanjut(
+          () => { const ids = rows.map((r) => r.id); return async () => { await hapusGrupTulis(ids); }; },
+          () => resetForm(rows.map((r) => r.id)),
+        ),
       },
     ]);
   };
 
-  const simpan = jalankan(async () => {
+  const simpan = jalankan(() => {
     if (!k) throw new Error('Nama pembeli kosong atau hanya tanda baca.');
     if (!stEfektif.ok) throw new Error(`Belum bisa disimpan — status: ${stEfektif.teks}.`);
     // Simpan grup lewat RPC atomik (disetujui Jamalul 22 Des 2026):
@@ -1422,32 +1588,48 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
       }
     }
     const idBaruSemua = barisBaru.map((r) => r.id as string);
-    const rollbackBaru = async () => {
-      if (!idBaruSemua.length) return;
-      try { await hapusGrupTulis(idBaruSemua); } catch { /* best effort */ }
-    };
-    // RPC di luar try rollback: bila jawabannya hilang di jalan,
-    // hasilnya tidak diketahui dan baris baru TIDAK boleh dibersihkan
-    // (bisa saja transaksinya sudah jadi di server).
-    const rpc = barisBaru.length
-      ? await rpcSimpanGrupPembayaran(barisBaru, rincianBaru, editIds ?? [])
-      : { ok: false, belumAda: true };
-    try {
-      if (!rpc.ok) {
-        if (barisBaru.length) await lemparBilaGagal(supabase.from('pembayaran').insert(barisBaru));
-        if (rincianBaru.length) await lemparBilaGagal(supabase.from('pembayaran_rincian').insert(rincianBaru));
-        // Grup lama dihapus sesudah baris baru utuh.
-        if (editIds) await hapusGrupTulis(editIds);
+    const editIdsSnapshot = editIds ? [...editIds] : null;
+    return async () => {
+      const rollbackBaru = async () => {
+        if (!idBaruSemua.length) return;
+        try { await hapusGrupTulis(idBaruSemua); } catch { /* best effort */ }
+      };
+      // RPC di luar try rollback: bila jawabannya hilang di jalan,
+      // hasilnya tidak diketahui dan baris baru TIDAK boleh dibersihkan
+      // (bisa saja transaksinya sudah jadi di server). Coba lagi dari
+      // peringatan gagal memakai id baris yang sama persis.
+      const rpc = barisBaru.length
+        ? await rpcSimpanGrupPembayaran(barisBaru, rincianBaru, editIdsSnapshot ?? [])
+        : { ok: false, belumAda: true };
+      try {
+        if (!rpc.ok) {
+          if (barisBaru.length) {
+            // Coba lagi sesudah rollback lunak: hidupkan lagi baris
+            // yang sama (id tetap), insert dobelnya diabaikan.
+            await supabase.from('pembayaran').update({ dihapus: false }).in('id', idBaruSemua);
+            await lemparBilaGagalInsert(supabase.from('pembayaran').insert(barisBaru));
+          }
+          if (rincianBaru.length) {
+            // Rincian tidak punya id sendiri: coba lagi sesudah
+            // insert pertama sebenarnya masuk tidak boleh menggandakan
+            // rincian, jadi hapus lunak rincian baris baru dulu.
+            await supabase.from('pembayaran_rincian').update({ dihapus: true })
+              .in('pembayaran_id', idBaruSemua);
+            await lemparBilaGagal(supabase.from('pembayaran_rincian').insert(rincianBaru));
+          }
+          // Grup lama dihapus sesudah baris baru utuh.
+          if (editIdsSnapshot) await hapusGrupTulis(editIdsSnapshot);
+        }
+      } catch (e) {
+        // Gagal sebelum grup lama terhapus: bersihkan baris baru agar
+        // keadaan kembali seperti sebelum Simpan. (Bila hapus grup lama
+        // yang gagal di langkah pembayaran, grup lama masih hidup utuh
+        // karena urutannya pembayaran-dulu di dalam hapusGrupTulis dan
+        // rincian lama belum disentuh.)
+        await rollbackBaru();
+        throw e;
       }
-    } catch (e) {
-      // Gagal sebelum grup lama terhapus: bersihkan baris baru agar
-      // keadaan kembali seperti sebelum Simpan. (Bila hapus grup lama
-      // yang gagal di langkah pembayaran, grup lama masih hidup utuh
-      // karena urutannya pembayaran-dulu di dalam hapusGrupTulis dan
-      // rincian lama belum disentuh.)
-      await rollbackBaru();
-      throw e;
-    }
+    };
   });
 
   const hapusSedangEdit = editIds ? () => {
@@ -1464,8 +1646,8 @@ function FormBayarIsi({ target, semua, onClose, onSaved, onBerubah }: {
   return (
     <Kerangka
       judul={`${editIds ? 'Edit pembayaran' : 'Pembayaran'} - ${nama}`}
-      onClose={onClose} onSimpan={simpan} onHapus={hapusSedangEdit}
-      onBatalEdit={editIds ? (target.editGrup ? onClose : resetForm) : undefined} simpanDisabled={!stEfektif.ok} sibuk={sibuk}
+      onClose={tutup(onClose)} onSimpan={simpan} onHapus={hapusSedangEdit}
+      onBatalEdit={editIds ? (target.editGrup ? tutup(onClose) : resetForm) : undefined} simpanDisabled={!stEfektif.ok} sibuk={sibuk}
     >
       <View style={s.ringkasanBox}>
         <View style={s.ringkasanSel}>

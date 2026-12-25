@@ -5,7 +5,8 @@ import { FaIcon, PhIcon, RiIcon } from '../components/icons';
 import { ambilTabel, gantiCacheTabel, pakaiVersiData, supabase } from '../lib/supabase';
 import { PopupBayarSetoran, type TargetBayarSetoran } from '../components/CrudNota';
 import { pakaiTanggalBersama } from '../lib/tanggalBersama';
-import { formatKetikDesimal, idBaru } from '../components/CrudPenjualan';
+import { formatKetikDesimal, idBaru, lemparBilaGagalInsert } from '../components/CrudPenjualan';
+import { antreSimpan, tungguAntreSimpan, type TugasSimpan } from '../lib/antreSimpan';
 import type { BarangMasuk, Diluar, PecahanNota, Pembayaran, PembayaranRincian, Pengirim, SetoranPengirim, TransaksiPengecer } from '../lib/types';
 import { formatAngka, formatModalSingkat, formatRupiah, formatTanggal } from '../lib/format';
 import { bayarTrx, buatAlokasi, buatLapakBayar, hitungUnitSetoran, kunciNama, labelSuratMap, sisaTrx, warnaPengirim, type HasilAlokasi } from '../lib/hitung';
@@ -137,6 +138,75 @@ function bangunUnitNota(pengirim: Pengirim[], barang: BarangMasuk[], setoran: Se
   return { unitByNama, namaJenis };
 }
 
+
+/** Panel Pisah Nota dengan state lokal sendiri: mengetik qty/modal di
+ *  sini tidak me-render ulang seluruh layar Nota tiap huruf (keluhan
+ *  lemot input 25 Des). Barisnya baru diserahkan ke induk saat Simpan. */
+function PanelPecah({ nama, qtyBarang, rowsAwal, adaPecahan, onSimpan, onGabung, onBatal }: {
+  nama: string; qtyBarang: number;
+  rowsAwal: Array<{ qty: string; modal: string }>; adaPecahan: boolean;
+  onSimpan: (rows: Array<{ qty: string; modal: string }>) => void;
+  onGabung: () => void; onBatal: () => void;
+}) {
+  const [rows, setRows] = useState(rowsAwal);
+  const refs = useRef(new Map<string, TextInputInstance | null>());
+  const tot = rows.reduce((a, r) => a + (parseFloat(r.qty.replace(',', '.')) || 0), 0);
+  const adaModal = rows.some((r) => (Number(r.modal.replace(/[^\d]/g, '')) || 0) > 0);
+  const valid = rows.length >= 2 && adaModal
+    && rows.every((r) => (parseFloat(r.qty.replace(',', '.')) || 0) > 0)
+    && Math.abs(tot - qtyBarang) < 0.001;
+  return (
+    <View style={s.pecahPanel}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
+        <Text style={s.pecahJudul}>Pisah nota · {nama} <Text style={{ color: '#64748b', fontWeight: '400' }}>({formatAngka(qtyBarang)} kg)</Text></Text>
+        <TouchableOpacity onPress={onBatal} activeOpacity={0.7}><Text style={{ fontSize: 18, color: '#94a3b8', lineHeight: 20 }}>×</Text></TouchableOpacity>
+      </View>
+      {rows.map((r, kk) => (
+        <View key={kk} style={s.pecahBaris}>
+          <Text style={s.pecahLabel}>Nota {kk + 1}</Text>
+          <TextInput ref={(el) => { refs.current.set(`qty-${kk}`, el); }}
+            style={s.pecahInput} value={r.qty} keyboardType="decimal-pad" placeholder="kg"
+            returnKeyType="next" blurOnSubmit={false}
+            onSubmitEditing={() => refs.current.get(`modal-${kk}`)?.focus()}
+            onChangeText={(v) => setRows((prev) => prev.map((x, i) => (i === kk ? { ...x, qty: formatKetikDesimal(v) } : x)))} />
+          <Text style={{ color: '#64748b', fontSize: 13 }}>kg ×</Text>
+          <TextInput ref={(el) => { refs.current.set(`modal-${kk}`, el); }}
+            style={[s.pecahInput, { flex: 1.4 }]} value={r.modal} keyboardType="number-pad" placeholder="modal/kg"
+            returnKeyType={kk === rows.length - 1 ? 'done' : 'next'}
+            blurOnSubmit={kk === rows.length - 1}
+            onSubmitEditing={() => {
+              if (kk < rows.length - 1) refs.current.get(`qty-${kk + 1}`)?.focus();
+              else if (valid) onSimpan(rows);
+            }}
+            onChangeText={(v) => setRows((prev) => prev.map((x, i) => (i === kk ? { ...x, modal: v.replace(/[^\d]/g, '') ? formatAngka(Number(v.replace(/[^\d]/g, ''))) : '' } : x)))} />
+          {rows.length > 2 ? (
+            <TouchableOpacity onPress={() => setRows((prev) => prev.filter((_, i) => i !== kk))} activeOpacity={0.7}>
+              <FaIcon name="trash" size={13} color="#e11d48" />
+            </TouchableOpacity>
+          ) : null}
+        </View>
+      ))}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
+        <TouchableOpacity style={s.pecahBtn} activeOpacity={0.8} onPress={() => setRows((prev) => [...prev, { qty: '', modal: '' }])}>
+          <Text style={s.pecahBtnTeks}>+ Tambah nota</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={[s.pecahBtnNavy, !valid && { opacity: 0.4 }]} activeOpacity={0.8} disabled={!valid} onPress={() => onSimpan(rows)}>
+          <Text style={[s.pecahBtnTeks, { color: '#fff' }]}>Simpan pecahan</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={s.pecahBtn} activeOpacity={0.8} onPress={onBatal}>
+          <Text style={s.pecahBtnTeks}>Batal</Text>
+        </TouchableOpacity>
+        {adaPecahan ? (
+          <TouchableOpacity style={s.pecahBtn} activeOpacity={0.8} onPress={onGabung}>
+            <Text style={[s.pecahBtnTeks, { color: '#e11d48' }]}>Gabung kembali</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+      {!valid ? <Text style={s.pecahPeringatan}>Total kg harus sama dengan {formatAngka(qtyBarang)} kg, tiap nota minimal 1 kg, dan modal tidak boleh kosong semua.</Text> : null}
+    </View>
+  );
+}
+
 export default function NotaScreen({ route, navigation }: any) {
   // Parameter tanggal dari Dashboard (ketuk tanggal kalender / baris Setoran
   // Belum Lunas) — pola yang sama seperti PenjualanScreen.
@@ -167,7 +237,6 @@ export default function NotaScreen({ route, navigation }: any) {
   // Rantai Enter: kolom modal tabel Nota (per baris) & panel Pisah Nota
   // (qty/modal per nota) — fokus pindah tanpa keyboard tertutup.
   const modalRefs = useRef(new Map<string, TextInputInstance | null>());
-  const pecahRefs = useRef(new Map<string, TextInputInstance | null>());
   const [sorot, setSorot] = useState<{ kuncis: string[]; id: number } | null>(null);
   const [sorotNyala, setSorotNyala] = useState<string[]>([]);
   // Ketuk tagihan Dashboard membuka Nota surat itu sendiri,
@@ -216,6 +285,24 @@ export default function NotaScreen({ route, navigation }: any) {
     finally { if (urutan === urutanLoadRef.current) setLoading(false); }
   }, [versiData]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
+  // Penyegaran sesudah simpan ditahan selama popup Bayar Setoran
+  // terbuka, sama seperti Penjualan: render ulang layar besar di
+  // belakang hanya membuat ketikan tersendat.
+  const bayarBukaRef = useRef(false);
+  bayarBukaRef.current = !!bayarTarget;
+  const segarTertundaRef = useRef(false);
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  const onBerubahSetoran = useCallback(() => {
+    if (bayarBukaRef.current) { segarTertundaRef.current = true; return; }
+    loadRef.current();
+  }, []);
+  const tutupSetoran = useCallback(() => {
+    setBayarTarget(null);
+    setTimeout(() => {
+      if (segarTertundaRef.current) { segarTertundaRef.current = false; loadRef.current(); }
+    }, 0);
+  }, []);
 
   const vm = useMemo(() => {
     if (!data) return null;
@@ -338,7 +425,29 @@ export default function NotaScreen({ route, navigation }: any) {
     gantiCacheTabel('pecahan_nota', pecahanBaru);
   };
 
-  const simpanModalBaris = async (r: { barangId: string; pcId: string | null; split: boolean }, v: number) => {
+  // Tulisan Nota (modal inline, pisah, gabung) jalan berurutan di
+  // antrean bersama: layar sudah berubah optimistis seketika, tulisan
+  // berikutnya tidak menyalip tulisan sebelumnya walau jaringan
+  // lambat. Gagal = peringatan + Coba lagi snapshot yang sama, lalu
+  // layar disegarkan dari server sesudah antrean kosong agar keadaan
+  // sebenarnya yang tampil (bukan optimistis yang gagal).
+  const antreTulisNota = (tulis: () => Promise<void>) => {
+    const tugas: TugasSimpan = {
+      jalan: tulis,
+      gagal: (e: any) => {
+        Alert.alert('Gagal menyimpan',
+          `${e?.message ?? 'Terjadi kesalahan'}\n\nIsianmu tidak hilang. Ketuk Coba lagi untuk mengirim ulang yang sama.`,
+          [
+            { text: 'Tutup', style: 'cancel' },
+            { text: 'Coba lagi', onPress: () => antreSimpan(tugas) },
+          ]);
+        tungguAntreSimpan().then(() => loadRef.current(true));
+      },
+    };
+    antreSimpan(tugas);
+  };
+
+  const simpanModalBaris = (r: { barangId: string; pcId: string | null; split: boolean }, v: number) => {
     if (bacaSaja || !data) return;
     // setModalNota() web ikut syncModal: modal barang = rata-rata
     // tertimbang pecahan sesudah edit ini.
@@ -356,6 +465,7 @@ export default function NotaScreen({ route, navigation }: any) {
     terapkanLokal(barangBaru, pecahanBaru);
     const modalLama = Number(data.barang.find((b) => b.id === r.barangId)?.modal) || 0;
     const modalPcLama = r.pcId ? Number(data.pecahan.find((pc) => pc.id === r.pcId)?.modal) || 0 : 0;
+    antreTulisNota(async () => {
     try {
       const tulisan: Array<PromiseLike<{ error: { message: string } | null }>> = [
         supabase.from('barang_masuk')
@@ -375,9 +485,9 @@ export default function NotaScreen({ route, navigation }: any) {
         await supabase.from('barang_masuk').update({ modal: modalLama }).eq('id', r.barangId);
         if (r.split && r.pcId) await supabase.from('pecahan_nota').update({ modal: modalPcLama }).eq('id', r.pcId);
       } catch { /* best effort */ }
-      Alert.alert('Gagal menyimpan', e?.message ?? 'Terjadi kesalahan');
-      load(true);
+      throw e;
     }
+    });
   };
   const bukaPecah = (barangId: string) => {
     if (bacaSaja) return;
@@ -391,18 +501,10 @@ export default function NotaScreen({ route, navigation }: any) {
     setPecahRows(rows);
     setPecahUntuk(barangId);
   };
-  const pecahValid = (barangQty: number) => {
-    const tot = pecahRows.reduce((a, r) => a + (parseFloat(r.qty.replace(',', '.')) || 0), 0);
-    // Modal pecahan kosong semua ditolak: tagihannya jadi Rp0 dan
-    // unitnya hilang dari Rekap/setoran.
-    const adaModal = pecahRows.some((r) => (Number(r.modal.replace(/[^\d]/g, '')) || 0) > 0);
-    return pecahRows.length >= 2 && adaModal && pecahRows.every((r) => (parseFloat(r.qty.replace(',', '.')) || 0) > 0)
-      && Math.abs(tot - barangQty) < 0.001;
-  };
-  const simpanPecah = async (barangId: string) => {
+  const simpanPecah = (barangId: string, pecahRows: Array<{ qty: string; modal: string }>) => {
     if (bacaSaja || !data) return;
     const b = data.barang.find((x) => x.id === barangId);
-    if (!b || !pecahValid(Number(b.qty) || 0)) return;
+    if (!b) return;
     const lama = data.pecahan.filter((pc) => pc.barang_masuk_id === barangId);
     // Tanpa id_lama: tabel pecahan_nota tidak punya kolom itu (web
     // hanya menulis barang_masuk_id/urutan/qty/modal) — insert
@@ -425,9 +527,12 @@ export default function NotaScreen({ route, navigation }: any) {
       ? { ...x, modal: rata } : x));
     terapkanLokal(barangBaru, pecahanBaru);
     setPecahUntuk(null);
+    antreTulisNota(async () => {
     try {
-      const ins = await supabase.from('pecahan_nota').insert(baru);
-      if (ins.error) throw new Error(ins.error.message);
+      // Coba lagi sesudah rollback lunak: hidupkan lagi pecahan yang
+      // sama (id tetap), insert dobelnya diabaikan.
+      await supabase.from('pecahan_nota').update({ dihapus: false }).in('id', baru.map((x) => x.id));
+      await lemparBilaGagalInsert(supabase.from('pecahan_nota').insert(baru));
       if (lama.length) {
         const del = await supabase.from('pecahan_nota').update({ dihapus: true }).in('id', lama.map((x) => x.id));
         if (del.error) throw new Error(del.error.message);
@@ -446,11 +551,11 @@ export default function NotaScreen({ route, navigation }: any) {
         if (lama.length) await supabase.from('pecahan_nota').update({ dihapus: false }).in('id', lama.map((x) => x.id));
         await supabase.from('barang_masuk').update({ modal: Number(b.modal) || 0 }).eq('id', barangId);
       } catch { /* best effort */ }
-      Alert.alert('Gagal menyimpan', e?.message ?? 'Terjadi kesalahan');
-      load(true);
+      throw e;
     }
+    });
   };
-  const gabungPecah = async (barangId: string) => {
+  const gabungPecah = (barangId: string) => {
     if (bacaSaja || !data) return;
     const b = data.barang.find((x) => x.id === barangId);
     const lama = data.pecahan.filter((pc) => pc.barang_masuk_id === barangId);
@@ -465,6 +570,7 @@ export default function NotaScreen({ route, navigation }: any) {
     const barangBaru = data.barang.map((x) => (x.id === barangId ? { ...x, modal: modalGabung } : x));
     terapkanLokal(barangBaru, data.pecahan.filter((pc) => pc.barang_masuk_id !== barangId));
     setPecahUntuk(null);
+    antreTulisNota(async () => {
     try {
       if (lama.length) {
         const del = await supabase.from('pecahan_nota').update({ dihapus: true }).in('id', lama.map((x) => x.id));
@@ -480,9 +586,9 @@ export default function NotaScreen({ route, navigation }: any) {
         if (lama.length) await supabase.from('pecahan_nota').update({ dihapus: false }).in('id', lama.map((x) => x.id));
         if (b) await supabase.from('barang_masuk').update({ modal: Number(b.modal) || 0 }).eq('id', barangId);
       } catch { /* best effort */ }
-      Alert.alert('Gagal menyimpan', e?.message ?? 'Terjadi kesalahan');
-      load(true);
+      throw e;
     }
+    });
   };
 
   const daftarBulan = useMemo(() => {
@@ -812,57 +918,14 @@ export default function NotaScreen({ route, navigation }: any) {
                     </ScrollView>
                     {pecahUntuk && rows.some((r) => r.barangId === pecahUntuk) ? (() => {
                       const bPecah = data!.barang.find((x) => x.id === pecahUntuk)!;
-                      const valid = pecahValid(Number(bPecah.qty) || 0);
                       const adaPecahan = data!.pecahan.some((pc) => pc.barang_masuk_id === pecahUntuk);
                       return (
-                        <View style={s.pecahPanel}>
-                          <View style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' }}>
-                            <Text style={s.pecahJudul}>Pisah nota · {bPecah.nama} <Text style={{ color: '#64748b', fontWeight: '400' }}>({formatAngka(Number(bPecah.qty) || 0)} kg)</Text></Text>
-                            <TouchableOpacity onPress={() => setPecahUntuk(null)} activeOpacity={0.7}><Text style={{ fontSize: 18, color: '#94a3b8', lineHeight: 20 }}>×</Text></TouchableOpacity>
-                          </View>
-                          {pecahRows.map((r, kk) => (
-                            <View key={kk} style={s.pecahBaris}>
-                              <Text style={s.pecahLabel}>Nota {kk + 1}</Text>
-                              <TextInput ref={(el) => { pecahRefs.current.set(`qty-${kk}`, el); }}
-                                style={s.pecahInput} value={r.qty} keyboardType="decimal-pad" placeholder="kg"
-                                returnKeyType="next" blurOnSubmit={false}
-                                onSubmitEditing={() => pecahRefs.current.get(`modal-${kk}`)?.focus()}
-                                onChangeText={(v) => setPecahRows((prev) => prev.map((x, i) => (i === kk ? { ...x, qty: formatKetikDesimal(v) } : x)))} />
-                              <Text style={{ color: '#64748b', fontSize: 13 }}>kg ×</Text>
-                              <TextInput ref={(el) => { pecahRefs.current.set(`modal-${kk}`, el); }}
-                                style={[s.pecahInput, { flex: 1.4 }]} value={r.modal} keyboardType="number-pad" placeholder="modal/kg"
-                                returnKeyType={kk === pecahRows.length - 1 ? 'done' : 'next'}
-                                blurOnSubmit={kk === pecahRows.length - 1}
-                                onSubmitEditing={() => {
-                                  if (kk < pecahRows.length - 1) pecahRefs.current.get(`qty-${kk + 1}`)?.focus();
-                                  else if (valid) simpanPecah(pecahUntuk);
-                                }}
-                                onChangeText={(v) => setPecahRows((prev) => prev.map((x, i) => (i === kk ? { ...x, modal: v.replace(/[^\d]/g, '') ? formatAngka(Number(v.replace(/[^\d]/g, ''))) : '' } : x)))} />
-                              {pecahRows.length > 2 ? (
-                                <TouchableOpacity onPress={() => setPecahRows((prev) => prev.filter((_, i) => i !== kk))} activeOpacity={0.7}>
-                                  <FaIcon name="trash" size={13} color="#e11d48" />
-                                </TouchableOpacity>
-                              ) : null}
-                            </View>
-                          ))}
-                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
-                            <TouchableOpacity style={s.pecahBtn} activeOpacity={0.8} onPress={() => setPecahRows((prev) => [...prev, { qty: '', modal: '' }])}>
-                              <Text style={s.pecahBtnTeks}>+ Tambah nota</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity style={[s.pecahBtnNavy, !valid && { opacity: 0.4 }]} activeOpacity={0.8} disabled={!valid} onPress={() => simpanPecah(pecahUntuk)}>
-                              <Text style={[s.pecahBtnTeks, { color: '#fff' }]}>Simpan pecahan</Text>
-                            </TouchableOpacity>
-                            <TouchableOpacity style={s.pecahBtn} activeOpacity={0.8} onPress={() => setPecahUntuk(null)}>
-                              <Text style={s.pecahBtnTeks}>Batal</Text>
-                            </TouchableOpacity>
-                            {adaPecahan ? (
-                              <TouchableOpacity style={s.pecahBtn} activeOpacity={0.8} onPress={() => gabungPecah(pecahUntuk)}>
-                                <Text style={[s.pecahBtnTeks, { color: '#e11d48' }]}>Gabung kembali</Text>
-                              </TouchableOpacity>
-                            ) : null}
-                          </View>
-                          {!valid ? <Text style={s.pecahPeringatan}>Total kg harus sama dengan {formatAngka(Number(bPecah.qty) || 0)} kg, tiap nota minimal 1 kg, dan modal tidak boleh kosong semua.</Text> : null}
-                        </View>
+                        <PanelPecah key={pecahUntuk}
+                          nama={bPecah.nama || '-'} qtyBarang={Number(bPecah.qty) || 0}
+                          rowsAwal={pecahRows} adaPecahan={adaPecahan}
+                          onSimpan={(rowsPecah) => simpanPecah(pecahUntuk, rowsPecah)}
+                          onGabung={() => gabungPecah(pecahUntuk)}
+                          onBatal={() => setPecahUntuk(null)} />
                       );
                     })() : null}
                     {/* Kotak Tagihan: warna mengikuti status setoran hari itu */}
@@ -1092,9 +1155,9 @@ export default function NotaScreen({ route, navigation }: any) {
       <PopupBayarSetoran
           target={bayarTarget}
           data={{ pengirim: data.pengirim, barang: data.barang, setoran: data.setoran, pecahan: data.pecahan }}
-          onClose={() => setBayarTarget(null)}
-          onSaved={() => { setBayarTarget(null); load(); }}
-          onBerubah={load}
+          onClose={tutupSetoran}
+          onSaved={tutupSetoran}
+          onBerubah={onBerubahSetoran}
         />
       ) : null}
     </View>

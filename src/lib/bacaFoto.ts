@@ -159,8 +159,8 @@ const PROMPT = `Kamu membaca foto buku catatan penjualan harian tulisan tangan (
 
 1. Kepala halaman biasanya berisi hari & tanggal (mis. "Senin 7 Des 26") → keluarkan sebagai "tanggal" format yyyy-mm-dd.
 2. Catatan terkelompok per PENGIRIM: nama pengirim digarisbawahi (contoh: "P. Imam Kbm", "P. Kayun Tmgg", "P. Karmidi Blt") dan di dekatnya ada "Oks: <angka>" = ongkos pengirim itu. Bila kepala nama yang sama muncul dua kali dalam satu hari, itu DUA surat terpisah: keluarkan dua entri pengirim se-nama, masing-masing dengan ongkos dan barangnya sendiri, JANGAN digabung.
-3. Di bawah pengirim ada kelompok per BARANG (contoh: Ori, Tv, Rm, Asm, Spa, Sp, Chk, Cenk, Tijo). Ringkasan barang kadang ditulis di margin: nama barang + jumlah dus + total qty dalam kurung, mis. "Ori 8d (320)" = barang Ori, 8 dus, total 320 kg.
-4. Di bawah barang ada daftar PEMBELI, satu baris per pembeli: "Nama qty @harga", mis. "H. SK 80 °70" = pembeli H. SK membeli 80 kg @ Rp70.000/kg. Angka kecil terangkat SEBELUM qty (superscript, mis. ²80 atau ⁵150) = jumlah dus/coli pembeli itu → field "dus".
+3. Di bawah pengirim ada kelompok per BARANG (contoh: Ori, Tv, Rm, Asm, Spa, Sp, Chk, Cenk, Tijo). Ringkasan barang kadang ditulis di margin: nama barang + jumlah dus + total qty dalam kurung, mis. "Ori 8d (320)" = barang Ori, 8 dus, total 320 kg. Dus/coli boleh desimal: tulisan "2,5d" berarti dus 2.5, JANGAN dibulatkan dan jangan dibaca 25.
+4. Di bawah barang ada daftar PEMBELI, satu baris per pembeli: "Nama qty @harga", mis. "H. SK 80 °70" = pembeli H. SK membeli 80 kg @ Rp70.000/kg. Angka kecil terangkat SEBELUM qty (superscript, mis. ²80 atau ⁵150) = jumlah dus/coli pembeli itu → field "dus"; dus/coli pembeli juga boleh desimal (mis. 1,5 → 1.5).
 5. Baris "Lp = ..." adalah penjualan LAPAK: "lapak": true, "lapakJenis": "Lapak", "nama": "". Baris "Lp II" sama, tetapi "lapakJenis": "Lapak II". Di dekatnya "Du: <angka>" = total uang lapak (yang berlaku). Untuk Lapak, "totalTertulis" = nilai Du dalam rupiah penuh, dan "harga" = harga per kg yang tertulis bila ada. WAJIB: SETIAP baris Lp pada foto HARUS muncul sebagai pembeli lapak pada barangnya — jangan pernah melewatkan baris Lp, termasuk Lp yang qty-nya ditulis sebagai pecahan/pembagi di bawah nama barang.
 6. Baris bertanda "Ss" dengan tanggal lain (mis. "8/12 Ss: 87 °68") = sisa barang yang terjual pada tanggal lain itu → pembeli dengan "tanggalLain" format yyyy-mm-dd (tahun mengikuti tanggal halaman). WAJIB: bila baris Ss tidak ada nama pembelinya, isi "nama" dengan "Ss" — JANGAN dikosongkan.
 7. UANG: buku memakai singkatan ribuan. Harga seperti "68" berarti Rp68.000; total seperti "7.684" berarti Rp7.684.000; tetapi "66.250" sebagai harga berarti Rp66.250 (bukan ribuan). Gunakan cek silang qty x harga ≈ total untuk memutuskan skala. KELUARKAN SEMUA UANG DALAM RUPIAH PENUH (bilangan bulat, tanpa titik).
@@ -233,14 +233,14 @@ function normalisasiHasil(data: any): HasilBacaFoto | null {
       ongkos: uang(p?.ongkos),
       barang: (Array.isArray(p?.barang) ? p.barang.slice(0, 50) : []).map((b: any) => ({
         nama: String(b?.nama || '').trim(),
-        dus: uang(b?.dus),
+        dus: qtyDesimal(b?.dus),
         qtyTotal: qtyDesimal(b?.qtyTotal),
         pembeli: (Array.isArray(b?.pembeli) ? b.pembeli.slice(0, 200) : []).map((x: any) => ({
           nama: String(x?.nama || '').trim(),
           lapak: !!x?.lapak || /^lp(\s*ii)?$/i.test(String(x?.nama || '').trim()),
           lapakJenis: (String(x?.lapakJenis || '').trim().toLowerCase() === 'lapak ii'
             || /^lp\s*ii$/i.test(String(x?.nama || '').trim())) ? 'Lapak II' : 'Lapak',
-          dus: uang(x?.dus),
+          dus: qtyDesimal(x?.dus),
           qty: qtyDesimal(x?.qty),
           harga: uang(x?.harga),
           totalTertulis: x?.totalTertulis == null ? null : uang(x.totalTertulis) || null,

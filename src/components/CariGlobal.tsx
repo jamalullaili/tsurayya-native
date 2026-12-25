@@ -39,7 +39,7 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
   const [trx, setTrx] = useState<TransaksiPengecer[]>([]);
   const [diluar, setDiluar] = useState<Diluar[]>([]);
   const [barang, setBarang] = useState<BarangMasuk[]>([]);
-  const [alok, setAlok] = useState<HasilAlokasi | null>(null);
+  const [pembayaran, setPembayaran] = useState<Pembayaran[]>([]);
   const [statusMuat, setStatusMuat] = useState<'memuat' | 'siap' | 'gagal'>('memuat');
   const [galatMuat, setGalatMuat] = useState('');
   const [muatNonce, setMuatNonce] = useState(0);
@@ -69,8 +69,7 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
         const refs = [t, d, b, p];
         if (refsRef.current && refs.every((r, i) => refsRef.current![i] === r)) return;
         refsRef.current = refs;
-        setTrx(t); setDiluar(d); setBarang(b);
-        setAlok(buatAlokasi(p, t, d));
+        setTrx(t); setDiluar(d); setBarang(b); setPembayaran(p);
       } catch (e: any) {
         if (urutan !== urutanMuatRef.current) return;
         // Gagal muat ditampilkan apa adanya, bukan hasil kosong palsu.
@@ -154,6 +153,13 @@ export default function CariGlobal({ buka, onTutup }: { buka: boolean; onTutup: 
       .sort((a, b) => skor(a) - skor(b) || a.nama.localeCompare(b.nama, 'id'))
       .slice(0, 8);
   }, [query, daftarNama]);
+
+  // Alokasi penuh seluruh riwayat baru dihitung saat nama dipilih:
+  // membuka panel dan mengetik tidak membayar hitungan itu.
+  const alok = useMemo<HasilAlokasi | null>(
+    () => (pilih ? buatAlokasi(pembayaran, trx, diluar) : null),
+    [pilih, pembayaran, trx, diluar],
+  );
 
   const detail = useMemo(() => {
     if (!pilih || !alok) return null;

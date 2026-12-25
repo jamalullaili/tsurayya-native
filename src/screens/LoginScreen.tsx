@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { ActivityIndicator, Image, KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Image, KeyboardAvoidingView, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View, type TextInputInstance } from 'react-native';
 import { BlurView } from 'expo-blur';
 import { useAuth } from '../context/AuthContext';
 import { PhIcon } from '../components/icons';
@@ -16,6 +16,7 @@ export default function LoginScreen() {
   const [lihatSandi, setLihatSandi] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const sandiRef = useRef<TextInputInstance>(null);
   // Sidik jari: siap di perangkat ini? kredensial tersimpan? opt-in aktif?
   const [bioSiap, setBioSiap] = useState(false);
   const [adaKred, setAdaKred] = useState(false);
@@ -94,9 +95,9 @@ export default function LoginScreen() {
         <Text style={s.logo}>ATS-TSURAYYA</Text>
         <Text style={s.sub}>Supplier dan Distributor Hasil Bumi</Text>
         <Text style={s.sub}>Pasar Induk Sayur Mayur Kramat Jati, Jakarta Timur</Text>
-        <TextInput style={s.input} autoCapitalize="none" autoComplete="email" keyboardType="email-address" placeholder="Email" value={email} onChangeText={setEmail} placeholderTextColor={theme.colors.muted} returnKeyType="next" />
+        <TextInput style={s.input} autoCapitalize="none" autoComplete="email" keyboardType="email-address" placeholder="Email" value={email} onChangeText={setEmail} placeholderTextColor={theme.colors.muted} returnKeyType="next" blurOnSubmit={false} onSubmitEditing={() => sandiRef.current?.focus()} />
         <View style={s.sandiWrap}>
-          <TextInput style={[s.input, { marginTop: 0, paddingRight: 52 }]} secureTextEntry={!lihatSandi} autoComplete="password" placeholder="Password" value={password} onChangeText={setPassword} placeholderTextColor={theme.colors.muted} returnKeyType="done" onSubmitEditing={submit} />
+          <TextInput ref={sandiRef} style={[s.input, { marginTop: 0, paddingRight: 52 }]} secureTextEntry={!lihatSandi} autoComplete="password" placeholder="Password" value={password} onChangeText={setPassword} placeholderTextColor={theme.colors.muted} returnKeyType="done" onSubmitEditing={submit} />
           <TouchableOpacity style={s.sandiBtn} activeOpacity={0.6} onPress={() => setLihatSandi((v) => !v)} accessibilityLabel={lihatSandi ? 'Sembunyikan password' : 'Lihat password'}>
             <PhIcon name={lihatSandi ? 'eye-slash' : 'eye'} size={21} color={theme.colors.muted} />
           </TouchableOpacity>

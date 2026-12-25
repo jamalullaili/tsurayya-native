@@ -289,9 +289,27 @@ export default function PenjualanScreen({ route, navigation }: any) {
     finally { if (urutan === urutanLoadRef.current) setLoading(false); }
   }, [versiData]);
   useFocusEffect(useCallback(() => { load(); }, [load]));
+  // Penyegaran sesudah simpan ditahan selama popup isian terbuka:
+  // layar besar di belakang tidak kelihatan, render ulangnya hanya
+  // membuat ketikan berikutnya tersendat (keluhan Jamalul 25 Des
+  // 21:35). Begitu popup ditutup, penyegaran yang tertunda jalan.
+  const popupBukaRef = useRef(false);
+  popupBukaRef.current = !!crud || fotoBuka;
+  const segarTertundaRef = useRef(false);
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  const onBerubahCrud = useCallback(() => {
+    if (popupBukaRef.current) { segarTertundaRef.current = true; return; }
+    loadRef.current();
+  }, []);
+  const segarkanBilaTertunda = useCallback(() => {
+    if (segarTertundaRef.current) { segarTertundaRef.current = false; loadRef.current(); }
+  }, []);
   // Callback popup stabil agar React.memo PenjualanCrudModal bekerja.
-  const tutupCrud = useCallback(() => setCrud(null), []);
-  const simpanCrud = useCallback(() => { setCrud(null); load(); }, [load]);
+  // Simpan menutup popup seketika; layar disegarkan begitu tulisan di
+  // antrean berhasil (onBerubahCrud), bukan menunggu jaringan di sini.
+  const tutupCrud = useCallback(() => { setCrud(null); setTimeout(segarkanBilaTertunda, 0); }, [segarkanBilaTertunda]);
+  const simpanCrud = useCallback(() => { setCrud(null); setTimeout(segarkanBilaTertunda, 0); }, [segarkanBilaTertunda]);
 
   const vm = useMemo(() => {
     if (!data) return null;
@@ -858,14 +876,15 @@ export default function PenjualanScreen({ route, navigation }: any) {
           semua={semuaCrud}
           onClose={tutupCrud}
           onSaved={simpanCrud}
-          onBerubah={load}
+          onBerubah={onBerubahCrud}
         />
       ) : null}
       {fotoBuka && !bacaSaja ? (
         <FotoCatatanModal
           tanggalAwal={tanggal}
-          onClose={() => setFotoBuka(false)}
-          onSaved={() => { setFotoBuka(false); load(); }}
+          onClose={() => { setFotoBuka(false); setTimeout(segarkanBilaTertunda, 0); }}
+          onSaved={() => { setFotoBuka(false); setTimeout(segarkanBilaTertunda, 0); }}
+          onBerubah={onBerubahCrud}
         />
       ) : null}
     </View>

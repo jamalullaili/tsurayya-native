@@ -1,4 +1,4 @@
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { FaIcon } from '../components/icons';
 import { Alert, RefreshControl, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
@@ -10,7 +10,8 @@ const formatRp = formatRupiah;
 const hariIni = hariIniISO;
 import { AppHeader, GlassCard, StateView, screenStyles } from '../components/common';
 import { useAuth } from '../context/AuthContext';
-import { PemilihTanggal, formatKetik, idBaru, idLamaBaru, keAngka, lemparBilaGagal } from '../components/CrudPenjualan';
+import { PemilihTanggal, daftarFlushInput, flushSemuaInput, formatKetik, idBaru, idLamaBaru, keAngka, lemparBilaGagal, lemparBilaGagalInsert } from '../components/CrudPenjualan';
+import { antreSimpan, tungguAntreSimpan, type TugasSimpan } from '../lib/antreSimpan';
 import { theme } from '../theme';
 
 // Anak bawaan web bila daftar anak masih kosong.
@@ -50,6 +51,39 @@ interface FormBayar { anakId: string; tanggal: string; jumlah: string; editId: s
  * soft-delete dihapus=true; baris penanda periode (tidak_hadir=false)
  * tidak pernah ikut ter-toggle chip hari.
  */
+/** Kolom Jumlah lokal: ketikan tampil seketika, induk diperbarui
+ *  dengan jeda 60ms agar mengetik tidak me-render ulang seluruh
+ *  layar Uang Makan (kartu + chip hari) tiap huruf. */
+function InputJumlahMakan({ nilai, onUbah }: { nilai: string; onUbah: (v: string) => void }) {
+  const [lokal, setLokal] = useState(nilai);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const terkirim = useRef(nilai);
+  useEffect(() => {
+    if (nilai !== terkirim.current) {
+      terkirim.current = nilai;
+      if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+      setLokal(nilai);
+    }
+  }, [nilai]);
+  const kirim = (v: string) => { const f = formatKetik(v); terkirim.current = f; onUbah(f); };
+  const flushRef = useRef<() => void>(() => {});
+  flushRef.current = () => {
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    if (formatKetik(lokal) !== terkirim.current) kirim(lokal);
+  };
+  useEffect(() => daftarFlushInput(() => flushRef.current()), []);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  return (
+    <TextInput style={s.input} value={lokal} keyboardType="number-pad" placeholder="Rp 0" autoFocus
+      onChangeText={(v) => {
+        setLokal(formatKetik(v));
+        if (timer.current) clearTimeout(timer.current);
+        timer.current = setTimeout(() => { timer.current = null; kirim(v); }, 60);
+      }}
+      onBlur={() => flushRef.current()} />
+  );
+}
+
 export function UangMakanIsi({ header }: { header?: React.ReactNode }) {
   // Akun hanya-lihat: semua tulisan Uang Makan dikunci di jalankan().
   const { bacaSaja } = useAuth();
@@ -58,7 +92,6 @@ export function UangMakanIsi({ header }: { header?: React.ReactNode }) {
   const [absen, setAbsen] = useState<UangMakanAbsen[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [sibuk, setSibuk] = useState(false);
   const [form, setForm] = useState<FormBayar | null>(null);
   const [riwayatBuka, setRiwayatBuka] = useState<Set<string>>(new Set());
   const [riwayatSemua, setRiwayatSemua] = useState<Set<string>>(new Set());
@@ -160,41 +193,65 @@ export function UangMakanIsi({ header }: { header?: React.ReactNode }) {
 
   // Anak fallback (Rosi/Muhlis/Alul sebelum tabel terisi) dibuat nyata
   // dulu di Supabase sebelum ada tulisan yang menargetkannya.
-  const pastikanAnakNyata = async (a: { id: string; nama: string; nyata: boolean }) => {
+  const pastikanAnakNyata = async (a: { id: string; nama: string; nyata: boolean }, idTetap?: string) => {
     if (a.nyata) return a.id;
-    const id = idBaru();
-    await lemparBilaGagal(supabase.from('uang_makan_anak').insert({ id, id_lama: idLamaBaru(), nama: a.nama }));
+    const id = idTetap ?? idBaru();
+    await lemparBilaGagalInsert(supabase.from('uang_makan_anak').insert({ id, id_lama: idLamaBaru(), nama: a.nama }));
     invalidateCache('uang_makan_anak');
     return id;
   };
 
-  const jalankan = async (fn: () => Promise<void>) => {
-    if (bacaSaja || sibuk) return;
-    setSibuk(true);
-    try { await fn(); await load(); }
-    catch (e: any) { Alert.alert('Gagal menyimpan', e?.message ?? 'Terjadi kesalahan'); }
-    finally { setSibuk(false); }
+  // Simpan satset: snapshot diambil seketika, form/chip langsung
+  // berubah, tulisan jalan berurutan di antrean bersama. Gagal =
+  // peringatan + Coba lagi snapshot yang sama, layar disegarkan dari
+  // server sesudah antrean kosong.
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  const jalankan = (tulis: () => Promise<void>) => {
+    if (bacaSaja) return;
+    const tugas: TugasSimpan = {
+      jalan: tulis,
+      berhasil: () => loadRef.current(),
+      gagal: (e: any) => {
+        Alert.alert('Gagal menyimpan',
+          `${e?.message ?? 'Terjadi kesalahan'}\n\nIsianmu tidak hilang. Ketuk Coba lagi untuk mengirim ulang yang sama.`,
+          [
+            { text: 'Tutup', style: 'cancel' },
+            { text: 'Coba lagi', onPress: () => antreSimpan(tugas) },
+          ]);
+        tungguAntreSimpan().then(() => loadRef.current(true));
+      },
+    };
+    antreSimpan(tugas);
   };
 
   const toggleAbsen = (h: string, a: { id: string; nama: string; nyata: boolean }) => {
     if (h > batas || bacaSaja) return;
+    const rowsHari = absen.filter((x) => x.hari === h && x.anak_id === a.id);
+    const tidakRows = rowsHari.filter((x) => x.tidak_hadir);
+    const penandaRows = rowsHari.filter((x) => !x.tidak_hadir);
+    // Baris penanda periode mulai (tidak_hadir=false) TIDAK pernah
+    // di-toggle: menandai tidak hadir di hari penanda menambah baris
+    // tidak_hadir sendiri, penandanya tetap utuh. Kembali hadir =
+    // baris tidak_hadir dihapus lunak, bukan dibalik jadi false (itu
+    // akan melahirkan penanda baru). Baris dobel hari yang sama
+    // dibersihkan sekalian. Chip berubah seketika (optimistis untuk
+    // anak nyata), tulisannya menyusul di antrean.
+    const hapusIds = penandaRows.slice(1).map((x) => x.id);
+    const idBarisBaru = idBaru(); const idLama = idLamaBaru(); const idAnakTetap = idBaru();
+    if (tidakRows.length) hapusIds.push(...tidakRows.map((x) => x.id));
+    if (a.nyata) {
+      setAbsen((lama) => {
+        const bersih = lama.filter((x) => !hapusIds.includes(x.id));
+        return tidakRows.length ? bersih
+          : [...bersih, { id: idBarisBaru, anak_id: a.id, hari: h, tidak_hadir: true } as UangMakanAbsen];
+      });
+    }
     jalankan(async () => {
-      const anakId = await pastikanAnakNyata(a);
-      const rowsHari = absen.filter((x) => x.hari === h && x.anak_id === anakId);
-      const tidakRows = rowsHari.filter((x) => x.tidak_hadir);
-      const penandaRows = rowsHari.filter((x) => !x.tidak_hadir);
-      // Baris penanda periode mulai (tidak_hadir=false) TIDAK pernah
-      // di-toggle: menandai tidak hadir di hari penanda menambah
-      // baris tidak_hadir sendiri, penandanya tetap utuh. Kembali
-      // hadir = baris tidak_hadir dihapus lunak, bukan dibalik jadi
-      // false (itu akan melahirkan penanda baru). Baris dobel hari
-      // yang sama (tidak_hadir maupun penanda) dibersihkan sekalian.
-      const hapusIds = penandaRows.slice(1).map((x) => x.id);
-      if (tidakRows.length) {
-        hapusIds.push(...tidakRows.map((x) => x.id));
-      } else {
-        await lemparBilaGagal(supabase.from('uang_makan_absen').insert({
-          id: idBaru(), id_lama: idLamaBaru(), anak_id: anakId, hari: h, tidak_hadir: true,
+      const anakId = await pastikanAnakNyata(a, idAnakTetap);
+      if (!tidakRows.length) {
+        await lemparBilaGagalInsert(supabase.from('uang_makan_absen').insert({
+          id: idBarisBaru, id_lama: idLama, anak_id: anakId, hari: h, tidak_hadir: true,
         }));
       }
       if (hapusIds.length) {
@@ -204,46 +261,63 @@ export function UangMakanIsi({ header }: { header?: React.ReactNode }) {
     });
   };
 
+  const formRef = useRef<FormBayar | null>(null);
+  formRef.current = form;
+  const kunciSimpanRef = useRef(0);
   const simpanBayar = () => {
-    if (!form) return;
-    const j = keAngka(form.jumlah);
-    if (!form.tanggal || !j) { Alert.alert('Belum lengkap', 'Isi tanggal dan jumlah uang makan.'); return; }
-    if (form.tanggal > hariIni()) { Alert.alert('Tanggal masa depan', 'Tanggal pemberian tidak boleh sesudah hari ini.'); return; }
-    if (form.mulai && form.mulai > form.tanggal) { Alert.alert('Tanggal terbalik', 'Periode mulai tidak boleh sesudah tanggal pemberian.'); return; }
-    const f = form;
-    jalankan(async () => {
+    const kini = Date.now();
+    if (kini - kunciSimpanRef.current < 400) return;
+    kunciSimpanRef.current = kini;
+    // Kirim ketikan jumlah yang masih tertunda, lalu snapshot form
+    // terbaru satu tick kemudian.
+    flushSemuaInput();
+    setTimeout(() => {
+      const f = formRef.current;
+      if (!f) { kunciSimpanRef.current = 0; return; }
+      const j = keAngka(f.jumlah);
+      if (!f.tanggal || !j) { kunciSimpanRef.current = 0; Alert.alert('Belum lengkap', 'Isi tanggal dan jumlah uang makan.'); return; }
+      if (f.tanggal > hariIni()) { kunciSimpanRef.current = 0; Alert.alert('Tanggal masa depan', 'Tanggal pemberian tidak boleh sesudah hari ini.'); return; }
+      if (f.mulai && f.mulai > f.tanggal) { kunciSimpanRef.current = 0; Alert.alert('Tanggal terbalik', 'Periode mulai tidak boleh sesudah tanggal pemberian.'); return; }
       const a = daftar.find((x) => x.id === f.anakId);
-      const anakId = a ? await pastikanAnakNyata(a) : f.anakId;
-      if (f.editId) {
-        await lemparBilaGagal(supabase.from('uang_makan_bayar')
-          .update({ anak_id: anakId, tanggal: f.tanggal, jumlah: j }).eq('id', f.editId));
-      } else {
-        await lemparBilaGagal(supabase.from('uang_makan_bayar').insert({
-          id: idBaru(), id_lama: idLamaBaru(), anak_id: anakId, tanggal: f.tanggal, jumlah: j,
-        }));
-      }
-      // Periode kelewat: tanam penanda awal rentang anak ini bila
-      // "Periode mulai" mundur dari awal pencatatannya.
-      if (f.mulai && f.mulai < awalAnak(anakId)) {
-        await lemparBilaGagal(supabase.from('uang_makan_absen').insert({
-          id: idBaru(), id_lama: idLamaBaru(), anak_id: anakId, hari: f.mulai, tidak_hadir: false,
-        }));
-        invalidateCache('uang_makan_absen');
-      }
-      invalidateCache('uang_makan_bayar');
+      const idBayar = idBaru(); const idLamaBayar = idLamaBaru();
+      const idPenanda = idBaru(); const idLamaPenanda = idLamaBaru();
+      const idAnakTetap = idBaru();
+      const awal = a?.nyata ? awalAnak(a.id) : '';
       setForm(null);
-    });
+      jalankan(async () => {
+        const anakId = a ? await pastikanAnakNyata(a, idAnakTetap) : f.anakId;
+        if (f.editId) {
+          await lemparBilaGagal(supabase.from('uang_makan_bayar')
+            .update({ anak_id: anakId, tanggal: f.tanggal, jumlah: j }).eq('id', f.editId));
+        } else {
+          await lemparBilaGagalInsert(supabase.from('uang_makan_bayar').insert({
+            id: idBayar, id_lama: idLamaBayar, anak_id: anakId, tanggal: f.tanggal, jumlah: j,
+          }));
+        }
+        // Periode kelewat: tanam penanda awal rentang anak ini bila
+        // "Periode mulai" mundur dari awal pencatatannya.
+        if (f.mulai && (!awal || f.mulai < awal)) {
+          await lemparBilaGagalInsert(supabase.from('uang_makan_absen').insert({
+            id: idPenanda, id_lama: idLamaPenanda, anak_id: anakId, hari: f.mulai, tidak_hadir: false,
+          }));
+          invalidateCache('uang_makan_absen');
+        }
+        invalidateCache('uang_makan_bayar');
+      });
+    }, 0);
   };
 
   const hapusBayar = (b: UangMakanBayar) => {
     Alert.alert('Hapus pemberian', `Hapus pemberian ${formatRp(Number(b.jumlah) || 0)}?`, [
       { text: 'Batal', style: 'cancel' },
       {
-        text: 'Hapus', style: 'destructive', onPress: () => jalankan(async () => {
-          await lemparBilaGagal(supabase.from('uang_makan_bayar').update({ dihapus: true }).eq('id', b.id));
-          invalidateCache('uang_makan_bayar');
+        text: 'Hapus', style: 'destructive', onPress: () => {
           if (form?.editId === b.id) setForm(null);
-        }),
+          jalankan(async () => {
+            await lemparBilaGagal(supabase.from('uang_makan_bayar').update({ dihapus: true }).eq('id', b.id));
+            invalidateCache('uang_makan_bayar');
+          });
+        },
       },
     ]);
   };
@@ -253,26 +327,28 @@ export function UangMakanIsi({ header }: { header?: React.ReactNode }) {
     Alert.alert('Hapus anak buah', `Hapus ${a.nama} beserta riwayatnya?`, [
       { text: 'Batal', style: 'cancel' },
       {
-        text: 'Hapus', style: 'destructive', onPress: () => jalankan(async () => {
+        text: 'Hapus', style: 'destructive', onPress: () => {
           const bIds = bayar.filter((b) => b.anak_id === a.id).map((b) => b.id);
           const aIds = absen.filter((x) => x.anak_id === a.id).map((x) => x.id);
-          try {
-            if (bIds.length) await lemparBilaGagal(supabase.from('uang_makan_bayar').update({ dihapus: true }).in('id', bIds));
-            if (aIds.length) await lemparBilaGagal(supabase.from('uang_makan_absen').update({ dihapus: true }).in('id', aIds));
-            await lemparBilaGagal(supabase.from('uang_makan_anak').update({ dihapus: true }).eq('id', a.id));
-          } catch (e) {
-            // Rollback lunak: kegagalan di tengah tidak meninggalkan
-            // anak hilang dengan riwayat yatim (atau sebaliknya).
-            try {
-              if (bIds.length) await supabase.from('uang_makan_bayar').update({ dihapus: false }).in('id', bIds);
-              if (aIds.length) await supabase.from('uang_makan_absen').update({ dihapus: false }).in('id', aIds);
-              await supabase.from('uang_makan_anak').update({ dihapus: false }).eq('id', a.id);
-            } catch { /* best effort */ }
-            throw e;
-          }
-          invalidateCache(['uang_makan_anak', 'uang_makan_bayar', 'uang_makan_absen']);
           if (form?.anakId === a.id) setForm(null);
-        }),
+          jalankan(async () => {
+            try {
+              if (bIds.length) await lemparBilaGagal(supabase.from('uang_makan_bayar').update({ dihapus: true }).in('id', bIds));
+              if (aIds.length) await lemparBilaGagal(supabase.from('uang_makan_absen').update({ dihapus: true }).in('id', aIds));
+              await lemparBilaGagal(supabase.from('uang_makan_anak').update({ dihapus: true }).eq('id', a.id));
+            } catch (e) {
+              // Rollback lunak: kegagalan di tengah tidak meninggalkan
+              // anak hilang dengan riwayat yatim (atau sebaliknya).
+              try {
+                if (bIds.length) await supabase.from('uang_makan_bayar').update({ dihapus: false }).in('id', bIds);
+                if (aIds.length) await supabase.from('uang_makan_absen').update({ dihapus: false }).in('id', aIds);
+                await supabase.from('uang_makan_anak').update({ dihapus: false }).eq('id', a.id);
+              } catch { /* best effort */ }
+              throw e;
+            }
+            invalidateCache(['uang_makan_anak', 'uang_makan_bayar', 'uang_makan_absen']);
+          });
+        },
       },
     ]);
   };
@@ -346,8 +422,7 @@ export function UangMakanIsi({ header }: { header?: React.ReactNode }) {
                   </View>
                   <View style={{ flex: 1 }}>
                     <Text style={s.label}>Jumlah (Rp)</Text>
-                    <TextInput style={s.input} value={form.jumlah} keyboardType="number-pad" placeholder="Rp 0"
-                      onChangeText={(t) => setForm({ ...form, jumlah: formatKetik(t) })} />
+                    <InputJumlahMakan nilai={form.jumlah} onUbah={(v) => setForm((f) => (f ? { ...f, jumlah: v } : f))} />
                   </View>
                 </View>
                 <View style={{ flexDirection: 'row', gap: 10 }}>
@@ -368,7 +443,7 @@ export function UangMakanIsi({ header }: { header?: React.ReactNode }) {
                   <TouchableOpacity style={s.btnLight} activeOpacity={0.8} onPress={() => setForm(null)}>
                     <Text style={s.btnLightTxt}>Batal</Text>
                   </TouchableOpacity>
-                  <TouchableOpacity style={[s.btnNavy, { flex: 1 }]} activeOpacity={0.8} disabled={sibuk} onPress={simpanBayar}>
+                  <TouchableOpacity style={[s.btnNavy, { flex: 1 }]} activeOpacity={0.8} onPress={simpanBayar}>
                     <Text style={s.btnNavyTxt}>{form.editId ? 'Simpan perubahan' : 'Simpan'}</Text>
                   </TouchableOpacity>
                 </View>

@@ -20,7 +20,7 @@ const cek = (nama, ok) => { console.log((ok ? 'LULUS ' : 'GAGAL ') + nama); if (
 // CrudPenjualan FormPengirim
 cek('tidak ada penolakan dobel nama+tanggal', !crud.includes('sudah ada di tanggal ini'));
 cek('tambah pengirim selalu insert baris baru',
-  /else await lemparBilaGagal\(supabase\.from\('pengirim'\)\.insert/.test(crud));
+  /else await lemparBilaGagalInsert\(supabase\.from\('pengirim'\)\.insert/.test(crud));
 cek('edit pengirim update per id sendiri',
   crud.includes("supabase.from('pengirim').update(nilai).eq('id', d.id)"));
 cek('hapus pengirim per id + barang pengirim_id sendiri',
